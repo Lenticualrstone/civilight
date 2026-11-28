@@ -42,6 +42,25 @@ class CastListViewModel(
             } ?: doc
         }
     }
+
+    /** (0.7.4) Inline `+ 새 태그` right inside the character creation card. */
+    fun createTag(name: String, onCreated: (Key) -> Unit) {
+        var tagKey: Key? = null
+        act(CastUiCopy.TAGS, then = { result -> if (result == EditResult.APPLIED) tagKey?.let(onCreated) }) { doc, ctx ->
+            val clean = name.trim()
+            if (clean.isEmpty()) return@act doc
+            val existing = io.github.lenticualrstone.civilight.model.cast.TagScopes.liveNamed(doc, clean)
+            if (existing != null) {
+                if (io.github.lenticualrstone.civilight.model.cast.TagScopes.liveFor(doc, existing.key, io.github.lenticualrstone.civilight.model.cast.TagScope.CHARACTER) != null) {
+                    tagKey = existing.key
+                }
+                return@act doc
+            }
+            val (next, tag) = CharacterEdits.addTag(doc, clean, ctx)
+            tagKey = tag.key
+            next
+        }
+    }
 }
 
 /** (0.2.0) Kept for its tests; the list creates through [CastListViewModel.createFromCard] (CST-66). */

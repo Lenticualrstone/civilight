@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lenticualrstone.civilight.designsystem.component.EmptyBlock
+import io.github.lenticualrstone.civilight.designsystem.component.verticalScrollFeather
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberUnhide
@@ -235,9 +236,15 @@ fun Manuscript(
     // A step whose row is not on screen leaves the tour (its card would float with no hole).
     tourKeys?.let { (block, head) -> ScriptTourSteps.missing(block, head, readOnly).forEach { step -> key(step) { TourStepAbsent(step) } } }
     SideEffect { lastKeys.keys = keys }
+    val labs = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current
+    val focusBlockKey = editingBlockKey ?: editor.selected
+    val focusDimActive = labs.sentenceFocusDim && focusBlockKey != null
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxHeight().then(column),
+        modifier = Modifier
+            .fillMaxHeight()
+            .then(column)
+            .verticalScrollFeather(enabled = labs.scrollFeather),
         // The scene head brings its own 8 dp top margin (DS-43): no second gap under the bar (QA #13).
         contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + blockSpacing.shiftDp.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -283,7 +290,19 @@ fun Manuscript(
                     if (row.key == liftedRow) actions.onLiftedBounds(row.key, bounds.rect)
                 }
             } else Modifier
-            Box(place.then(reveal).then(tourMark).then(track).padding(top = topGap).lifted(row.key == liftedRow)) {
+            val focusRowAlpha by io.github.lenticualrstone.civilight.designsystem.theme.animatedAlpha(
+                target = if (focusDimActive && (row !is BlockRow || row.blockKey != focusBlockKey)) 0.36f else 1f,
+                label = "focusDim",
+            )
+            Box(
+                place
+                    .then(reveal)
+                    .then(tourMark)
+                    .then(track)
+                    .padding(top = topGap)
+                    .lifted(row.key == liftedRow)
+                    .graphicsLayer { alpha = focusRowAlpha },
+            ) {
                 when (row) {
                     is HeadRow -> HeadView(
                         row,

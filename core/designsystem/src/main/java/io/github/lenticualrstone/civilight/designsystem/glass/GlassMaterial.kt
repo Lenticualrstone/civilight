@@ -155,6 +155,7 @@ fun GlassBackground(
     }
     val blurLayer = rememberGraphicsLayer()
     var selfPosition by remember { mutableStateOf(Offset.Zero) }
+    val liquidGlass = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current.liquidGlass
     Box(
         modifier
             .clearAndSetSemantics { }
@@ -183,7 +184,11 @@ fun GlassBackground(
                 bottomBorder.value.takeIf { it.alpha > 0f }?.let { drawRect(it, Offset(0f, size.height - hair), size.copy(height = hair)) }
                 topBorder.value.takeIf { it.alpha > 0f }?.let { drawRect(it, Offset.Zero, size.copy(height = hair)) }
             },
-    )
+    ) {
+        if (liquidGlass && effectiveMode != GlassMode.OPAQUE) {
+            io.github.lenticualrstone.civilight.designsystem.shader.LiquidGlassSheen(Modifier.matchParentSize())
+        }
+    }
 }
 
 /** The last non-zero blur radius, so the backdrop keeps its blur while it fades out. */

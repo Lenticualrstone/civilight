@@ -285,37 +285,11 @@ internal fun SettingsScreen(services: LibraryServices) {
                 )
             }
             SettingsCategory.LABS -> {
-                SwitchRow(
-                    title = SettingsCopy.SCRIPT_AMBIENT_GLOW,
-                    subtitle = SettingsCopy.SCRIPT_AMBIENT_GLOW_SUB,
-                    checked = settings.scriptAmbientGlow,
-                    onCheckedChange = vm::setScriptAmbientGlow,
-                    leadingIcon = IconId.Wave,
+                LabsSettingsSection(
+                    settings = settings,
+                    vm = vm,
+                    onOpenRecorder = { open(SettingsRootRow.RECORDER) },
                 )
-                SwitchRow(
-                    title = SettingsCopy.TYPEWRITER_SCROLL,
-                    subtitle = SettingsCopy.TYPEWRITER_SCROLL_SUB,
-                    checked = settings.typewriterScroll,
-                    onCheckedChange = vm::setTypewriterScroll,
-                    leadingIcon = IconId.Outline,
-                )
-                SwitchRow(
-                    title = SettingsCopy.SMART_SPEAKER_SWAP,
-                    subtitle = SettingsCopy.SMART_SPEAKER_SWAP_SUB,
-                    checked = settings.smartSpeakerSwap,
-                    onCheckedChange = vm::setSmartSpeakerSwap,
-                    leadingIcon = IconId.User,
-                )
-                SwitchRow(
-                    title = SettingsCopy.LIFE_RECORDER_EXP,
-                    subtitle = SettingsCopy.LIFE_RECORDER_EXP_SUB,
-                    checked = settings.lifeRecorderEnabled,
-                    onCheckedChange = vm::setLifeRecorderEnabled,
-                    leadingIcon = IconId.Mic,
-                )
-                if (settings.lifeRecorderEnabled) {
-                    SettingsRow(title = SettingsCopy.RECORDER, leadingIcon = IconId.Mic, onClick = { open(SettingsRootRow.RECORDER) })
-                }
             }
             SettingsCategory.SUPPORT -> {
                 SettingsRow(title = SettingsCopy.TRASH, leadingIcon = IconId.Trash, onClick = { open(SettingsRootRow.TRASH) })

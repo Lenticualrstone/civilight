@@ -92,6 +92,9 @@ import io.github.lenticualrstone.civilight.ui.reorder.ReorderState
 import io.github.lenticualrstone.civilight.ui.reorder.rememberReorderState
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
+import io.github.lenticualrstone.civilight.ui.tags.TagSheet
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetCreate
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetRow
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,9 +109,13 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import io.github.lenticualrstone.civilight.navigation.FactionCard as FactionCardRoute
 
-/** `거점` of a faction: a live place, or `비우기` (feature-local). */
+/** `거점` of a faction (`수도` of a nation): a live place, or `비우기` (feature-local). */
 @Serializable
 data class FactionBaseSheet(val factionKey: Key) : SheetKey
+
+/** (0.7.4) `+ 태그` sheet for a faction or nation. */
+@Serializable
+data class FactionTagSheet(val factionKey: Key) : SheetKey
 
 /** The faction card (WLD-10): `거점` and `소속 인물` (board `ImmPlaceRules`). */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -140,6 +147,32 @@ class FactionCardViewModel(projectKey: Key, val factionKey: Key, env: WorldEnv) 
             AffiliationActions.moveMember(d, members, characterKey, toIndex, ctx).also { moved = it !== d }
         }
         return AffiliationActions.UNDO_MEMBER_ORDER.takeIf { r == EditResult.APPLIED && moved }
+    }
+
+    /** (0.7.4) Toggle a faction/nation tag. */
+    fun toggleTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.toggleFactionTag(d, factionKey, tagKey, editContext())
+    }
+
+    fun attachTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachFactionTag(d, factionKey, tagKey, editContext())
+    }
+
+    suspend fun createTag(name: String, color: String?, everywhere: Boolean): io.github.lenticualrstone.civilight.domain.actions.TagCreate {
+        var outcome: io.github.lenticualrstone.civilight.domain.actions.TagCreate = io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank
+        val actx = actionContext()
+        val ectx = editContext()
+        apply(WorldCopy.NEW_TAG) { d ->
+            val scope = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.scopeForFaction(d, factionKey)
+            when (val r = io.github.lenticualrstone.civilight.domain.actions.TagActions.createFor(d, name, color, scope, actx, everywhere)) {
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> {
+                    outcome = r
+                    io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachFactionTag(r.doc, factionKey, r.tag.key, ectx)
+                }
+                else -> d.also { outcome = r }
+            }
+        }
+        return outcome
     }
 }
 
@@ -195,6 +228,7 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
         localSheets = { key ->
             when (key) {
                 is FactionBaseSheet -> doc?.let { d -> { FactionBaseContent(key.factionKey, d, gate, readOnly, vm) } }
+                is FactionTagSheet -> doc?.let { d -> { FactionTagContent(key.factionKey, d, readOnly, vm) } }
                 else -> itemSheet(key, doc, vm as WorldViewModel, readOnly, gate)
             }
         },
@@ -234,6 +268,28 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                 } else {
                     Column(Modifier.fillMaxWidth()) {
                         val head = card.head
+                        val factionSettings by deps.settings.collectAsState()
+                        if (factionSettings.labProceduralHeraldry && head != null) {
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                io.github.lenticualrstone.civilight.feature.world.common.HeraldryCrest(
+                                    seed = "${route.factionKey}:${head.name}",
+                                    isNation = card.isNation,
+                                    size = 52.dp,
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    CivilightText(
+                                        if (card.isNation) "국가 문장" else "세력 문장",
+                                        CivilightTheme.type.small,
+                                        color = CivilightTheme.colors.ink3,
+                                    )
+                                    CivilightText(head.name, CivilightTheme.type.itemTitle, color = CivilightTheme.colors.ink, maxLines = 1)
+                                }
+                            }
+                        }
                         WorldSection(
                             PlaceCopy.SEC_DESCRIPTION,
                             first = true,
@@ -246,6 +302,25 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                             CivilightText(WorldCopy.EMPTY_VALUE, CivilightTheme.type.lead, color = CivilightTheme.colors.ink3)
                         }
                         SameNameLine(doc, WorldKind.FACTION, route.factionKey, readOnly, gate.open) { sheets.open(MergePickSheet(WorldKind.FACTION.name, route.factionKey)) }
+                        if (card.tags.isNotEmpty() || !readOnly) {
+                            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 12.dp)) {
+                                card.tags.forEach { tag ->
+                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                        label = tag.name,
+                                        selected = true,
+                                        onClick = if (readOnly) ({}) else ({ sheets.open(FactionTagSheet(route.factionKey)) }),
+                                        tagColor = tag.color,
+                                    )
+                                }
+                                if (!readOnly) {
+                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                        label = WorldCopy.ADD_TAG,
+                                        selected = false,
+                                        onClick = { sheets.open(FactionTagSheet(route.factionKey)) },
+                                    )
+                                }
+                            }
+                        }
                         WorldSection(PlaceCopy.fieldsTitle(card.fields.filled.size))
                         BaseRow(
                             card = card,
@@ -263,8 +338,15 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                             onEdit = { sheets.open(FieldValueEditSheet(p, EntityKind.FACTION, route.factionKey, it.fieldDefKey)) },
                             onAdd = { sheets.open(AddFieldSheet(p, EntityKind.FACTION, route.factionKey)) },
                         )
+                        val hasAreasSection = card.sections.any { it.id == "areas" }
                         card.sections.forEach { section ->
-                            WorldSection(section.title)
+                            WorldSection(
+                                section.title,
+                                trailing = if (section.id == "areas") WorldCopy.OPEN_MAPS else null,
+                                onTrailing = if (section.id == "areas") ({
+                                    deps.navigator.push(card.primaryMapTarget ?: io.github.lenticualrstone.civilight.navigation.MapList(p))
+                                }) else null,
+                            )
                             section.rows.forEach { row ->
                                 ListRow(
                                     title = row.title,
@@ -272,6 +354,20 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                                     onClick = row.target?.let { target -> { deps.navigator.openFromWorld(target) } },
                                 )
                             }
+                        }
+                        // (0.7.4) Direct map shortcut inside Nation/Faction editor even before any territory region is drawn.
+                        if (!hasAreasSection) {
+                            WorldSection(
+                                if (card.isNation) WorldCopy.NATION_AREAS else WorldCopy.FACTION_AREAS,
+                                trailing = WorldCopy.OPEN_MAPS,
+                                onTrailing = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(p)) },
+                            )
+                            ListRow(
+                                title = WorldCopy.OPEN_MAPS,
+                                subtitle = WorldCopy.NO_MAP,
+                                compact = true,
+                                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(p)) },
+                            )
                         }
                     }
                 }
@@ -388,4 +484,32 @@ private fun SheetScope.FactionBaseContent(factionKey: Key, doc: ProjectDoc, gate
             )
         }
     }
+}
+
+@Composable
+private fun SheetScope.FactionTagContent(factionKey: Key, doc: ProjectDoc, readOnly: Boolean, vm: FactionCardViewModel) {
+    val faction = doc.index.faction(factionKey)
+    val isNation = faction?.kind?.known == io.github.lenticualrstone.civilight.model.world.FactionKind.NATION
+    val scope = if (isNation) io.github.lenticualrstone.civilight.model.cast.TagScope.NATION else io.github.lenticualrstone.civilight.model.cast.TagScope.FACTION
+    val held = faction?.tagKeys?.toSet().orEmpty()
+    val rows = io.github.lenticualrstone.civilight.model.cast.TagScopes
+        .tagsFor(doc, scope)
+        .map {
+            TagSheetRow(it.key, it.name, it.key in held, it.scope.known == io.github.lenticualrstone.civilight.model.cast.TagScope.ALL)
+        }
+    TagSheet(
+        kindWord = if (isNation) WorldCopy.TAB_NATIONS else WorldCopy.TAB_FACTIONS,
+        rows = rows,
+        readOnly = readOnly,
+        onToggle = vm::toggleTag,
+        onCreate = { name, everywhere ->
+            when (val r = vm.createTag(name, null, everywhere)) {
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> TagSheetCreate.Created
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.NameTaken -> TagSheetCreate.Taken(r.existing.key, r.existing.name, r.fits)
+                io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank -> TagSheetCreate.Blank
+            }
+        },
+        onUseExisting = vm::attachTag,
+        onWiden = null,
+    )
 }

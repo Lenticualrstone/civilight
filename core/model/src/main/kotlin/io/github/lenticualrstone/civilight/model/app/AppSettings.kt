@@ -107,6 +107,44 @@ data class AppSettings(
     val customProfileTabs: List<ProfileTabConfig> = emptyList(),
     /** (0.7.0, Labs) Subtle undulating ambient glow behind the script manuscript so global frosted glass shines through. */
     val scriptAmbientGlow: Boolean = false,
+    /** (0.8.0, Labs · Aesthetics) Subtle procedural AGSL paper grain & warm vignette behind manuscript. */
+    val labPaperGrain: Boolean = false,
+    /** (0.8.0, Labs · Aesthetics) AGSL chromatic refraction rim sheen on glass bars and sheets (API 33+). */
+    val labLiquidGlass: Boolean = false,
+    /** (0.8.0, Labs · Aesthetics) Organic ink-wash dissolve transition for unhide and scene dividers. */
+    val labInkReveal: Boolean = false,
+    /** (0.8.0, Labs · Aesthetics) Editorial serif typography preset for script manuscript reading and writing. */
+    val labSerifTypography: Boolean = false,
+    /** (0.8.0, Labs · Motion/UX) Interruptible physics springs for side panel, mini-rail, and sheet motion. */
+    val labFluidSprings: Boolean = true,
+    /** (0.8.0, Labs · Motion/UX) Soft top and bottom edge alpha feathering on scrolling manuscripts and lists. */
+    val labScrollFeather: Boolean = true,
+    /** (0.8.0, Labs · Motion/UX) Rolling tabular digit transitions on word, block, and entry counters. */
+    val labRollingCounters: Boolean = true,
+    /** (0.8.0, Labs · Motion/UX) Spotlight dimming of inactive script blocks while editing a line. */
+    val labSentenceFocusDim: Boolean = false,
+    /** (0.8.0, Labs · Motion/UX) Ultra-thin ambient writing sprint progress hairline along the script top bar. */
+    val labSprintLightBar: Boolean = false,
+    /** (0.8.0, Labs · Motion/UX) Hold-to-confirm circular ring protection for destructive actions. */
+    val labHoldToConfirmDelete: Boolean = false,
+    /** (0.8.0, Labs · Sound/Focus) Real-time synthesized ambient soundscape mixer inside the script editor. */
+    val labSoundscape: Boolean = false,
+    /** (0.8.0, Labs · Sound/Focus) Subtle tactile micro-haptics on block commit and scene cuts. */
+    val labTypingHaptics: Boolean = false,
+    /** (0.8.0, Labs · World/Spatial) Interactive star-constellation knowledge graph view for World entities. */
+    val labConstellationGraph: Boolean = false,
+    /** (0.8.0, Labs · World/Spatial) Deterministic procedural heraldry crests for Nations and Factions. */
+    val labProceduralHeraldry: Boolean = false,
+    /** (0.8.0, Labs · World/Spatial) Interactive 2.5D orthographic globe projection preview in Maps. */
+    val labGlobeProjection: Boolean = false,
+    /** (0.8.0, Labs · World/Spatial) Foldable book-posture two-page spread reading layout in Script. */
+    val labTwoPageSpread: Boolean = false,
+    /** (0.8.0, Labs · AI/Voice) On-device Gemini Nano (Android AICore) short-burst writing assist opt-in. */
+    val labGeminiNanoAssist: Boolean = false,
+    /** (0.8.0, Labs · AI/Voice) Enhanced offline voice rehearsal actor presets (pitch/rate profiles). */
+    val labOfflineVoiceTts: Boolean = false,
+    /** (0.8.0, Labs · AI/Voice) Optional BYOK external cloud LLM opt-in for long-context consistency checks. */
+    val labByokCloudAi: Boolean = false,
 ) {
     /**
      * Whether [module]'s side panel (list or script panel) is closed (0.2.3, r3). Without a choice of its own,

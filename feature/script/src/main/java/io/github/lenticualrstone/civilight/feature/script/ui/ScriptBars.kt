@@ -102,6 +102,16 @@ fun ScriptTopBar(
     timelineShown: Boolean = false,
     /** (0.7.3) Optional strip (Plot Timeline) tucked snugly right under the header inside the same glass bar. */
     bottomStrip: (@Composable () -> Unit)? = null,
+    /** (0.8.0) Quick global Settings button when rail footer is not visible (cover or open side panel). */
+    onSettings: (() -> Unit)? = null,
+    /** (0.8.0, Labs) Optional ambient soundscape quick toggle. */
+    soundscapeActive: Boolean = false,
+    onSoundscapeToggle: (() -> Unit)? = null,
+    /** (0.8.0, Labs) Optional on-device scene digest toggle (`labGeminiNanoAssist`). */
+    digestActive: Boolean = false,
+    onDigestToggle: (() -> Unit)? = null,
+    /** (0.8.0, Labs) Optional silent sprint progress hairline (0f..1f) along the bottom edge of the top bar. */
+    sprintProgress: Float? = null,
 ) {
     val colors = CivilightTheme.colors
     // (0.7.3) Slim 68 dp top bar height eliminates the dead vertical gap above the Plot Timeline strip.
@@ -114,6 +124,18 @@ fun ScriptTopBar(
             barHeight = if (bottomStrip != null) 66.dp else 76.dp,
         ) {
             if (positionLabel != null) LensChip(positionLabel, LensChipState.SCRIPT_POSITION, onPositionLabel)
+            if (onDigestToggle != null) CivilightIconButton(
+                IconId.Spark,
+                "원고 요약",
+                onDigestToggle,
+                tint = if (digestActive) colors.acc else colors.ink2,
+            )
+            if (onSoundscapeToggle != null) CivilightIconButton(
+                IconId.Wave,
+                "앰비언트 사운드",
+                onSoundscapeToggle,
+                tint = if (soundscapeActive) colors.acc else colors.ink2,
+            )
             if (onTimelineToggle != null) CivilightIconButton(
                 IconId.Outline,
                 if (timelineShown) "플롯 타임라인 닫기" else "플롯 타임라인",
@@ -132,6 +154,23 @@ fun ScriptTopBar(
             if (onLayers != null) io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
                 io.github.lenticualrstone.civilight.designsystem.icon.IconButtonSpec.DISPLAY_LAYERS, onLayers,
             )
+            if (onSettings != null) CivilightIconButton(
+                IconId.Settings,
+                "앱 설정",
+                onSettings,
+                tint = colors.ink2,
+            )
+        }
+        if (sprintProgress != null) {
+            val clamped = sprintProgress.coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(2.dp).background(colors.line.copy(alpha = 0.35f))) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(clamped)
+                        .height(2.dp)
+                        .background(colors.acc.copy(alpha = 0.85f)),
+                )
+            }
         }
         if (bottomStrip != null) {
             Box(Modifier.fillMaxWidth()) {

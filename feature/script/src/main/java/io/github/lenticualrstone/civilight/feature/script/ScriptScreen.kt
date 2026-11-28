@@ -40,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -650,24 +651,56 @@ private fun ScriptFrame(
     }
     // Select mode, zen reading mode, and tabletop put the panel out of the way (the writer's choice stays).
     val panelHidden = selecting || tabletop != null || zenMode
+    val fitsPanel = ScriptLayout.fitsPanel(widthDp, heightDp)
+    panelState.available = fitsPanel && !panelHidden
     val baseLayout = ScriptLayout.of(widthDp, panelOpen, height = heightDp, hidden = panelHidden)
     val paneSplit = rememberPaneSplitState(PaneSplit.Modules.SCRIPT_PANEL, widthDp, ScriptLayout.of(widthDp, panelOpen = true, height = heightDp).areaWidth)
     val targetLayout = if (baseLayout.panel && paneSplit.resizable) ScriptLayout.of(widthDp, true, area = paneSplit.leftDp, height = heightDp) else baseLayout
-    var panelArrived by remember { mutableStateOf(targetLayout.panel) }
-    LaunchedEffect(targetLayout.panel, motion) {
-        if (!targetLayout.panel) {
-            panelArrived = false
-        } else if (!panelArrived) {
-            kotlinx.coroutines.delay(motion.delayMs(CivilightMotion.foldOpen.durationMs))
-            panelArrived = true
-        }
+    val openPanelWidth = rememberLastNonNull(targetLayout.panelWidth.takeIf { targetLayout.panel })
+        ?: ScriptLayout.panelWidthFor(widthDp, heightDp)
+    val seamShown = fitsPanel && !panelHidden
+    // (0.8.0) Continuous physics-driven manuscript layout in 1:1 lockstep with panelState.open (zero 360 ms snap jump).
+    val liveOpen = if (seamShown) panelState.open else 0f
+    val liveAreaWidth = if (seamShown) {
+        val closedArea = widthDp - ScriptLayout.RAIL_SPACE
+        val openArea = (widthDp - openPanelWidth).coerceAtLeast(ScriptLayout.COLUMN_MIN)
+        closedArea + (openArea - closedArea) * liveOpen
+    } else {
+        targetLayout.areaWidth
     }
-    // The last layout without the panel (beside the rail, or full width) and the width it was for.
-    var noPanel by remember { mutableStateOf<Pair<Float, ScriptLayout>?>(null) }
-    SideEffect { if (!targetLayout.panel) noPanel = widthDp to targetLayout }
-    val beforePanel = ScriptLayout.beforePanel(noPanel?.second, noPanel?.first, widthDp, heightDp)
-    // Until the panel has arrived the manuscript keeps the width it had (SCR-66, one re-wrap).
-    val layout = if (targetLayout.panel && !panelArrived && !motion.reduced) targetLayout.keepingAreaOf(beforePanel) else targetLayout
+    val liveRoom = liveAreaWidth - ScriptLayout.COLUMN_START - (ScriptLayout.PANEL_GAP * liveOpen)
+    val liveColW = liveRoom.coerceIn(0f, ScriptLayout.COLUMN_MAX)
+    val liveColStart = if (liveAreaWidth > liveColW + ScriptLayout.COLUMN_START * 2f) {
+        val centered = (liveAreaWidth - liveColW) / 2f
+        centered + (ScriptLayout.COLUMN_START - centered) * liveOpen
+    } else {
+        ScriptLayout.COLUMN_START
+    }
+    val layout = if (seamShown && targetLayout.wide) {
+        targetLayout.copy(
+            areaWidth = liveAreaWidth,
+            columnStart = liveColStart,
+            columnWidth = liveColW,
+            panelWidth = openPanelWidth,
+        )
+    } else {
+        targetLayout
+    }
+    val soundscape = io.github.lenticualrstone.civilight.feature.script.sound.rememberAmbientSoundscape()
+    var soundscapeOpen by remember { mutableStateOf(false) }
+    var digestOpen by remember { mutableStateOf(false) }
+    val typingHaptics = io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics()
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val aiCoreReady = remember(appContext) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            appContext.packageManager.getPackageInfo("com.google.android.aicore", 0)
+            true
+        }.getOrDefault(false)
+    }
+    val sessionStartChars = remember(c.unitKey) { c.rows.filterIsInstance<BlockRow>().sumOf { it.text.length } }
+    val currentTotalChars = remember(c.rows) { c.rows.filterIsInstance<BlockRow>().sumOf { it.text.length } }
+    val sprintProgress = ((currentTotalChars - sessionStartChars).coerceAtLeast(0) % 1000) / 1000f
     val preview = doc.app.view.script.preview
     val previewOnly = !LayersModel.isEditable(preview)
     // SCR-30: one row open at a time, on one side; scrolling closes it.
@@ -867,6 +900,7 @@ private fun ScriptFrame(
                 if (idx >= 0) listState.animateScrollToItem(idx)
             }
         },
+        voiceProfiles = scriptSettings.labOfflineVoiceTts,
     )
     // Back with an `이 뒤에` mark clears it (the draft stays). Back never ends 고치기: that would drop the edit.
     LocalBackHandler.current(draft.mark is DraftMark.After && sheets.top == null && !selecting) { vm.closeMark() }
@@ -909,6 +943,9 @@ private fun ScriptFrame(
         },
         onSend = {
             leadingPopupOpen = false
+            if (scriptSettings.labTypingHaptics) {
+                typingHaptics.perform(io.github.lenticualrstone.civilight.designsystem.theme.HapticToken.TICK)
+            }
             val sentSpeaker = if (draft.kind == BlockKind.DIALOGUE && draft.mark == null) draft.speakerKey else null
             vm.sendDraft(sceneKey)
             revealedRow = null
@@ -923,7 +960,12 @@ private fun ScriptFrame(
         },
         onSpeakerChip = { if (draft.kind == BlockKind.DIALOGUE) sheets.open(ChipSpeakerSheetKey(route.projectKey, sceneKey)) },
         onKindChip = { sheets.open(KindMenuSheetKey(route.projectKey, editKey = editKey)) },
-        onNextScene = { vm.nextScene(sceneKey) },
+        onNextScene = {
+            if (scriptSettings.labTypingHaptics) {
+                typingHaptics.perform(io.github.lenticualrstone.civilight.designsystem.theme.HapticToken.TICK)
+            }
+            vm.nextScene(sceneKey)
+        },
         onSplit = vm::splitDraft,
         onMerge = vm::mergeDraft,
         onParen = vm::openDraftParen,
@@ -1084,7 +1126,15 @@ private fun ScriptFrame(
                 .then(if (upperSettled) Modifier.fillMaxHeight() else Modifier.height(upperHeight.dp))
                 .width(layout.areaWidth.dp),
         ) {
-            val showTimeline = !selecting && !zenMode && (wide || coverTimelineOpen || branches.isNotEmpty())
+            val episodeScenesForPlot = remember(doc, c.unitKey, gate.open) {
+                doc.manuscript.liveScenes.filter {
+                    doc.index.numberingUnitKeyOfScene(it.key) == c.unitKey && (gate.open || !it.hidden)
+                }
+            }
+            val hasExplicitPlotScenes = remember(episodeScenesForPlot) {
+                episodeScenesForPlot.withIndex().any { (i, s) -> i > 0 || !s.title.isNullOrBlank() || s.hidden }
+            }
+            val showTimeline = !selecting && !zenMode && (hasExplicitPlotScenes || branches.isNotEmpty()) && (wide || coverTimelineOpen || branches.isNotEmpty())
             val displayedRows = if (rehearsal.active) rows.take(rehearsal.count) else rows
             val rehearsalTypewriterKey = if (rehearsal.active) {
                 (displayedRows.lastOrNull() as? BlockRow)?.takeIf { it.kind == BlockKind.DIALOGUE }?.blockKey
@@ -1114,8 +1164,14 @@ private fun ScriptFrame(
                                         keyboard?.hide()
                                         zenMode = true
                                     },
-                                    onTimelineToggle = if (!wide) ({ coverTimelineOpen = !coverTimelineOpen }) else null,
-                                    timelineShown = coverTimelineOpen || branches.isNotEmpty(),
+                                    onTimelineToggle = if (!wide && (hasExplicitPlotScenes || branches.isNotEmpty())) ({ coverTimelineOpen = !coverTimelineOpen }) else null,
+                                    timelineShown = showTimeline,
+                                    onSettings = if (!seamShown || !panelState.closed) ({ deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) }) else null,
+                                    soundscapeActive = soundscape.preset != io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.OFF,
+                                    onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen; if (soundscapeOpen) digestOpen = false }) else null,
+                                    digestActive = digestOpen,
+                                    onDigestToggle = if (scriptSettings.labGeminiNanoAssist) ({ digestOpen = !digestOpen; if (digestOpen) soundscapeOpen = false }) else null,
+                                    sprintProgress = if (scriptSettings.labSprintLightBar) sprintProgress else null,
                                     bottomStrip = if (showTimeline) {
                                         {
                                             PlotTimelineStrip(
@@ -1133,7 +1189,7 @@ private fun ScriptFrame(
                                                 onSceneWhere = { targetScene -> sheets.open(SceneWhereSheet(route.projectKey, targetScene)) },
                                                 onMoveScene = vm::moveSceneInEpisode,
                                                 onSelectBranch = vm::switchBranch,
-                                                onNewScene = if (c.readOnly) null else ({ vm.nextScene(sceneKey) }),
+                                                onNewScene = if (c.readOnly) null else ({ vm.selectComposerTab(ComposerTab.SCENE) }),
                                             )
                                         }
                                     } else null,
@@ -1175,6 +1231,58 @@ private fun ScriptFrame(
                                 onOpenOutline = { sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey(route.projectKey, c.unitKey)) },
                                 onDismiss = { leadingPopupOpen = false },
                             )
+                        }
+                        if (digestOpen && scriptSettings.labGeminiNanoAssist && !zenMode) {
+                            io.github.lenticualrstone.civilight.feature.script.ui.ScriptDigestCard(
+                                rows = rows,
+                                aiCoreReady = aiCoreReady,
+                                onDismiss = { digestOpen = false },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = padding.calculateTopPadding() + 8.dp, end = 12.dp),
+                            )
+                        }
+                        if (soundscapeOpen && scriptSettings.labSoundscape && !zenMode) {
+                            val pillShape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = padding.calculateTopPadding() + 8.dp, end = 12.dp)
+                                    .tokenShadow(pillShape, CivilightTheme.elevation.popover(colors)),
+                            ) {
+                                GlassBackground(
+                                    surface = GlassSurface.POPOVER,
+                                    modifier = Modifier.matchParentSize(),
+                                    shape = pillShape,
+                                )
+                                OnGlass {
+                                    Row(
+                                        Modifier
+                                            .insetOutline(colors.line, 1.dp, pillShape)
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.entries.forEach { preset ->
+                                            val active = soundscape.preset == preset
+                                            val chipShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                            Box(
+                                                Modifier
+                                                    .pressable(onClick = { soundscape.select(preset) }, hitTarget = HitTarget.CHIP, shape = chipShape)
+                                                    .background(if (active) colors.sel else androidx.compose.ui.graphics.Color.Transparent, chipShape)
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            ) {
+                                                CivilightText(
+                                                    preset.label,
+                                                    type.chip,
+                                                    color = if (active) colors.acc else colors.ink2,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if (zenMode) {
                             if (rehearsal.active) {
@@ -1265,6 +1373,10 @@ private fun ScriptFrame(
                     if (scriptSettings.scriptAmbientGlow) {
                         ScriptAmbientGlow(Modifier.matchParentSize())
                     }
+                    // (0.8.0, Labs) Procedural AGSL paper grain & subtle reading vignette behind manuscript.
+                    if (scriptSettings.labPaperGrain) {
+                        io.github.lenticualrstone.civilight.designsystem.shader.PaperGrainOverlay(Modifier.matchParentSize())
+                    }
                     if (selecting) {
                         SelectList(
                             rows = selectRows,
@@ -1286,6 +1398,11 @@ private fun ScriptFrame(
                             onAdopt = { vm.adoptBranch(activeBranch.key) },
                             onDeleteBranch = { vm.deleteActiveBranch(activeBranch.key) },
                             onDeleteBlock = { blockKey -> vm.deleteBranchBlock(activeBranch.key, blockKey) },
+                        )
+                    } else if (zenMode && wide && scriptSettings.labTwoPageSpread && !rehearsal.active) {
+                        io.github.lenticualrstone.civilight.feature.script.ui.TwoPageSpreadView(
+                            rows = displayedRows,
+                            padding = padding,
                         )
                     } else {
                         Manuscript(
@@ -1400,11 +1517,41 @@ private fun ScriptFrame(
                 }
             }
         }
-        val panelWidth = rememberLastNonNull(targetLayout.panelWidth.takeIf { targetLayout.panel }) ?: ScriptLayout.panelWidthFor(widthDp, heightDp)
-        val seamShown = targetLayout.panel || targetLayout.rail
+        val panelWidth = openPanelWidth
         if (seamShown) {
             val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            val railActions = scriptSettings.miniRailScript.mapNotNull { item ->
+            val paneSplits = io.github.lenticualrstone.civilight.ui.window.LocalPaneSplits.current
+            fun openProjectModuleKeepingCollapsed(destModule: String?, destRoute: io.github.lenticualrstone.civilight.navigation.Route) {
+                if (destModule != null && panelState.closed) {
+                    paneSplits.setPanelClosed(destModule, true)
+                }
+                deps.navigator.push(destRoute)
+            }
+            // (0.8.0) Unified workspace backbone shared with SplitPanes so switching between Script and World/Cast feels continuous.
+            val workspaceActions = listOf(
+                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                    icon = IconId.User,
+                    label = "인물",
+                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.CAST, io.github.lenticualrstone.civilight.navigation.CastList(route.projectKey)) },
+                ),
+                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                    icon = IconId.Book,
+                    label = "세계",
+                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.WORLD, io.github.lenticualrstone.civilight.navigation.World(route.projectKey)) },
+                ),
+                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                    icon = IconId.Map,
+                    label = "지도",
+                    onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(route.projectKey)) },
+                ),
+                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                    icon = IconId.Clock,
+                    label = "연표",
+                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.TIMELINE, io.github.lenticualrstone.civilight.navigation.Timeline(route.projectKey)) },
+                ),
+            )
+            // Contextual script tools separated cleanly below the workspace backbone.
+            val scriptContextActions = scriptSettings.miniRailScript.mapNotNull { item ->
                 when (item) {
                     io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.TIME ->
                         io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
@@ -1415,7 +1562,7 @@ private fun ScriptFrame(
                         )
                     io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.REF ->
                         io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Book,
+                            icon = IconId.Paper,
                             label = "참고",
                             active = !panelState.closed && panelTab == PanelTab.REF,
                             onClick = { vm.setPanelTab(PanelTab.REF); panelState.setClosed(false) },
@@ -1444,7 +1591,7 @@ private fun ScriptFrame(
                         )
                     io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.SPEAKER_FOCUS ->
                         io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.User,
+                            icon = IconId.Spark,
                             label = "화자 포커스",
                             onClick = {
                                 sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerFocusSheetKey(route.projectKey, c.unitKey))
@@ -1452,29 +1599,46 @@ private fun ScriptFrame(
                         )
                 }
             }
+            val footerActions = listOf(
+                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                    icon = IconId.Settings,
+                    label = "앱 설정",
+                    onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
+                ),
+            )
             PanelRail(
-                panelState,
-                panelSide,
-                Modifier.align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd),
+                state = panelState,
+                side = panelSide,
+                modifier = Modifier.align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd),
                 topInset = statusTop,
-                actions = railActions,
+                actions = workspaceActions,
+                contextActions = scriptContextActions,
+                footerActions = footerActions,
             )
         }
-        AnimatedVisibility(
-            visible = targetLayout.panel,
-            modifier = Modifier.align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd),
-            enter = if (ScriptLayout.slidesFromRail(beforePanel)) motion.panelToggleEnter() else motion.panelEnter(),
-            exit = if (ScriptLayout.slidesFromRail(targetLayout)) motion.panelToggleExit() else motion.panelExit(),
-        ) {
+        // (0.8.0) Continuous spring-driven side panel slide with accurate edge direction & dynamic seam depth shadow.
+        if (seamShown && !panelState.gone) {
             val actions = scriptPanelActions(route, deps, vm, gate.open, open = { sheets.open(it) }, leave = {})
-            ScriptSidePanel(
-                tab = panelTab,
-                onSelectTab = vm::setPanelTab,
-                scrollOf = panelScroll::state,
-                width = panelWidth.dp,
-                onStartEdge = railOnLeft,
-            ) { tab ->
-                panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm) }
+            val shiftSign = if (railOnLeft) -1f else 1f
+            Box(
+                Modifier
+                    .align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val shiftDp = io.github.lenticualrstone.civilight.ui.window.PanelRules.panelShift(panelWidth, panelState.panelIn)
+                        translationX = shiftSign * shiftDp.dp.toPx()
+                        alpha = panelState.panelAlpha
+                    },
+            ) {
+                ScriptSidePanel(
+                    tab = panelTab,
+                    onSelectTab = vm::setPanelTab,
+                    scrollOf = panelScroll::state,
+                    width = panelWidth.dp,
+                    onStartEdge = railOnLeft,
+                ) { tab ->
+                    panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm) }
+                }
             }
         }
         if (seamShown) {

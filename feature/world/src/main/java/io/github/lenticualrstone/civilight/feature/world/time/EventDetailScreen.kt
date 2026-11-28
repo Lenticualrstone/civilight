@@ -51,6 +51,9 @@ import io.github.lenticualrstone.civilight.ui.lens.lensChipLabel
 import io.github.lenticualrstone.civilight.ui.picker.rememberHiddenGate
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
+import io.github.lenticualrstone.civilight.ui.tags.TagSheet
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetCreate
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetRow
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -58,6 +61,10 @@ import kotlinx.serialization.Serializable
 /** The event's `⋯` (feature-local): `고치기 · 지우기`. */
 @Serializable
 data class EventMenuSheet(val eventKey: Key) : SheetKey
+
+/** (0.7.4) `+ 태그` sheet for an event. */
+@Serializable
+data class EventTagSheet(val eventKey: Key) : SheetKey
 
 /**
  * 사건 상세 (right pane of board `TwoTimeline`; full screen on the cover): pane title
@@ -123,6 +130,31 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
                         )
                     }
                 }
+                is EventTagSheet -> doc?.let { d ->
+                    {
+                        val held = d.index.event(key.eventKey)?.tagKeys?.toSet().orEmpty()
+                        val rows = io.github.lenticualrstone.civilight.model.cast.TagScopes
+                            .tagsFor(d, io.github.lenticualrstone.civilight.model.cast.TagScope.EVENT)
+                            .map {
+                                TagSheetRow(it.key, it.name, it.key in held, it.scope.known == io.github.lenticualrstone.civilight.model.cast.TagScope.ALL)
+                            }
+                        TagSheet(
+                            kindWord = WorldCopy.TAB_EVENTS,
+                            rows = rows,
+                            readOnly = readOnly,
+                            onToggle = vm::toggleTag,
+                            onCreate = { name, everywhere ->
+                                when (val r = vm.createTag(name, null, everywhere)) {
+                                    is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> TagSheetCreate.Created
+                                    is io.github.lenticualrstone.civilight.domain.actions.TagCreate.NameTaken -> TagSheetCreate.Taken(r.existing.key, r.existing.name, r.fits)
+                                    io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank -> TagSheetCreate.Blank
+                                }
+                            },
+                            onUseExisting = vm::attachTag,
+                            onWiden = null,
+                        )
+                    }
+                }
                 else -> null
             }
         },
@@ -169,6 +201,27 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
                                         CivilightText(detail.time, CivilightTheme.type.number, Modifier.padding(top = 4.dp), color = CivilightTheme.colors.ink3)
                                     }
                                     CardDescription(detail.description)
+                                }
+                            }
+                            if (detail.tags.isNotEmpty() || !readOnly) {
+                                item(key = "tags") {
+                                    io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(civilightItem().padding(top = 12.dp)) {
+                                        detail.tags.forEach { tag ->
+                                            io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                label = tag.name,
+                                                selected = true,
+                                                onClick = if (readOnly) ({}) else ({ sheets.open(EventTagSheet(route.eventKey)) }),
+                                                tagColor = tag.color,
+                                            )
+                                        }
+                                        if (!readOnly) {
+                                            io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                label = WorldCopy.ADD_TAG,
+                                                selected = false,
+                                                onClick = { sheets.open(EventTagSheet(route.eventKey)) },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             item(key = "rows") {

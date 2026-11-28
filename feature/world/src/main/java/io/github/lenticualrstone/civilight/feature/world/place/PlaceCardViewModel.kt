@@ -48,6 +48,37 @@ class PlaceCardViewModel(projectKey: Key, val placeKey: Key, env: WorldEnv) : Wo
         return apply(WorldCopy.ROW_PARENT) { d -> WorldItems.setParentPlace(d, placeKey, parentKey, ctx) ?: d }
     }
 
+    /** (0.7.4) `소속 국가`: owning nation, or none (`비우기`). */
+    suspend fun setNation(nationKey: Key?): EditResult {
+        val ctx = editContext()
+        return apply(WorldCopy.ROW_NATION) { d -> WorldItems.setPlaceNation(d, placeKey, nationKey, ctx) }
+    }
+
+    /** (0.7.4) Toggle a place tag (`TagScope.PLACE` or `ALL`). */
+    fun toggleTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.togglePlaceTag(d, placeKey, tagKey, editContext())
+    }
+
+    fun attachTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachPlaceTag(d, placeKey, tagKey, editContext())
+    }
+
+    suspend fun createTag(name: String, color: String?, everywhere: Boolean): io.github.lenticualrstone.civilight.domain.actions.TagCreate {
+        var outcome: io.github.lenticualrstone.civilight.domain.actions.TagCreate = io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank
+        val actx = actionContext()
+        val ectx = editContext()
+        apply(WorldCopy.NEW_TAG) { d ->
+            when (val r = io.github.lenticualrstone.civilight.domain.actions.TagActions.createFor(d, name, color, io.github.lenticualrstone.civilight.model.cast.TagScope.PLACE, actx, everywhere)) {
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> {
+                    outcome = r
+                    io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachPlaceTag(r.doc, placeKey, r.tag.key, ectx)
+                }
+                else -> d.also { outcome = r }
+            }
+        }
+        return outcome
+    }
+
     /**
      * One move in `소속 세력 및 인물` (one undo step). The shown list is rebuilt from the document being edited, with
      * the same lens, `하위 지역 포함` and lock, so the move lands on what the user sees. Returns the undo label when

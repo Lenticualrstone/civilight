@@ -107,10 +107,17 @@ data class Place(
      * (character keys). Unlisted people follow in creation order. Written only when not empty.
      */
     val looseOrder: List<Key> = emptyList(),
+    /** (0.7.4) Optional owning nation key (a [Faction] with [FactionKind.NATION]). Written only when non-null. */
+    val nationKey: Key? = null,
+    /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys (scope `place` or `all`). Written only when not empty. */
+    val tagKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 
-/** A faction (`world.json › factions`). */
+/** `세력` (organization/group) vs `국가` (sovereign nation/state); additive open enum defaulting to [FACTION]. */
+enum class FactionKind { FACTION, NATION }
+
+/** A faction or nation (`world.json › factions`). */
 @Serializable
 data class Faction(
     override val key: Key,
@@ -123,13 +130,17 @@ data class Faction(
     override val trashEntryKey: Key? = null,
     @EncodeDefault override val updatedAt: Timestamp = 0L,
     @EncodeDefault override val updatedBy: String = "",
-    /** (2026-11-26) `거점`: fixed field, a [Place] key; null = none. Not written while null. */
+    /** (2026-11-26) `거점` (or `수도` for a nation): fixed field, a [Place] key; null = none. Not written while null. */
     val baseKey: Key? = null,
     /**
      * (2026-11-26) `소속 인물` in the user's order (character keys); the same on every place card.
      * Unlisted members follow in creation order. Written only when not empty.
      */
     val memberOrder: List<Key> = emptyList(),
+    /** (0.7.4) `세력` vs `국가`; omitted when [FactionKind.FACTION] so older files stay byte-identical. */
+    val kind: OpenEnum<FactionKind> = FactionKind.FACTION.open(),
+    /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys. Written only when not empty. */
+    val tagKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 
@@ -157,6 +168,8 @@ data class TimelineEvent(
     override val trashEntryKey: Key? = null,
     @EncodeDefault override val updatedAt: Timestamp = 0L,
     @EncodeDefault override val updatedBy: String = "",
+    /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys (scope `event` or `all`). Written only when not empty. */
+    val tagKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 

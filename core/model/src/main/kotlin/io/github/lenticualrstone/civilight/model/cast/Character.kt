@@ -92,7 +92,7 @@ data class Tag(
  * `용어 전용 · 모든 항목` and the other own-kind scopes of a [Tag]. Stored as an open enum: a value
  * from a newer file is kept and written back unchanged.
  */
-enum class TagScope { CHARACTER, TERM, PLACE, FACTION, ALL }
+enum class TagScope { CHARACTER, TERM, PLACE, FACTION, NATION, EVENT, ALL }
 
 /** An in-game voice line of a character (`cast.json › voiceLines`); `비어 있음` is derived. */
 @Serializable

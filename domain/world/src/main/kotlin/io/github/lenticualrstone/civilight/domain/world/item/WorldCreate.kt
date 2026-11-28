@@ -8,17 +8,24 @@ import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.story.PlaceRef
 import io.github.lenticualrstone.civilight.model.story.PlaceRefKind
+import io.github.lenticualrstone.civilight.model.world.FactionKind
 
 /**
- * (0.2.0, U-15, WLD-70) What the create card of a place, term or faction holds. Only [name] is required.
- * [alias] is the term card's `다른 이름` (one optional alias, never split); [parentPlaceKey] is the place
- * card's `상위 지역`; [description] is the `한 줄 설명`.
+ * (0.2.0, U-15, WLD-70; extended 0.7.4) What the create card/sheet of a place, term, faction or nation holds.
+ * Only [name] is required. [alias] keeps single-alias compatibility (`World020Test`), while [extraAliases]
+ * lets the rich creation sheet attach multiple aliases cleanly.
  */
 data class NewWorldItem(
     val name: String,
     val description: String = "",
     val alias: String = "",
     val parentPlaceKey: Key? = null,
+    val nationKey: Key? = null,
+    val baseKey: Key? = null,
+    val factionKind: FactionKind = FactionKind.FACTION,
+    val tagKeys: List<Key> = emptyList(),
+    val extraAliases: List<String> = emptyList(),
+    val textSearch: Boolean = true,
 )
 
 /** (0.2.0, U-15) Creating a world item in place: one edit, one undo step (WLD-70). */
@@ -33,13 +40,17 @@ object WorldCreate {
      */
     fun create(doc: ProjectDoc, kind: WorldKind, item: NewWorldItem, ctx: EditContext): CreateResult {
         val parent = item.parentPlaceKey?.takeIf { key -> doc.index.place(key)?.deletedAt == null && doc.index.place(key) != null }
-        val made = when (kind) {
-            WorldKind.TERM -> WorldItems.createTerm(doc, item.name, ctx, item.description)
-            WorldKind.PLACE -> WorldItems.createPlace(doc, item.name, ctx, item.description, parent)
-            WorldKind.FACTION -> WorldItems.createFaction(doc, item.name, ctx, item.description)
+        val allAliases = buildList {
+            if (item.alias.isNotBlank()) add(item.alias)
+            addAll(item.extraAliases.filter { it.isNotBlank() })
         }
-        if (made !is CreateResult.Created || kind != WorldKind.TERM || item.alias.isBlank()) return made
-        return when (val aliased = TermEdits.setAliases(made.doc, made.key, listOf(item.alias), ctx)) {
+        val made = when (kind) {
+            WorldKind.TERM -> WorldItems.createTerm(doc, item.name, ctx, item.description, item.tagKeys, item.textSearch)
+            WorldKind.PLACE -> WorldItems.createPlace(doc, item.name, ctx, item.description, parent, item.nationKey, allAliases, item.tagKeys)
+            WorldKind.FACTION -> WorldItems.createFaction(doc, item.name, ctx, item.description, item.factionKind, item.baseKey, item.tagKeys)
+        }
+        if (made !is CreateResult.Created || kind != WorldKind.TERM || allAliases.isEmpty()) return made
+        return when (val aliased = TermEdits.setAliases(made.doc, made.key, allAliases, ctx)) {
             is AliasEdit.Applied -> CreateResult.Created(aliased.doc, made.key)
             is AliasEdit.Invalid -> made
         }

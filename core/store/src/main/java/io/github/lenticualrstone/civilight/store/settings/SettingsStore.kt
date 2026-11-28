@@ -138,6 +138,55 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     // (0.7.0, Labs) Script ambient glow backdrop
     suspend fun setScriptAmbientGlow(value: Boolean) = update { it.copy(scriptAmbientGlow = value) }
 
+    // (0.8.0, Labs) Categorized experimental toggles
+    suspend fun setLabPaperGrain(value: Boolean) = update { it.copy(labPaperGrain = value) }
+    suspend fun setLabLiquidGlass(value: Boolean) = update { it.copy(labLiquidGlass = value) }
+    suspend fun setLabInkReveal(value: Boolean) = update { it.copy(labInkReveal = value) }
+    suspend fun setLabSerifTypography(value: Boolean) = update { it.copy(labSerifTypography = value) }
+    suspend fun setLabFluidSprings(value: Boolean) = update { it.copy(labFluidSprings = value) }
+    suspend fun setLabScrollFeather(value: Boolean) = update { it.copy(labScrollFeather = value) }
+    suspend fun setLabRollingCounters(value: Boolean) = update { it.copy(labRollingCounters = value) }
+    suspend fun setLabSentenceFocusDim(value: Boolean) = update { it.copy(labSentenceFocusDim = value) }
+    suspend fun setLabSprintLightBar(value: Boolean) = update { it.copy(labSprintLightBar = value) }
+    suspend fun setLabHoldToConfirmDelete(value: Boolean) = update { it.copy(labHoldToConfirmDelete = value) }
+    suspend fun setLabSoundscape(value: Boolean) = update { it.copy(labSoundscape = value) }
+    suspend fun setLabTypingHaptics(value: Boolean) = update { it.copy(labTypingHaptics = value) }
+    suspend fun setLabConstellationGraph(value: Boolean) = update { it.copy(labConstellationGraph = value) }
+    suspend fun setLabProceduralHeraldry(value: Boolean) = update { it.copy(labProceduralHeraldry = value) }
+    suspend fun setLabGlobeProjection(value: Boolean) = update { it.copy(labGlobeProjection = value) }
+    suspend fun setLabTwoPageSpread(value: Boolean) = update { it.copy(labTwoPageSpread = value) }
+    suspend fun setLabGeminiNanoAssist(value: Boolean) = update { it.copy(labGeminiNanoAssist = value) }
+    suspend fun setLabOfflineVoiceTts(value: Boolean) = update { it.copy(labOfflineVoiceTts = value) }
+    suspend fun setLabByokCloudAi(value: Boolean) = update { it.copy(labByokCloudAi = value) }
+
+    suspend fun resetLabs() = update {
+        it.copy(
+            scriptAmbientGlow = false,
+            typewriterScroll = false,
+            smartSpeakerSwap = false,
+            lifeRecorderEnabled = false,
+            labPaperGrain = false,
+            labLiquidGlass = false,
+            labInkReveal = false,
+            labSerifTypography = false,
+            labFluidSprings = true,
+            labScrollFeather = true,
+            labRollingCounters = true,
+            labSentenceFocusDim = false,
+            labSprintLightBar = false,
+            labHoldToConfirmDelete = false,
+            labSoundscape = false,
+            labTypingHaptics = false,
+            labConstellationGraph = false,
+            labProceduralHeraldry = false,
+            labGlobeProjection = false,
+            labTwoPageSpread = false,
+            labGeminiNanoAssist = false,
+            labOfflineVoiceTts = false,
+            labByokCloudAi = false,
+        )
+    }
+
     companion object {
         val KEY = stringPreferencesKey("appSettings")
     }

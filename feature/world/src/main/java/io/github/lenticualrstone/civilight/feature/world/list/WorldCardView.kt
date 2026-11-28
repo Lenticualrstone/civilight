@@ -44,8 +44,10 @@ data class WorldCardRowUi(val id: String, val title: String?, val cards: List<Wo
 object WorldCardRows {
     fun screenId(tab: WorldTab): String = when (tab) {
         WorldTab.TERMS -> "world.terms"
+        WorldTab.NATIONS -> "world.nations"
         WorldTab.PLACES -> "world.places"
         WorldTab.FACTIONS -> "world.factions"
+        WorldTab.EVENTS -> "world.events"
     }
 
     fun showCards(viewByScreen: Map<String, ViewMode>, tab: WorldTab): Boolean = viewByScreen[screenId(tab)] == ViewMode.CARD

@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -39,6 +42,7 @@ fun CastCreateCard(
     canCreate: Boolean = CastCreate.canCreate(state),
     tags: List<Tag> = emptyList(),
     fields: List<CreateField> = CastCreate.fields(state.kind),
+    onCreateTag: ((name: String, onCreated: (io.github.lenticualrstone.civilight.model.Key) -> Unit) -> Unit)? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     CreateCardOverlay(
@@ -50,29 +54,71 @@ fun CastCreateCard(
         onCreateAndOpen = onCreateAndOpen,
         dismissOnScrim = CreateCard.dismissOnScrim(state),
     ) {
-        CastCardFields(state, fields, onChange, tags)
+        CastCardFields(state, fields, onChange, tags, onCreateTag)
         // (2026-11-26) Below the fields: the same-name line and, in tag settings, the scope radios.
         extra?.invoke(this)
     }
 }
 
 @Composable
-private fun ColumnScope.CastCardFields(state: CreateCardState, fields: List<CreateField>, onChange: (CreateCardState) -> Unit, tags: List<Tag>) {
+private fun ColumnScope.CastCardFields(
+    state: CreateCardState,
+    fields: List<CreateField>,
+    onChange: (CreateCardState) -> Unit,
+    tags: List<Tag>,
+    onCreateTag: ((name: String, onCreated: (io.github.lenticualrstone.civilight.model.Key) -> Unit) -> Unit)?,
+) {
     val focus = remember { FocusRequester() }
+    var addingTag by remember { mutableStateOf(false) }
+    var newTagName by remember { mutableStateOf("") }
     for (field in fields) {
         when (field.type) {
             CreateFieldType.TEXT -> CivilightTextField(
                 value = state.values[field.key].orEmpty(),
                 onValueChange = { onChange(state.with(field.key, it)) },
                 label = field.label,
+                singleLine = field.key != CreateFields.oneLineIntro.key,
                 modifier = if (field.key == CreateFields.NAME) Modifier.focusRequester(focus) else Modifier,
             )
-            CreateFieldType.MULTI_PICK -> if (field.key == CreateFields.tags.key && tags.isNotEmpty()) {
+            CreateFieldType.MULTI_PICK -> if (field.key == CreateFields.tags.key && (tags.isNotEmpty() || onCreateTag != null)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CivilightText(field.label, CivilightTheme.type.label, color = CivilightTheme.colors.ink2)
                     val picked = CastCreate.tagKeys(state)
                     ChipFlow {
                         for (tag in tags) FilterChip(tag.name, tag.key in picked, { onChange(CastCreate.toggleTag(state, tag.key)) }, tagColor = tag.color)
+                        if (onCreateTag != null && !addingTag) {
+                            FilterChip("＋ 새 태그", selected = false, onClick = { addingTag = true })
+                        }
+                    }
+                    if (addingTag && onCreateTag != null) {
+                        androidx.compose.foundation.layout.Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            CivilightTextField(
+                                value = newTagName,
+                                onValueChange = { newTagName = it },
+                                label = "새 태그 이름",
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (newTagName.isNotBlank()) {
+                                io.github.lenticualrstone.civilight.designsystem.component.TextAction(
+                                    text = "추가",
+                                    onClick = {
+                                        val clean = newTagName.trim()
+                                        if (clean.isNotEmpty()) {
+                                            onCreateTag(clean) { createdKey ->
+                                                if (createdKey !in CastCreate.tagKeys(state)) {
+                                                    onChange(CastCreate.toggleTag(state, createdKey))
+                                                }
+                                                newTagName = ""
+                                                addingTag = false
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }

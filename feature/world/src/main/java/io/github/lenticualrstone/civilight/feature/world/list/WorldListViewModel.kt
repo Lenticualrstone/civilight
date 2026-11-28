@@ -5,6 +5,8 @@ import io.github.lenticualrstone.civilight.domain.world.item.NewWorldItem
 import io.github.lenticualrstone.civilight.domain.world.item.WorldCreate
 import io.github.lenticualrstone.civilight.feature.world.common.WorldCreateCards
 import androidx.lifecycle.viewModelScope
+import io.github.lenticualrstone.civilight.domain.actions.TagActions
+import io.github.lenticualrstone.civilight.domain.actions.TagCreate
 import io.github.lenticualrstone.civilight.domain.world.item.CreateResult
 import io.github.lenticualrstone.civilight.domain.world.item.WorldItems
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
@@ -13,7 +15,11 @@ import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.TermIndexes
 import io.github.lenticualrstone.civilight.feature.world.common.WorldEnv
 import io.github.lenticualrstone.civilight.feature.world.common.WorldViewModel
+import io.github.lenticualrstone.civilight.feature.world.time.EventDraft
+import io.github.lenticualrstone.civilight.feature.world.time.EventForms
+import io.github.lenticualrstone.civilight.feature.world.time.EventSave
 import io.github.lenticualrstone.civilight.model.Key
+import io.github.lenticualrstone.civilight.model.cast.TagScope
 import io.github.lenticualrstone.civilight.navigation.WorldTab
 import io.github.lenticualrstone.civilight.ui.project.EditResult
 import kotlinx.coroutines.Dispatchers
@@ -91,19 +97,50 @@ class WorldListViewModel(projectKey: Key, private val routeTab: WorldTab, env: W
     }
 
     /**
-     * (0.2.0, U-15, WLD-70) `만들기` / `만들고 열기` of the create card: one edit and one undo step through
-     * `domain:world` [WorldCreate]; returns the new key, or null when nothing was made.
+     * (0.2.0, U-15, WLD-70; extended 0.7.4) `만들기` / `만들고 열기` of the create card: one edit and one undo
+     * step through `domain:world` [WorldCreate]; returns the new key, or null when nothing was made.
      */
     suspend fun createInPlace(kind: WorldKind, item: NewWorldItem): Key? {
         var created: Key? = null
         val ctx = editContext()
-        val result = apply(CreateCard.title(WorldCreateCards.createKind(kind))) { d ->
+        val label = if (kind == WorldKind.FACTION && item.factionKind == io.github.lenticualrstone.civilight.model.world.FactionKind.NATION) {
+            WorldCopy.CREATE_NATION
+        } else {
+            CreateCard.title(WorldCreateCards.createKind(kind))
+        }
+        val result = apply(label) { d ->
             when (val r = WorldCreate.create(d, kind, item, ctx)) {
                 is CreateResult.Created -> r.doc.also { created = r.key }
                 CreateResult.EmptyName -> d
             }
         }
         return if (result == EditResult.APPLIED) created else null
+    }
+
+    /** (0.7.4) Creates a timeline event directly from the unified world creation sheet. */
+    suspend fun createEvent(draft: EventDraft): Key? {
+        var created: Key? = null
+        val ctx = editContext()
+        val result = apply(WorldCopy.CREATE_EVENT) { d ->
+            when (val r = EventForms.save(d, draft, eventKey = null, ctx)) {
+                is EventSave.Saved -> r.doc.also { created = r.eventKey }
+                EventSave.Invalid -> d
+            }
+        }
+        return if (result == EditResult.APPLIED) created else null
+    }
+
+    /** (0.7.4) Inline `+ 새 태그` inside the world creation sheet. */
+    suspend fun createTag(name: String, scope: TagScope, everywhere: Boolean = false): TagCreate {
+        var outcome: TagCreate = TagCreate.Blank
+        val actx = actionContext()
+        apply(WorldCopy.NEW_TAG) { d ->
+            when (val r = TagActions.createFor(d, name, null, scope, actx, everywhere)) {
+                is TagCreate.Created -> r.doc.also { outcome = r }
+                else -> d.also { outcome = r }
+            }
+        }
+        return outcome
     }
 
     override fun onCleared() {

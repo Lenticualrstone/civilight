@@ -131,6 +131,21 @@ class Motion(
         if (reduced) snap() else spring(dampingRatio = 0.82f, stiffness = 580f)
 
     /**
+     * (0.8.0) Interruptible fluid spring for side panels and rail/pane transitions:
+     * weighted critically-damped physics that preserves velocity when reversed mid-flight; snaps when reduced.
+     */
+    fun <T> panelSpring(): FiniteAnimationSpec<T> =
+        if (reduced) snap() else spring(dampingRatio = CivilightMotion.panelSpringDamping, stiffness = CivilightMotion.panelSpringStiffness)
+
+    /** (0.8.0) Snappy fluid spring for mini-rail contextual icon morphing & indicators; snaps when reduced. */
+    fun <T> railSpring(): FiniteAnimationSpec<T> =
+        if (reduced) snap() else spring(dampingRatio = CivilightMotion.railMorphDamping, stiffness = CivilightMotion.railMorphStiffness)
+
+    /** (0.8.0) Weighted interruptible spring for modal sheet open/drag settle; snaps when reduced. */
+    fun <T> sheetSpring(): FiniteAnimationSpec<T> =
+        if (reduced) snap() else spring(dampingRatio = CivilightMotion.sheetSpringDamping, stiffness = CivilightMotion.sheetSpringStiffness)
+
+    /**
      * Appear: a fade on [token], plus (full motion only) a slide from [rise] (positive = from below) and an
      * expand ([expand]; [horizontal] expands from the start edge instead of the top).
      */
@@ -475,7 +490,11 @@ object UnhideMotion {
  * [isRunning] true while it plays (wait for it instead of a fixed delay).
  */
 @Stable
-class Unhide internal constructor(val look: UnhideLook, private val anim: Animatable<Float, AnimationVector1D>) : State<Float> {
+class Unhide internal constructor(
+    val look: UnhideLook,
+    private val anim: Animatable<Float, AnimationVector1D>,
+    val inkSpread: Boolean = false,
+) : State<Float> {
     override val value: Float get() = anim.value
     val isRunning: Boolean get() = anim.isRunning
 }
@@ -487,6 +506,7 @@ class Unhide internal constructor(val look: UnhideLook, private val anim: Animat
 @Composable
 fun rememberUnhide(revealed: Boolean): Unhide {
     val motion = LocalMotion.current
+    val ink = LocalLabsConfig.current.inkReveal
     val look = UnhideMotion.look(motion.reduced)
     val anim = remember { Animatable(if (revealed) 1f else 0f) }
     LaunchedEffect(revealed, look) {
@@ -495,18 +515,24 @@ fun rememberUnhide(revealed: Boolean): Unhide {
             anim.animateTo(target, tween(UnhideMotion.durationMs(look), easing = if (look == UnhideLook.QUICK_FADE) androidx.compose.animation.core.LinearEasing else CivilightMotion.enter.easing))
         }
     }
-    return remember(look, anim) { Unhide(look, anim) }
+    return remember(look, anim, ink) { Unhide(look, anim, ink) }
 }
 
-/** Draws [unhide] on this node (blur + alpha in the draw phase, so the rows do not recompose per frame). */
-fun Modifier.unhide(unhide: Unhide): Modifier = unhide(unhide.look) { unhide.value }
+/** Draws [unhide] on this node (blur + alpha in the draw phase, plus optional Labs ink-spread scale). */
+fun Modifier.unhide(unhide: Unhide): Modifier = unhide(unhide.look, inkSpread = unhide.inkSpread) { unhide.value }
 
 /** Draws the unhide look at [progress] (read in the draw phase). */
-fun Modifier.unhide(look: UnhideLook, progress: () -> Float): Modifier = graphicsLayer {
+fun Modifier.unhide(look: UnhideLook, inkSpread: Boolean = false, progress: () -> Float): Modifier = graphicsLayer {
     val p = progress()
     alpha = UnhideMotion.alpha(look, p)
-    val r = UnhideMotion.blurDp(look, p).dp.toPx()
+    val blurBoost = if (inkSpread) 1.45f else 1f
+    val r = (UnhideMotion.blurDp(look, p) * blurBoost).dp.toPx()
     renderEffect = if (r > 0f && Build.VERSION.SDK_INT >= 31) BlurEffect(r, r, TileMode.Decal) else null
+    if (inkSpread && look != UnhideLook.QUICK_FADE) {
+        val s = 0.965f + 0.035f * p.coerceIn(0f, 1f)
+        scaleX = s
+        scaleY = s
+    }
 }
 
 /** The current [Motion] (also `CivilightTheme.motion`). */

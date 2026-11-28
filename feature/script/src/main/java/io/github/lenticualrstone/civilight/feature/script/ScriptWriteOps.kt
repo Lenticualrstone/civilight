@@ -518,6 +518,14 @@ object NextScene {
     ): Pair<ProjectDoc, Key>? {
         val scene = targetScene?.let { doc.index.unit(it) }?.takeIf { doc.manuscript.isLiveUnit(it.key) }
         val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+        // (0.7.4) If the episode has only one empty untitled initial scene, title it in-place rather than leaving a ghost S#1.
+        if (cleanTitle != null && scene != null && scene.title.isNullOrBlank() && doc.manuscript.liveBlocksOf(scene.key).isEmpty()) {
+            val episodeScenes = doc.manuscript.liveScenes.filter { (doc.index.numberingUnitKeyOfScene(it.key) ?: projectKey) == unitKey }
+            if (episodeScenes.size == 1 && episodeScenes.first().key == scene.key) {
+                val updatedUnits = doc.story.units.map { u -> if (u.key == scene.key) u.copy(title = cleanTitle) else u }
+                return doc.copy(story = doc.story.copy(units = updatedUnits)) to scene.key
+            }
+        }
         val (createdDoc, newKey) = if (scene != null) {
             val pre = SceneActions.prefillAfter(doc, scene.key)
             SceneActions.create(doc, scene.parentKey, scene.key, ctx, place = pre.place, time = pre.time, transitionMode = pre.transitionMode)

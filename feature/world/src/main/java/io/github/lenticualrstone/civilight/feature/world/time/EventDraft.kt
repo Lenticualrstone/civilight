@@ -44,6 +44,8 @@ data class EventDraft(
     val characterKeys: List<Key> = emptyList(),
     /** Unit whose start is the `공개 시점` (world events only). */
     val revealUnitKey: Key? = null,
+    /** (0.7.4) Tags attached to this event (`TagScope.EVENT` or `ALL`). */
+    val tagKeys: List<Key> = emptyList(),
 ) {
     val place: PlaceRef?
         get() = placeKey?.let { key -> PlaceRefKind.entries.firstOrNull { it.name == placeKind }?.let { PlaceRef(it, key) } }
@@ -53,6 +55,8 @@ data class EventDraft(
     fun toggleTerm(key: Key): EventDraft = copy(termKeys = if (key in termKeys) termKeys - key else termKeys + key)
 
     fun toggleCharacter(key: Key): EventDraft = copy(characterKeys = if (key in characterKeys) characterKeys - key else characterKeys + key)
+
+    fun toggleTag(key: Key): EventDraft = copy(tagKeys = if (key in tagKeys) tagKeys - key else tagKeys + key)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -76,6 +80,7 @@ data class EventDraft(
             termKeys = event.relatedTermKeys,
             characterKeys = event.relatedCharacterKeys,
             revealUnitKey = event.revealPoint?.unitKey,
+            tagKeys = event.tagKeys,
         )
     }
 }
@@ -187,7 +192,11 @@ object EventForms {
                 EventEdits.createWorldEvent(doc, draft.title, date, ctx, draft.description, draft.place, draft.termKeys, reveal, draft.characterKeys)
             }
             return when (result) {
-                is EventEdit.Applied -> EventSave.Saved(result.doc, result.event.key)
+                is EventEdit.Applied -> {
+                    val tagged = if (draft.tagKeys.isEmpty()) result.doc
+                    else io.github.lenticualrstone.civilight.domain.world.item.WorldTags.setEventTags(result.doc, result.event.key, draft.tagKeys, ctx)
+                    EventSave.Saved(tagged, result.event.key)
+                }
                 else -> EventSave.Invalid
             }
         }

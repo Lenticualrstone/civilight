@@ -16,6 +16,7 @@ import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.Gallery
+import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.PageList
 import io.github.lenticualrstone.civilight.navigation.ProjectSettings
 import io.github.lenticualrstone.civilight.navigation.Route
@@ -62,6 +63,7 @@ enum class HomeShortcut(val label: String, val dim: Boolean = false) {
     MARKS(HomeCopy.SHORTCUT_MARKS),
     CAST(HomeCopy.SHORTCUT_CAST),
     WORLD(HomeCopy.SHORTCUT_WORLD),
+    MAP(HomeCopy.SHORTCUT_MAP),
     TIMELINE(HomeCopy.SHORTCUT_TIMELINE),
     CANVAS(HomeCopy.SHORTCUT_CANVAS),
     GALLERY(HomeCopy.SHORTCUT_GALLERY),
@@ -76,6 +78,7 @@ enum class HomeShortcut(val label: String, val dim: Boolean = false) {
         MARKS -> io.github.lenticualrstone.civilight.navigation.MarksList(projectKey)
         CAST -> CastList(projectKey)
         WORLD -> World(projectKey)
+        MAP -> MapList(projectKey)
         TIMELINE -> Timeline(projectKey)
         CANVAS -> CanvasBoard(projectKey)
         GALLERY -> Gallery.ofProject(projectKey)

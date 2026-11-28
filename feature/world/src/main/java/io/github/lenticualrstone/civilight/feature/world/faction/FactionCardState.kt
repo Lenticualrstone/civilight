@@ -49,6 +49,12 @@ data class FactionCardUi(
     val members: FactionMembersUi?,
     val sections: List<FactionSectionUi>,
     val descriptionLocked: Boolean,
+    /** (0.7.4) True when this item is a `국가` (`FactionKind.NATION`). */
+    val isNation: Boolean = false,
+    /** (0.7.4) Tags attached to this faction/nation. */
+    val tags: List<io.github.lenticualrstone.civilight.model.cast.Tag> = emptyList(),
+    /** (0.7.4) Linked map target to open directly from `지도에서 보기` (null → open `MapList`). */
+    val primaryMapTarget: Route? = null,
 ) {
     val title: String
         get() = when (access) {
@@ -77,6 +83,7 @@ object FactionCardState {
                 FieldSectionUi(emptyList(), emptyList()), null, emptyList(), descriptionLocked = false,
             )
         }
+        val isNation = faction.kind.known == io.github.lenticualrstone.civilight.model.world.FactionKind.NATION
         val areas = MapViews.liveMaps(doc).flatMap { map ->
             map.regions.filter { it.factionKey == factionKey }.map { region ->
                 FactionLinkRowUi("region:${region.key}", "${region.name}${WorldCopy.SEP}${map.name}", MapView(projectKey, map.key))
@@ -84,28 +91,39 @@ object FactionCardState {
                 FactionLinkRowUi("province:${map.key}:${province.key}", "${province.name}${WorldCopy.SEP}${map.name}", MapView(projectKey, map.key))
             }
         }
+        val nationPlaces = if (isNation) {
+            WorldCards(doc, hiddenOpen).placesOfNation(factionKey).map { place ->
+                FactionLinkRowUi("place:${place.key}", place.name, io.github.lenticualrstone.civilight.navigation.PlaceCard(projectKey, place.key))
+            }
+        } else emptyList()
         val events = card.changeEvents.mapNotNull { key ->
             doc.index.event(key)?.takeIf { it.deletedAt == null }?.let { FactionLinkRowUi("event:$key", it.title, EventDetail(projectKey, key)) }
         }
         val sections = listOf(
-            FactionSectionUi("areas", WorldCopy.FACTION_AREAS, areas),
+            FactionSectionUi("places", WorldCopy.NATION_PLACES, nationPlaces),
+            FactionSectionUi("areas", if (isNation) WorldCopy.NATION_AREAS else WorldCopy.FACTION_AREAS, areas),
             FactionSectionUi("events", WorldCopy.FACTION_EVENTS, events),
         ).filter { it.rows.isNotEmpty() }
         val members = AffiliationState.faction(doc, factionKey, lens, hiddenOpen, readOnly)
+        val baseLabel = if (isNation) WorldCopy.ROW_CAPITAL else PlaceCopy.BASE
+        val sub = members?.base?.let { "$baseLabel $it" }
         return FactionCardUi(
             factionKey = factionKey,
             access = access,
-            head = CardHeadUi(WorldCopy.EYEBROW_FACTION, card.name, CardText.paragraphs(doc, faction.description, hiddenOpen)),
-            subtitle = members?.base?.let(PlaceCopy::base),
+            head = CardHeadUi(if (isNation) WorldCopy.EYEBROW_NATION else WorldCopy.EYEBROW_FACTION, card.name, CardText.paragraphs(doc, faction.description, hiddenOpen)),
+            subtitle = sub,
             image = CardImages.of(doc, WorldKind.FACTION, factionKey, card.name),
             tabs = FactionCardUi.TABS,
-            base = FixedRowUi(PlaceCopy.BASE, members?.base ?: WorldCopy.EMPTY_VALUE, editable = !readOnly),
+            base = FixedRowUi(baseLabel, members?.base ?: WorldCopy.EMPTY_VALUE, editable = !readOnly),
             baseKey = members?.baseKey,
             baseDeleted = members?.baseDeleted == true,
             fields = FieldRows.build(doc, EntityKind.FACTION, factionKey, faction.fields, lens),
             members = members,
             sections = sections,
             descriptionLocked = CardText.hasLockedLinks(doc, faction.description, hiddenOpen),
+            isNation = isNation,
+            tags = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.factionTags(doc, factionKey),
+            primaryMapTarget = areas.firstOrNull { it.target != null }?.target,
         )
     }
 }

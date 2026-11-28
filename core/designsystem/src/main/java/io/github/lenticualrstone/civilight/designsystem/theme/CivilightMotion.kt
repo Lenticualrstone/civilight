@@ -45,6 +45,17 @@ object CivilightMotion {
      */
     val panelSlide: MotionToken = MotionToken(standardCurve, 320)
 
+    /**
+     * (0.8.0) Interruptible physics spring constants for fluid side-panel, mini-rail, and sheet choreography:
+     * critically damped (near-zero overshoot) with organic weighted velocity handoff.
+     */
+    const val panelSpringStiffness: Float = 380f
+    const val panelSpringDamping: Float = 0.88f
+    const val railMorphStiffness: Float = 460f
+    const val railMorphDamping: Float = 0.86f
+    const val sheetSpringStiffness: Float = 420f
+    const val sheetSpringDamping: Float = 0.88f
+
     const val reducedFadeMs: Int = 120
     const val foldOpenMs: Int = 360
     const val foldCloseMs: Int = 240

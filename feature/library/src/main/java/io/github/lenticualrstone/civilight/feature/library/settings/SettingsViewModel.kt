@@ -233,4 +233,25 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
     fun setScriptAmbientGlow(on: Boolean) {
         viewModelScope.launch { settingsStore.setScriptAmbientGlow(on) }
     }
+
+    fun setLabPaperGrain(on: Boolean) { viewModelScope.launch { settingsStore.setLabPaperGrain(on) } }
+    fun setLabLiquidGlass(on: Boolean) { viewModelScope.launch { settingsStore.setLabLiquidGlass(on) } }
+    fun setLabInkReveal(on: Boolean) { viewModelScope.launch { settingsStore.setLabInkReveal(on) } }
+    fun setLabSerifTypography(on: Boolean) { viewModelScope.launch { settingsStore.setLabSerifTypography(on) } }
+    fun setLabFluidSprings(on: Boolean) { viewModelScope.launch { settingsStore.setLabFluidSprings(on) } }
+    fun setLabScrollFeather(on: Boolean) { viewModelScope.launch { settingsStore.setLabScrollFeather(on) } }
+    fun setLabRollingCounters(on: Boolean) { viewModelScope.launch { settingsStore.setLabRollingCounters(on) } }
+    fun setLabSentenceFocusDim(on: Boolean) { viewModelScope.launch { settingsStore.setLabSentenceFocusDim(on) } }
+    fun setLabSprintLightBar(on: Boolean) { viewModelScope.launch { settingsStore.setLabSprintLightBar(on) } }
+    fun setLabHoldToConfirmDelete(on: Boolean) { viewModelScope.launch { settingsStore.setLabHoldToConfirmDelete(on) } }
+    fun setLabSoundscape(on: Boolean) { viewModelScope.launch { settingsStore.setLabSoundscape(on) } }
+    fun setLabTypingHaptics(on: Boolean) { viewModelScope.launch { settingsStore.setLabTypingHaptics(on) } }
+    fun setLabConstellationGraph(on: Boolean) { viewModelScope.launch { settingsStore.setLabConstellationGraph(on) } }
+    fun setLabProceduralHeraldry(on: Boolean) { viewModelScope.launch { settingsStore.setLabProceduralHeraldry(on) } }
+    fun setLabGlobeProjection(on: Boolean) { viewModelScope.launch { settingsStore.setLabGlobeProjection(on) } }
+    fun setLabTwoPageSpread(on: Boolean) { viewModelScope.launch { settingsStore.setLabTwoPageSpread(on) } }
+    fun setLabGeminiNanoAssist(on: Boolean) { viewModelScope.launch { settingsStore.setLabGeminiNanoAssist(on) } }
+    fun setLabOfflineVoiceTts(on: Boolean) { viewModelScope.launch { settingsStore.setLabOfflineVoiceTts(on) } }
+    fun setLabByokCloudAi(on: Boolean) { viewModelScope.launch { settingsStore.setLabByokCloudAi(on) } }
+    fun resetLabs() { viewModelScope.launch { settingsStore.resetLabs() } }
 }

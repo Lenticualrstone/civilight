@@ -91,13 +91,18 @@ fun SpanKind.decoration(): InlineDecoration = when (this) {
 fun BlockRow.layout(showParens: Boolean, editing: Boolean = false): RunLayout =
     RunLayout.of(runs, showParens = showParens || editing, linkLook = { linkLooks[it.linkKey] ?: LinkLook(SpanKind.LINK) })
 
-/** Text style of a text block by kind (0.7.3 Sonnet-Create typography: real Serif Italic narration, Monospace memo, FontSynthesis.All for markdown). */
+/** Text style of a text block by kind (0.7.3 Sonnet-Create typography + 0.8.0 Labs literary serif preset). */
 @Composable
 fun blockTextStyle(kind: BlockKind?): Pair<TextStyle, androidx.compose.ui.graphics.Color> {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
+    val serifMode = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current.serifTypography
+    val family = if (serifMode) androidx.compose.ui.text.font.FontFamily.Serif else null
     return when (kind) {
-        BlockKind.DIALOGUE -> type.line.copy(fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All) to colors.ink
+        BlockKind.DIALOGUE -> type.line.copy(
+            fontFamily = family ?: type.line.fontFamily,
+            fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All,
+        ) to colors.ink
         BlockKind.NARRATION -> SonnetScriptStyle.narrationStyle() to colors.ink2
         BlockKind.SYSTEM -> SonnetScriptStyle.monoChipStyle(12f).copy(
             fontWeight = FontWeight.Normal,
@@ -105,7 +110,10 @@ fun blockTextStyle(kind: BlockKind?): Pair<TextStyle, androidx.compose.ui.graphi
             textAlign = TextAlign.Center,
         ) to colors.ink2
         BlockKind.MEMO -> SonnetScriptStyle.memoStyle() to colors.ink3
-        else -> type.body.copy(fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All) to colors.ink2
+        else -> type.body.copy(
+            fontFamily = family ?: type.body.fontFamily,
+            fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All,
+        ) to colors.ink2
     }
 }
 
@@ -637,7 +645,7 @@ fun HeadView(
         ).joinToString(" · ").ifEmpty { null }
     }
 
-    if (row.ordinal == 1 && !row.hiddenTag) {
+    if (row.ordinal == 1 && customTitle.isEmpty() && !row.hiddenTag) {
         Spacer(Modifier.fillMaxWidth().height(4.dp))
         return
     }

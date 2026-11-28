@@ -43,12 +43,14 @@ object CastCopy {
     fun tagScopeShort(scope: io.github.lenticualrstone.civilight.model.cast.TagScope): String =
         if (scope == io.github.lenticualrstone.civilight.model.cast.TagScope.ALL) "전체" else tagKindWord(scope)
 
-    /** `인물 · 용어 · 장소 · 세력` of a tag scope that is one kind. */
+    /** `인물 · 용어 · 장소 · 세력 · 국가 · 사건` of a tag scope that is one kind. */
     fun tagKindWord(scope: io.github.lenticualrstone.civilight.model.cast.TagScope): String = when (scope) {
         io.github.lenticualrstone.civilight.model.cast.TagScope.CHARACTER -> "인물"
         io.github.lenticualrstone.civilight.model.cast.TagScope.TERM -> "용어"
         io.github.lenticualrstone.civilight.model.cast.TagScope.PLACE -> "장소"
         io.github.lenticualrstone.civilight.model.cast.TagScope.FACTION -> "세력"
+        io.github.lenticualrstone.civilight.model.cast.TagScope.NATION -> "국가"
+        io.github.lenticualrstone.civilight.model.cast.TagScope.EVENT -> "사건"
         io.github.lenticualrstone.civilight.model.cast.TagScope.ALL -> "전체"
     }
 

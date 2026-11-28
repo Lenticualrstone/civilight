@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -55,11 +58,24 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
     val readOnly by vm.readOnly.collectAsState()
     val sheets = rememberSheetHost()
     val newMap = rememberNewMapFlow(route.projectKey, deps, vm, sheets)
+    val settings by deps.settings.collectAsState()
+    var globeOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
+    Box(Modifier.fillMaxSize()) {
     CivilightScreen(
         title = MapCopy.LIST_TITLE,
         smallLine = ui?.small,
         back = mapBack(deps),
+        actions = {
+            if (settings.labGlobeProjection) {
+                CivilightIconButton(
+                    IconId.Rotate,
+                    "지구본 보기",
+                    onClick = { globeOpen = true },
+                    tint = CivilightTheme.colors.ink2,
+                )
+            }
+        },
         sheets = sheets,
         localSheets = { key ->
             when (key) {
@@ -102,6 +118,19 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
                 }
             }
         }
+    }
+    if (globeOpen && settings.labGlobeProjection) {
+        val currentDoc = doc
+        val markers = androidx.compose.runtime.remember(currentDoc) {
+            val places = currentDoc?.world?.places?.filter { it.deletedAt == null }.orEmpty()
+            places.map { io.github.lenticualrstone.civilight.feature.map.common.globeMarkerFromSeed(it.key, it.name) }
+        }
+        io.github.lenticualrstone.civilight.feature.map.common.MapGlobeOverlay(
+            title = currentDoc?.project?.name ?: MapCopy.LIST_TITLE,
+            markers = markers,
+            onDismiss = { globeOpen = false },
+        )
+    }
     }
 }
 

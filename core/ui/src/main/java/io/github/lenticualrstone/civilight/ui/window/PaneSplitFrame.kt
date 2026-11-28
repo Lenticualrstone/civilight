@@ -331,8 +331,15 @@ fun SplitPanes(
             )
             // Under the frame's bottom bar (which blurs it), above the panes.
             if (collapsible) {
-                val railActions = rememberProjectMiniRailActions(module, panel)
-                PanelRail(panel, PanelSide.START, Modifier.align(Alignment.TopStart), topInset = railTopInset, actions = railActions)
+                val (railActions, footerActions) = rememberProjectMiniRailActions(module, panel)
+                PanelRail(
+                    state = panel,
+                    side = PanelSide.START,
+                    modifier = Modifier.align(Alignment.TopStart),
+                    topInset = railTopInset,
+                    actions = railActions,
+                    footerActions = footerActions,
+                )
             }
         }
         if (bottomBar != null) {
@@ -382,47 +389,57 @@ private fun Modifier.layoutOffset(x: () -> Float): Modifier = layout { measurabl
 }
 
 /**
- * (0.4.0) Builds the user-customized project workspace icons for the collapsed [PanelRail]
- * inside [SplitPanes], using `AppSettings.miniRailProject` and the current project route.
+ * (0.8.0) Builds the unified project workspace icons + persistent bottom-pinned global Settings footer
+ * for [PanelRail] inside [SplitPanes]. Navigating to another module from the collapsed mini-rail preserves
+ * the collapsed state on the destination module so the panel never slams open unexpectedly.
  */
 @Composable
-private fun rememberProjectMiniRailActions(module: String, panel: PanelCollapseState): List<MiniRailAction> {
-    val deps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current ?: return emptyList()
+private fun rememberProjectMiniRailActions(
+    module: String,
+    panel: PanelCollapseState,
+): Pair<List<MiniRailAction>, List<MiniRailAction>> {
+    val deps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current
+        ?: return emptyList<MiniRailAction>() to emptyList()
+    val paneSplits = LocalPaneSplits.current
     val settings by deps.settings.collectAsState()
     val projectKey = deps.navigator.backStack
         .filterIsInstance<io.github.lenticualrstone.civilight.navigation.ProjectRoute>()
         .lastOrNull()?.projectKey
+    val globalSettingsFooter = listOf(
+        MiniRailAction(
+            icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
+            label = "앱 설정",
+            onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
+        ),
+    )
     if (projectKey == null) {
-        return listOf(
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
-                label = "설정",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
-            ),
-        )
+        return emptyList<MiniRailAction>() to globalSettingsFooter
     }
-    return settings.miniRailProject.map { item ->
+    fun navigateKeepingCollapsed(destModule: String?, route: io.github.lenticualrstone.civilight.navigation.Route) {
+        if (destModule != null && panel.closed) {
+            paneSplits.setPanelClosed(destModule, true)
+        }
+        deps.navigator.push(route)
+    }
+    val mainActions = settings.miniRailProject.mapNotNull { item ->
         when (item) {
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.SCRIPT -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Edit,
                 label = "원고",
                 active = module == PaneSplit.Modules.HOME,
-                onClick = {
-                    panel.setClosed(false)
-                    deps.navigator.push(io.github.lenticualrstone.civilight.navigation.StoryStructure(projectKey))
-                },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.HOME, io.github.lenticualrstone.civilight.navigation.StoryStructure(projectKey)) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CAST -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.User,
                 label = "인물",
                 active = module == PaneSplit.Modules.CAST,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.CastList(projectKey)) },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.CAST, io.github.lenticualrstone.civilight.navigation.CastList(projectKey)) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.WORLD -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Book,
                 label = "세계",
                 active = module == PaneSplit.Modules.WORLD,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.World(projectKey)) },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.WORLD, io.github.lenticualrstone.civilight.navigation.World(projectKey)) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.MAP -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Map,
@@ -433,34 +450,36 @@ private fun rememberProjectMiniRailActions(module: String, panel: PanelCollapseS
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Clock,
                 label = "연표",
                 active = module == PaneSplit.Modules.TIMELINE,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Timeline(projectKey)) },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.TIMELINE, io.github.lenticualrstone.civilight.navigation.Timeline(projectKey)) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Check,
                 label = "점검",
                 active = module == PaneSplit.Modules.CHECKS,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.CheckCenter(projectKey)) },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.CHECKS, io.github.lenticualrstone.civilight.navigation.CheckCenter(projectKey)) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.GALLERY -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Image,
                 label = "갤러리",
                 active = module == PaneSplit.Modules.GALLERY,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Gallery.ofProject(projectKey)) },
+                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.GALLERY, io.github.lenticualrstone.civilight.navigation.Gallery.ofProject(projectKey)) },
             )
+            // Global Settings is always pinned in the footer; keep ProjectSettings accessible if explicitly toggled.
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.SETTINGS -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
-                label = "설정",
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Sliders,
+                label = "프로젝트 설정",
                 onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.ProjectSettings(projectKey)) },
             )
         }
     }
+    return mainActions to globalSettingsFooter
 }
 
 /**
  * left | divider | right, with the left width and the open amount read in the layout phase. While the left pane
  * closes it slides out past the start edge by [panelIn] (keeping its width, so it does not re-flow; with reduced
  * motion it stays and fades) and the right pane starts at [PanelRules.mainInset] for [open]; once [leftGone] the
- * left pane is not placed at all (no touches, no drawing).
+ * left pane is not placed at all (no touches, no drawing). Draws a soft dynamic seam shadow while in motion.
  */
 @Composable
 private fun SplitLayout(
@@ -473,17 +492,37 @@ private fun SplitLayout(
     right: @Composable () -> Unit,
     divider: @Composable () -> Unit,
 ) {
+    val seamShadowColor = CivilightTheme.colors.ink.copy(alpha = if (CivilightTheme.colors.isDark) 0.28f else 0.12f)
     Layout(
         contents = listOf(
             { Box(Modifier.clipToBounds().graphicsLayer { alpha = leftAlpha(); clip = true }) { left() } },
             divider,
             { Box(Modifier.clipToBounds()) { right() } },
+            {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val o = open().coerceIn(0f, 1f)
+                            val transit = kotlin.math.sin(o * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
+                            if (transit > 0.01f) {
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        0f to seamShadowColor.copy(alpha = seamShadowColor.alpha * transit),
+                                        1f to androidx.compose.ui.graphics.Color.Transparent,
+                                    ),
+                                )
+                            }
+                        },
+                )
+            },
         ),
         modifier = Modifier.fillMaxSize(),
-    ) { (l, d, r), constraints ->
+    ) { (l, d, r, s), constraints ->
         val total = constraints.maxWidth
         val height = constraints.maxHeight
         val dividerPx = (PaneSplitRules.DIVIDER_DP * density).roundToInt().coerceAtLeast(1)
+        val shadowPx = (16f * density).roundToInt().coerceAtLeast(1)
         val leftPx = (leftDp() * density).roundToInt().coerceIn(0, (total - dividerPx).coerceAtLeast(0))
         val o = open()
         val shiftPx = (PanelRules.panelShift(leftDp(), panelIn()) * density).roundToInt().coerceIn(0, leftPx)
@@ -492,12 +531,14 @@ private fun SplitLayout(
         val lp = l.first().measure(Constraints.fixed(leftPx, height))
         val dp = d.first().measure(Constraints.fixed(dividerPx, height))
         val rp = r.first().measure(Constraints.fixed(rightPx, height))
+        val sp = s.first().measure(Constraints.fixed(shadowPx, height))
         val gone = leftGone()
         layout(total, height) {
             rp.place(mainStart, 0)
             if (!gone) {
                 lp.place(-shiftPx, 0, zIndex = 1f)
                 dp.place(leftPx - shiftPx, 0, zIndex = 1f)
+                sp.place(leftPx - shiftPx + dividerPx, 0, zIndex = 1.5f)
             }
         }
     }

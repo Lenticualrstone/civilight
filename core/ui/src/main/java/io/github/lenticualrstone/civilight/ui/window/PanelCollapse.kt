@@ -3,16 +3,23 @@ package io.github.lenticualrstone.civilight.ui.window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -25,9 +32,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,22 +48,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.lenticualrstone.civilight.designsystem.foundation.HitTarget
-import io.github.lenticualrstone.civilight.designsystem.foundation.insetOutline
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
-import io.github.lenticualrstone.civilight.designsystem.foundation.tokenShadow
-import io.github.lenticualrstone.civilight.designsystem.theme.ShadowSpec
+import io.github.lenticualrstone.civilight.designsystem.glass.GlassBackground
+import io.github.lenticualrstone.civilight.designsystem.glass.GlassSurface
 import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
 import io.github.lenticualrstone.civilight.designsystem.icon.IconId
+import io.github.lenticualrstone.civilight.designsystem.theme.CivilightHaptics
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import io.github.lenticualrstone.civilight.designsystem.theme.HapticToken
+import io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.Motion
+import io.github.lenticualrstone.civilight.designsystem.theme.ShadowSpec
+import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Which edge a collapsible side panel sits on: the list of `목록 + 상세` (left) or the script panel (right). */
+/** Which edge a collapsible side panel sits on: the list of `목록 + 상세` (left) or the script panel (left/right). */
 enum class PanelSide { START, END }
 
 /**
@@ -135,7 +149,8 @@ object PanelCopy {
 
 /**
  * One screen's collapsible side panel. [closed] is the stored choice (`AppSettings.panelClosed`, per [module]; the
- * one just made until the store has it); [open] is the drawn amount (0 closed … 1 open), sliding on `panelSlide`.
+ * one just made until the store has it); [open] is the drawn amount (0 closed … 1 open), sliding smoothly on an
+ * interruptible physics spring (or `panelSlide` when fluid springs are off).
  * Reduced motion: [open] snaps and [panelAlpha] fades the panel 120 ms instead (r3 boards).
  */
 @Stable
@@ -149,6 +164,8 @@ class PanelCollapseState internal constructor(
     internal var stored by mutableStateOf(initialClosed)
     private var pending by mutableStateOf<Boolean?>(null)
     internal var motion: Motion = Motion(reduced = false)
+    internal var useFluidSpring: Boolean = true
+    internal var haptics: CivilightHaptics? = null
 
     /**
      * False until [follow] has snapped to the effective state: the seed above is the stored choice, but [available]
@@ -170,19 +187,19 @@ class PanelCollapseState internal constructor(
     val closed: Boolean get() = chosenClosed && available
 
     /** The drawn open amount, 0 … 1 (read it in layout or draw). */
-    val open: Float get() = amountNow
+    val open: Float get() = amountNow.coerceIn(0f, 1f)
 
     /**
      * How far the panel itself is in (0 out … 1 in): [open] in full motion (it slides); with reduced motion it stays
      * in place while it fades ([panelAlpha]) and is out once the fade ends.
      */
-    val panelIn: Float get() = if (motion.reduced) (if (fadeNow > 0f) 1f else 0f) else amountNow
+    val panelIn: Float get() = if (motion.reduced) (if (fadeNow > 0f) 1f else 0f) else open
 
     /** The panel's opacity: 1 in full motion (it slides), the 120 ms fade when motion is reduced. */
-    val panelAlpha: Float get() = if (motion.reduced) fadeNow else 1f
+    val panelAlpha: Float get() = if (motion.reduced) fadeNow.coerceIn(0f, 1f) else 1f
 
     /** True once the panel is fully out: it is then not drawn and takes no touches. */
-    val gone: Boolean get() = closed && amountNow <= 0f && (!motion.reduced || fadeNow <= 0f)
+    val gone: Boolean get() = closed && open <= 0.002f && (!motion.reduced || fadeNow <= 0.002f)
 
     internal fun onStored(value: Boolean) {
         stored = value
@@ -193,6 +210,7 @@ class PanelCollapseState internal constructor(
     fun setClosed(value: Boolean) {
         if (value == chosenClosed) return
         pending = value
+        haptics?.perform(HapticToken.TICK)
         source.setPanelClosed(module, value)
     }
 
@@ -209,7 +227,8 @@ class PanelCollapseState internal constructor(
                 return@collectLatest
             }
             launch { fade.animateTo(target, motion.spec(CivilightMotion.panelSlide)) }
-            amount.animateTo(target, motion.move(CivilightMotion.panelSlide))
+            val moveSpec = if (useFluidSpring) motion.panelSpring<Float>() else motion.move(CivilightMotion.panelSlide)
+            amount.animateTo(target, moveSpec)
         }
     }
 }
@@ -223,6 +242,8 @@ fun rememberPanelCollapseState(module: String): PanelCollapseState {
     val state = remember(module, source) { PanelCollapseState(module, source, closed) }
     state.onStored(closed)
     state.motion = LocalMotion.current
+    state.useFluidSpring = LocalLabsConfig.current.fluidSprings
+    state.haptics = rememberHaptics()
     LaunchedEffect(state) { state.follow() }
     return state
 }
@@ -243,23 +264,28 @@ data class MiniRailAction(
 )
 
 /**
- * Unified 44 dp panel toggle button shared identically by the open panel header and the collapsed [PanelRail]:
- * same `IconId.Panel` (20 dp), same 44 dp button shape, same outer-corner anchor (`6 dp` from edge, `topInset + 16 dp`).
+ * (0.8.0) Single persistent 44 dp panel toggle button anchored at the exact outer-corner coordinate across
+ * BOTH open and collapsed states. Its pill fill & tint smoothly interpolate with [openProgress] (`0f` closed …
+ * `1f` open) so it NEVER blinks, remounts, or jumps when toggling the side panel.
  */
 @Composable
 internal fun PanelToggleButton(
     closed: Boolean,
+    openProgress: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     extraActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val colors = CivilightTheme.colors
     val shape = RoundedCornerShape(12.dp)
+    val p = openProgress().coerceIn(0f, 1f)
+    val bgColor = colors.sel.copy(alpha = colors.sel.alpha * p)
+    val iconTint = lerp(colors.ink2, colors.acc, p)
     Box(
         modifier
             .size(PanelRules.REOPEN_SIZE.dp)
-            .pressable(onClick = onClick, scaleOnPress = false, shape = shape)
-            .background(if (closed) androidx.compose.ui.graphics.Color.Transparent else colors.sel, shape)
+            .pressable(onClick = onClick, scaleOnPress = true, shape = shape)
+            .background(bgColor, shape)
             .semantics {
                 contentDescription = PanelRules.label(closed)
                 if (extraActions.isNotEmpty()) customActions = extraActions
@@ -270,17 +296,16 @@ internal fun PanelToggleButton(
             IconId.Panel,
             contentDescription = null,
             size = 20.dp,
-            tint = if (closed) colors.ink2 else colors.acc,
+            tint = iconTint,
         )
     }
 }
 
 /**
- * Unified seam resize + anchored panel toggle control:
- * - While open: renders the invisible full-height resize drag seam on the divider AND places the identical
- *   [PanelToggleButton] (`IconId.Panel`) at the exact same outer-corner coordinate as [PanelRail] (no jumping,
- *   no mismatched `<` badge crowding header actions).
- * - While closed: renders nothing ([PanelRail] renders the same [PanelToggleButton] at the exact same spot).
+ * (0.8.0) Unified seam resize + persistent anchored panel toggle control:
+ * - ALWAYS mounts the single persistent [PanelToggleButton] at the exact outer-corner coordinate so it smoothly
+ *   morphs its highlight pill & icon tint in sync with [PanelCollapseState.open] (zero pop-in/out!).
+ * - While open: also mounts the full-height invisible resize drag seam along the divider.
  */
 @Composable
 fun PanelSeamButton(
@@ -292,27 +317,29 @@ fun PanelSeamButton(
     extraActions: List<CustomAccessibilityAction> = emptyList(),
     dragModifier: Modifier = Modifier,
 ) {
-    if (state.closed) return
-    val resolvedTop = topInset ?: androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val resolvedTop = topInset ?: WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(modifier.fillMaxHeight()) {
-        // Full-height invisible resize seam drag target along the divider.
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .layout { measurable, constraints ->
-                    val hitW = (24f * density).roundToInt()
-                    val p = measurable.measure(constraints.copy(minWidth = hitW, maxWidth = hitW))
-                    val seamX = ((panelDp() - 12f) * density).roundToInt().coerceAtLeast(0)
-                    layout(constraints.maxWidth, p.height) {
-                        val px = if (side == PanelSide.START) seamX else constraints.maxWidth - seamX - p.width
-                        p.place(IntOffset(px, 0))
+        if (!state.closed) {
+            // Full-height invisible resize seam drag target along the divider.
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .layout { measurable, constraints ->
+                        val hitW = (24f * density).roundToInt()
+                        val p = measurable.measure(constraints.copy(minWidth = hitW, maxWidth = hitW))
+                        val seamX = ((panelDp() - 12f) * density).roundToInt().coerceAtLeast(0)
+                        layout(constraints.maxWidth, p.height) {
+                            val px = if (side == PanelSide.START) seamX else constraints.maxWidth - seamX - p.width
+                            p.place(IntOffset(px, 0))
+                        }
                     }
-                }
-                .then(dragModifier),
-        )
-        // Identical IconId.Panel toggle anchored at the exact same outer-corner position as PanelRail.
+                    .then(dragModifier),
+            )
+        }
+        // Single persistent toggle button anchored identically across open and collapsed states.
         PanelToggleButton(
-            closed = false,
+            closed = state.closed,
+            openProgress = { state.open },
             onClick = state::toggle,
             extraActions = extraActions,
             modifier = Modifier
@@ -327,8 +354,16 @@ fun PanelSeamButton(
 }
 
 /**
- * (0.4.0) Customizable mini icon rail shown when a foldable side panel is collapsed:
- * Top reopen button ([PanelToggleButton]) + hairline + user-configured [actions] icons.
+ * (0.8.0) Choreographed, unified 3-zone mini icon rail shown behind & when a foldable side panel is collapsed:
+ * - Top slot: reserves the exact 44 dp coordinate under [PanelSeamButton]'s persistent [PanelToggleButton].
+ * - Upper group ([actions]): persistent workspace navigation anchors (consistent across Home/Cast/World/Script).
+ * - Contextual group ([contextActions]): optional screen-specific tools (e.g., Script inspector shortcuts),
+ *   separated by a quiet hairline so switching screens feels continuous rather than jarring.
+ * - Bottom pinned group ([footerActions]): always-reachable global Settings (`IconId.Settings`) anchored at the
+ *   bottom edge above system navigation insets.
+ *
+ * All icons smoothly glide, scale (`0.93 -> 1.0`), and fade in lockstep with `1f - state.open` rather than
+ * snapping out on frame 0.
  */
 @Composable
 fun PanelRail(
@@ -337,64 +372,87 @@ fun PanelRail(
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
     actions: List<MiniRailAction> = emptyList(),
+    contextActions: List<MiniRailAction> = emptyList(),
+    footerActions: List<MiniRailAction> = emptyList(),
 ) {
-    if (!state.closed && state.open >= 1f) return
+    val railVisibleAmount = (1f - state.open).coerceIn(0f, 1f)
+    if (!state.closed && railVisibleAmount <= 0.004f) return
     val colors = CivilightTheme.colors
-    val alpha = { (1f - state.open).coerceIn(0f, 1f) }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val slideSign = if (side == PanelSide.START) -1f else 1f
     Box(
         modifier
             .fillMaxHeight()
             .width(PanelRules.RAIL_SPACE.dp)
-            .graphicsLayer { this.alpha = alpha() }
+            .graphicsLayer { alpha = (1f - state.open).coerceIn(0f, 1f) }
             .drawBehind {
                 val w = PaneSplitRules.DIVIDER_DP * density
                 val x = if (side == PanelSide.START) size.width - w else 0f
-                drawRect(colors.line, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(w, size.height))
+                drawRect(colors.line, Offset(x, 0f), Size(w, size.height))
             }
             .then(if (state.closed) Modifier else Modifier.clearAndSetSemantics { }),
     ) {
-        io.github.lenticualrstone.civilight.designsystem.glass.GlassBackground(
-            io.github.lenticualrstone.civilight.designsystem.glass.GlassSurface.PANEL,
-            Modifier.matchParentSize(),
-        )
-        if (state.closed) {
-            androidx.compose.foundation.layout.Column(
+        GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(PanelRules.RAIL.dp)
+                .align(if (side == PanelSide.START) Alignment.TopStart else Alignment.TopEnd)
+                .padding(top = topInset + 16.dp, bottom = navBottom + 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Exact top clearance for PanelSeamButton's persistent PanelToggleButton (zero overlap, zero jump).
+            Spacer(Modifier.size(PanelRules.REOPEN_SIZE.dp))
+
+            // Choreographed icon stack: glides slightly from the edge and eases in smoothly as panel closes.
+            Column(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .width(PanelRules.RAIL.dp)
-                    .align(if (side == PanelSide.START) Alignment.TopStart else Alignment.TopEnd)
-                    .padding(top = topInset + 16.dp, bottom = 24.dp),
+                    .weight(1f)
+                    .graphicsLayer {
+                        val r = (1f - state.open).coerceIn(0f, 1f)
+                        alpha = r * r
+                        val scale = 0.93f + 0.07f * r
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = slideSign * (1f - r) * 14f * density
+                    }
+                    .then(if (state.closed) Modifier else Modifier.collapsedPanel(true)),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
-                PanelToggleButton(
-                    closed = true,
-                    onClick = { state.setClosed(false) },
-                )
-                if (actions.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .width(24.dp)
-                            .height(1.dp)
-                            .background(colors.line),
-                    )
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (actions.isNotEmpty() || contextActions.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.width(24.dp).height(1.dp).background(colors.line))
+                        Spacer(Modifier.height(2.dp))
+                    }
                     actions.forEach { action ->
-                        val itemShape = RoundedCornerShape(12.dp)
-                        // Drawn 40 inside the 56 rail, touched 44 × 44 (DS-11); no clip, so the touch area is not cut.
-                        Box(
-                            Modifier
-                                .pressable(onClick = action.onClick, scaleOnPress = false, shape = itemShape, hitTarget = HitTarget.ICON_BUTTON)
-                                .size(40.dp)
-                                .background(if (action.active) colors.sel else androidx.compose.ui.graphics.Color.Transparent, itemShape)
-                                .semantics { contentDescription = action.label },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CivilightIcon(
-                                action.icon,
-                                contentDescription = null,
-                                size = 19.dp,
-                                tint = if (action.active) colors.acc else colors.ink2,
-                            )
+                        MiniRailIconItem(action, enabled = state.closed)
+                    }
+                    if (actions.isNotEmpty() && contextActions.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Box(Modifier.width(18.dp).height(1.dp).background(colors.line.copy(alpha = 0.7f)))
+                        Spacer(Modifier.height(2.dp))
+                    }
+                    contextActions.forEach { action ->
+                        MiniRailIconItem(action, enabled = state.closed)
+                    }
+                }
+                if (footerActions.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.width(24.dp).height(1.dp).background(colors.line))
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        footerActions.forEach { action ->
+                            MiniRailIconItem(action, enabled = state.closed)
                         }
                     }
                 }
@@ -403,5 +461,31 @@ fun PanelRail(
     }
 }
 
+@Composable
+private fun MiniRailIconItem(action: MiniRailAction, enabled: Boolean) {
+    val colors = CivilightTheme.colors
+    val itemShape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .pressable(
+                onClick = { if (enabled) action.onClick() },
+                scaleOnPress = true,
+                shape = itemShape,
+                hitTarget = HitTarget.ICON_BUTTON,
+            )
+            .size(40.dp)
+            .background(if (action.active) colors.sel else Color.Transparent, itemShape)
+            .semantics { contentDescription = action.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        CivilightIcon(
+            action.icon,
+            contentDescription = null,
+            size = 19.dp,
+            tint = if (action.active) colors.acc else colors.ink2,
+        )
+    }
+}
+
 /** The tab's lift (board `0 4px 14px rgba(0,0,0,.18)`). */
-private val TabShadow = ShadowSpec(4.dp, 14.dp, androidx.compose.ui.graphics.Color(0f, 0f, 0f, 0.18f))
+private val TabShadow = ShadowSpec(4.dp, 14.dp, Color(0f, 0f, 0f, 0.18f))

@@ -103,6 +103,31 @@ class EventDetailViewModel(projectKey: Key, val eventKey: Key, env: WorldEnv) : 
         val result = apply(WorldCopy.CHANGE_TITLE) { d -> EventChanges.add(d, eventKey, draft, ctx)?.also { added = true } ?: d }
         return result == EditResult.APPLIED && added
     }
+
+    /** (0.7.4) Toggle an event tag (`TagScope.EVENT` or `ALL`). */
+    fun toggleTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.toggleEventTag(d, eventKey, tagKey, editContext())
+    }
+
+    fun attachTag(tagKey: Key) = edit(WorldCopy.ROW_TAGS) { d ->
+        io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachEventTag(d, eventKey, tagKey, editContext())
+    }
+
+    suspend fun createTag(name: String, color: String?, everywhere: Boolean): io.github.lenticualrstone.civilight.domain.actions.TagCreate {
+        var outcome: io.github.lenticualrstone.civilight.domain.actions.TagCreate = io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank
+        val actx = actionContext()
+        val ectx = editContext()
+        apply(WorldCopy.NEW_TAG) { d ->
+            when (val r = io.github.lenticualrstone.civilight.domain.actions.TagActions.createFor(d, name, color, io.github.lenticualrstone.civilight.model.cast.TagScope.EVENT, actx, everywhere)) {
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> {
+                    outcome = r
+                    io.github.lenticualrstone.civilight.domain.world.item.WorldTags.attachEventTag(r.doc, eventKey, r.tag.key, ectx)
+                }
+                else -> d.also { outcome = r }
+            }
+        }
+        return outcome
+    }
 }
 
 /** `프로젝트 설정 › 세계 시간` (WLD-29). */

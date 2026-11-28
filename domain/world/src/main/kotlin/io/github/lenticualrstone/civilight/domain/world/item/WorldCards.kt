@@ -17,6 +17,7 @@ import io.github.lenticualrstone.civilight.model.position.LensPoint
 import io.github.lenticualrstone.civilight.model.story.PlaceRefKind
 import io.github.lenticualrstone.civilight.model.text.docText
 import io.github.lenticualrstone.civilight.model.world.Faction
+import io.github.lenticualrstone.civilight.model.world.FactionKind
 import io.github.lenticualrstone.civilight.model.world.Place
 
 /** A list row of the place or faction list (WLD-03, WLD-04). */
@@ -144,9 +145,19 @@ class WorldCards(private val doc: ProjectDoc, private val hiddenUnlocked: Boolea
         )
     }
 
-    // --- Factions ---
+    // --- Factions & Nations ---
 
-    private fun liveFactions(): List<Faction> = doc.world.factions.filter { it.deletedAt == null }.sortedWith(compareBy({ it.order }, { it.key }))
+    private fun liveFactions(): List<Faction> = doc.world.factions
+        .filter { it.deletedAt == null && it.kind.known != FactionKind.NATION }
+        .sortedWith(compareBy({ it.order }, { it.key }))
+
+    private fun liveNations(): List<Faction> = doc.world.factions
+        .filter { it.deletedAt == null && it.kind.known == FactionKind.NATION }
+        .sortedWith(compareBy({ it.order }, { it.key }))
+
+    /** (0.7.4) Live places whose `nationKey` points to [nationKey]. */
+    fun placesOfNation(nationKey: Key): List<Place> = livePlaces()
+        .filter { it.nationKey == nationKey && (!it.hidden || hiddenUnlocked) }
 
     /**
      * Live characters whose `연결` field (at the lens) points to [key], with the field name. (CST-73) A secret
@@ -163,6 +174,27 @@ class WorldCards(private val doc: ProjectDoc, private val hiddenUnlocked: Boolea
                     if (key in link.targetKeys) LinkedCharacter(c.key, "${c.name}${Copy.SEP}${def.name}") else null
                 }
             }
+    }
+
+    /** (0.7.4) The nation list (`국가` tab): right column shows capital or linked place count. */
+    fun nationList(): WorldList {
+        val live = liveNations()
+        val locked = live.filter { it.hidden && !hiddenUnlocked }
+        val rows = (live - locked.toSet()).map { n ->
+            val capital = n.baseKey?.let { doc.index.place(it) }?.takeIf { it.deletedAt == null && (!it.hidden || hiddenUnlocked) }?.name
+            val places = placesOfNation(n.key).size
+            val right = when {
+                capital != null -> "수도 $capital"
+                places > 0 -> "장소 $places"
+                else -> "인물 ${linkedCharacters(n.key).size}"
+            }
+            WorldListRow(n.key, n.name, n.description.docText.lineSequence().firstOrNull().orEmpty(), right)
+        }
+        return WorldList(
+            sections = if (rows.isEmpty()) emptyList() else listOf(WorldListSection(null, rows)),
+            lockRow = if (locked.isEmpty()) null else "숨긴 국가 ${locked.size}",
+            emptyLine = if (live.isEmpty()) "국가 없음" else null,
+        )
     }
 
     /** The faction list (`[PROPOSED]`): right column `인물 N`. */

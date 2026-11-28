@@ -137,8 +137,30 @@ class WorldListStateTest {
         assertEquals(WorldTab.FACTIONS, WorldTabs.initial(WorldTab.TERMS, "FACTIONS"))
         assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, null))
         assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, "SOMETHING_ELSE"))
-        assertEquals(listOf("장소", "용어", "세력", "지도"), WorldSegment.labels)
-        assertNull(WorldSegment.MAPS.tab)
+        assertEquals(listOf("용어", "국가", "세력", "장소", "사건"), WorldSegment.labels)
+        assertEquals(WorldTab.NATIONS, WorldSegment.NATIONS.tab)
         assertEquals(WorldKind.FACTION, WorldTabs.kindOf(WorldTab.FACTIONS))
+    }
+
+    @Test
+    fun `0_7_4 nations and events tabs work cleanly with tags`() {
+        val base = WorldTestFixture.stateB()
+        val ctx = WorldTestFixture.ctx()
+        val created = io.github.lenticualrstone.civilight.domain.world.item.WorldCreate.create(
+            base,
+            WorldKind.FACTION,
+            io.github.lenticualrstone.civilight.domain.world.item.NewWorldItem(
+                name = "아르카디아 제국",
+                description = "북부 대륙의 제국",
+                factionKind = io.github.lenticualrstone.civilight.model.world.FactionKind.NATION,
+            ),
+            ctx,
+        ) as io.github.lenticualrstone.civilight.domain.world.item.CreateResult.Created
+        val nationsUi = WorldListState.build(created.doc, WorldTab.NATIONS, CandidateIndex.pending(), hiddenOpen = false)
+        assertEquals(listOf("아르카디아 제국"), rows(nationsUi).map { it.title })
+        val factionsUi = WorldListState.build(created.doc, WorldTab.FACTIONS, CandidateIndex.pending(), hiddenOpen = false)
+        assertFalse("nation should not leak into factions tab", rows(factionsUi).any { it.title == "아르카디아 제국" })
+        val eventsUi = WorldListState.build(created.doc, WorldTab.EVENTS, CandidateIndex.pending(), hiddenOpen = false)
+        assertTrue(eventsUi.items.any { it is WorldListItem.EventRow || it is WorldListItem.Empty })
     }
 }

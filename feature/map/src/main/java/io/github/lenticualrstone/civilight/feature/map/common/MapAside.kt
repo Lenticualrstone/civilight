@@ -125,19 +125,26 @@ fun MapAside(
                 }
             }
         }
-        if (state.closed) {
+        val closedProgress = (1f - state.open).coerceIn(0f, 1f)
+        if (state.closed || closedProgress > 0.01f) {
             val reopenShape = RoundedCornerShape(14.dp)
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .size(MapAsideRules.REOPEN.dp)
-                    .graphicsLayer { alpha = (1f - state.open).coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        alpha = closedProgress * closedProgress
+                        val s = 0.92f + 0.08f * closedProgress
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .then(if (state.closed) Modifier else Modifier.collapsedPanel(true))
                     .blockMapTaps(),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize(), shape = reopenShape)
                 Box(Modifier.matchParentSize().insetOutline(colors.line, 1.dp, reopenShape))
-                CivilightIconButton(IconId.Panel, PanelCopy.OPEN, { state.setClosed(false) }, tint = colors.ink)
+                CivilightIconButton(IconId.Panel, PanelCopy.OPEN, { if (state.closed) state.setClosed(false) }, tint = colors.ink)
             }
         }
     }

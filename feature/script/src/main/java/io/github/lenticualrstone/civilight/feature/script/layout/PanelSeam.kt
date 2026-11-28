@@ -10,19 +10,17 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.Motion
 
 /**
- * The script panel's own toggle motion (r3 `LScript` / `PScript`, decision 0.2.3 · r3): closed with the shared seam
- * button or reopened from the rail (`core:ui` `PanelSeamButton` / `PanelRail`), the panel slides out of the frame to
- * the right and back on `panelSlide` (320 ms), the same token the seam button and the rail follow. Reduced motion: no
- * slide, a 120 ms fade (inside [Motion.spec]). The unfold entrance stays `panelEnter` (CNV-34).
+ * (0.8.0) Edge-aware script panel toggle transitions (fallback for callers outside continuous
+ * `PanelCollapseState.open` layout): slides from the panel's own edge (`-it` on start/left, `+it` on end/right).
  */
-fun Motion.panelToggleEnter(): EnterTransition {
+fun Motion.panelToggleEnter(fromStartEdge: Boolean = false): EnterTransition {
     val fade = fadeIn(spec<Float>(CivilightMotion.panelSlide))
     if (reduced) return fade
-    return slideInHorizontally(move(CivilightMotion.panelSlide)) { it } + fade
+    return slideInHorizontally(move(CivilightMotion.panelSlide)) { if (fromStartEdge) -it else it } + fade
 }
 
-fun Motion.panelToggleExit(): ExitTransition {
+fun Motion.panelToggleExit(toStartEdge: Boolean = false): ExitTransition {
     val fade = fadeOut(spec<Float>(CivilightMotion.panelSlide))
     if (reduced) return fade
-    return slideOutHorizontally(move(CivilightMotion.panelSlide)) { it } + fade
+    return slideOutHorizontally(move(CivilightMotion.panelSlide)) { if (toStartEdge) -it else it } + fade
 }

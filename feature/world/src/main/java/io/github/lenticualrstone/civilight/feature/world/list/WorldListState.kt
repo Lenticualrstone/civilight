@@ -8,19 +8,26 @@ import io.github.lenticualrstone.civilight.domain.world.term.CandidateIndex
 import io.github.lenticualrstone.civilight.domain.world.term.TermAccess
 import io.github.lenticualrstone.civilight.domain.world.term.TermListRow
 import io.github.lenticualrstone.civilight.domain.world.term.TermQueries
+import io.github.lenticualrstone.civilight.domain.world.time.EventMasks
+import io.github.lenticualrstone.civilight.domain.world.time.WorldClock
 import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.position.LensPoint
+import io.github.lenticualrstone.civilight.model.text.docText
+import io.github.lenticualrstone.civilight.model.world.EventKind
+import io.github.lenticualrstone.civilight.model.world.TimelineEvent
 import io.github.lenticualrstone.civilight.navigation.WorldTab
+import io.github.lenticualrstone.civilight.ui.labels.UnitLabels
 import io.github.lenticualrstone.civilight.ui.lens.LensRules
 
-/** The four segments `장소 · 용어 · 세력 · 지도` (WLD-01); 지도 is feature:map's `MapList`. */
-enum class WorldSegment(val label: String, val tab: WorldTab?) {
-    PLACES(WorldCopy.TAB_PLACES, WorldTab.PLACES),
+/** (0.7.4) The five segments `용어 · 국가 · 세력 · 장소 · 사건` (`지도` lives at top-level Home and inside Nation/Place cards). */
+enum class WorldSegment(val label: String, val tab: WorldTab) {
     TERMS(WorldCopy.TAB_TERMS, WorldTab.TERMS),
+    NATIONS(WorldCopy.TAB_NATIONS, WorldTab.NATIONS),
     FACTIONS(WorldCopy.TAB_FACTIONS, WorldTab.FACTIONS),
-    MAPS(WorldCopy.TAB_MAPS, null),
+    PLACES(WorldCopy.TAB_PLACES, WorldTab.PLACES),
+    EVENTS(WorldCopy.TAB_EVENTS, WorldTab.EVENTS),
     ;
 
     companion object {
@@ -44,7 +51,8 @@ object WorldTabs {
     fun kindOf(tab: WorldTab): WorldKind = when (tab) {
         WorldTab.TERMS -> WorldKind.TERM
         WorldTab.PLACES -> WorldKind.PLACE
-        WorldTab.FACTIONS -> WorldKind.FACTION
+        WorldTab.NATIONS, WorldTab.FACTIONS -> WorldKind.FACTION
+        WorldTab.EVENTS -> WorldKind.TERM
     }
 }
 
@@ -94,6 +102,11 @@ sealed interface WorldListItem {
     data class CandidateRow(val key: Key, val title: String, val fragment: String, val right: String?) : WorldListItem {
         override val id: String get() = "cand:$key"
     }
+
+    /** (0.7.4) A row of the `사건` tab: world/historical or story event opening `EventDetail`. */
+    data class EventRow(val key: Key, val title: String, val fragment: String, val right: String) : WorldListItem {
+        override val id: String get() = "event:$key"
+    }
 }
 
 /** Everything the 세계 list screen draws. */
@@ -105,16 +118,58 @@ data class WorldListUi(
     val candidatesPending: Boolean,
 )
 
-/** Builds the 세계 list for one tab (WLD-02, WLD-03, WLD-04) at the lens; values follow the lens (WLD-12). */
+/** Builds the 세계 list for one tab (WLD-02, WLD-03, WLD-04; 0.7.4 adds 국가 & 사건) at the lens. */
 object WorldListState {
     fun build(doc: ProjectDoc, tab: WorldTab, index: CandidateIndex, hiddenOpen: Boolean): WorldListUi {
         val lens = LensRules.effective(doc, doc.app.view.lens.point)
         val items = when (tab) {
             WorldTab.TERMS -> termItems(doc, lens, index, hiddenOpen)
-            WorldTab.PLACES -> worldItems(WorldKind.PLACE, WorldCards(doc, hiddenOpen).placeList())
+            WorldTab.NATIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).nationList())
             WorldTab.FACTIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).factionList())
+            WorldTab.PLACES -> worldItems(WorldKind.PLACE, WorldCards(doc, hiddenOpen).placeList())
+            WorldTab.EVENTS -> eventItems(doc, hiddenOpen)
         }
         return WorldListUi(doc.project.name, tab, items, candidatesPending = tab == WorldTab.TERMS && doc.project.termCandidates && !index.complete)
+    }
+
+    private fun eventItems(doc: ProjectDoc, hiddenOpen: Boolean): List<WorldListItem> {
+        val live = doc.world.events
+            .filter { it.deletedAt == null }
+            .sortedWith(compareBy<TimelineEvent>({ it.worldDate?.year ?: Int.MAX_VALUE }, { it.order }, { it.key }))
+        if (live.isEmpty()) return listOf(WorldListItem.Empty(WorldCopy.NO_EVENTS, WorldCopy.CREATE_EVENT))
+        val locked = live.filter { !hiddenOpen && EventMasks.sceneHidden(doc, it) }
+        val visible = live - locked.toSet()
+        val clock = WorldClock(doc.project.worldTime)
+        val labels = UnitLabels(doc)
+        fun row(e: TimelineEvent): WorldListItem.EventRow {
+            val right = when (e.kind.known) {
+                EventKind.STORY -> e.sceneKey?.let { doc.index.unit(it) }?.let { labels.code(it.key) }.orEmpty()
+                else -> e.worldDate?.let { d ->
+                    buildString {
+                        append("${d.year}년")
+                        d.month?.let { m ->
+                            val mName = clock.calendar?.months?.getOrNull(m - 1)?.name ?: "${m}월"
+                            append(" $mName")
+                            d.day?.let { day -> append(" ${day}일") }
+                        }
+                    }
+                }.orEmpty()
+            }
+            val fragment = e.description.docText.lineSequence().firstOrNull().orEmpty()
+            return WorldListItem.EventRow(e.key, e.title, fragment, right)
+        }
+        val (storyEvents, worldEvents) = visible.partition { it.kind.known == EventKind.STORY }
+        val out = ArrayList<WorldListItem>()
+        if (locked.isNotEmpty()) out += WorldListItem.Lock("${WorldCopy.HIDDEN_SCENE} ${locked.size}")
+        if (worldEvents.isNotEmpty()) {
+            out += WorldListItem.Section(WorldCopy.EVENT_WORLD)
+            worldEvents.mapTo(out, ::row)
+        }
+        if (storyEvents.isNotEmpty()) {
+            out += WorldListItem.Section(WorldCopy.EVENT_STORY)
+            storyEvents.mapTo(out, ::row)
+        }
+        return out
     }
 
     private fun termItems(doc: ProjectDoc, lens: LensPoint, index: CandidateIndex, hiddenOpen: Boolean): List<WorldListItem> {

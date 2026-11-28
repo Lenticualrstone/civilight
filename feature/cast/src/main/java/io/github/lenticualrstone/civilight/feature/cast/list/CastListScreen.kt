@@ -182,10 +182,6 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                 if (state.canFilter) {
                     CivilightIconButton(IconId.Filter, CastUiCopy.FILTER_BUTTON, { sheets.open(CastFilterSheet(route.projectKey)) }, tint = if (state.filters.active) CivilightTheme.colors.acc else CivilightTheme.colors.ink2)
                 }
-                // CST-66: the head `+` is gone; creating is the `＋ 새 인물` row, or in a 3D view this head button (D31).
-                if (threeD && !state.readOnly) {
-                    CivilightIconButton(IconButtonSpec.LIST_CREATE, { creating = CastCreate.openCharacter(CreateCardMode.LIST) })
-                }
             },
             commandBar = {
                 // The search field and the command bar swap in place (P3).
@@ -214,73 +210,81 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
             val inner = LocalWindowLayout.current.isInner
             val galleryCounts = remember(doc, gate.open) { CastGallery.counts(doc, doc.cast.characters.filter { it.deletedAt == null }.map { it.key }, gate.open) }
             val hiddenKeys = remember(doc, gate.open) { if (gate.open) doc.cast.characters.filter { it.hidden }.mapTo(HashSet()) { it.key } else emptySet() }
-            if (threeD) {
-                val shownCards = remember(doc, state) {
-                    state.view.rows.distinctBy { it.key }.mapNotNull { r ->
-                        doc.index.character(r.key)?.let { io.github.lenticualrstone.civilight.domain.cast.list.CastList.card(doc, it, doc.castLens) }
+            Box(Modifier.fillMaxSize()) {
+                if (threeD) {
+                    val shownCards = remember(doc, state) {
+                        state.view.rows.distinctBy { it.key }.mapNotNull { r ->
+                            doc.index.character(r.key)?.let { io.github.lenticualrstone.civilight.domain.cast.list.CastList.card(doc, it, doc.castLens) }
+                        }
                     }
-                }
-                // The stage's input and actions are the same instances while nothing it draws changed (no rebuilt
-                // lambdas, no `CardBackModel.of` rerun on a flipped card).
-                val stageImageOf = remember(doc) { { key: String -> CharacterImages.image(doc, key, ImagePlace.CARD) } }
-                val stageBackOf = remember(doc) { { key: String -> CardBackModel.of(doc, key, doc.castLens) } }
-                // The gate's `unlock` is a new lambda each pass; the actions call the latest one.
-                val unlockNow by rememberUpdatedState(gate.unlock)
-                val openNow by rememberUpdatedState(open)
-                val stageActions = remember(state.readOnly) {
-                    CastCardViewActions(open = { openNow(it) }, unlock = { unlockNow() }, create = if (state.readOnly) null else ({ creating = CastCreate.openCharacter(CreateCardMode.LIST) }))
-                }
-                CastCardViewHost(
-                    state = state,
-                    noCards = shownCards.isEmpty() && state.view.lockRow == null,
-                    padding = padding,
-                    onTag = { selectedTag = it },
-                    onMap = { deps.navigator.push(RelationMap(route.projectKey)) },
-                    onFilters = { filtersJson = FilterStateCodec.encode(it) },
-                    minStage = io.github.lenticualrstone.civilight.feature.cast.list.cards3d.CardPoses.stageMin(style),
-                ) {
-                    val stageInput = remember(shownCards, state.view.lockRow, state.readOnly, hiddenKeys, stageImageOf, stageBackOf, settings.viewTilt, highlighted) {
-                        CastCardViewInput(
-                            cards = shownCards,
-                            lock = state.view.lockRow,
-                            readOnly = state.readOnly,
-                            hiddenKeys = hiddenKeys,
-                            imageOf = stageImageOf,
-                            backOf = stageBackOf,
-                            viewTilt = settings.viewTilt,
-                            focusKey = highlighted,
-                        )
+                    val stageImageOf = remember(doc) { { key: String -> CharacterImages.image(doc, key, ImagePlace.CARD) } }
+                    val stageBackOf = remember(doc) { { key: String -> CardBackModel.of(doc, key, doc.castLens) } }
+                    val unlockNow by rememberUpdatedState(gate.unlock)
+                    val openNow by rememberUpdatedState(open)
+                    val stageActions = remember(state.readOnly) {
+                        CastCardViewActions(open = { openNow(it) }, unlock = { unlockNow() }, create = if (state.readOnly) null else ({ creating = CastCreate.openCharacter(CreateCardMode.LIST) }))
                     }
-                    renderer.Draw(stageInput, stageActions)
+                    CastCardViewHost(
+                        state = state,
+                        noCards = shownCards.isEmpty() && state.view.lockRow == null,
+                        padding = padding,
+                        onTag = { selectedTag = it },
+                        onMap = { deps.navigator.push(RelationMap(route.projectKey)) },
+                        onFilters = { filtersJson = FilterStateCodec.encode(it) },
+                        minStage = io.github.lenticualrstone.civilight.feature.cast.list.cards3d.CardPoses.stageMin(style),
+                    ) {
+                        val stageInput = remember(shownCards, state.view.lockRow, state.readOnly, hiddenKeys, stageImageOf, stageBackOf, settings.viewTilt, highlighted) {
+                            CastCardViewInput(
+                                cards = shownCards,
+                                lock = state.view.lockRow,
+                                readOnly = state.readOnly,
+                                hiddenKeys = hiddenKeys,
+                                imageOf = stageImageOf,
+                                backOf = stageBackOf,
+                                viewTilt = settings.viewTilt,
+                                focusKey = highlighted,
+                            )
+                        }
+                        renderer.Draw(stageInput, stageActions)
+                    }
+                } else {
+                    CastListBody(
+                        state = state,
+                        cards = cards,
+                        inner = inner,
+                        galleryCounts = galleryCounts,
+                        hiddenKeys = hiddenKeys,
+                        revealed = gate.open,
+                        onGallery = { key -> deps.navigator.push(Gallery.ofCharacter(route.projectKey, key)) },
+                        padding = padding,
+                        selectedKey = selectedKey,
+                        onTag = { selectedTag = it },
+                        onRow = open,
+                        onUnlock = gate.unlock,
+                        onAdd = { creating = CastCreate.openCharacter(CreateCardMode.LIST) },
+                        showCreate = false,
+                        highlighted = highlighted,
+                        listState = listState,
+                        onRecorder = { deps.navigator.push(RecorderInbox(projectKey = route.projectKey)) },
+                        onMap = { deps.navigator.push(RelationMap(route.projectKey)) },
+                        onFilters = { filtersJson = FilterStateCodec.encode(it) },
+                        imageOf = { key -> CharacterImages.image(doc, key, ImagePlace.AVATAR) },
+                        cardImageOf = { key -> CharacterImages.image(doc, key, ImagePlace.CARD) },
+                        onPickImage = if (state.readOnly) null else ({ key ->
+                            sheets.open(ImagePickSheet(route.projectKey, ImageOwnerKind.CHARACTER, key, ImageSlot.CHARACTER_PORTRAIT))
+                        }),
+                    )
                 }
-                return@CivilightScreen
+                if (!state.readOnly) {
+                    io.github.lenticualrstone.civilight.designsystem.component.FloatingCreateButton(
+                        contentDescription = CastUiCopy.NEW_CHARACTER,
+                        onClick = { creating = CastCreate.openCharacter(CreateCardMode.LIST) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    )
+                }
             }
-            CastListBody(
-                state = state,
-                cards = cards,
-                inner = inner,
-                galleryCounts = galleryCounts,
-                hiddenKeys = hiddenKeys,
-                revealed = gate.open,
-                onGallery = { key -> deps.navigator.push(Gallery.ofCharacter(route.projectKey, key)) },
-                padding = padding,
-                selectedKey = selectedKey,
-                onTag = { selectedTag = it },
-                onRow = open,
-                onUnlock = gate.unlock,
-                onAdd = { creating = CastCreate.openCharacter(CreateCardMode.LIST) },
-                showCreate = CastListModel.showsCreate(state),
-                highlighted = highlighted,
-                listState = listState,
-                onRecorder = { deps.navigator.push(RecorderInbox(projectKey = route.projectKey)) },
-                onMap = { deps.navigator.push(RelationMap(route.projectKey)) },
-                onFilters = { filtersJson = FilterStateCodec.encode(it) },
-                imageOf = { key -> CharacterImages.image(doc, key, ImagePlace.AVATAR) },
-                cardImageOf = { key -> CharacterImages.image(doc, key, ImagePlace.CARD) },
-                onPickImage = if (state.readOnly) null else ({ key ->
-                    sheets.open(ImagePickSheet(route.projectKey, ImageOwnerKind.CHARACTER, key, ImageSlot.CHARACTER_PORTRAIT))
-                }),
-            )
         }
         creating?.takeIf { !state.readOnly }?.let { card ->
             val liveTags = remember(doc) { CharacterEdits.tags(doc) }
@@ -308,13 +312,14 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                 onCreateAndOpen = { finish(true) },
                 canCreate = !creatingBusy && CastCreate.canCreate(card),
                 tags = liveTags,
+                onCreateTag = { tagName, onTagCreated -> vm.createTag(tagName, onTagCreated) },
             )
         }
     }
     // After `만들기`: scroll just enough to show the new row when it is out of view, then highlight it (DS-72).
     LaunchedEffect(highlighted, state) {
         val key = highlighted ?: return@LaunchedEffect
-        val keys = CastListModel.itemKeys(state, CastListModel.showsCreate(state))
+        val keys = CastListModel.itemKeys(state, showCreate = false)
         val index = CastListModel.firstRowIndex(keys, state, key)
         if (index < 0) {
             // CST-66: a search or field filter that hides the new row is cleared, then this runs again.
@@ -475,7 +480,7 @@ private fun CastLazyBody(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
     ) {
         if (view.empty == null) {
             item(key = CastListModel.MODE_KEY) {

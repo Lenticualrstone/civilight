@@ -87,12 +87,13 @@ class HomeModelTest {
     @Test
     fun shortcutsInBoardOrderAndTheirRoutes() {
         val ui = home()
-        assertEquals(listOf("스토리", "할 일 · 복선", "인물", "세계", "연표", "캔버스", "갤러리", "페이지", "점검 센터", "설정"), ui.shortcuts.map { it.label })
+        assertEquals(listOf("스토리", "할 일 · 복선", "인물", "세계", "지도", "연표", "캔버스", "갤러리", "페이지", "점검 센터", "설정"), ui.shortcuts.map { it.label })
         assertTrue(HomeShortcut.SETTINGS.dim)
         val p = K.PROJECT
         assertEquals(
             listOf(
-                StoryStructure(p), io.github.lenticualrstone.civilight.navigation.MarksList(p), CastList(p), World(p), Timeline(p), CanvasBoard(p),
+                StoryStructure(p), io.github.lenticualrstone.civilight.navigation.MarksList(p), CastList(p), World(p),
+                io.github.lenticualrstone.civilight.navigation.MapList(p), Timeline(p), CanvasBoard(p),
                 Gallery.ofProject(p), PageList(p), CheckCenter(p), ProjectSettings(p),
             ),
             HomeShortcut.entries.map { it.route(p) },
@@ -102,12 +103,12 @@ class HomeModelTest {
     @Test
     fun settingsKeepsItsOwnLastRow_GAL03() {
         val rows = HomeModel.shortcutRows(HomeModel.shortcuts(doc))
-        assertEquals(listOf(3, 3, 3, 1), rows.map { it.size })
+        assertEquals(listOf(3, 3, 3, 1, 1), rows.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), rows.last())
         assertTrue(rows.dropLast(1).all { HomeShortcut.SETTINGS !in it })
         val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
         val noTime = HomeModel.shortcutRows(HomeModel.shortcuts(none))
-        assertEquals(listOf(3, 3, 2, 1), noTime.map { it.size })
+        assertEquals(listOf(3, 3, 3, 1), noTime.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), noTime.last())
     }
 

@@ -77,6 +77,11 @@ data class PlaceCardUi(
     val timeRows: List<PlaceTimeItemUi>,
     val maps: List<PlaceMapRowUi>,
     val descriptionLocked: Boolean,
+    /** (0.7.4) Owning nation (`소속 국가 | ...`, tap → nation picker). */
+    val nation: FixedRowUi? = null,
+    val nationKey: Key? = null,
+    /** (0.7.4) Tags attached to this place (`TagScope.PLACE` or `ALL`). */
+    val tags: List<io.github.lenticualrstone.civilight.model.cast.Tag> = emptyList(),
 ) {
     val title: String
         get() = when (access) {
@@ -144,13 +149,19 @@ object PlaceCardState {
         val parentHidden = place.parentPlaceKey?.let { doc.index.place(it) }?.let { it.hidden && it.deletedAt == null && !hiddenOpen } == true
         val eyebrow = if (parentHidden) "${WorldCopy.TAB_PLACES}${WorldCopy.SEP}${WorldCopy.HIDDEN_ITEM}" else card.eyebrow
         val parentName = if (parentHidden) WorldCopy.HIDDEN_ITEM else card.parentName
+        val nationObj = place.nationKey?.let { doc.index.faction(it) }?.takeIf { it.deletedAt == null }
+        val nationHidden = nationObj != null && nationObj.hidden && !hiddenOpen
+        val nationName = if (nationHidden) WorldCopy.HIDDEN_ITEM else nationObj?.name
         val subPlaces = PlaceStructure.subPlaces(doc, placeKey, hiddenOpen)
         val hiddenSubs = PlaceStructure.hiddenSubPlaces(doc, placeKey, hiddenOpen)
         return PlaceCardUi(
             placeKey = placeKey,
             access = access,
             head = CardHeadUi(eyebrow, card.name, CardText.paragraphs(doc, place.description, hiddenOpen)),
-            subtitle = PlaceStructure.subtitle(parentName, subPlaces.size),
+            subtitle = listOfNotNull(
+                nationName,
+                PlaceStructure.subtitle(parentName, subPlaces.size),
+            ).joinToString(PlaceCopy.SEP).ifEmpty { null },
             image = CardImages.of(doc, WorldKind.PLACE, placeKey, card.name),
             tabs = PlaceCopy.TABS,
             appearance = FixedRowUi(WorldCopy.ROW_APPEARANCE, card.appearance, editable = false),
@@ -164,6 +175,9 @@ object PlaceCardState {
             timeRows = timeRows(doc, projectKey, placeKey, hiddenOpen),
             maps = card.pins.map { mapRow(doc, projectKey, it) },
             descriptionLocked = CardText.hasLockedLinks(doc, place.description, hiddenOpen),
+            nation = FixedRowUi(WorldCopy.ROW_NATION, nationName ?: WorldCopy.EMPTY_VALUE, editable = !readOnly),
+            nationKey = nationObj?.key,
+            tags = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.placeTags(doc, placeKey),
         )
     }
 

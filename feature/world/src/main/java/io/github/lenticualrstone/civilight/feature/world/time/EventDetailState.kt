@@ -44,6 +44,8 @@ data class EventDetailUi(
     val descriptionLocked: Boolean,
     /** `+ 변화` can add a `◆` anchored on this event (live world event, WLD-33). */
     val changeOffered: Boolean = false,
+    /** (0.7.4) Tags attached to this event (`TagScope.EVENT` or `ALL`). */
+    val tags: List<io.github.lenticualrstone.civilight.model.cast.Tag> = emptyList(),
 )
 
 /** Builds the event detail from `domain:world` [EventDetails] (WLD-32 editing, WLD-33 view). */
@@ -70,6 +72,7 @@ object EventDetailState {
             changes = detail.changes.map { EventChangeUi(it.record.key, it.label, it.value) },
             descriptionLocked = CardText.hasLockedLinks(doc, event.description, hiddenOpen),
             changeOffered = EventChanges.offered(doc, eventKey),
+            tags = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.eventTags(doc, eventKey),
         )
     }
 }

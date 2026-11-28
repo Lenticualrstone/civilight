@@ -17,7 +17,7 @@ data class World(
 ) : WorldRoute, ProjectRoute, LensScreen, ListPaneRoute
 
 @Serializable
-enum class WorldTab { TERMS, PLACES, FACTIONS }
+enum class WorldTab { TERMS, NATIONS, FACTIONS, PLACES, EVENTS }
 
 /** 용어 카드 (WLD-08, WLD-16, WLD-19 … WLD-25). */
 @Serializable

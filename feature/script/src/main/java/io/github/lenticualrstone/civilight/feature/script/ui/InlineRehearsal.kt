@@ -109,6 +109,7 @@ internal fun InlineRehearsalEngine(
     state: InlineRehearsalState,
     rows: List<ScriptRow>,
     onScrollToLatest: (Int) -> Unit,
+    voiceProfiles: Boolean = false,
 ) {
     val context = LocalContext.current
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -173,8 +174,10 @@ internal fun InlineRehearsalEngine(
                 state.count = idx
                 continue
             }
-            if (state.voiceEnabled && ttsReady && row is BlockRow && row.kind == BlockKind.DIALOGUE) {
-                val text = row.runs.plainText.trim()
+            val speakable = row is BlockRow && (row.kind == BlockKind.DIALOGUE || (voiceProfiles && row.kind == BlockKind.NARRATION))
+            if (state.voiceEnabled && ttsReady && speakable) {
+                val block = row as BlockRow
+                val text = block.runs.plainText.trim()
                 if (text.isNotEmpty()) {
                     delay((300f / state.speed).toLong().coerceAtLeast(120L))
                     if (!state.active) break
@@ -185,8 +188,21 @@ internal fun InlineRehearsalEngine(
                     if (engine != null) {
                         val before = ttsDoneToken
                         engine.stop()
-                        engine.setSpeechRate(state.speed)
-                        engine.setPitch(ReadAloudNav.speakerPitch(row.speaker?.text))
+                        val speakerKey = block.speaker?.characterKey ?: block.speaker?.text
+                        val (pitch, rateMul) = if (voiceProfiles) {
+                            if (block.kind == BlockKind.NARRATION) {
+                                0.90f to 0.94f
+                            } else {
+                                val h = kotlin.math.abs((speakerKey ?: "default").hashCode())
+                                val p = 0.84f + ((h % 37) / 100f)
+                                val r = 0.94f + (((h / 37) % 15) / 100f)
+                                p to r
+                            }
+                        } else {
+                            ReadAloudNav.speakerPitch(block.speaker?.text) to 1f
+                        }
+                        engine.setSpeechRate((state.speed * rateMul).coerceIn(0.6f, 2.2f))
+                        engine.setPitch(pitch)
                         engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "rehearsal-$idx")
                         while (ttsDoneToken == before && state.active && !state.paused && state.voiceEnabled) {
                             delay(60L)

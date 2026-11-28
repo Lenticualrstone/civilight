@@ -89,10 +89,15 @@ internal fun PlotTimelineStrip(
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val scenes = remember(doc, unitKey, unlocked) {
+    val allScenes = remember(doc, unitKey, unlocked) {
         doc.manuscript.liveScenes.filter {
             doc.index.numberingUnitKeyOfScene(it.key) == unitKey && (unlocked || !it.hidden)
         }
+    }
+    // (0.7.4) 1:1 parity with the script canvas: show only scenes that actually render a visible scene divider
+    // (subsequent place/time cuts, titled opening scenes, or unlocked hidden scenes) — never a ghost S#1.
+    val visibleScenes = remember(allScenes) {
+        allScenes.filterIndexed { idx, scene -> idx > 0 || !scene.title.isNullOrBlank() || scene.hidden }
     }
     val branches = remember(doc, unitKey) { BranchOps.branchesOf(doc, unitKey) }
     val branchesByScene = remember(branches) { branches.groupBy { it.sceneKey } }
@@ -121,7 +126,16 @@ internal fun PlotTimelineStrip(
                 modifier = Modifier.padding(end = 2.dp),
             )
 
-            scenes.forEachIndexed { idx, scene ->
+            if (visibleScenes.isEmpty()) {
+                CivilightText(
+                    "장면 전환 없음",
+                    type.micro,
+                    color = colors.ink3,
+                    maxLines = 1,
+                )
+            }
+
+            visibleScenes.forEachIndexed { idx, scene ->
                 val isCurrent = activeBranchKey == null && scene.key == currentSceneKey
                 val isEditing = editingSceneKey == scene.key
                 val blocks = remember(doc, scene.key) { doc.manuscript.liveBlocksOf(scene.key) }
@@ -223,6 +237,39 @@ internal fun PlotTimelineStrip(
                 }
             }
 
+            // Branches attached to an implicit (hidden) opening scene still show cleanly on the strip.
+            val hiddenOpeningBranches = allScenes.firstOrNull()?.takeIf { it !in visibleScenes }?.let { branchesByScene[it.key] }.orEmpty()
+            if (hiddenOpeningBranches.isNotEmpty()) {
+                CivilightText("⑂", type.chip.copy(fontSize = 13.sp), color = colors.acc, maxLines = 1)
+                hiddenOpeningBranches.forEach { branch ->
+                    val branchActive = activeBranchKey == branch.key
+                    val pillShape = CircleShape
+                    Box(
+                        Modifier
+                            .clip(pillShape)
+                            .background(if (branchActive) colors.acc else colors.hl)
+                            .then(
+                                if (!branchActive) Modifier.dashedBorder(colors.acc.copy(alpha = 0.72f), cornerRadius = 16.dp, strokeWidth = 1.dp, dashDp = 3.dp, gapDp = 2.5.dp)
+                                else Modifier,
+                            )
+                            .pressable(
+                                onClick = { onSelectBranch(if (branchActive) null else branch.key) },
+                                hitTarget = HitTarget.CHIP,
+                                shape = pillShape,
+                            )
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CivilightText(
+                            "${branch.name} · ${branch.blocks.size}",
+                            type.chip.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            color = if (branchActive) colors.onpri else colors.acc,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
             if (onNewScene != null && !readOnly) {
                 val addShape = RoundedCornerShape(10.dp)
                 Row(
@@ -240,9 +287,10 @@ internal fun PlotTimelineStrip(
         }
 
         // Inline reorder / scene edit bar when user long-pressed a scene card.
-        val editingIdx = editingSceneKey?.let { key -> scenes.indexOfFirst { it.key == key } } ?: -1
+        val editingIdx = editingSceneKey?.let { key -> allScenes.indexOfFirst { it.key == key } } ?: -1
+        val visibleEditingIdx = editingSceneKey?.let { key -> visibleScenes.indexOfFirst { it.key == key } } ?: -1
         if (editingIdx >= 0 && !readOnly) {
-            val targetScene = scenes[editingIdx]
+            val targetScene = allScenes[editingIdx]
             val barShape = RoundedCornerShape(12.dp)
             Row(
                 Modifier
@@ -256,19 +304,19 @@ internal fun PlotTimelineStrip(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CivilightText(
-                    "S#${editingIdx + 1} ${targetScene.title.orEmpty().ifBlank { "제목 없음" }}",
+                    "S#${(visibleEditingIdx.takeIf { it >= 0 } ?: editingIdx) + 1} ${targetScene.title.orEmpty().ifBlank { "제목 없음" }}",
                     type.small,
                     Modifier.weight(1f),
                     color = colors.ink,
                     maxLines = 1,
                 )
                 TimelineMiniAction("앞으로", enabled = editingIdx > 0) {
-                    val after = if (editingIdx >= 2) scenes[editingIdx - 2].key else null
+                    val after = if (editingIdx >= 2) allScenes[editingIdx - 2].key else null
                     onMoveScene(targetScene.key, after)
                     editingSceneKey = null
                 }
-                TimelineMiniAction("뒤로", enabled = editingIdx < scenes.lastIndex) {
-                    val after = scenes[editingIdx + 1].key
+                TimelineMiniAction("뒤로", enabled = editingIdx < allScenes.lastIndex) {
+                    val after = allScenes[editingIdx + 1].key
                     onMoveScene(targetScene.key, after)
                     editingSceneKey = null
                 }

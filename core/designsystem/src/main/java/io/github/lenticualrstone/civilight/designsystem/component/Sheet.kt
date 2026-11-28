@@ -64,6 +64,7 @@ import io.github.lenticualrstone.civilight.designsystem.glass.glassSource
 import io.github.lenticualrstone.civilight.designsystem.glass.rememberGlassSource
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.LayoutMetrics
 import io.github.lenticualrstone.civilight.designsystem.theme.OverlayGaps
@@ -98,6 +99,7 @@ fun CivilightSheetLayout(
 ) {
     val colors = CivilightTheme.colors
     val motion = LocalMotion.current
+    val fluidSprings = LocalLabsConfig.current.fluidSprings
     val reduced = motion.reduced
     val source = rememberGlassSource()
     val progress = remember { Animatable(if (sheetVisible) 1f else 0f) }
@@ -108,7 +110,7 @@ fun CivilightSheetLayout(
         if (sheetVisible) {
             composed = true
             drag.snapTo(0f)
-            progress.animateTo(1f, motion.spec(CivilightMotion.enter))
+            progress.animateTo(1f, if (fluidSprings && !reduced) motion.sheetSpring() else motion.spec(CivilightMotion.enter))
         } else {
             progress.animateTo(0f, motion.spec(CivilightMotion.exit))
             composed = false
@@ -170,6 +172,7 @@ private fun SheetSurface(
 ) {
     val colors = CivilightTheme.colors
     val motion = LocalMotion.current
+    val fluidSprings = LocalLabsConfig.current.fluidSprings
     val reduced = motion.reduced
     val scope = rememberCoroutineScope()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -230,12 +233,17 @@ private fun SheetSurface(
                         state = rememberDraggableState { delta ->
                             scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
                         },
-                        onDragStopped = {
-                            if (sheetHeight > 0f && drag.value > sheetHeight * DISMISS_FRACTION) {
+                        onDragStopped = { velocity ->
+                            val projected = drag.value + (velocity * 0.14f).coerceAtLeast(0f)
+                            if (sheetHeight > 0f && (projected > sheetHeight * DISMISS_FRACTION || velocity > 1400f)) {
                                 onDismissRequest()
                                 drag.animateTo(0f, motion.move(CivilightMotion.exit))
                             } else {
-                                drag.animateTo(0f, motion.move(CivilightMotion.standard))
+                                drag.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = if (fluidSprings) motion.sheetSpring() else motion.move(CivilightMotion.standard),
+                                    initialVelocity = velocity,
+                                )
                             }
                         },
                     ),

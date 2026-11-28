@@ -1,0 +1,281 @@
+package io.github.lenticualrstone.civilight.feature.library.settings
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
+import io.github.lenticualrstone.civilight.designsystem.component.FilterChip
+import io.github.lenticualrstone.civilight.designsystem.component.SettingsRow
+import io.github.lenticualrstone.civilight.designsystem.component.SwitchRow
+import io.github.lenticualrstone.civilight.designsystem.component.TextAction
+import io.github.lenticualrstone.civilight.designsystem.foundation.insetOutline
+import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
+import io.github.lenticualrstone.civilight.designsystem.icon.IconId
+import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import io.github.lenticualrstone.civilight.designsystem.theme.ContentSwap
+import io.github.lenticualrstone.civilight.model.app.AppSettings
+
+private enum class LabsTab(val label: String) {
+    AESTHETICS(SettingsCopy.LAB_TAB_AESTHETICS),
+    MOTION(SettingsCopy.LAB_TAB_MOTION),
+    SOUND(SettingsCopy.LAB_TAB_SOUND),
+    WORLD(SettingsCopy.LAB_TAB_WORLD),
+    AI(SettingsCopy.LAB_TAB_AI),
+}
+
+/**
+ * (0.8.0) Multi-tab `실험실` hub isolating experimental aesthetics, fluid motion, soundscapes,
+ * spatial world tools, and on-device AI/voice options so everyday writing stays calm and uncluttered.
+ */
+@Composable
+internal fun LabsSettingsSection(
+    settings: AppSettings,
+    vm: SettingsViewModel,
+    onOpenRecorder: () -> Unit,
+) {
+    val colors = CivilightTheme.colors
+    val context = LocalContext.current
+    val aiCoreReady = remember(context) { isAiCoreInstalled(context) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val activeTab = LabsTab.entries.getOrElse(tabIndex) { LabsTab.AESTHETICS }
+
+    val bannerShape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 10.dp)
+            .clip(bannerShape)
+            .background(colors.tint)
+            .insetOutline(colors.line, 1.dp, bannerShape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CivilightIcon(IconId.Spark, contentDescription = null, size = 18.dp, tint = colors.acc)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CivilightText(SettingsCopy.LAB_BANNER_TITLE, CivilightTheme.type.itemTitleCompact, color = colors.ink)
+            CivilightText(SettingsCopy.LAB_BANNER_SUB, CivilightTheme.type.small, color = colors.ink3)
+        }
+        TextAction(SettingsCopy.LAB_RESET, onClick = vm::resetLabs)
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LabsTab.entries.forEachIndexed { idx, tab ->
+            FilterChip(
+                label = tab.label,
+                selected = idx == tabIndex,
+                onClick = { tabIndex = idx },
+            )
+        }
+    }
+
+    ContentSwap(activeTab, label = "labsTab") { tab ->
+        Column(Modifier.fillMaxWidth()) {
+            when (tab) {
+                LabsTab.AESTHETICS -> {
+                    SwitchRow(
+                        title = SettingsCopy.SCRIPT_AMBIENT_GLOW,
+                        subtitle = SettingsCopy.SCRIPT_AMBIENT_GLOW_SUB,
+                        checked = settings.scriptAmbientGlow,
+                        onCheckedChange = vm::setScriptAmbientGlow,
+                        leadingIcon = IconId.Wave,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_PAPER_GRAIN,
+                        subtitle = SettingsCopy.LAB_PAPER_GRAIN_SUB,
+                        checked = settings.labPaperGrain,
+                        onCheckedChange = vm::setLabPaperGrain,
+                        leadingIcon = IconId.Paper,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_LIQUID_GLASS,
+                        subtitle = SettingsCopy.LAB_LIQUID_GLASS_SUB,
+                        checked = settings.labLiquidGlass,
+                        onCheckedChange = vm::setLabLiquidGlass,
+                        leadingIcon = IconId.Layers,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_INK_REVEAL,
+                        subtitle = SettingsCopy.LAB_INK_REVEAL_SUB,
+                        checked = settings.labInkReveal,
+                        onCheckedChange = vm::setLabInkReveal,
+                        leadingIcon = IconId.Brush,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_SERIF_TYPO,
+                        subtitle = SettingsCopy.LAB_SERIF_TYPO_SUB,
+                        checked = settings.labSerifTypography,
+                        onCheckedChange = vm::setLabSerifTypography,
+                        leadingIcon = IconId.Text,
+                    )
+                }
+                LabsTab.MOTION -> {
+                    SwitchRow(
+                        title = SettingsCopy.LAB_FLUID_SPRINGS,
+                        subtitle = SettingsCopy.LAB_FLUID_SPRINGS_SUB,
+                        checked = settings.labFluidSprings,
+                        onCheckedChange = vm::setLabFluidSprings,
+                        leadingIcon = IconId.Panel,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_SCROLL_FEATHER,
+                        subtitle = SettingsCopy.LAB_SCROLL_FEATHER_SUB,
+                        checked = settings.labScrollFeather,
+                        onCheckedChange = vm::setLabScrollFeather,
+                        leadingIcon = IconId.Layers,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_ROLLING_COUNTERS,
+                        subtitle = SettingsCopy.LAB_ROLLING_COUNTERS_SUB,
+                        checked = settings.labRollingCounters,
+                        onCheckedChange = vm::setLabRollingCounters,
+                        leadingIcon = IconId.Sliders,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_FOCUS_DIM,
+                        subtitle = SettingsCopy.LAB_FOCUS_DIM_SUB,
+                        checked = settings.labSentenceFocusDim,
+                        onCheckedChange = vm::setLabSentenceFocusDim,
+                        leadingIcon = IconId.Eye,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_SPRINT_BAR,
+                        subtitle = SettingsCopy.LAB_SPRINT_BAR_SUB,
+                        checked = settings.labSprintLightBar,
+                        onCheckedChange = vm::setLabSprintLightBar,
+                        leadingIcon = IconId.Line,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_HOLD_DELETE,
+                        subtitle = SettingsCopy.LAB_HOLD_DELETE_SUB,
+                        checked = settings.labHoldToConfirmDelete,
+                        onCheckedChange = vm::setLabHoldToConfirmDelete,
+                        leadingIcon = IconId.Trash,
+                    )
+                }
+                LabsTab.SOUND -> {
+                    SwitchRow(
+                        title = SettingsCopy.LAB_SOUNDSCAPE,
+                        subtitle = SettingsCopy.LAB_SOUNDSCAPE_SUB,
+                        checked = settings.labSoundscape,
+                        onCheckedChange = vm::setLabSoundscape,
+                        leadingIcon = IconId.Volume,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_TYPING_HAPTICS,
+                        subtitle = SettingsCopy.LAB_TYPING_HAPTICS_SUB,
+                        checked = settings.labTypingHaptics,
+                        onCheckedChange = vm::setLabTypingHaptics,
+                        leadingIcon = IconId.Spark,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.TYPEWRITER_SCROLL,
+                        subtitle = SettingsCopy.TYPEWRITER_SCROLL_SUB,
+                        checked = settings.typewriterScroll,
+                        onCheckedChange = vm::setTypewriterScroll,
+                        leadingIcon = IconId.Outline,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.SMART_SPEAKER_SWAP,
+                        subtitle = SettingsCopy.SMART_SPEAKER_SWAP_SUB,
+                        checked = settings.smartSpeakerSwap,
+                        onCheckedChange = vm::setSmartSpeakerSwap,
+                        leadingIcon = IconId.User,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LIFE_RECORDER_EXP,
+                        subtitle = SettingsCopy.LIFE_RECORDER_EXP_SUB,
+                        checked = settings.lifeRecorderEnabled,
+                        onCheckedChange = vm::setLifeRecorderEnabled,
+                        leadingIcon = IconId.Mic,
+                    )
+                    if (settings.lifeRecorderEnabled) {
+                        SettingsRow(title = SettingsCopy.RECORDER, leadingIcon = IconId.Mic, onClick = onOpenRecorder)
+                    }
+                }
+                LabsTab.WORLD -> {
+                    SwitchRow(
+                        title = SettingsCopy.LAB_CONSTELLATION,
+                        subtitle = SettingsCopy.LAB_CONSTELLATION_SUB,
+                        checked = settings.labConstellationGraph,
+                        onCheckedChange = vm::setLabConstellationGraph,
+                        leadingIcon = IconId.Graph,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_HERALDRY,
+                        subtitle = SettingsCopy.LAB_HERALDRY_SUB,
+                        checked = settings.labProceduralHeraldry,
+                        onCheckedChange = vm::setLabProceduralHeraldry,
+                        leadingIcon = IconId.Shield,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_GLOBE,
+                        subtitle = SettingsCopy.LAB_GLOBE_SUB,
+                        checked = settings.labGlobeProjection,
+                        onCheckedChange = vm::setLabGlobeProjection,
+                        leadingIcon = IconId.Map,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_TWO_PAGE,
+                        subtitle = SettingsCopy.LAB_TWO_PAGE_SUB,
+                        checked = settings.labTwoPageSpread,
+                        onCheckedChange = vm::setLabTwoPageSpread,
+                        leadingIcon = IconId.Book,
+                    )
+                }
+                LabsTab.AI -> {
+                    SwitchRow(
+                        title = SettingsCopy.LAB_GEMINI_NANO,
+                        subtitle = if (aiCoreReady) SettingsCopy.LAB_GEMINI_NANO_READY else SettingsCopy.LAB_GEMINI_NANO_UNAVAILABLE,
+                        checked = settings.labGeminiNanoAssist,
+                        onCheckedChange = vm::setLabGeminiNanoAssist,
+                        leadingIcon = IconId.Spark,
+                    )
+                    SwitchRow(
+                        title = SettingsCopy.LAB_OFFLINE_TTS,
+                        subtitle = SettingsCopy.LAB_OFFLINE_TTS_SUB,
+                        checked = settings.labOfflineVoiceTts,
+                        onCheckedChange = vm::setLabOfflineVoiceTts,
+                        leadingIcon = IconId.Volume,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+private fun isAiCoreInstalled(context: Context): Boolean = runCatching {
+    @Suppress("DEPRECATION")
+    context.packageManager.getPackageInfo("com.google.android.aicore", PackageManager.GET_META_DATA)
+    true
+}.getOrDefault(false)

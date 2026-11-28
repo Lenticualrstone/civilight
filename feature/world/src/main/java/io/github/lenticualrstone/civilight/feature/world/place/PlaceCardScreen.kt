@@ -29,6 +29,8 @@ import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
 import io.github.lenticualrstone.civilight.designsystem.component.FilterChip
 import io.github.lenticualrstone.civilight.designsystem.component.ListRow
 import io.github.lenticualrstone.civilight.designsystem.component.SheetActions
+import io.github.lenticualrstone.civilight.designsystem.component.SheetHeader
+import io.github.lenticualrstone.civilight.designsystem.component.SheetScrollBody
 import io.github.lenticualrstone.civilight.designsystem.component.TextAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.PressAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
@@ -80,6 +82,9 @@ import io.github.lenticualrstone.civilight.ui.reorder.ReorderBackHandler
 import io.github.lenticualrstone.civilight.ui.reorder.rememberReorderState
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
+import io.github.lenticualrstone.civilight.ui.tags.TagSheet
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetCreate
+import io.github.lenticualrstone.civilight.ui.tags.TagSheetRow
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -88,6 +93,14 @@ import io.github.lenticualrstone.civilight.navigation.PlaceCard as PlaceCardRout
 /** `지역` of a place: another place, or `비우기` (feature-local). */
 @Serializable
 data class ParentPlaceSheet(val placeKey: Key) : SheetKey
+
+/** (0.7.4) `소속 국가` of a place: a nation (`FactionKind.NATION`), or `비우기`. */
+@Serializable
+data class PlaceNationSheet(val placeKey: Key) : SheetKey
+
+/** (0.7.4) `+ 태그` sheet for a place (`TagScope.PLACE` or `ALL`). */
+@Serializable
+data class PlaceTagSheet(val placeKey: Key) : SheetKey
 
 /**
  * 장소 카드 (WLD-09) on the immersive scaffold (boards `Immersive` kind place, `ImmContent` place branch,
@@ -146,6 +159,8 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
         localSheets = { key ->
             when (key) {
                 is ParentPlaceSheet -> doc?.let { d -> { ParentPlaceContent(key.placeKey, d, gate, readOnly, vm) } }
+                is PlaceNationSheet -> doc?.let { d -> { PlaceNationContent(key.placeKey, d, gate, readOnly, vm) } }
+                is PlaceTagSheet -> doc?.let { d -> { PlaceTagContent(key.placeKey, d, readOnly, vm) } }
                 else -> itemSheet(key, doc, vm, readOnly, gate)
             }
         },
@@ -208,10 +223,14 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
                         showEmpty = showEmpty,
                         onShowEmpty = { showEmpty = true },
                         onDescription = { sheets.open(DescriptionSheet(WorldKind.PLACE.name, route.placeKey)) },
+                        onNation = { sheets.open(PlaceNationSheet(route.placeKey)) },
                         onParent = { sheets.open(ParentPlaceSheet(route.placeKey)) },
+                        onTags = { sheets.open(PlaceTagSheet(route.placeKey)) },
                         onField = { def -> sheets.open(FieldValueEditSheet(p, EntityKind.PLACE, route.placeKey, def)) },
                         onAddField = { sheets.open(AddFieldSheet(p, EntityKind.PLACE, route.placeKey)) },
                         onSubPlace = { deps.navigator.openFromWorld(PlaceCard(p, it)) },
+                        onOpenMap = { r -> deps.navigator.push(r) },
+                        onOpenMapsList = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(p)) },
                         onUnlock = gate.unlock,
                         hiddenOpen = gate.open,
                         onMerge = { sheets.open(MergePickSheet(WorldKind.PLACE.name, route.placeKey)) },
@@ -222,7 +241,7 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
     }
 }
 
-/** `개요` (board `ImmContent` place branch): `설명`, `세부 항목 · N` with `지역` and `+ 항목`, `하위 지역 · N` chips. */
+/** `개요` (board `ImmContent` place branch; extended 0.7.4 with tags, nation, and direct map access). */
 @Composable
 private fun OverviewTab(
     card: PlaceCardUi,
@@ -231,10 +250,14 @@ private fun OverviewTab(
     showEmpty: Boolean,
     onShowEmpty: () -> Unit,
     onDescription: () -> Unit,
+    onNation: () -> Unit,
     onParent: () -> Unit,
+    onTags: () -> Unit,
     onField: (Key) -> Unit,
     onAddField: () -> Unit,
     onSubPlace: (Key) -> Unit,
+    onOpenMap: (io.github.lenticualrstone.civilight.navigation.Route) -> Unit,
+    onOpenMapsList: () -> Unit,
     onUnlock: () -> Unit,
     hiddenOpen: Boolean,
     onMerge: () -> Unit,
@@ -254,7 +277,23 @@ private fun OverviewTab(
             CivilightText(WorldCopy.EMPTY_VALUE, CivilightTheme.type.lead, color = colors.ink3)
         }
         SameNameLine(doc, WorldKind.PLACE, card.placeKey, readOnly, hiddenOpen, onMerge)
+        if (card.tags.isNotEmpty() || !readOnly) {
+            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 12.dp)) {
+                card.tags.forEach { tag ->
+                    FilterChip(
+                        label = tag.name,
+                        selected = true,
+                        onClick = if (readOnly) ({}) else onTags,
+                        tagColor = tag.color,
+                    )
+                }
+                if (!readOnly) {
+                    FilterChip(label = WorldCopy.ADD_TAG, selected = false, onClick = onTags)
+                }
+            }
+        }
         WorldSection(PlaceCopy.fieldsTitle(card.fields.filled.size))
+        card.nation?.let { FixedRow(it, onNation) }
         card.parent?.let { FixedRow(it, onParent) }
         FieldSection(
             section = card.fields,
@@ -271,6 +310,22 @@ private fun OverviewTab(
                 if (card.hiddenSubPlaces > 0) {
                     FilterChip(label = WorldCopy.hiddenRow(WorldKind.PLACE, card.hiddenSubPlaces), selected = false, onClick = onUnlock)
                 }
+            }
+        }
+        // (0.7.4) Direct map section inside the Place editor so writers can visualize or open the place's map shape.
+        WorldSection(
+            PlaceCopy.SEC_MAPS,
+            trailing = WorldCopy.OPEN_MAPS,
+            onTrailing = {
+                val firstTarget = card.maps.firstOrNull { it.target != null }?.target
+                if (firstTarget != null) onOpenMap(firstTarget) else onOpenMapsList()
+            },
+        )
+        if (card.maps.isEmpty()) {
+            ListRow(title = WorldCopy.OPEN_MAPS, subtitle = WorldCopy.NO_MAP, onClick = onOpenMapsList, compact = true)
+        } else {
+            card.maps.forEach { row ->
+                ListRow(title = row.title, subtitle = row.sub, onClick = row.target?.let { { onOpenMap(it) } }, compact = true)
             }
         }
     }
@@ -371,4 +426,68 @@ private fun SheetScope.ParentPlaceContent(placeKey: Key, doc: ProjectDoc, gate: 
             )
         }
     }
+}
+
+@Composable
+private fun SheetScope.PlaceNationContent(placeKey: Key, doc: ProjectDoc, gate: HiddenGate, readOnly: Boolean, vm: PlaceCardViewModel) {
+    val nations = remember(doc, gate.open) {
+        doc.world.factions
+            .filter { it.deletedAt == null && it.kind.known == io.github.lenticualrstone.civilight.model.world.FactionKind.NATION && (gate.open || !it.hidden) }
+            .sortedWith(compareBy({ it.order }, { it.key }))
+    }
+    val current = doc.index.place(placeKey)?.nationKey
+    val scope = rememberCoroutineScope()
+    val sheet = this
+    SheetHeader(title = WorldCopy.ROW_NATION, onClose = ::close)
+    SheetScrollBody {
+        if (nations.isEmpty()) {
+            CivilightText(WorldCopy.EMPTY_VALUE, CivilightTheme.type.small, Modifier.padding(vertical = 12.dp), color = CivilightTheme.colors.ink3)
+        } else {
+            nations.forEach { nation ->
+                ListRow(
+                    title = nation.name,
+                    selected = nation.key == current,
+                    compact = true,
+                    onClick = if (readOnly) null else ({
+                        scope.launch { if (vm.setNation(nation.key) == EditResult.APPLIED) sheet.close() }
+                    }),
+                )
+            }
+        }
+    }
+    if (current != null && !readOnly) {
+        SheetActions {
+            CivilightButton(
+                text = WorldCopy.BTN_CLEAR,
+                onClick = { scope.launch { if (vm.setNation(null) == EditResult.APPLIED) sheet.close() } },
+                modifier = Modifier.weight(1f),
+                variant = ButtonVariant.GHOST,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetScope.PlaceTagContent(placeKey: Key, doc: ProjectDoc, readOnly: Boolean, vm: PlaceCardViewModel) {
+    val held = doc.index.place(placeKey)?.tagKeys?.toSet().orEmpty()
+    val rows = io.github.lenticualrstone.civilight.model.cast.TagScopes
+        .tagsFor(doc, io.github.lenticualrstone.civilight.model.cast.TagScope.PLACE)
+        .map {
+            TagSheetRow(it.key, it.name, it.key in held, it.scope.known == io.github.lenticualrstone.civilight.model.cast.TagScope.ALL)
+        }
+    TagSheet(
+        kindWord = WorldCopy.TAB_PLACES,
+        rows = rows,
+        readOnly = readOnly,
+        onToggle = vm::toggleTag,
+        onCreate = { name, everywhere ->
+            when (val r = vm.createTag(name, null, everywhere)) {
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.Created -> TagSheetCreate.Created
+                is io.github.lenticualrstone.civilight.domain.actions.TagCreate.NameTaken -> TagSheetCreate.Taken(r.existing.key, r.existing.name, r.fits)
+                io.github.lenticualrstone.civilight.domain.actions.TagCreate.Blank -> TagSheetCreate.Blank
+            }
+        },
+        onUseExisting = vm::attachTag,
+        onWiden = null,
+    )
 }
