@@ -17,3 +17,13 @@
     public final kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class **$$serializer { *; }
+
+# (0.8.1) Preserve Sherpa-ONNX JNI callbacks & ONNX Runtime native classes under R8
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**
+
+# (0.8.1) Preserve Google ML Kit GenAI (Gemini Nano AICore Binder/AutoValue) & Subject Segmentation
+-keep class com.google.mlkit.genai.** { *; }
+-keep class com.google.mlkit.vision.segmentation.subject.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.mlkit.**

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -200,29 +202,92 @@ fun RefTabView(model: RefTabModel) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        model.message?.let {
-            CivilightText(it, type.small, color = colors.ink3)
-            return@Column
-        }
-        model.title?.let { SectionLabel(it) }
-        Column { model.rows.forEach { RefRowView(it) } }
-        if (model.recent.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            SectionLabel(ScriptCopy.RECENT_LINES)
-            model.recent.forEach { line ->
-                val text = buildAnnotatedString {
-                    append(line.text)
-                    withStyle(SpanStyle(fontSize = type.small.fontSize, color = colors.ink3)) { append("  ${line.location}") }
+        if (model.message != null) {
+            CivilightText(model.message, type.small, color = colors.ink3)
+        } else {
+            model.title?.let { SectionLabel(it) }
+            Column { model.rows.forEach { RefRowView(it) } }
+            if (model.recent.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                SectionLabel(ScriptCopy.RECENT_LINES)
+                model.recent.forEach { line ->
+                    val text = buildAnnotatedString {
+                        append(line.text)
+                        withStyle(SpanStyle(fontSize = type.small.fontSize, color = colors.ink3)) { append("  ${line.location}") }
+                    }
+                    BasicText(text, style = type.lead.merge(TextStyle(color = colors.ink)))
                 }
-                BasicText(text, style = type.lead.merge(TextStyle(color = colors.ink)))
+            }
+            if (model.relations.isNotEmpty() || model.hiddenRelations != null) {
+                Spacer(Modifier.height(10.dp))
+                SectionLabel(ScriptCopy.RELATIONS_NOW)
+                Column {
+                    model.relations.forEach { RefRowView(it) }
+                    model.hiddenRelations?.let { RefRowView(RefRow(it, "")) }
+                }
             }
         }
-        if (model.relations.isNotEmpty() || model.hiddenRelations != null) {
-            Spacer(Modifier.height(10.dp))
-            SectionLabel(ScriptCopy.RELATIONS_NOW)
-            Column {
-                model.relations.forEach { RefRowView(it) }
-                model.hiddenRelations?.let { RefRowView(RefRow(it, "")) }
+        KoreanDictionarySection()
+    }
+}
+
+/** (0.8.1) Bundled 365k-entry offline Korean dictionary & synonym lookup inside the `참고` panel. */
+@Composable
+private fun KoreanDictionarySection() {
+    val dict = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current.studioDict
+    if (!dict.available) return
+    val colors = CivilightTheme.colors
+    val type = CivilightTheme.type
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var hits by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<io.github.lenticualrstone.civilight.ui.feature.KoreanDictEntry>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(query) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            hits = emptyList()
+        } else {
+            kotlinx.coroutines.delay(90L)
+            hits = dict.lookup(trimmed, limit = 16)
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    SectionLabel("국어 · 유의어 사전")
+    io.github.lenticualrstone.civilight.designsystem.component.CivilightTextField(
+        value = query,
+        onValueChange = { query = it },
+        label = null,
+        placeholder = "표제어 · 유의어 검색 (오프라인)",
+        singleLine = true,
+    )
+    if (query.isNotBlank() && hits.isEmpty()) {
+        CivilightText("일치하는 표제어 없음", type.small, color = colors.ink3, modifier = Modifier.padding(top = 4.dp))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+        hits.forEach { entry ->
+            PanelCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CivilightText(
+                        if (entry.hanja.isNotBlank()) "${entry.word} (${entry.hanja})" else entry.word,
+                        type.command.merge(TextStyle(fontWeight = FontWeight.SemiBold)),
+                        color = colors.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (entry.pos.isNotBlank()) {
+                        CivilightText(entry.pos, type.small, color = colors.acc, maxLines = 1)
+                    }
+                }
+                CivilightText(entry.definition, type.small, color = colors.ink2)
+                if (entry.synonyms.isNotEmpty()) {
+                    io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(gap = 4.dp) {
+                        entry.synonyms.take(6).forEach { syn ->
+                            TextAction(
+                                text = "≒ $syn",
+                                onClick = { query = syn },
+                                style = type.small,
+                                color = colors.acc,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

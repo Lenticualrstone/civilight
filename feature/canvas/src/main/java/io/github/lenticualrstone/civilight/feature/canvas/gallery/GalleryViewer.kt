@@ -75,6 +75,8 @@ fun GalleryViewer(
     onEdit: ((Key) -> Unit)?,
     onMenu: ((Key) -> Unit)?,
     openScene: (Key) -> Unit,
+    onCutout: ((Key) -> Unit)? = null,
+    cutoutBusy: Boolean = false,
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
@@ -98,7 +100,7 @@ fun GalleryViewer(
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     ViewerImage(nav, shown, sharedImage, Modifier.weight(1f).fillMaxWidth())
-                    ViewerButtons(nav, textOn, onMove, onText)
+                    ViewerButtons(nav, textOn, onMove, onText, onCutout = onCutout?.let { f -> { f(nav.current) } }, cutoutBusy = cutoutBusy)
                 }
                 FoldReveal(textOn, Modifier.fillMaxHeight(), horizontal = true, label = "viewerColumn") {
                     Column(
@@ -125,7 +127,7 @@ fun GalleryViewer(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) { ViewerText(shown, handlers, onEdit) }
             }
-            ViewerButtons(nav, textOn, onMove, onText)
+            ViewerButtons(nav, textOn, onMove, onText, onCutout = onCutout?.let { f -> { f(nav.current) } }, cutoutBusy = cutoutBusy)
         }
     }
 }
@@ -206,12 +208,23 @@ private val VIEWER_CORNER = 6.dp
 
 /** `이전` · `설명` · `다음` (secondary, primary when on, secondary). */
 @Composable
-private fun ViewerButtons(nav: ViewerNav, textOn: Boolean, onMove: (Key) -> Unit, onText: (Boolean) -> Unit) {
+private fun ViewerButtons(
+    nav: ViewerNav,
+    textOn: Boolean,
+    onMove: (Key) -> Unit,
+    onText: (Boolean) -> Unit,
+    onCutout: (() -> Unit)? = null,
+    cutoutBusy: Boolean = false,
+) {
     // ICON A8 · B13: `이전` · `다음` icon only (off at an end, board `GalViewOff`), `설명` icon + text with its state.
     val colors = CivilightTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         CivilightIconButton(IconButtonSpec.VIEWER_PREV, { onMove(nav.prev()) }, enabled = nav.hasPrev)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val caption = IconButtonSpec.CAPTION_TOGGLE
             IconLabelButton(
                 icon = caption.icon ?: IconId.Edit,
@@ -222,6 +235,17 @@ private fun ViewerButtons(nav: ViewerNav, textOn: Boolean, onMove: (Key) -> Unit
                 labelColor = if (textOn) colors.acc else colors.ink,
                 on = textOn,
             )
+            if (onCutout != null) {
+                IconLabelButton(
+                    icon = IconId.Spark,
+                    label = if (cutoutBusy) "누끼 처리 중" else "배경 제거",
+                    onClick = { if (!cutoutBusy) onCutout() },
+                    contentDescription = "배경 제거 누끼 생성",
+                    tint = if (cutoutBusy) colors.acc else colors.ink2,
+                    labelColor = if (cutoutBusy) colors.acc else colors.ink,
+                    on = cutoutBusy,
+                )
+            }
         }
         CivilightIconButton(IconButtonSpec.VIEWER_NEXT, { onMove(nav.next()) }, enabled = nav.hasNext)
     }

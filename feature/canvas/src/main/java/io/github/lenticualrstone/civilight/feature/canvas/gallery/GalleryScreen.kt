@@ -385,6 +385,8 @@ fun GalleryScreen(route: Gallery, deps: FeatureDeps) {
                     val shown = remember(entry, v.count) {
                         ViewerItem(entry.item, panels.panel(entry.item, entry.position, v.count, entry.hiddenTag), facts(doc, entry.item, deps), entry.chip)
                     }
+                    var cutoutBusy by remember { mutableStateOf(false) }
+                    val canCutout = !vm.isReadOnly && deps.stores.blobs.fileOf(entry.item.source) != null
                     GalleryViewer(
                         nav = nav,
                         shown = shown,
@@ -403,6 +405,43 @@ fun GalleryScreen(route: Gallery, deps: FeatureDeps) {
                         onEdit = handlers.edit?.let { e -> { k: Key -> e(k, false) } },
                         onMenu = handlers.menu,
                         openScene = handlers.openScene,
+                        cutoutBusy = cutoutBusy,
+                        onCutout = if (canCutout) ({ _ ->
+                            if (cutoutBusy) return@GalleryViewer
+                            val srcFile = deps.stores.blobs.fileOf(entry.item.source) ?: return@GalleryViewer
+                            cutoutBusy = true
+                            scope.launch {
+                                val pngBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { deps.studioAi.cutoutSubject(srcFile.readBytes()) }.getOrNull()
+                                }
+                                if (pngBytes != null && pngBytes.isNotEmpty()) {
+                                    val blob = runCatching {
+                                        deps.stores.blobs.import(
+                                            input = java.io.ByteArrayInputStream(pngBytes),
+                                            mime = "image/png",
+                                            source = io.github.lenticualrstone.civilight.model.asset.BlobSource.GALLERY,
+                                            fileName = "cutout.png",
+                                        )
+                                    }.getOrNull()
+                                    if (blob != null) {
+                                        vm.add(
+                                            owner = GalleryOwner.of(entry.item),
+                                            sources = listOf(io.github.lenticualrstone.civilight.domain.actions.GalleryAddSource(blob.hash, blob)),
+                                            locked = locked,
+                                            holo = entry.item.holo,
+                                        ) { out ->
+                                            out.added.firstOrNull()?.let { viewerKey = it }
+                                            deps.toasts.show("배경 제거 이미지 추가됨", actionLabel = null)
+                                        }
+                                    } else {
+                                        deps.toasts.show("배경 제거 저장 실패", actionLabel = null)
+                                    }
+                                } else {
+                                    deps.toasts.show("피사체를 분리하지 못함", actionLabel = null)
+                                }
+                                cutoutBusy = false
+                            }
+                        }) else null,
                     )
                 }
             } else {

@@ -42,4 +42,7 @@ class ShellDeps(
     override val appScope: CoroutineScope = locator.appScope
     override val sheets: SheetRegistry = SheetRegistry().apply { registerShellSheets() }
     override val startup: StartupHooks = locator.startup
+    override val studioAi = locator.studioAi
+    override val studioVoice = locator.studioVoice
+    override val studioDict = locator.studioDict
 }

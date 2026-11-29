@@ -96,8 +96,11 @@ fun BlockRow.layout(showParens: Boolean, editing: Boolean = false): RunLayout =
 fun blockTextStyle(kind: BlockKind?): Pair<TextStyle, androidx.compose.ui.graphics.Color> {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val serifMode = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current.serifTypography
-    val family = if (serifMode) androidx.compose.ui.text.font.FontFamily.Serif else null
+    val labs = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current
+    val family = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.resolveManuscript(
+        labs.manuscriptFont,
+        labs.serifTypography,
+    )
     return when (kind) {
         BlockKind.DIALOGUE -> type.line.copy(
             fontFamily = family ?: type.line.fontFamily,

@@ -112,6 +112,7 @@ internal fun InlineRehearsalEngine(
     voiceProfiles: Boolean = false,
 ) {
     val context = LocalContext.current
+    val voiceBridge = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current.studioVoice
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var ttsDoneToken by remember { mutableIntStateOf(0) }
@@ -175,7 +176,8 @@ internal fun InlineRehearsalEngine(
                 continue
             }
             val speakable = row is BlockRow && (row.kind == BlockKind.DIALOGUE || (voiceProfiles && row.kind == BlockKind.NARRATION))
-            if (state.voiceEnabled && ttsReady && speakable) {
+            val canSpeak = state.voiceEnabled && speakable && (ttsReady || (voiceProfiles && voiceBridge.neuralTtsReady))
+            if (canSpeak) {
                 val block = row as BlockRow
                 val text = block.runs.plainText.trim()
                 if (text.isNotEmpty()) {
@@ -184,28 +186,42 @@ internal fun InlineRehearsalEngine(
                     state.spokenChars = 0
                     state.count = idx + 1
                     onScrollToLatest(idx)
-                    val engine = ttsEngine
-                    if (engine != null) {
-                        val before = ttsDoneToken
-                        engine.stop()
-                        val speakerKey = block.speaker?.characterKey ?: block.speaker?.text
-                        val (pitch, rateMul) = if (voiceProfiles) {
-                            if (block.kind == BlockKind.NARRATION) {
-                                0.90f to 0.94f
-                            } else {
-                                val h = kotlin.math.abs((speakerKey ?: "default").hashCode())
-                                val p = 0.84f + ((h % 37) / 100f)
-                                val r = 0.94f + (((h / 37) % 15) / 100f)
-                                p to r
-                            }
+                    val speakerKey = block.speaker?.characterKey ?: block.speaker?.text
+                    val (pitch, rateMul) = if (voiceProfiles) {
+                        if (block.kind == BlockKind.NARRATION) {
+                            0.90f to 0.94f
                         } else {
-                            ReadAloudNav.speakerPitch(block.speaker?.text) to 1f
+                            val h = kotlin.math.abs((speakerKey ?: "default").hashCode())
+                            val p = 0.84f + ((h % 37) / 100f)
+                            val r = 0.94f + (((h / 37) % 15) / 100f)
+                            p to r
                         }
-                        engine.setSpeechRate((state.speed * rateMul).coerceIn(0.6f, 2.2f))
-                        engine.setPitch(pitch)
-                        engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "rehearsal-$idx")
-                        while (ttsDoneToken == before && state.active && !state.paused && state.voiceEnabled) {
-                            delay(60L)
+                    } else {
+                        ReadAloudNav.speakerPitch(block.speaker?.text) to 1f
+                    }
+                    // (0.8.1) Prefer Sherpa-ONNX offline Korean VITS neural voice when enabled; seamlessly fall back to Android TTS.
+                    val neuralAudio = if (voiceProfiles && voiceBridge.neuralTtsReady) {
+                        voiceBridge.synthesizeKorean(text, speed = (state.speed * rateMul).coerceIn(0.65f, 1.8f))
+                    } else null
+                    if (neuralAudio != null && state.active && !state.paused && state.voiceEnabled) {
+                        playSynthesizedPcm(
+                            samples = neuralAudio.samples,
+                            sampleRate = neuralAudio.sampleRate,
+                            textLen = text.length,
+                            isActive = { state.active && !state.paused && state.voiceEnabled },
+                            onProgress = { chars -> state.spokenChars = chars },
+                        )
+                    } else {
+                        val engine = ttsEngine
+                        if (engine != null && ttsReady) {
+                            val before = ttsDoneToken
+                            engine.stop()
+                            engine.setSpeechRate((state.speed * rateMul).coerceIn(0.6f, 2.2f))
+                            engine.setPitch(pitch)
+                            engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "rehearsal-$idx")
+                            while (ttsDoneToken == before && state.active && !state.paused && state.voiceEnabled) {
+                                delay(60L)
+                            }
                         }
                     }
                     state.spokenChars = null
@@ -502,6 +518,65 @@ private fun SceneDividerRow(
         Column(Modifier.weight(1f)) {
             CivilightText(label, type.itemTitleCompact, color = tint, maxLines = 1)
             if (sub != null) CivilightText(sub, type.small, color = colors.ink3, maxLines = 1)
+        }
+    }
+}
+
+/** (0.8.1) Streams mono float PCM synthesized by Sherpa-ONNX VITS through AudioTrack with synced text reveal. */
+private suspend fun playSynthesizedPcm(
+    samples: FloatArray,
+    sampleRate: Int,
+    textLen: Int,
+    isActive: () -> Boolean,
+    onProgress: (Int) -> Unit,
+) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    if (samples.isEmpty() || sampleRate <= 0) return@withContext
+    val pcm = ShortArray(samples.size) { i ->
+        (samples[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+    }
+    val minBuf = android.media.AudioTrack.getMinBufferSize(
+        sampleRate,
+        android.media.AudioFormat.CHANNEL_OUT_MONO,
+        android.media.AudioFormat.ENCODING_PCM_16BIT,
+    ).coerceAtLeast(2048)
+    val track = runCatching {
+        android.media.AudioTrack.Builder()
+            .setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .setAudioFormat(
+                android.media.AudioFormat.Builder()
+                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setBufferSizeInBytes(minBuf * 2)
+            .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+            .build()
+    }.getOrNull() ?: return@withContext
+
+    try {
+        track.play()
+        var offset = 0
+        val chunkSize = (sampleRate / 12).coerceAtLeast(1024)
+        while (offset < pcm.size && isActive()) {
+            val count = minOf(chunkSize, pcm.size - offset)
+            val written = track.write(pcm, offset, count)
+            if (written <= 0) break
+            offset += written
+            val ratio = offset.toFloat() / pcm.size.toFloat()
+            onProgress((textLen * ratio).toInt().coerceIn(1, textLen))
+        }
+        if (isActive()) onProgress(Int.MAX_VALUE)
+    } finally {
+        runCatching {
+            track.pause()
+            track.flush()
+            track.release()
         }
     }
 }

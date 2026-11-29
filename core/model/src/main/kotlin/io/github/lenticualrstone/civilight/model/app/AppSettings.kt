@@ -115,6 +115,8 @@ data class AppSettings(
     val labInkReveal: Boolean = false,
     /** (0.8.0, Labs · Aesthetics) Editorial serif typography preset for script manuscript reading and writing. */
     val labSerifTypography: Boolean = false,
+    /** (0.8.1) Publication-grade bundled Korean literary font family for manuscript reading and writing. */
+    val manuscriptFont: ManuscriptFont = ManuscriptFont.SYSTEM,
     /** (0.8.0, Labs · Motion/UX) Interruptible physics springs for side panel, mini-rail, and sheet motion. */
     val labFluidSprings: Boolean = true,
     /** (0.8.0, Labs · Motion/UX) Soft top and bottom edge alpha feathering on scrolling manuscripts and lists. */
@@ -555,4 +557,16 @@ enum class ProfileTabPreset {
     }
 
     object Codec : LowerCamelEnumSerializer<ProfileTabPreset>("ProfileTabPreset", entries, STANDARD)
+}
+
+/** (0.8.1) Bundled publication-grade Korean literary font presets for manuscript & reader views. */
+@Serializable(with = ManuscriptFont.Codec::class)
+enum class ManuscriptFont {
+    SYSTEM,
+    RIDI_BATANG,
+    MARU_BURI,
+    GOWUN_BATANG,
+    PRETENDARD;
+
+    object Codec : LowerCamelEnumSerializer<ManuscriptFont>("ManuscriptFont", entries, SYSTEM)
 }

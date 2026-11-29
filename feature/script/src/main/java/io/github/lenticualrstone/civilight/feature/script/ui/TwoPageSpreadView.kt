@@ -46,6 +46,7 @@ import io.github.lenticualrstone.civilight.feature.script.state.HeadRow
 import io.github.lenticualrstone.civilight.feature.script.state.ScriptRow
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 import io.github.lenticualrstone.civilight.model.text.plainText
+import kotlinx.coroutines.launch
 
 /**
  * (0.8.0, Labs · World/Spatial) Foldable two-page book spread reader for Zen reading mode on wide screens.
@@ -159,7 +160,11 @@ private fun SpreadPageColumn(
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val fontFamily = if (serif) FontFamily.Serif else type.body.fontFamily
+    val labs = LocalLabsConfig.current
+    val fontFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.resolveManuscript(
+        labs.manuscriptFont,
+        serif,
+    ) ?: type.body.fontFamily
     Column(
         modifier.padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -235,8 +240,8 @@ private fun paginateRows(rows: List<ScriptRow>, maxCharsPerPage: Int): List<List
 }
 
 /**
- * (0.8.0, Labs · AI/Voice) Instant on-device Scene Digest & Rhythm card (zero cloud calls):
- * summarizes char count, dialogue/narration split, active speakers, and Android AICore status.
+ * (0.8.1, Labs · AI/Voice) On-device Scene Digest & Rewriting card backed by ML Kit GenAI
+ * (Gemini Nano Summarization + Rewriting) with instant local metrics & zero-cloud fallback.
  */
 @Composable
 internal fun ScriptDigestCard(
@@ -247,6 +252,8 @@ internal fun ScriptDigestCard(
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
+    val aiBridge = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current.studioAi
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val blocks = remember(rows) { rows.filterIsInstance<BlockRow>() }
     val totalChars = remember(blocks) { blocks.sumOf { it.runs.plainText.length } }
     val dialogueCount = remember(blocks) { blocks.count { it.kind == BlockKind.DIALOGUE } }
@@ -259,13 +266,17 @@ internal fun ScriptDigestCard(
             .sortedByDescending { it.value }
             .take(4)
     }
+    var summaryText by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var summaryEngine by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var summaryBusy by remember { androidx.compose.runtime.mutableStateOf(false) }
+
     val shape = RoundedCornerShape(18.dp)
     Box(modifier.tokenShadow(shape, CivilightTheme.elevation.popover(colors))) {
         GlassBackground(GlassSurface.POPOVER, Modifier.matchParentSize(), shape = shape)
         OnGlass {
             Column(
                 Modifier
-                    .width(288.dp)
+                    .width(304.dp)
                     .insetOutline(colors.line, 1.dp, shape)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -274,7 +285,7 @@ internal fun ScriptDigestCard(
                     Column(Modifier.weight(1f)) {
                         CivilightText("온디바이스 원고 요약", type.itemTitleCompact, color = colors.ink)
                         CivilightText(
-                            if (aiCoreReady) "Gemini Nano (AICore) 준비됨" else "로컬 즉시 분석 모드",
+                            summaryEngine ?: if (aiCoreReady) "Gemini Nano (AICore) 준비됨" else "로컬 즉시 분석 모드",
                             type.small,
                             color = if (aiCoreReady) colors.acc else colors.ink3,
                         )
@@ -297,6 +308,40 @@ internal fun ScriptDigestCard(
                             CivilightText(name, type.small, color = colors.ink2, maxLines = 1)
                             RollingCounterText(count = count, suffix = "줄", style = type.small, color = colors.acc)
                         }
+                    }
+                }
+                if (blocks.isNotEmpty()) {
+                    io.github.lenticualrstone.civilight.designsystem.component.TextAction(
+                        text = if (summaryBusy) "온디바이스 요약 생성 중…" else "줄거리 요약 실행",
+                        onClick = {
+                            if (summaryBusy) return@TextAction
+                            summaryBusy = true
+                            val plainScript = blocks.joinToString("\n") { b ->
+                                val txt = b.runs.plainText.trim()
+                                val sp = b.speaker?.text?.takeIf { b.kind == BlockKind.DIALOGUE && it.isNotBlank() }
+                                if (sp != null) "$sp: $txt" else txt
+                            }.take(6000)
+                            scope.launch {
+                                val res = runCatching { aiBridge.summarizeScene("원고", plainScript) }.getOrNull()
+                                summaryText = res?.text
+                                summaryEngine = res?.engineLabel
+                                summaryBusy = false
+                            }
+                        },
+                        style = type.small,
+                        color = colors.acc,
+                    )
+                    summaryText?.let { text ->
+                        CivilightText(
+                            text,
+                            type.small,
+                            color = colors.ink2,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.tint)
+                                .padding(10.dp),
+                        )
                     }
                 }
             }

@@ -137,6 +137,11 @@ internal fun LabsSettingsSection(
                         onCheckedChange = vm::setLabSerifTypography,
                         leadingIcon = IconId.Text,
                     )
+                    ManuscriptFontPickerBlock(
+                        current = settings.manuscriptFont,
+                        serifFallback = settings.labSerifTypography,
+                        onSelect = vm::setManuscriptFont,
+                    )
                 }
                 LabsTab.MOTION -> {
                     SwitchRow(
@@ -279,3 +284,76 @@ private fun isAiCoreInstalled(context: Context): Boolean = runCatching {
     context.packageManager.getPackageInfo("com.google.android.aicore", PackageManager.GET_META_DATA)
     true
 }.getOrDefault(false)
+
+/** (0.8.1) 5-preset bundled Korean literary font selector with live specimen preview. */
+@Composable
+internal fun ManuscriptFontPickerBlock(
+    current: io.github.lenticualrstone.civilight.model.app.ManuscriptFont,
+    serifFallback: Boolean,
+    onSelect: (io.github.lenticualrstone.civilight.model.app.ManuscriptFont) -> Unit,
+) {
+    val colors = CivilightTheme.colors
+    val type = CivilightTheme.type
+    val fonts = listOf(
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.SYSTEM to SettingsCopy.FONT_SYSTEM,
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.RIDI_BATANG to SettingsCopy.FONT_RIDI,
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.MARU_BURI to SettingsCopy.FONT_MARU,
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.GOWUN_BATANG to SettingsCopy.FONT_GOWUN,
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.PRETENDARD to SettingsCopy.FONT_PRETENDARD,
+    )
+    val previewStyle = when (current) {
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.SYSTEM ->
+            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.SYSTEM
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.RIDI_BATANG ->
+            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.RIDI_BATANG
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.MARU_BURI ->
+            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.MARU_BURI
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.GOWUN_BATANG ->
+            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.GOWUN_BATANG
+        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.PRETENDARD ->
+            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.PRETENDARD
+    }
+    val resolvedFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.resolveManuscript(previewStyle, serifFallback)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CivilightIcon(IconId.Text, contentDescription = null, size = 18.dp, tint = colors.ink2)
+            Column(Modifier.weight(1f)) {
+                CivilightText(SettingsCopy.MANUSCRIPT_FONT, type.itemTitleCompact, color = colors.ink)
+                CivilightText(SettingsCopy.MANUSCRIPT_FONT_SUB, type.small, color = colors.ink3)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            fonts.forEach { (preset, label) ->
+                FilterChip(
+                    label = label,
+                    selected = current == preset,
+                    onClick = { onSelect(preset) },
+                )
+            }
+        }
+        val previewShape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(previewShape)
+                .background(colors.tint)
+                .insetOutline(colors.line, 1.dp, previewShape)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            CivilightText(
+                SettingsCopy.FONT_PREVIEW,
+                type.body.copy(fontFamily = resolvedFamily ?: type.body.fontFamily),
+                color = colors.ink,
+            )
+        }
+    }
+}

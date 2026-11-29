@@ -8,6 +8,7 @@ import io.github.lenticualrstone.civilight.model.app.AnimationPref
 import io.github.lenticualrstone.civilight.model.app.AppSettings
 import io.github.lenticualrstone.civilight.model.app.BlockSpacing
 import io.github.lenticualrstone.civilight.model.app.DragResistance
+import io.github.lenticualrstone.civilight.model.app.ManuscriptFont
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem
 import io.github.lenticualrstone.civilight.model.app.ProfileShape
@@ -238,6 +239,7 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
     fun setLabLiquidGlass(on: Boolean) { viewModelScope.launch { settingsStore.setLabLiquidGlass(on) } }
     fun setLabInkReveal(on: Boolean) { viewModelScope.launch { settingsStore.setLabInkReveal(on) } }
     fun setLabSerifTypography(on: Boolean) { viewModelScope.launch { settingsStore.setLabSerifTypography(on) } }
+    fun setManuscriptFont(font: ManuscriptFont) { viewModelScope.launch { settingsStore.setManuscriptFont(font) } }
     fun setLabFluidSprings(on: Boolean) { viewModelScope.launch { settingsStore.setLabFluidSprings(on) } }
     fun setLabScrollFeather(on: Boolean) { viewModelScope.launch { settingsStore.setLabScrollFeather(on) } }
     fun setLabRollingCounters(on: Boolean) { viewModelScope.launch { settingsStore.setLabRollingCounters(on) } }

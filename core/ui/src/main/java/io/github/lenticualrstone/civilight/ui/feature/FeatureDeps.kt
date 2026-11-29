@@ -76,6 +76,15 @@ interface FeatureDeps {
 
     /** The lens of an open project (STO-13); one value per project, shared by all lens screens. */
     fun lens(store: ProjectStore): LensController = LensController(store, appScope)
+
+    /** (0.8.1) On-device ML Kit GenAI (Gemini Nano) & Subject Segmentation bridge (no-op in JVM tests). */
+    val studioAi: StudioAiBridge get() = StudioAiBridge.NoOp
+
+    /** (0.8.1) Sherpa-ONNX v2.0.3 offline neural Korean TTS & Korean Zipformer ASR bridge (no-op in JVM tests). */
+    val studioVoice: StudioVoiceBridge get() = StudioVoiceBridge.NoOp
+
+    /** (0.8.1) Bundled 365k-entry offline Korean dictionary & synonym SQLite bridge (no-op in JVM tests). */
+    val studioDict: StudioDictionaryBridge get() = StudioDictionaryBridge.NoOp
 }
 
 /** The shell's [FeatureDeps] in composition (inside every entry and sheet). */

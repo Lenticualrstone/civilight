@@ -191,6 +191,11 @@ internal fun SettingsScreen(services: LibraryServices) {
             SettingsCategory.DISPLAY -> {
                 ThemeSegmented(ui.themeIndex, vm::setTheme, Modifier.padding(top = 4.dp, bottom = 6.dp))
                 LinkRow(ui.textSize, leadingIcon = IconId.Text) { open(SettingsRootRow.TEXT_SIZE) }
+                ManuscriptFontPickerBlock(
+                    current = settings.manuscriptFont,
+                    serifFallback = settings.labSerifTypography,
+                    onSelect = vm::setManuscriptFont,
+                )
                 ui.libraryView?.let { row -> LinkRow(row, leadingIcon = IconId.Grid) { navigator.push(ViewKind.LIBRARY.route) } }
                 ui.cardView?.let { row -> LinkRow(row, leadingIcon = IconId.Layers) { navigator.push(ViewKind.CARD.route) } }
                 SettingsSegmentedBlock(

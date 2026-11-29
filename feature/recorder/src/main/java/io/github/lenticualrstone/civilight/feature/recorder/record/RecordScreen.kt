@@ -192,7 +192,40 @@ private fun RecordBody(
     ) {
       // What comes and goes (links, `넣은 곳`, the `@` list) moves what is under it on `standard`.
       Column(Modifier.fillMaxWidth().animateContentSize(CivilightTheme.motion.move())) {
-        view.audio?.let { audio -> PlayerRow(screen.recordKey, audio, player, Modifier.padding(bottom = 14.dp)) }
+        view.audio?.let { audio ->
+            val deps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            var transcribing by androidx.compose.runtime.remember(screen.recordKey) { mutableStateOf(false) }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PlayerRow(screen.recordKey, audio, player, Modifier.weight(1f))
+                if (deps.studioVoice.offlineAsrReady) {
+                    io.github.lenticualrstone.civilight.designsystem.component.TextAction(
+                        text = if (transcribing) "받아쓰는 중…" else "음성 받아쓰기",
+                        onClick = {
+                            if (transcribing) return@TextAction
+                            val file = deps.stores.blobs.fileOf(audio.hash) ?: return@TextAction
+                            transcribing = true
+                            scope.launch {
+                                val text = deps.studioVoice.transcribeAudio(file)
+                                transcribing = false
+                                if (!text.isNullOrBlank()) {
+                                    val next = if (view.text.isBlank()) text else "${view.text.trimEnd()}\n$text"
+                                    c.edit(next, next.length)
+                                } else {
+                                    deps.toasts.show("음성에서 글자를 찾지 못함", actionLabel = null)
+                                }
+                            }
+                        },
+                        style = type.small,
+                        color = colors.acc,
+                    )
+                }
+            }
+        }
         MemoField(
             text = view.text,
             caret = view.caret,

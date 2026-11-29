@@ -200,6 +200,57 @@ internal fun SheetScope.ExportSheetContent(sheet: ExportSheet, services: Library
                 }
             }
         }
+        // (0.8.1) Additional Studio Publishing / Visual Novel / Character Card exporters (strictly additive)
+        var studioOpen by rememberSaveable { mutableStateOf(false) }
+        RowFrame("전자책 · 엔진 · 캐릭터 카드") {
+            TextAction(if (studioOpen) "접기" else "더 보기 ›", { studioOpen = !studioOpen }, color = CivilightTheme.colors.acc)
+        }
+        FoldReveal(studioOpen) {
+            Column(Modifier.padding(top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioExportFormat.entries.forEach { sFormat ->
+                    ChoiceCard(
+                        title = sFormat.title,
+                        subtitle = sFormat.subtitle,
+                        selected = false,
+                        compact = true,
+                        onClick = {
+                            if (working || registry == null) return@ChoiceCard
+                            working = true
+                            sheetScope.launch {
+                                val built = try {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                        StudioExporters.build(
+                                            doc = current,
+                                            format = sFormat,
+                                            blobs = BlobReader { blob -> deps.stores.blobs.fileOf(blob)?.readBytes() },
+                                        )
+                                    }
+                                } catch (_: Throwable) {
+                                    null
+                                } finally {
+                                    working = false
+                                }
+                                if (built == null) {
+                                    deps.toasts.show(ExportCopy.SAVE_FAILED, actionLabel = null)
+                                    return@launch
+                                }
+                                scope.close()
+                                SaveDialog.open(registry, built.fileName, built.mimeType) { uri ->
+                                    if (uri == null) return@open
+                                    deps.appScope.launch {
+                                        if (SaveDialog.write(context, uri, built.bytes)) {
+                                            deps.toasts.show(ExportCopy.DONE, actionLabel = null)
+                                        } else {
+                                            deps.toasts.show(ExportCopy.SAVE_FAILED, actionLabel = null)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
     }
     DelayedProgress(working, Modifier.padding(top = 10.dp)) {
         CivilightText(ExportCopy.WORKING, CivilightTheme.type.small, color = CivilightTheme.colors.ink3)

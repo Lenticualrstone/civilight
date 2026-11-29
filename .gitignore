@@ -9,3 +9,10 @@ build/
 .DS_Store
 .kotlin/
 captures/
+
+# (0.8.1) Large offline Studio binary assets (> 50 MB each; exceed GitHub's 100 MB git object limit).
+# Reproducible in one command via: bash Antigravity/scripts/fetch_studio_assets.sh
+app/libs/sherpa-onnx-*.aar
+app/src/main/assets/sherpa-tts/
+app/src/main/assets/sherpa-asr/
+app/src/main/assets/korean_dict.db

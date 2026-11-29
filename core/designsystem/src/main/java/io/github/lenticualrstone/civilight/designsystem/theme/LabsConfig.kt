@@ -14,6 +14,7 @@ data class LabsConfig(
     val liquidGlass: Boolean = false,
     val inkReveal: Boolean = false,
     val serifTypography: Boolean = false,
+    val manuscriptFont: ManuscriptFontStyle = ManuscriptFontStyle.SYSTEM,
     val fluidSprings: Boolean = true,
     val scrollFeather: Boolean = true,
     val rollingCounters: Boolean = true,

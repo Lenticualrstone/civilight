@@ -76,12 +76,13 @@ internal object SonnetScriptStyle {
         return palette[abs(keyOrName.hashCode()) % palette.size]
     }
 
-    /** True Serif + Italic stage direction style (`FontSynthesis.All` ensures italic renders even on non-italic serif fonts). */
+    /** Publication literary serif + italic stage direction style (`FontSynthesis.All` guarantees italic). */
     @Composable
     fun narrationStyle(): TextStyle {
         val base = CivilightTheme.type.body
+        val preset = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current.manuscriptFont
         return base.copy(
-            fontFamily = FontFamily.Serif,
+            fontFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.resolveNarration(preset),
             fontStyle = FontStyle.Italic,
             fontSynthesis = FontSynthesis.All,
             textAlign = TextAlign.Center,
@@ -89,20 +90,20 @@ internal object SonnetScriptStyle {
         )
     }
 
-    /** True Monospace style with wide tracking for scene header pills and PLOT timeline badges. */
+    /** Bundled JetBrains Mono style with wide tracking for scene header pills and PLOT timeline badges. */
     @Composable
     fun monoChipStyle(sizeSp: Float = 10.5f): TextStyle = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.jetBrainsMono,
         fontSize = sizeSp.sp,
         lineHeight = (sizeSp + 4.5f).sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 1.1.sp,
     )
 
-    /** True Monospace style for `//` programming-comment memos. */
+    /** Bundled JetBrains Mono style for `//` programming-comment memos. */
     @Composable
     fun memoStyle(): TextStyle = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.jetBrainsMono,
         fontSize = 12.sp,
         lineHeight = 19.sp,
         fontWeight = FontWeight.Normal,

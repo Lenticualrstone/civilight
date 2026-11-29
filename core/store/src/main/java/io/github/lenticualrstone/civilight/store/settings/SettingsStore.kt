@@ -12,6 +12,7 @@ import io.github.lenticualrstone.civilight.model.app.CardStyle
 import io.github.lenticualrstone.civilight.model.app.DragResistance
 import io.github.lenticualrstone.civilight.model.app.LibraryStyle
 import io.github.lenticualrstone.civilight.model.app.LargeMapExport
+import io.github.lenticualrstone.civilight.model.app.ManuscriptFont
 import io.github.lenticualrstone.civilight.model.app.MapStylePref
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem
@@ -143,6 +144,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun setLabLiquidGlass(value: Boolean) = update { it.copy(labLiquidGlass = value) }
     suspend fun setLabInkReveal(value: Boolean) = update { it.copy(labInkReveal = value) }
     suspend fun setLabSerifTypography(value: Boolean) = update { it.copy(labSerifTypography = value) }
+    suspend fun setManuscriptFont(value: ManuscriptFont) = update { it.copy(manuscriptFont = value) }
     suspend fun setLabFluidSprings(value: Boolean) = update { it.copy(labFluidSprings = value) }
     suspend fun setLabScrollFeather(value: Boolean) = update { it.copy(labScrollFeather = value) }
     suspend fun setLabRollingCounters(value: Boolean) = update { it.copy(labRollingCounters = value) }

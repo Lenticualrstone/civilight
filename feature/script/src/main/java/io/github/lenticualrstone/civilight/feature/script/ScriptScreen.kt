@@ -721,6 +721,12 @@ private fun ScriptFrame(
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     val scriptSettings by deps.settings.collectAsState()
+    LaunchedEffect(scriptSettings.labSoundscape) {
+        if (!scriptSettings.labSoundscape) {
+            soundscape.stop()
+            soundscapeOpen = false
+        }
+    }
     val rows = c.rows
     val game = GameTools.on(doc)
     // (0.5.0) Typewriter scroll: keep the selected/edited block anchored near 38% from the top of the viewport.
@@ -1167,7 +1173,7 @@ private fun ScriptFrame(
                                     onTimelineToggle = if (!wide && (hasExplicitPlotScenes || branches.isNotEmpty())) ({ coverTimelineOpen = !coverTimelineOpen }) else null,
                                     timelineShown = showTimeline,
                                     onSettings = if (!seamShown || !panelState.closed) ({ deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) }) else null,
-                                    soundscapeActive = soundscape.preset != io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.OFF,
+                                    soundscapeActive = soundscape.anyActive,
                                     onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen; if (soundscapeOpen) digestOpen = false }) else null,
                                     digestActive = digestOpen,
                                     onDigestToggle = if (scriptSettings.labGeminiNanoAssist) ({ digestOpen = !digestOpen; if (digestOpen) soundscapeOpen = false }) else null,
@@ -1256,27 +1262,52 @@ private fun ScriptFrame(
                                     shape = pillShape,
                                 )
                                 OnGlass {
-                                    Row(
+                                    Column(
                                         Modifier
+                                            .width(268.dp)
                                             .insetOutline(colors.line, 1.dp, pillShape)
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.entries.forEach { preset ->
-                                            val active = soundscape.preset == preset
-                                            val chipShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                                            Box(
-                                                Modifier
-                                                    .pressable(onClick = { soundscape.select(preset) }, hitTarget = HitTarget.CHIP, shape = chipShape)
-                                                    .background(if (active) colors.sel else androidx.compose.ui.graphics.Color.Transparent, chipShape)
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            CivilightText("4채널 스테레오 믹서", type.itemTitleCompact, color = colors.ink)
+                                            if (soundscape.anyActive) {
+                                                io.github.lenticualrstone.civilight.designsystem.component.TextAction(
+                                                    text = "모두 끄기",
+                                                    onClick = { soundscape.stop() },
+                                                    style = type.small,
+                                                    color = colors.acc,
+                                                )
+                                            }
+                                        }
+                                        val channels = listOf(
+                                            io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.RAIN to soundscape.rainLevel,
+                                            io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.FIREPLACE to soundscape.fireLevel,
+                                            io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.NIGHT_WIND to soundscape.windLevel,
+                                            io.github.lenticualrstone.civilight.feature.script.sound.SoundscapePreset.CAFE to soundscape.cafeLevel,
+                                        )
+                                        channels.forEach { (ch, level) ->
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
                                                 CivilightText(
-                                                    preset.label,
-                                                    type.chip,
-                                                    color = if (active) colors.acc else colors.ink2,
+                                                    ch.label,
+                                                    type.small,
+                                                    color = if (level > 0.01f) colors.acc else colors.ink2,
+                                                    modifier = Modifier.width(56.dp),
                                                     maxLines = 1,
+                                                )
+                                                androidx.compose.material3.Slider(
+                                                    value = level,
+                                                    onValueChange = { soundscape.setTrackLevel(ch, it) },
+                                                    valueRange = 0f..1f,
+                                                    modifier = Modifier.weight(1f).height(26.dp),
                                                 )
                                             }
                                         }

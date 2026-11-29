@@ -13,8 +13,14 @@ android {
         applicationId = "io.github.lenticualrstone.civilight"
         minSdk = 29
         targetSdk = 37
-        versionCode = 23
-        versionName = "0.8.0(Antigravity)"
+        versionCode = 24
+        versionName = "0.8.1(Antigravity)"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+    androidResources {
+        noCompress += listOf("onnx", "db", "bin", "txt", "model", "json")
     }
     // Release signing is read from outside the repo: $CIVILIGHT_SIGNING or ~/.civilight-signing/signing.properties
     val signingFile = file(System.getenv("CIVILIGHT_SIGNING") ?: "${System.getProperty("user.home")}/.civilight-signing/signing.properties")
@@ -62,5 +68,11 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.androidx.window)
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    implementation(libs.mlkit.genai.summarization)
+    implementation(libs.mlkit.genai.rewriting)
+    implementation(libs.mlkit.subject.segmentation)
+    implementation(libs.kotlinx.coroutines.guava)
+    implementation(libs.kotlinx.coroutines.play.services)
     testImplementation(libs.junit)
 }
