@@ -8,17 +8,22 @@ import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
 import io.github.lenticualrstone.civilight.designsystem.icon.IconId
 import io.github.lenticualrstone.civilight.designsystem.theme.ValueSwap
 import io.github.lenticualrstone.civilight.ui.window.LocalWindowLayout
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.github.lenticualrstone.civilight.designsystem.component.BottomGlassBar
 import io.github.lenticualrstone.civilight.designsystem.component.ButtonVariant
@@ -26,10 +31,12 @@ import io.github.lenticualrstone.civilight.designsystem.component.CivilightButto
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightSwitch
 import io.github.lenticualrstone.civilight.designsystem.component.IconAction
 import io.github.lenticualrstone.civilight.designsystem.component.ListRow
+import io.github.lenticualrstone.civilight.designsystem.component.RowDivider
 import io.github.lenticualrstone.civilight.designsystem.component.SectionLabel
 import io.github.lenticualrstone.civilight.designsystem.component.SegmentedControl
 import io.github.lenticualrstone.civilight.designsystem.component.SettingsRow
 import io.github.lenticualrstone.civilight.designsystem.component.SwitchRow
+import io.github.lenticualrstone.civilight.designsystem.foundation.insetOutline
 import io.github.lenticualrstone.civilight.designsystem.foundation.readingMeasure
 import io.github.lenticualrstone.civilight.ui.scaffold.BACK_LABEL
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
@@ -93,9 +100,37 @@ internal fun SettingsSection(text: String, first: Boolean = false) {
     SectionLabel(text, Modifier.padding(top = if (first) 0.dp else 22.dp, bottom = 6.dp))
 }
 
+/**
+ * (0.8.2) One UI / Miuix inspired 26 dp grouped settings card using Civilight's native `raise` surface
+ * and 1 dp `line` hairline outline — preserving Civilight's exact light/dark paper and ink palette.
+ */
 @Composable
-internal fun LinkRow(row: SettingsLinkRow, leadingIcon: IconId? = null, onClick: () -> Unit) {
-    SettingsValueRow(title = row.title, onClick = onClick, value = row.value, subtitle = row.sub, leadingIcon = leadingIcon)
+internal fun SettingsGroupCard(
+    modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 18.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = CivilightTheme.colors
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.raise)
+            .insetOutline(colors.line, 1.dp, shape)
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+        content = content,
+    )
+}
+
+@Composable
+internal fun LinkRow(
+    row: SettingsLinkRow,
+    leadingIcon: IconId? = null,
+    divider: RowDivider = RowDivider.SOLID,
+    onClick: () -> Unit,
+) {
+    SettingsValueRow(title = row.title, onClick = onClick, value = row.value, subtitle = row.sub, leadingIcon = leadingIcon, divider = divider)
 }
 
 /**
@@ -110,6 +145,7 @@ internal fun SettingsValueRow(
     value: String? = null,
     subtitle: String? = null,
     leadingIcon: IconId? = null,
+    divider: RowDivider = RowDivider.SOLID,
 ) {
     val colors = CivilightTheme.colors
     ListRow(
@@ -121,6 +157,7 @@ internal fun SettingsValueRow(
         },
         onClick = onClick,
         compact = true,
+        divider = divider,
         trailing = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -134,18 +171,42 @@ internal fun SettingsValueRow(
 }
 
 @Composable
-internal fun SwitchSettingRow(row: SettingsSwitchRow, onChange: (Boolean) -> Unit) {
+internal fun SwitchSettingRow(
+    row: SettingsSwitchRow,
+    onChange: (Boolean) -> Unit,
+) {
     SwitchRow(title = row.title, checked = row.on, onCheckedChange = onChange, subtitle = row.sub, enabled = row.enabled)
 }
 
 @Composable
-internal fun SwitchSettingRow(row: SettingsSwitchRow, leadingIcon: IconId, onChange: (Boolean) -> Unit) {
-    SwitchRow(title = row.title, checked = row.on, onCheckedChange = onChange, subtitle = row.sub, enabled = row.enabled, leadingIcon = leadingIcon)
+internal fun SwitchSettingRow(
+    row: SettingsSwitchRow,
+    leadingIcon: IconId,
+    divider: Boolean = true,
+    verticalDivider: Boolean = false,
+    onChange: (Boolean) -> Unit,
+) {
+    SwitchRow(
+        title = row.title,
+        checked = row.on,
+        onCheckedChange = onChange,
+        subtitle = row.sub,
+        divider = divider,
+        enabled = row.enabled,
+        leadingIcon = leadingIcon,
+        verticalDivider = verticalDivider,
+    )
 }
 
 /** A row that opens another screen while showing a switch it does not toggle (the Drive row). */
 @Composable
-internal fun SwitchLinkRow(row: SettingsSwitchRow, leadingIcon: IconId? = null, onClick: () -> Unit) {
+internal fun SwitchLinkRow(
+    row: SettingsSwitchRow,
+    leadingIcon: IconId? = null,
+    divider: RowDivider = RowDivider.SOLID,
+    verticalDivider: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = CivilightTheme.colors
     ListRow(
         title = row.title,
@@ -154,8 +215,19 @@ internal fun SwitchLinkRow(row: SettingsSwitchRow, leadingIcon: IconId? = null, 
             { CivilightIcon(icon, contentDescription = null, size = 18.dp, tint = colors.ink2) }
         },
         compact = true,
+        divider = divider,
         onClick = onClick,
-        trailing = { CivilightSwitch(row.on, onCheckedChange = null) },
+        trailing = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (verticalDivider) {
+                    Box(Modifier.width(1.dp).height(18.dp).background(colors.line))
+                }
+                CivilightSwitch(row.on, onCheckedChange = null)
+            }
+        },
     )
 }
 

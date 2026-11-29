@@ -9,6 +9,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.max
@@ -111,6 +113,16 @@ object CaretInView {
         return null
     }
 
+    /** Focus and bottom obstruction height (max of floating bottom bar and keyboard, in px). */
+    data class Obstruction(val focused: Boolean, val bottom: Int)
+
+    /**
+     * Brings when focus newly arrives on a field, or while focused whenever the bottom obstruction
+     * (keyboard or a bottom bar riding on the keyboard) grows. Shrinking the keyboard never yanks scroll.
+     */
+    fun shouldBringOnObstruction(before: Obstruction, now: Obstruction): Boolean =
+        now.focused && (!before.focused || now.bottom > before.bottom)
+
     /** Below half a pixel an edge counts as not cut and a distance as nothing. */
     private const val EDGE = 0.5f
 }
@@ -122,8 +134,8 @@ object CaretInView {
  */
 class CaretFrame internal constructor() {
     internal var coords: LayoutCoordinates? = null
-    internal var topBar: Int = 0
-    internal var bottomBar: Int = 0
+    internal var topBar: Int by mutableIntStateOf(0)
+    internal var bottomBar: Int by mutableIntStateOf(0)
 }
 
 /** The [CaretFrame] around the current content (null outside a glass scaffold, e.g. inside a sheet). */
@@ -144,15 +156,55 @@ class CaretFollow internal constructor() {
         layout = result
     }
 
-    /** The caret line's rect in the inner text's coordinates, to bring into view, or null when it is in view. */
-    internal fun target(shownOffset: Int, frame: CaretFrame?, keyboard: Int, margin: Float): Rect? {
+    /**
+     * The caret line's rect in the inner text's coordinates, to bring into view, or null when it is in view.
+     * When [clipToContainerOnly] is true (e.g. an input bar already riding above the keyboard), only the
+     * field's own scroll container clip is checked, ignoring window keyboard/bar bounds.
+     */
+    internal fun target(
+        shownOffset: Int,
+        frame: CaretFrame?,
+        keyboard: Int,
+        margin: Float,
+        clipToContainerOnly: Boolean = false,
+    ): Rect? {
         val c = coords?.takeIf { it.isAttached } ?: return null
-        val l = layout ?: return null
-        val caret = l.getCursorRect(shownOffset.coerceIn(0, l.layoutInput.text.length))
+        val l = layout
         val origin = c.positionInRoot().y
-        val rootHeight = c.findRootCoordinates().size.height.toFloat()
+        val caretTopLocal: Float
+        val caretBottomLocal: Float
+        val caretLeftLocal: Float
+        val caretRightLocal: Float
+        if (l != null) {
+            val caret = l.getCursorRect(shownOffset.coerceIn(0, l.layoutInput.text.length))
+            caretTopLocal = caret.top
+            caretBottomLocal = caret.bottom
+            val maxX = (c.size.width - 1f).coerceAtLeast(0f)
+            caretLeftLocal = caret.left.coerceIn(0f, maxX)
+            caretRightLocal = caret.right.coerceIn(caretLeftLocal + 1f, (c.size.width.toFloat()).coerceAtLeast(caretLeftLocal + 1f))
+        } else {
+            caretTopLocal = 0f
+            caretBottomLocal = c.size.height.toFloat().coerceAtLeast(1f)
+            caretLeftLocal = 0f
+            caretRightLocal = 1f
+        }
         val clipped = c.boundsInRoot()
         val shown = if (clipped.width > 0f && clipped.height > 0f) CaretInView.Span(clipped.top, clipped.bottom) else null
+        if (clipToContainerOnly) {
+            val s = shown ?: return Rect(caretLeftLocal, (caretTopLocal - margin).coerceAtLeast(0f), caretRightLocal, caretBottomLocal + margin)
+            val caretTop = origin + caretTopLocal
+            val caretBottom = origin + caretBottomLocal
+            val down = caretBottom + margin - s.bottom
+            if (down > 0.5f) {
+                return Rect(caretLeftLocal, caretTopLocal, caretRightLocal, (caretBottomLocal + margin).coerceAtMost(c.size.height.toFloat()))
+            }
+            val up = s.top - (caretTop - margin)
+            if (up > 0.5f) {
+                return Rect(caretLeftLocal, (caretTopLocal - margin).coerceAtLeast(0f), caretRightLocal, caretBottomLocal)
+            }
+            return null
+        }
+        val rootHeight = c.findRootCoordinates().size.height.toFloat()
         val frameCoords = frame?.coords?.takeIf { it.isAttached }
         val frameSpan = if (frameCoords != null) {
             val top = frameCoords.positionInRoot().y
@@ -168,7 +220,7 @@ class CaretFollow internal constructor() {
         }
         val span = CaretInView.target(
             CaretInView.Geometry(
-                caret = CaretInView.Span(origin + caret.top, origin + caret.bottom),
+                caret = CaretInView.Span(origin + caretTopLocal, origin + caretBottomLocal),
                 field = CaretInView.Span(origin, origin + c.size.height),
                 shown = shown,
                 frame = frameSpan,
@@ -176,7 +228,7 @@ class CaretFollow internal constructor() {
                 margin = margin,
             ),
         ) ?: return null
-        return Rect(caret.left, span.top - origin, caret.right.coerceAtLeast(caret.left + 1f), span.bottom - origin)
+        return Rect(caretLeftLocal, span.top - origin, caretRightLocal, span.bottom - origin)
     }
 }
 
@@ -185,27 +237,33 @@ fun Modifier.caretFollow(follow: CaretFollow): Modifier =
     this.bringIntoViewRequester(follow.requester).onGloballyPositioned { follow.coords = it }
 
 /**
- * Keeps the caret line of a growing field in view while typing ([CaretInView]). [value] is the field's
- * value, [focused] its focus, [enabled] false for a field that does not grow (single line). [shownOffset]
- * maps the caret offset in the value to the shown text (the field's visual transformation).
+ * Keeps the caret line of a focused text field in view above floating bars and the keyboard ([CaretInView]).
+ * [value] is the field's value, [focused] its focus, [enabled] turns tracking on/off, [margin] is the
+ * clearance kept around the caret, [followObstruction] brings the field into view on focus arrival and
+ * whenever the keyboard or bottom bar rises over it, and [clipToContainerOnly] confines scrolling to the
+ * field's own scroll box (used by bottom-docked composers already lifted above the keyboard).
  */
 @Composable
 fun rememberCaretFollow(
     value: TextFieldValue,
     focused: Boolean,
     enabled: Boolean = true,
+    margin: Dp = CARET_MARGIN,
+    followObstruction: Boolean = true,
+    clipToContainerOnly: Boolean = false,
     shownOffset: (TextFieldValue) -> Int = { it.selection.end },
 ): CaretFollow {
     val follow = remember { CaretFollow() }
     val currentValue by rememberUpdatedState(value)
     val currentFocused by rememberUpdatedState(focused && enabled)
     val currentShown by rememberUpdatedState(shownOffset)
+    val currentMargin by rememberUpdatedState(margin)
     val frame = LocalCaretFrame.current
     val ime = WindowInsets.ime
     val navigation = WindowInsets.navigationBars
     val keyboard = remember(ime, navigation) { ime.union(navigation) }
     val density = LocalDensity.current
-    LaunchedEffect(follow, frame, keyboard, density) {
+    LaunchedEffect(follow, frame, keyboard, density, clipToContainerOnly) {
         var seen: CaretInView.Typing? = null
         snapshotFlow {
             val v = currentValue
@@ -225,10 +283,42 @@ fun rememberCaretFollow(
                 shownOffset = currentShown(currentValue),
                 frame = frame,
                 keyboard = keyboard.getBottom(density),
-                margin = with(density) { CARET_MARGIN.toPx() },
+                margin = with(density) { currentMargin.toPx() },
+                clipToContainerOnly = clipToContainerOnly,
             )
             if (rect != null) follow.requester.bringIntoView(rect)
             seen = now
+        }
+    }
+    LaunchedEffect(follow, frame, keyboard, density, followObstruction, clipToContainerOnly) {
+        if (!followObstruction || clipToContainerOnly) return@LaunchedEffect
+        var before = CaretInView.Obstruction(focused = false, bottom = 0)
+        var pendingBring = false
+        snapshotFlow {
+            val f = currentFocused
+            val b = if (f) max(frame?.bottomBar ?: 0, keyboard.getBottom(density)) else 0
+            CaretInView.Obstruction(f, b)
+        }.collectLatest { now ->
+            val trigger = CaretInView.shouldBringOnObstruction(before, now)
+            before = now
+            if (!now.focused) {
+                pendingBring = false
+                return@collectLatest
+            }
+            if (trigger) pendingBring = true
+            if (!pendingBring) return@collectLatest
+            // Wait two frames so GlassScaffold / scroll containers finish applying the updated bottom padding
+            // and IME animations settle without mid-frame cancellation loss.
+            withFrameNanos { }
+            withFrameNanos { }
+            val rect = follow.target(
+                shownOffset = currentShown(currentValue),
+                frame = frame,
+                keyboard = keyboard.getBottom(density),
+                margin = with(density) { currentMargin.toPx() },
+            )
+            if (rect != null) follow.requester.bringIntoView(rect)
+            pendingBring = false
         }
     }
     return follow

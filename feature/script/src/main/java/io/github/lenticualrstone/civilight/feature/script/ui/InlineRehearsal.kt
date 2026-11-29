@@ -291,7 +291,6 @@ internal fun InlineRehearsalOverlay(
                 surface = GlassSurface.POPOVER,
                 modifier = Modifier.matchParentSize(),
                 shape = pillShape,
-                fill = colors.glass.copy(alpha = if (colors.isDark) 0.76f else 0.86f),
             )
             OnGlass {
                 Row(
@@ -458,7 +457,6 @@ internal fun SceneDividerMenuOverlay(
                 surface = GlassSurface.POPOVER,
                 modifier = Modifier.matchParentSize(),
                 shape = shape,
-                fill = colors.raise.copy(alpha = if (colors.isDark) 0.92f else 0.96f),
             )
             OnGlass {
                 Column(

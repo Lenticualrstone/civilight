@@ -61,15 +61,15 @@ internal fun LabsSettingsSection(
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val activeTab = LabsTab.entries.getOrElse(tabIndex) { LabsTab.AESTHETICS }
 
-    val bannerShape = RoundedCornerShape(14.dp)
+    val bannerShape = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 10.dp)
             .clip(bannerShape)
-            .background(colors.tint)
+            .background(colors.raise)
             .insetOutline(colors.line, 1.dp, bannerShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -85,7 +85,7 @@ internal fun LabsSettingsSection(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(bottom = 10.dp),
+            .padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -99,182 +99,221 @@ internal fun LabsSettingsSection(
     }
 
     ContentSwap(activeTab, label = "labsTab") { tab ->
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
                 LabsTab.AESTHETICS -> {
-                    SwitchRow(
-                        title = SettingsCopy.SCRIPT_AMBIENT_GLOW,
-                        subtitle = SettingsCopy.SCRIPT_AMBIENT_GLOW_SUB,
-                        checked = settings.scriptAmbientGlow,
-                        onCheckedChange = vm::setScriptAmbientGlow,
-                        leadingIcon = IconId.Wave,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_PAPER_GRAIN,
-                        subtitle = SettingsCopy.LAB_PAPER_GRAIN_SUB,
-                        checked = settings.labPaperGrain,
-                        onCheckedChange = vm::setLabPaperGrain,
-                        leadingIcon = IconId.Paper,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_LIQUID_GLASS,
-                        subtitle = SettingsCopy.LAB_LIQUID_GLASS_SUB,
-                        checked = settings.labLiquidGlass,
-                        onCheckedChange = vm::setLabLiquidGlass,
-                        leadingIcon = IconId.Layers,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_INK_REVEAL,
-                        subtitle = SettingsCopy.LAB_INK_REVEAL_SUB,
-                        checked = settings.labInkReveal,
-                        onCheckedChange = vm::setLabInkReveal,
-                        leadingIcon = IconId.Brush,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_SERIF_TYPO,
-                        subtitle = SettingsCopy.LAB_SERIF_TYPO_SUB,
-                        checked = settings.labSerifTypography,
-                        onCheckedChange = vm::setLabSerifTypography,
-                        leadingIcon = IconId.Text,
-                    )
-                    ManuscriptFontPickerBlock(
-                        current = settings.manuscriptFont,
-                        serifFallback = settings.labSerifTypography,
-                        onSelect = vm::setManuscriptFont,
-                    )
+                    SettingsGroupCard {
+                        SwitchRow(
+                            title = SettingsCopy.SCRIPT_AMBIENT_GLOW,
+                            subtitle = SettingsCopy.SCRIPT_AMBIENT_GLOW_SUB,
+                            checked = settings.scriptAmbientGlow,
+                            onCheckedChange = vm::setScriptAmbientGlow,
+                            leadingIcon = IconId.Wave,
+                            divider = false,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_PAPER_GRAIN,
+                            subtitle = SettingsCopy.LAB_PAPER_GRAIN_SUB,
+                            checked = settings.labPaperGrain,
+                            onCheckedChange = vm::setLabPaperGrain,
+                            leadingIcon = IconId.Paper,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_LIQUID_GLASS,
+                            subtitle = SettingsCopy.LAB_LIQUID_GLASS_SUB,
+                            checked = settings.labLiquidGlass,
+                            onCheckedChange = vm::setLabLiquidGlass,
+                            leadingIcon = IconId.Layers,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_INK_REVEAL,
+                            subtitle = SettingsCopy.LAB_INK_REVEAL_SUB,
+                            checked = settings.labInkReveal,
+                            onCheckedChange = vm::setLabInkReveal,
+                            leadingIcon = IconId.Brush,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_SERIF_TYPO,
+                            subtitle = SettingsCopy.LAB_SERIF_TYPO_SUB,
+                            checked = settings.labSerifTypography,
+                            onCheckedChange = vm::setLabSerifTypography,
+                            leadingIcon = IconId.Text,
+                            verticalDivider = true,
+                        )
+                    }
+                    SettingsGroupCard {
+                        ManuscriptFontPickerBlock(
+                            current = settings.manuscriptFont,
+                            serifFallback = settings.labSerifTypography,
+                            onSelect = vm::setManuscriptFont,
+                        )
+                    }
                 }
                 LabsTab.MOTION -> {
-                    SwitchRow(
-                        title = SettingsCopy.LAB_FLUID_SPRINGS,
-                        subtitle = SettingsCopy.LAB_FLUID_SPRINGS_SUB,
-                        checked = settings.labFluidSprings,
-                        onCheckedChange = vm::setLabFluidSprings,
-                        leadingIcon = IconId.Panel,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_SCROLL_FEATHER,
-                        subtitle = SettingsCopy.LAB_SCROLL_FEATHER_SUB,
-                        checked = settings.labScrollFeather,
-                        onCheckedChange = vm::setLabScrollFeather,
-                        leadingIcon = IconId.Layers,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_ROLLING_COUNTERS,
-                        subtitle = SettingsCopy.LAB_ROLLING_COUNTERS_SUB,
-                        checked = settings.labRollingCounters,
-                        onCheckedChange = vm::setLabRollingCounters,
-                        leadingIcon = IconId.Sliders,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_FOCUS_DIM,
-                        subtitle = SettingsCopy.LAB_FOCUS_DIM_SUB,
-                        checked = settings.labSentenceFocusDim,
-                        onCheckedChange = vm::setLabSentenceFocusDim,
-                        leadingIcon = IconId.Eye,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_SPRINT_BAR,
-                        subtitle = SettingsCopy.LAB_SPRINT_BAR_SUB,
-                        checked = settings.labSprintLightBar,
-                        onCheckedChange = vm::setLabSprintLightBar,
-                        leadingIcon = IconId.Line,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_HOLD_DELETE,
-                        subtitle = SettingsCopy.LAB_HOLD_DELETE_SUB,
-                        checked = settings.labHoldToConfirmDelete,
-                        onCheckedChange = vm::setLabHoldToConfirmDelete,
-                        leadingIcon = IconId.Trash,
-                    )
+                    SettingsGroupCard {
+                        SwitchRow(
+                            title = SettingsCopy.LAB_FLUID_SPRINGS,
+                            subtitle = SettingsCopy.LAB_FLUID_SPRINGS_SUB,
+                            checked = settings.labFluidSprings,
+                            onCheckedChange = vm::setLabFluidSprings,
+                            leadingIcon = IconId.Panel,
+                            divider = false,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_SCROLL_FEATHER,
+                            subtitle = SettingsCopy.LAB_SCROLL_FEATHER_SUB,
+                            checked = settings.labScrollFeather,
+                            onCheckedChange = vm::setLabScrollFeather,
+                            leadingIcon = IconId.Layers,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_ROLLING_COUNTERS,
+                            subtitle = SettingsCopy.LAB_ROLLING_COUNTERS_SUB,
+                            checked = settings.labRollingCounters,
+                            onCheckedChange = vm::setLabRollingCounters,
+                            leadingIcon = IconId.Sliders,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_FOCUS_DIM,
+                            subtitle = SettingsCopy.LAB_FOCUS_DIM_SUB,
+                            checked = settings.labSentenceFocusDim,
+                            onCheckedChange = vm::setLabSentenceFocusDim,
+                            leadingIcon = IconId.Eye,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_SPRINT_BAR,
+                            subtitle = SettingsCopy.LAB_SPRINT_BAR_SUB,
+                            checked = settings.labSprintLightBar,
+                            onCheckedChange = vm::setLabSprintLightBar,
+                            leadingIcon = IconId.Line,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_HOLD_DELETE,
+                            subtitle = SettingsCopy.LAB_HOLD_DELETE_SUB,
+                            checked = settings.labHoldToConfirmDelete,
+                            onCheckedChange = vm::setLabHoldToConfirmDelete,
+                            leadingIcon = IconId.Trash,
+                            verticalDivider = true,
+                        )
+                    }
                 }
                 LabsTab.SOUND -> {
-                    SwitchRow(
-                        title = SettingsCopy.LAB_SOUNDSCAPE,
-                        subtitle = SettingsCopy.LAB_SOUNDSCAPE_SUB,
-                        checked = settings.labSoundscape,
-                        onCheckedChange = vm::setLabSoundscape,
-                        leadingIcon = IconId.Volume,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_TYPING_HAPTICS,
-                        subtitle = SettingsCopy.LAB_TYPING_HAPTICS_SUB,
-                        checked = settings.labTypingHaptics,
-                        onCheckedChange = vm::setLabTypingHaptics,
-                        leadingIcon = IconId.Spark,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.TYPEWRITER_SCROLL,
-                        subtitle = SettingsCopy.TYPEWRITER_SCROLL_SUB,
-                        checked = settings.typewriterScroll,
-                        onCheckedChange = vm::setTypewriterScroll,
-                        leadingIcon = IconId.Outline,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.SMART_SPEAKER_SWAP,
-                        subtitle = SettingsCopy.SMART_SPEAKER_SWAP_SUB,
-                        checked = settings.smartSpeakerSwap,
-                        onCheckedChange = vm::setSmartSpeakerSwap,
-                        leadingIcon = IconId.User,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LIFE_RECORDER_EXP,
-                        subtitle = SettingsCopy.LIFE_RECORDER_EXP_SUB,
-                        checked = settings.lifeRecorderEnabled,
-                        onCheckedChange = vm::setLifeRecorderEnabled,
-                        leadingIcon = IconId.Mic,
-                    )
-                    if (settings.lifeRecorderEnabled) {
-                        SettingsRow(title = SettingsCopy.RECORDER, leadingIcon = IconId.Mic, onClick = onOpenRecorder)
+                    SettingsGroupCard {
+                        SwitchRow(
+                            title = SettingsCopy.LAB_SOUNDSCAPE,
+                            subtitle = SettingsCopy.LAB_SOUNDSCAPE_SUB,
+                            checked = settings.labSoundscape,
+                            onCheckedChange = vm::setLabSoundscape,
+                            leadingIcon = IconId.Volume,
+                            divider = false,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_TYPING_HAPTICS,
+                            subtitle = SettingsCopy.LAB_TYPING_HAPTICS_SUB,
+                            checked = settings.labTypingHaptics,
+                            onCheckedChange = vm::setLabTypingHaptics,
+                            leadingIcon = IconId.Spark,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.TYPEWRITER_SCROLL,
+                            subtitle = SettingsCopy.TYPEWRITER_SCROLL_SUB,
+                            checked = settings.typewriterScroll,
+                            onCheckedChange = vm::setTypewriterScroll,
+                            leadingIcon = IconId.Outline,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.SMART_SPEAKER_SWAP,
+                            subtitle = SettingsCopy.SMART_SPEAKER_SWAP_SUB,
+                            checked = settings.smartSpeakerSwap,
+                            onCheckedChange = vm::setSmartSpeakerSwap,
+                            leadingIcon = IconId.User,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LIFE_RECORDER_EXP,
+                            subtitle = SettingsCopy.LIFE_RECORDER_EXP_SUB,
+                            checked = settings.lifeRecorderEnabled,
+                            onCheckedChange = vm::setLifeRecorderEnabled,
+                            leadingIcon = IconId.Mic,
+                            verticalDivider = true,
+                        )
+                        if (settings.lifeRecorderEnabled) {
+                            SettingsRow(title = SettingsCopy.RECORDER, leadingIcon = IconId.Mic, onClick = onOpenRecorder)
+                        }
                     }
                 }
                 LabsTab.WORLD -> {
-                    SwitchRow(
-                        title = SettingsCopy.LAB_CONSTELLATION,
-                        subtitle = SettingsCopy.LAB_CONSTELLATION_SUB,
-                        checked = settings.labConstellationGraph,
-                        onCheckedChange = vm::setLabConstellationGraph,
-                        leadingIcon = IconId.Graph,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_HERALDRY,
-                        subtitle = SettingsCopy.LAB_HERALDRY_SUB,
-                        checked = settings.labProceduralHeraldry,
-                        onCheckedChange = vm::setLabProceduralHeraldry,
-                        leadingIcon = IconId.Shield,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_GLOBE,
-                        subtitle = SettingsCopy.LAB_GLOBE_SUB,
-                        checked = settings.labGlobeProjection,
-                        onCheckedChange = vm::setLabGlobeProjection,
-                        leadingIcon = IconId.Map,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_TWO_PAGE,
-                        subtitle = SettingsCopy.LAB_TWO_PAGE_SUB,
-                        checked = settings.labTwoPageSpread,
-                        onCheckedChange = vm::setLabTwoPageSpread,
-                        leadingIcon = IconId.Book,
-                    )
+                    SettingsGroupCard {
+                        SwitchRow(
+                            title = SettingsCopy.LAB_CONSTELLATION,
+                            subtitle = SettingsCopy.LAB_CONSTELLATION_SUB,
+                            checked = settings.labConstellationGraph,
+                            onCheckedChange = vm::setLabConstellationGraph,
+                            leadingIcon = IconId.Graph,
+                            divider = false,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_HERALDRY,
+                            subtitle = SettingsCopy.LAB_HERALDRY_SUB,
+                            checked = settings.labProceduralHeraldry,
+                            onCheckedChange = vm::setLabProceduralHeraldry,
+                            leadingIcon = IconId.Shield,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_GLOBE,
+                            subtitle = SettingsCopy.LAB_GLOBE_SUB,
+                            checked = settings.labGlobeProjection,
+                            onCheckedChange = vm::setLabGlobeProjection,
+                            leadingIcon = IconId.Map,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_TWO_PAGE,
+                            subtitle = SettingsCopy.LAB_TWO_PAGE_SUB,
+                            checked = settings.labTwoPageSpread,
+                            onCheckedChange = vm::setLabTwoPageSpread,
+                            leadingIcon = IconId.Book,
+                            verticalDivider = true,
+                        )
+                    }
                 }
                 LabsTab.AI -> {
-                    SwitchRow(
-                        title = SettingsCopy.LAB_GEMINI_NANO,
-                        subtitle = if (aiCoreReady) SettingsCopy.LAB_GEMINI_NANO_READY else SettingsCopy.LAB_GEMINI_NANO_UNAVAILABLE,
-                        checked = settings.labGeminiNanoAssist,
-                        onCheckedChange = vm::setLabGeminiNanoAssist,
-                        leadingIcon = IconId.Spark,
-                    )
-                    SwitchRow(
-                        title = SettingsCopy.LAB_OFFLINE_TTS,
-                        subtitle = SettingsCopy.LAB_OFFLINE_TTS_SUB,
-                        checked = settings.labOfflineVoiceTts,
-                        onCheckedChange = vm::setLabOfflineVoiceTts,
-                        leadingIcon = IconId.Volume,
-                    )
+                    SettingsGroupCard {
+                        SwitchRow(
+                            title = SettingsCopy.LAB_GEMINI_NANO,
+                            subtitle = if (aiCoreReady) SettingsCopy.LAB_GEMINI_NANO_READY else SettingsCopy.LAB_GEMINI_NANO_UNAVAILABLE,
+                            checked = settings.labGeminiNanoAssist,
+                            onCheckedChange = vm::setLabGeminiNanoAssist,
+                            leadingIcon = IconId.Spark,
+                            divider = false,
+                            verticalDivider = true,
+                        )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_OFFLINE_TTS,
+                            subtitle = SettingsCopy.LAB_OFFLINE_TTS_SUB,
+                            checked = settings.labOfflineVoiceTts,
+                            onCheckedChange = vm::setLabOfflineVoiceTts,
+                            leadingIcon = IconId.Volume,
+                            verticalDivider = true,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
         }
     }
 }

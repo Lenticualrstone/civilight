@@ -131,7 +131,8 @@ fun GlassBackground(
     val blurAmount = animatedFraction(style.blur > 0.dp, label = "glassBlur")
     val lastBlur = remember { BlurHolder(style.blur) }
     if (style.blur > 0.dp) lastBlur.radius = style.blur
-    val fillColor = animatedColor(fill ?: style.fill, label = "glassFill")
+    val targetFill = if (effectiveMode == GlassMode.OPAQUE) style.fill else (fill ?: style.fill)
+    val fillColor = animatedColor(targetFill, label = "glassFill")
     val noBorder = colors.line.copy(alpha = 0f)
     val bottomBorder = animatedColor(style.bottomBorder ?: noBorder, label = "glassBottomBorder")
     val topBorder = animatedColor(style.topBorder ?: noBorder, label = "glassTopBorder")

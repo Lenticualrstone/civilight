@@ -3,15 +3,18 @@ package io.github.lenticualrstone.civilight.designsystem.component
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -313,6 +316,7 @@ fun SwitchRow(
     divider: Boolean = true,
     enabled: Boolean = true,
     leadingIcon: IconId? = null,
+    verticalDivider: Boolean = false,
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
@@ -343,6 +347,9 @@ fun SwitchRow(
         Column(Modifier.weight(1f)) {
             CivilightText(title, type.itemTitleCompact, color = colors.ink)
             if (subtitle != null) CivilightText(subtitle, type.small, color = colors.ink3)
+        }
+        if (verticalDivider) {
+            Box(Modifier.width(1.dp).height(18.dp).background(colors.line))
         }
         CivilightSwitch(checked, onCheckedChange = null)
     }

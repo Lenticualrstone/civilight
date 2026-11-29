@@ -38,8 +38,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -764,16 +766,23 @@ private fun ScriptFrame(
             SceneInView.target(items, inputTop) ?: rows.firstOrNull { it !is HiddenSceneRow }?.sceneKey
         }
     }
-    // SCR-71 bottom anchoring: the manuscript moves with the bar's top edge (snap, no animation).
+    // SCR-71 bottom anchoring: track the LazyColumn's own laid-out afterContentPadding so scrollBy(d)
+    // runs only after the updated keyboard / input bar bottom padding is applied (preventing 0f clamping).
     LaunchedEffect(listState) {
         var last: Int? = null
-        snapshotFlow { listState.layoutInfo.viewportEndOffset - bottomPadPx }
-            .collect { top ->
-                if (top <= 0) return@collect
-                val d = BottomAnchor.delta(last, top, listState.isScrollInProgress)
-                last = top
-                if (d != 0f) listState.scrollBy(d)
+        snapshotFlow {
+            val info = listState.layoutInfo
+            if (info.viewportEndOffset <= 0 || info.totalItemsCount == 0) 0
+            else info.viewportEndOffset - info.afterContentPadding
+        }.collect { top ->
+            if (top <= 0) {
+                last = null
+                return@collect
             }
+            val d = BottomAnchor.delta(last, top, listState.isScrollInProgress)
+            last = top
+            if (d != 0f) listState.scrollBy(d)
+        }
     }
     val sceneKey = sceneInView?.takeIf { doc.manuscript.isLiveUnit(it) }
     vm.sceneInViewKey = sceneKey
@@ -914,8 +923,36 @@ private fun ScriptFrame(
     // --- The input bar (SCR-70 / 0.7.0 Docked Glass Arch) ---
     var imeUp by remember { mutableStateOf(false) }
     var fieldFocused by remember { mutableStateOf(false) }
+    val inputFocusRequester = remember { FocusRequester() }
     val inputState = Drafts.inputState(draft, doc, sceneNumber, flash, imeUp, fieldFocused, shakeCount)
     val editKey = (draft.mark as? DraftMark.Edit)?.blockKey
+    val markedBlockKey = editKey ?: (draft.mark as? DraftMark.After)?.blockKey
+    var seenMark by remember { mutableStateOf(draft.mark) }
+    LaunchedEffect(draft.mark) {
+        val mark = draft.mark
+        if (mark != seenMark) {
+            seenMark = mark
+            val activeMark = mark is DraftMark.Edit || mark is DraftMark.After
+            if (activeMark && !c.readOnly && !selecting && !zenMode && !previewOnly) {
+                withFrameNanos { }
+                runCatching { inputFocusRequester.requestFocus() }
+            }
+        }
+    }
+    LaunchedEffect(imeUp, markedBlockKey) {
+        if (!imeUp || markedBlockKey == null) return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        val rowKey = ScriptRowKeys.block(markedBlockKey)
+        val idx = rows.indexOfFirst { it.key == rowKey }
+        if (idx < 0) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == idx }
+        val bandBottom = (info.viewportEndOffset - bottomPadPx).toFloat() - with(density) { ABOVE_GAP.toPx() }
+        if (item == null || item.offset + item.size > bandBottom + 1f || item.offset < info.beforeContentPadding) {
+            showAboveInput(listState, rows, rowKey, motion, bottomPadPx, with(density) { ABOVE_GAP.toPx() })
+        }
+    }
     val mergeReason = editKey?.let { MergeCheck.reason(doc, it, draft.kind, draft.speakerKey) }?.let(WriteCopy::mergeReason)
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
@@ -1017,6 +1054,7 @@ private fun ScriptFrame(
                     state = inputState,
                     actions = inputActions,
                     modifier = Modifier.tourTarget(ScriptTourSteps.COMMAND),
+                    focusRequester = inputFocusRequester,
                     context = InputContext(
                         readOnly = false,
                         hasCues = game && draft.cues.isNotEmpty(),
@@ -1337,7 +1375,6 @@ private fun ScriptFrame(
                                         surface = GlassSurface.POPOVER,
                                         modifier = Modifier.matchParentSize(),
                                         shape = zenShape,
-                                        fill = colors.glass.copy(alpha = if (colors.isDark) 0.72f else 0.84f),
                                     )
                                     OnGlass {
                                         Row(
@@ -1792,7 +1829,13 @@ private fun sceneUnderSelectBar(listState: LazyListState, rows: List<SelectRowMo
 private suspend fun showAboveInput(listState: LazyListState, rows: List<ScriptRow>, key: String, motion: Motion, bottomPadPx: Int, gapPx: Float) {
     val index = rows.indexOfFirst { it.key == key }
     if (index < 0) return
-    if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollToItem(index)
+    // Wait one layout frame so newly inserted rows and updated afterContentPadding (keyboard / edit banner)
+    // are laid out before computing scroll distance.
+    withFrameNanos { }
+    if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+        listState.scrollToItem(index)
+        withFrameNanos { }
+    }
     val info = listState.layoutInfo
     val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
     val bandTop = info.beforeContentPadding.toFloat()

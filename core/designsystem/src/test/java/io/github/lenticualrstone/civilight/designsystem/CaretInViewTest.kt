@@ -2,6 +2,7 @@ package io.github.lenticualrstone.civilight.designsystem
 
 import io.github.lenticualrstone.civilight.designsystem.component.CaretInView
 import io.github.lenticualrstone.civilight.designsystem.component.CaretInView.Geometry
+import io.github.lenticualrstone.civilight.designsystem.component.CaretInView.Obstruction
 import io.github.lenticualrstone.civilight.designsystem.component.CaretInView.Span
 import io.github.lenticualrstone.civilight.designsystem.component.CaretInView.Typing
 import org.junit.Assert.assertEquals
@@ -102,5 +103,19 @@ class CaretInViewTest {
         val span = CaretInView.target(g)!!
         // 1730 + 24 - 1700 = 54 past the screen's end.
         assertEquals(2054f, span.bottom, 0.01f)
+    }
+
+    @Test
+    fun `obstruction brings on focus arrival and rising keyboard, never on shrink or unfocused`() {
+        val idle = Obstruction(focused = false, bottom = 0)
+        val focusedBeforeIme = Obstruction(focused = true, bottom = 360)
+        val focusedImeRising = Obstruction(focused = true, bottom = 1280)
+        val focusedImeSteady = Obstruction(focused = true, bottom = 1280)
+        val focusedImeClosing = Obstruction(focused = true, bottom = 360)
+        assertTrue(CaretInView.shouldBringOnObstruction(idle, focusedBeforeIme))
+        assertTrue(CaretInView.shouldBringOnObstruction(focusedBeforeIme, focusedImeRising))
+        assertFalse(CaretInView.shouldBringOnObstruction(focusedImeRising, focusedImeSteady))
+        assertFalse(CaretInView.shouldBringOnObstruction(focusedImeSteady, focusedImeClosing))
+        assertFalse(CaretInView.shouldBringOnObstruction(focusedImeRising, idle))
     }
 }

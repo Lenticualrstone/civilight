@@ -3,6 +3,7 @@ package io.github.lenticualrstone.civilight.feature.script.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,14 +22,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -369,8 +373,26 @@ internal fun BranchManuscriptArea(
     val type = CivilightTheme.type
     val contextBlocks = remember(doc, branch) { BranchOps.contextBlocks(doc, branch) }
     val column = if (layout.wide) Modifier.padding(start = layout.columnStart.dp).width(layout.columnWidth.dp) else Modifier.fillMaxWidth()
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        var last: Int? = null
+        snapshotFlow {
+            val info = listState.layoutInfo
+            if (info.viewportEndOffset <= 0 || info.totalItemsCount == 0) 0
+            else info.viewportEndOffset - info.afterContentPadding
+        }.collect { top ->
+            if (top <= 0) {
+                last = null
+                return@collect
+            }
+            val d = io.github.lenticualrstone.civilight.feature.script.input.BottomAnchor.delta(last, top, listState.isScrollInProgress)
+            last = top
+            if (d != 0f) listState.scrollBy(d)
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxHeight().then(column),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 8.dp,

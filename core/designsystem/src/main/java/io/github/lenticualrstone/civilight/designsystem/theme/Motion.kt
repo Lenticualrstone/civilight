@@ -120,15 +120,15 @@ class Motion(
         if (reduced) null else tween(token.durationMs, easing = token.easing)
 
     /**
-     * Mechanical hinge-tension spring (0.4.0): configurable damping & stiffness for weighted 1-step detent lock
-     * (near-critically damped, zero cheap bounce, zero underwater lag); snaps immediately when reduced.
+     * Mechanical hinge-tension spring: critically damped (zero overshoot) for calm, weighted detent settle;
+     * snaps immediately when reduced.
      */
-    fun <T> hingeTension(dampingRatio: Float = 0.86f, stiffness: Float = 490f): FiniteAnimationSpec<T> =
+    fun <T> hingeTension(dampingRatio: Float = androidx.compose.animation.core.Spring.DampingRatioNoBouncy, stiffness: Float = 490f): FiniteAnimationSpec<T> =
         if (reduced) snap() else spring(dampingRatio = dampingRatio, stiffness = stiffness)
 
-    /** Crisp tactile spring for physical object articulation (CD lid hinge); snaps when reduced. */
+    /** Crisp tactile spring for physical object articulation (CD lid hinge); critically damped, snaps when reduced. */
     fun <T> crispSpring(): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.82f, stiffness = 580f)
+        if (reduced) snap() else spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy, stiffness = 560f)
 
     /**
      * (0.8.0) Interruptible fluid spring for side panels and rail/pane transitions:

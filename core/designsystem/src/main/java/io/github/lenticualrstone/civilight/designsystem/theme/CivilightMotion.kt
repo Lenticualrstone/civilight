@@ -46,15 +46,15 @@ object CivilightMotion {
     val panelSlide: MotionToken = MotionToken(standardCurve, 320)
 
     /**
-     * (0.8.0) Interruptible physics spring constants for fluid side-panel, mini-rail, and sheet choreography:
-     * critically damped (near-zero overshoot) with organic weighted velocity handoff.
+     * (0.8.2) Interruptible critically-damped spring constants for side-panel, mini-rail, and sheet
+     * choreography: zero overshoot (damping = 1.0) with weighted, calm velocity handoff.
      */
     const val panelSpringStiffness: Float = 380f
-    const val panelSpringDamping: Float = 0.88f
+    const val panelSpringDamping: Float = Spring.DampingRatioNoBouncy
     const val railMorphStiffness: Float = 460f
-    const val railMorphDamping: Float = 0.86f
+    const val railMorphDamping: Float = Spring.DampingRatioNoBouncy
     const val sheetSpringStiffness: Float = 420f
-    const val sheetSpringDamping: Float = 0.88f
+    const val sheetSpringDamping: Float = Spring.DampingRatioNoBouncy
 
     const val reducedFadeMs: Int = 120
     const val foldOpenMs: Int = 360
@@ -250,7 +250,7 @@ object CivilightMotion {
     val sheetBackBlur: Dp = 2.dp
     val unhideBlur: Dp = 7.dp
     const val unhideStartAlpha: Float = 0.55f
-    const val pressScale: Float = 0.94f
+    const val pressScale: Float = 0.975f
 
     /**
      * (0.2.4) A long-pressed item lifting out of its list while its menu is open (the script block menu): it

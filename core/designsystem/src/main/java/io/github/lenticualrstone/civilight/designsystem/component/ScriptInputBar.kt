@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -153,6 +155,8 @@ fun ScriptInputBar(
     wide: Boolean = false,
     /** (0.7.0) Caller-supplied 42 dp contextual leading slot (portrait cluster / attach icon / scene icon). */
     leadingSlot: (@Composable () -> Unit)? = null,
+    /** Optional focus requester so user-triggered edit/insert-after flows can focus the composer directly. */
+    focusRequester: FocusRequester? = null,
 ) {
     val colors = CivilightTheme.colors
     val motion = LocalMotion.current
@@ -197,7 +201,7 @@ fun ScriptInputBar(
                 InputToolRow(state, context, actions)
             }
             ModeAndPlaceRow(state, context, actions, mergeOffReason)
-            InputFieldRow(state, actions, context, visualTransformation, cues, leadingSlot, speakerMenuOpen)
+            InputFieldRow(state, actions, context, visualTransformation, cues, leadingSlot, speakerMenuOpen, focusRequester)
         }
     }
 
@@ -233,7 +237,6 @@ fun ScriptInputBar(
                     surface = GlassSurface.POPOVER,
                     modifier = Modifier.matchParentSize(),
                     shape = bannerShape,
-                    fill = colors.glass.copy(alpha = if (colors.isDark) 0.72f else 0.84f),
                 )
                 OnGlass {
                     Row(
@@ -270,7 +273,6 @@ fun ScriptInputBar(
                 surface = GlassSurface.DOCK,
                 modifier = Modifier.matchParentSize(),
                 shape = DOCK_SHAPE,
-                fill = colors.glass.copy(alpha = if (colors.isDark) 0.62f else 0.72f),
             )
             // Specular arched top rim highlight: luminous on the rounded crown, fading down the bezel sides.
             Box(
@@ -611,6 +613,7 @@ private fun InputFieldRow(
     cues: (@Composable () -> Unit)?,
     leadingSlot: (@Composable () -> Unit)?,
     popupOpen: Boolean,
+    focusRequester: FocusRequester?,
 ) {
     val colors = CivilightTheme.colors
     val motion = LocalMotion.current
@@ -671,7 +674,7 @@ private fun InputFieldRow(
             verticalArrangement = Arrangement.Center,
         ) {
             if (cues != null) cues()
-            InputField(state, actions, canSend, visualTransformation)
+            InputField(state, actions, canSend, visualTransformation, focusRequester)
         }
 
         SendButton(
@@ -693,6 +696,7 @@ private fun InputField(
     actions: ScriptInputActions,
     canSend: Boolean,
     visualTransformation: VisualTransformation,
+    focusRequester: FocusRequester?,
 ) {
     val colors = CivilightTheme.colors
     val style = inputFieldTextStyle()
@@ -701,7 +705,15 @@ private fun InputField(
     var held by remember { mutableStateOf(TextFieldValue(state.text, TextRange(state.selectionStart, state.selectionEnd))) }
     val stateSelection = TextRange(state.selectionStart, state.selectionEnd)
     val value = if (held.text == state.text && held.selection == stateSelection) held else TextFieldValue(state.text, stateSelection)
-    val follow = rememberCaretFollow(value, state.focused) {
+    // ScriptInputBar already rides on top of the keyboard via KeyboardLift; confine caret scrolling to this
+    // 5-line scroll box so CaretInView never tries to clear window keyboard bounds with a 24 dp outer margin.
+    val follow = rememberCaretFollow(
+        value = value,
+        focused = state.focused,
+        margin = 6.dp,
+        followObstruction = false,
+        clipToContainerOnly = true,
+    ) {
         if (visualTransformation === VisualTransformation.None) it.selection.end
         else visualTransformation.filter(androidx.compose.ui.text.AnnotatedString(it.text)).offsetMapping.originalToTransformed(it.selection.end)
     }
@@ -734,6 +746,7 @@ private fun InputField(
         onTextLayout = follow::onTextLayout,
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { actions.onEvent(ScriptInputEvent.Focus(it.isFocused)) }
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

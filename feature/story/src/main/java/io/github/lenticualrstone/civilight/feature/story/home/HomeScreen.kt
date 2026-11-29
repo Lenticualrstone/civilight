@@ -343,7 +343,6 @@ private fun StudioCard(modifier: Modifier = Modifier, content: @Composable () ->
             surface = GlassSurface.PANEL,
             modifier = Modifier.matchParentSize(),
             shape = shape,
-            fill = colors.glass.copy(alpha = if (colors.isDark) 0.58f else 0.66f),
         )
         OnGlass {
             Column(

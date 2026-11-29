@@ -16,7 +16,10 @@ import io.github.lenticualrstone.civilight.designsystem.component.CivilightTabs
 import io.github.lenticualrstone.civilight.designsystem.component.TabGap
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import io.github.lenticualrstone.civilight.designsystem.foundation.endHairline
 import io.github.lenticualrstone.civilight.designsystem.foundation.startHairline
 import io.github.lenticualrstone.civilight.designsystem.glass.GlassBackground
@@ -88,6 +91,7 @@ fun ScriptSidePanel(
     val motion = CivilightTheme.motion
     val colors = CivilightTheme.colors
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
     Box(modifier.width(width).fillMaxHeight().semantics { paneTitle = ScriptCopy.PANEL_NAME }) {
         GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
         OnGlass {
@@ -103,7 +107,7 @@ fun ScriptSidePanel(
                 Crossfade(shown, animationSpec = motion.spec(CivilightMotion.standard), label = "panelTab") { t ->
                     val scroll = scrollOf?.invoke(t) ?: rememberScrollState()
                     Column(
-                        Modifier.fillMaxWidth().verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
+                        Modifier.fillMaxWidth().verticalScroll(scroll).padding(top = 18.dp, bottom = bottomInset + 24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) { content(t) }
                 }

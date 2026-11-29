@@ -100,7 +100,6 @@ internal fun ComposerLeadingPopup(
                 surface = GlassSurface.POPOVER,
                 modifier = Modifier.matchParentSize(),
                 shape = shape,
-                fill = colors.glass.copy(alpha = if (colors.isDark) 0.72f else 0.82f),
             )
             OnGlass {
                 Column(

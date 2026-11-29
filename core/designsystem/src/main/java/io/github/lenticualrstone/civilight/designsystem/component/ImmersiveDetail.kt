@@ -273,7 +273,7 @@ fun ImmersiveDetailScaffold(
                     val target = ImmersiveMath.snapTarget(cur, dockPx, dragStartScroll, 0f).roundToInt()
                     if (target != state.scrollState.value) {
                         haptics.perform(HapticToken.TICK)
-                        state.scrollState.animateScrollTo(target, motion.hingeTension(dampingRatio = 0.84f, stiffness = 420f))
+                        state.scrollState.animateScrollTo(target, motion.hingeTension(stiffness = 420f))
                     }
                 }
             }
@@ -290,7 +290,7 @@ fun ImmersiveDetailScaffold(
                     flingSnapped = true
                     haptics.perform(HapticToken.TICK)
                     scope.launch {
-                        state.scrollState.animateScrollTo(target, motion.hingeTension(dampingRatio = 0.84f, stiffness = 420f))
+                        state.scrollState.animateScrollTo(target, motion.hingeTension(stiffness = 420f))
                     }
                     return available
                 }

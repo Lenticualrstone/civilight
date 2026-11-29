@@ -27,12 +27,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
+import io.github.lenticualrstone.civilight.designsystem.component.caretFollow
+import io.github.lenticualrstone.civilight.designsystem.component.rememberCaretFollow
 import io.github.lenticualrstone.civilight.designsystem.foundation.HitTarget
 import io.github.lenticualrstone.civilight.designsystem.foundation.PressAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
@@ -131,23 +135,31 @@ private fun MemoCard(card: ModCard.Memo, actions: PanelActions) {
             return@ModCardBox
         }
         var text by rememberSaveable(card.sceneKey) { mutableStateOf(card.text) }
+        var held by remember(card.sceneKey) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+        val fieldValue = if (held.text == text) held else held.copy(text = text, selection = TextRange(text.length))
         var focused by remember { mutableStateOf(false) }
+        val caret = rememberCaretFollow(fieldValue, focused)
         // While the field is not being typed into, it follows the store (undo, a merge, the recorder's
         // `메모 칸에 넣기`), so the next keystroke never writes over a newer memo.
         LaunchedEffect(card.text) { if (!focused) text = card.text }
         BasicTextField(
-            value = text,
+            value = fieldValue,
             onValueChange = {
-                text = it
-                actions.editMemo(card.sceneKey, it)
+                held = it
+                if (it.text != text) {
+                    text = it.text
+                    actions.editMemo(card.sceneKey, it.text)
+                }
             },
             textStyle = style,
             cursorBrush = SolidColor(colors.acc),
+            onTextLayout = caret::onTextLayout,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = ScriptCopy.MOD_MEMO },
+            decorationBox = { inner -> Box(Modifier.caretFollow(caret)) { inner() } },
         )
     }
 }
