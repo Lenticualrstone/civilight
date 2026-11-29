@@ -3,6 +3,7 @@ package io.github.lenticualrstone.civilight.feature.library.shelf
 import io.github.lenticualrstone.civilight.ui.security.ProtectWindow
 import io.github.lenticualrstone.civilight.ui.security.WindowProtection
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,9 +36,21 @@ import io.github.lenticualrstone.civilight.ui.theme.ThemeBridge
  * stored value (D34), kept in the row model and never drawn.
  */
 @Composable
-internal fun BadgeLine(rating: Rating, text: String, modifier: Modifier = Modifier) {
+internal fun BadgeLine(
+    rating: Rating,
+    text: String,
+    modifier: Modifier = Modifier,
+    onRatingClick: (() -> Unit)? = null,
+) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        io.github.lenticualrstone.civilight.designsystem.component.RatingBadge(ThemeBridge.rating(rating))
+        val badgeMod = if (onRatingClick != null) {
+            Modifier.pressable(onClick = onRatingClick, role = Role.Button, onClickLabel = "수위 등급")
+        } else {
+            Modifier
+        }
+        Box(badgeMod) {
+            RatingBadge(ThemeBridge.rating(rating))
+        }
         CivilightText(text, CivilightTheme.type.small, color = CivilightTheme.colors.ink3, maxLines = 1)
     }
 }

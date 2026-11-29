@@ -80,8 +80,12 @@ internal fun SheetScope.ProjectMenuContent(
         // DS-70 A6: the sheet head `닫기` is the `close` icon with its name.
         CivilightIconButton(IconButtonSpec.CLOSE, scope::close)
     }
-    // (0.2.0, LIB-92) The sub line without a rating badge.
-    BadgeLine(RatingLabels.effective(doc.project.rating), menu.sub, Modifier.padding(top = 2.dp))
+    BadgeLine(
+        rating = RatingLabels.effective(doc.project.rating),
+        text = menu.sub,
+        modifier = Modifier.padding(top = 2.dp),
+        onRatingClick = if (!isExample) ({ onAction(ProjectMenuAction.RATING) }) else null,
+    )
     SheetScrollBody(Modifier.padding(top = 10.dp)) {
         menu.rows.forEach { row ->
             ListRow(

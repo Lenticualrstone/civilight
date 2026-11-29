@@ -92,7 +92,7 @@ fun TopGlassBar(
                     .padding(top = inset + top, start = startPadding, end = 12.dp),
                 back = {
                     FoldReveal(back != null, horizontal = true, label = "barBack") {
-                        if (lastBack != null) CivilightIconButton(IconId.Back, lastBack.label, lastBack.onClick, tint = colors.ink)
+                        if (lastBack != null) CivilightIconButton(lastBack.icon, lastBack.label, lastBack.onClick, tint = colors.ink)
                     }
                 },
                 title = {

@@ -228,6 +228,7 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
                         onTags = { sheets.open(PlaceTagSheet(route.placeKey)) },
                         onField = { def -> sheets.open(FieldValueEditSheet(p, EntityKind.PLACE, route.placeKey, def)) },
                         onAddField = { sheets.open(AddFieldSheet(p, EntityKind.PLACE, route.placeKey)) },
+                        onFieldSettings = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.FieldSettings(p, EntityKind.PLACE)) },
                         onSubPlace = { deps.navigator.openFromWorld(PlaceCard(p, it)) },
                         onOpenMap = { r -> deps.navigator.push(r) },
                         onOpenMapsList = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(p)) },
@@ -255,6 +256,7 @@ private fun OverviewTab(
     onTags: () -> Unit,
     onField: (Key) -> Unit,
     onAddField: () -> Unit,
+    onFieldSettings: () -> Unit = {},
     onSubPlace: (Key) -> Unit,
     onOpenMap: (io.github.lenticualrstone.civilight.navigation.Route) -> Unit,
     onOpenMapsList: () -> Unit,
@@ -292,7 +294,11 @@ private fun OverviewTab(
                 }
             }
         }
-        WorldSection(PlaceCopy.fieldsTitle(card.fields.filled.size))
+        WorldSection(
+            PlaceCopy.fieldsTitle(card.fields.filled.size),
+            trailing = if (!readOnly) "항목 구성" else null,
+            onTrailing = onFieldSettings,
+        )
         card.nation?.let { FixedRow(it, onNation) }
         card.parent?.let { FixedRow(it, onParent) }
         FieldSection(

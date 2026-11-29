@@ -110,7 +110,7 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
             NewProjectStep.TIME -> TimeStep(form, ::update)
             NewProjectStep.START -> StartStep(
                 form = form,
-                hideSwitch = NewProjectRules.hideSwitch(form),
+                hideSwitch = NewProjectRules.hideSwitch(form, settings.ratingDefaults),
                 inputs = inputs,
                 update = ::update,
                 onPickBundle = { sheets.open(BundlePickerSheet) },

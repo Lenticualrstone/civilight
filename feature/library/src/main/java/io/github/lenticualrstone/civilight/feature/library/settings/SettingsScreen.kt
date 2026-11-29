@@ -100,10 +100,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 
 @Serializable
-private data object MiniRailSheet : SheetKey
+internal data object MiniRailSheet : SheetKey
 
 @Serializable
-private data object ProfileTabsSheet : SheetKey
+internal data object ProfileTabsSheet : SheetKey
 
 private enum class SettingsCategory(
     val title: String,

@@ -58,6 +58,7 @@ import io.github.lenticualrstone.civilight.designsystem.component.CivilightIconB
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
 import io.github.lenticualrstone.civilight.designsystem.component.CommandBar
 import io.github.lenticualrstone.civilight.designsystem.component.EmptyBlock
+import io.github.lenticualrstone.civilight.designsystem.component.IconAction
 import io.github.lenticualrstone.civilight.designsystem.component.ListRow
 import io.github.lenticualrstone.civilight.designsystem.component.LockRow
 import io.github.lenticualrstone.civilight.designsystem.component.SectionLabel
@@ -256,10 +257,12 @@ internal fun LibraryScreen(services: LibraryServices) {
     if (!ui.loaded) TourHold() else LibraryTourSteps.absent(tourMenuRow).forEach { step -> key(step) { TourStepAbsent(step) } }
     // While the view picker is open the 서재 behind it leaves the accessibility tree (touch is already blocked by
     // the scrim): TalkBack cannot open a project or push a screen under the picker.
+    val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
     CenterColumn {
         CivilightScreen(
             title = ShelfCopy.TITLE,
             smallLine = ShelfCopy.SMALL,
+            back = workspaceDrawer?.let { d -> IconAction("메뉴 열기", d::open, IconId.Menu) },
             modifier = if (picking) Modifier.clearAndSetSemantics { } else Modifier,
             actions = {
                 // (0.4.0) Clean 3-action top bar: [View Picker ▾] [+] [Settings ⚙]

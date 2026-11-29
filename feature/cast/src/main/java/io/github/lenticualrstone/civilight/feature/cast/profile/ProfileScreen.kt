@@ -408,7 +408,28 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                     is DisplayNameEditSheet -> { { DisplayNameSheetContent(key) } }
                     is DisplayNameHistorySheet -> { { DisplayNameHistoryContent(key) } }
                     is VoiceLineSheet -> { { VoiceLineContent(key) } }
-                    is IllustrationAnalysisSheet -> { { IllustrationAnalysisContent(key, deps) { sheets.close() } } }
+                    is IllustrationAnalysisSheet -> {
+                        {
+                            IllustrationAnalysisContent(
+                                sheet = key,
+                                doc = doc,
+                                hiddenUnlocked = gate.open,
+                                editable = editable,
+                                deps = deps,
+                                onPickPortrait = {
+                                    close()
+                                    actions.onFixed(RecordHeroTaps.cardField)
+                                },
+                                onApplyResult = { result ->
+                                    writes.launch(
+                                        "AI 분석 반영",
+                                        { d, ctx -> Step(applyIllustrationResultToCharacter(d, c, result, ctx.edit), Unit) },
+                                    )
+                                },
+                                onClose = { close() },
+                            )
+                        }
+                    }
                     is BodyEditSheet -> { { BodyEditContent(key) } }
                     is RelationSlotSheet -> { { RelationSlotContent(key) } }
                     ProfileTabTemplatesSheetKey -> {
@@ -478,18 +499,16 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                         // (values follow it), as the record's floating header had it.
                         RecordHeaderLens(lens) { sheets.open(LensSheet(p)) }
                         val analyzeHash = cardPortrait?.blobHash ?: bgArt?.blobHash
-                        if (analyzeHash != null) {
-                            ImmersiveHeaderButton(
-                                icon = IconId.Spark,
-                                contentDescription = "일러스트 외형 분석",
-                                onClick = {
-                                    val detectedHeight = state.header.rows
-                                        .firstOrNull { it.label.contains("키") || it.label.contains("신장") }
-                                        ?.value?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(120, 220)
-                                    sheets.open(IllustrationAnalysisSheet(p, c, analyzeHash, detectedHeight))
-                                },
-                            )
-                        }
+                        ImmersiveHeaderButton(
+                            icon = IconId.Spark,
+                            contentDescription = "캐릭터 AI 인텔리전스",
+                            onClick = {
+                                val detectedHeight = state.header.rows
+                                    .firstOrNull { it.label.contains("키") || it.label.contains("신장") }
+                                    ?.value?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(120, 220)
+                                sheets.open(IllustrationAnalysisSheet(p, c, analyzeHash, detectedHeight))
+                            },
+                        )
                         if (editable && gameTools && activeModularTab.kind == ProfileTabKind.GAME_TEXT && !speechOverride && !secretOverride) {
                             ImmersiveHeaderButton(IconId.Plus, ModularTabCopy.NEW_VOICE_LINE, { sheets.open(VoiceLineSheet(p, c)) })
                         }
@@ -714,5 +733,5 @@ private data class SecretTabExtras(
 )
 
 @kotlinx.serialization.Serializable
-private data object ProfileTabTemplatesSheetKey : io.github.lenticualrstone.civilight.navigation.SheetKey
+internal data object ProfileTabTemplatesSheetKey : io.github.lenticualrstone.civilight.navigation.SheetKey
 

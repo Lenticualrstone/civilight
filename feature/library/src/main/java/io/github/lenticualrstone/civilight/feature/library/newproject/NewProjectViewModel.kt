@@ -87,10 +87,8 @@ internal class NewProjectViewModel(private val services: LibraryServices) : View
             try {
                 val result = ProjectCreator.create(
                     ports = StoreCreatorPorts(services),
-                    // (0.2.0, LIB-92, G-01) A new project is `all` with every protection off: no rating can come in
-                    // from a restored draft, and the stored defaults are not read.
-                    form = form.copy(rating = Rating.ALL),
-                    defaults = RatingDefaults(),
+                    form = form,
+                    defaults = deps.settings.value.ratingDefaults,
                     ctx = stores.actionContext(),
                     bundleSource = sourceDoc(form),
                     notation = deps.settings.value.defaultSceneNotation,

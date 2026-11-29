@@ -300,7 +300,7 @@ class AndroidStudioVoiceBridge(
                 connectTimeout = 20_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Civilight-Android/0.9.0")
+                setRequestProperty("User-Agent", "Civilight-Android/0.9.1")
             }
             val code = conn.responseCode
             if (code in 300..399) {

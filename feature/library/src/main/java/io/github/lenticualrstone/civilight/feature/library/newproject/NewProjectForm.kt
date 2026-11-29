@@ -323,14 +323,10 @@ object NewProjectRules {
     )
 
     /**
-     * The step-4 switch: the author's choice, else off (0.2.0, LIB-92 R-06: no rating to derive it from).
-     * The stored `RatingDefaults` are never read for a new project.
+     * The step-4 switch: the author's explicit choice, else derived from the chosen rating and [defaults].
      */
-    fun hideSwitch(form: NewProjectForm): Boolean =
-        form.step4Hide ?: NewProjectProtections.of(Rating.ALL, RatingDefaults(), null).step4ToggleInitial
-
-    @Deprecated("0.2.0: new projects have no rating", ReplaceWith("hideSwitch(form)"))
-    fun hideSwitch(form: NewProjectForm, @Suppress("UNUSED_PARAMETER") defaults: RatingDefaults): Boolean = hideSwitch(form)
+    fun hideSwitch(form: NewProjectForm, defaults: RatingDefaults = RatingDefaults()): Boolean =
+        form.step4Hide ?: NewProjectProtections.of(form.rating, defaults, null).step4ToggleInitial
 
     /** The tinted block under the R-18 cell (LIB-09), only while R-18 is picked. */
     fun r18Block(form: NewProjectForm, defaults: RatingDefaults, recoverySet: Boolean): R18DefaultsBlock? =

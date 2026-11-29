@@ -407,6 +407,13 @@ private fun rememberProjectMiniRailActions(
         .filterIsInstance<io.github.lenticualrstone.civilight.navigation.ProjectRoute>()
         .lastOrNull()?.projectKey
     val globalSettingsFooter = buildList {
+        add(
+            MiniRailAction(
+                icon = if (unlock.hiddenGroupOpen) io.github.lenticualrstone.civilight.designsystem.icon.IconId.Unlock else io.github.lenticualrstone.civilight.designsystem.icon.IconId.EyeOff,
+                label = "가린 항목",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsHiddenProjects) },
+            ),
+        )
         if (unlock.anythingOpen) {
             add(
                 MiniRailAction(
@@ -425,7 +432,39 @@ private fun rememberProjectMiniRailActions(
         )
     }
     if (projectKey == null) {
-        return emptyList<MiniRailAction>() to globalSettingsFooter
+        val homeActions = listOf(
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Plus,
+                label = "새 프로젝트",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.NewProject()) },
+            ),
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.User,
+                label = "인물 템플릿",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.TemplateList()) },
+            ),
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Text,
+                label = "빠른 메모",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Recording(surface = "inbox", startTyped = true)) },
+            ),
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Mic,
+                label = "라이프 레코더",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.RecorderInbox()) },
+            ),
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Spark,
+                label = "AI · 음성 모델",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) },
+            ),
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Trash,
+                label = "휴지통",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Trash()) },
+            ),
+        )
+        return homeActions to globalSettingsFooter
     }
     fun navigateKeepingCollapsed(destModule: String?, route: io.github.lenticualrstone.civilight.navigation.Route) {
         if (destModule != null && panel.closed) {

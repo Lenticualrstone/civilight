@@ -228,6 +228,9 @@ enum class IconId(val pathData: String) {
 
     /** (0.7.0) Speaker wave icon for TTS voice toggle in rehearsal. */
     Volume("M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"),
+
+    /** (0.9.1) Hamburger 3-line navigation drawer icon on Home / Library top-left. */
+    Menu("M4 6h16M4 12h16M4 18h16"),
     ;
 
     companion object {

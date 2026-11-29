@@ -42,8 +42,14 @@ import io.github.lenticualrstone.civilight.designsystem.icon.IconClass
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 
-/** An icon action with its required Korean accessibility label (owner copy), e.g. back or `⋯`. */
-data class IconAction(val label: String, val onClick: () -> Unit)
+/** An icon action with its required Korean accessibility label (owner copy), e.g. back, menu (`☰`), or `⋯`. */
+data class IconAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val icon: IconId = IconId.Back,
+) {
+    constructor(label: String, onClick: () -> Unit) : this(label, onClick, IconId.Back)
+}
 
 /** DS-31 icon button: 44 × 44, icon 20 in `ink2`, no fill. [contentDescription] is the Korean label. */
 @Composable

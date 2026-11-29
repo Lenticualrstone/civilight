@@ -121,4 +121,14 @@ class ProjectSettingsTest {
         assertEquals(listOf("막", levels[1], levels[2]), renamed.project.structure.levels)
         assertEquals(ashen.story.units.map { it.key }, renamed.story.units.map { it.key })
     }
+
+    @Test
+    fun `0_9_1 ProjectSettingsUi exposes format counts and all five EntityKind field counts`() {
+        assertTrue(ui.formatLabel.isNotBlank())
+        assertTrue(ui.countsSummary.contains("씬"))
+        assertEquals(5, ui.kindFieldCounts.size)
+        assertEquals(11, ui.kindFieldCounts[io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER])
+        assertTrue(ui.kindFieldCounts.containsKey(io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION))
+        assertTrue(ui.kindFieldCounts.containsKey(io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT))
+    }
 }

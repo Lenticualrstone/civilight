@@ -144,6 +144,7 @@ private class TermActions(
     val onWarning: () -> Unit,
     val onIntended: (Key) -> Unit,
     val onBulk: (BulkMode) -> Unit,
+    val onFieldSettings: () -> Unit = {},
 )
 
 /**
@@ -209,6 +210,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
         onWarning = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
         onIntended = { linkKey -> scope.launch { if (vm.markIntended(linkKey)) deps.toasts.show(WorldCopy.INTENDED_TOAST) { vm.undoLast() } } },
         onBulk = { mode -> sheets.open(BulkCandidatesSheet(route.termKey, mode)) },
+        onFieldSettings = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.FieldSettings(route.projectKey, EntityKind.TERM)) },
     )
     val back = worldBack(route, deps)
 
@@ -378,7 +380,12 @@ private fun OverviewTab(card: TermCardUi, readOnly: Boolean, showEmpty: Boolean,
         Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
             card.reveal?.let { FixedRow(it, a.onReveal) }
         }
-        SectionLabel(WorldCopy.counted(WorldCopy.SEC_FIELDS, card.fields.filled.size), Modifier.padding(top = 30.dp, bottom = 10.dp))
+        SectionLabel(
+            WorldCopy.counted(WorldCopy.SEC_FIELDS, card.fields.filled.size),
+            Modifier.padding(top = 30.dp, bottom = 10.dp),
+            trailing = if (!readOnly) "항목 구성" else null,
+            onTrailing = a.onFieldSettings,
+        )
         FieldSection(
             section = card.fields,
             showEmpty = showEmpty,

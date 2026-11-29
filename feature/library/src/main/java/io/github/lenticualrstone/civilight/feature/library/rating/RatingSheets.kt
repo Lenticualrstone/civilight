@@ -115,7 +115,7 @@ internal fun SheetScope.RatingChangeContent(sheet: RatingChangeSheet, services: 
     val built = remember(ready) {
         current?.takeIf { ready }?.let { RatingSheetModel.Built(RatingSheetModel.build(it, sheet.to, settings.ratingDefaults, services.facts, recorder.library)) }
     }
-    val locked = current != null && RatingSheetModel.lockedAway(current.project.protections, unlock.hiddenGroupOpen)
+    val locked = current != null && RatingSheetModel.lockedAway(current.project.protections, unlock.projectOpen(sheet.projectKey))
     LaunchedEffect(locked, working, built) {
         if ((locked && !working) || (built != null && built.sheet == null)) closer.close()
     }

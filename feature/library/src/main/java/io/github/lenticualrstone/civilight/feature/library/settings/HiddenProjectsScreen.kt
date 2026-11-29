@@ -37,6 +37,8 @@ import io.github.lenticualrstone.civilight.domain.library.rating.RatingLabels
 import io.github.lenticualrstone.civilight.feature.library.LibraryServices
 import io.github.lenticualrstone.civilight.feature.library.common.LibraryDocs
 import io.github.lenticualrstone.civilight.feature.library.common.sheetBody
+import io.github.lenticualrstone.civilight.feature.library.rating.RatingPickContent
+import io.github.lenticualrstone.civilight.feature.library.rating.RatingPickSheet
 import io.github.lenticualrstone.civilight.feature.library.shelf.DeleteProjectDialog
 import io.github.lenticualrstone.civilight.feature.library.shelf.ProjectMenuContent
 import io.github.lenticualrstone.civilight.feature.library.shelf.ProjectRow
@@ -163,7 +165,11 @@ internal fun HiddenProjectsScreen(services: LibraryServices) {
                                         close()
                                         open(ImagePickSheet(key.projectKey, ImageOwnerKind.PROJECT, key.projectKey, ImageSlot.PROJECT_COVER))
                                     }
-                                    ProjectMenuAction.RATING, ProjectMenuAction.HIDE -> close()
+                                    ProjectMenuAction.RATING -> {
+                                        close()
+                                        open(RatingPickSheet(key.projectKey))
+                                    }
+                                    ProjectMenuAction.HIDE -> close()
                                 }
                             }
                         }
@@ -171,6 +177,14 @@ internal fun HiddenProjectsScreen(services: LibraryServices) {
                     is RenameSheet -> sheetBody {
                         docs[key.projectKey]?.let { doc ->
                             RenameContent(doc.project.name) { vm.rename(key.projectKey, it) }
+                        }
+                    }
+                    is RatingPickSheet -> sheetBody {
+                        docs[key.projectKey]?.let { doc ->
+                            RatingPickContent(
+                                key.projectKey,
+                                doc.project.rating.known ?: io.github.lenticualrstone.civilight.model.project.Rating.ALL,
+                            )
                         }
                     }
                     else -> null

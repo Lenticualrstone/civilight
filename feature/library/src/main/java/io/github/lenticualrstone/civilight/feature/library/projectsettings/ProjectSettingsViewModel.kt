@@ -1,10 +1,13 @@
 package io.github.lenticualrstone.civilight.feature.library.projectsettings
 
 import androidx.lifecycle.viewModelScope
+import io.github.lenticualrstone.civilight.domain.library.newproject.ProjectMenus
 import io.github.lenticualrstone.civilight.domain.library.rating.Protection
 import io.github.lenticualrstone.civilight.feature.library.LibraryServices
 import io.github.lenticualrstone.civilight.feature.library.common.actionContext
 import io.github.lenticualrstone.civilight.model.Key
+import io.github.lenticualrstone.civilight.model.nfc
+import io.github.lenticualrstone.civilight.store.ReadOnlyProjectException
 import io.github.lenticualrstone.civilight.ui.project.ProjectLoad
 import io.github.lenticualrstone.civilight.ui.project.ProjectViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,8 +21,32 @@ internal class ProjectSettingsViewModel(projectKey: Key, private val services: L
     ProjectViewModel(projectKey, services.deps.projects) {
 
     val ui: StateFlow<ProjectSettingsUi?> = combine(state, services.deps.settings) { load, settings ->
-        (load as? ProjectLoad.Ready)?.let { ProjectSettingsState.build(it.doc, it.readOnly, settings.ratingDefaults, services.deps.stores.blobs::contains) }
+        (load as? ProjectLoad.Ready)?.let {
+            ProjectSettingsState.build(it.doc, it.readOnly, settings.ratingDefaults, services.deps.stores.blobs::contains)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Renames the project across both `project.json` and the library index. */
+    fun renameProject(newName: String) {
+        val clean = ProjectMenus.rename(newName) ?: return
+        viewModelScope.launch {
+            runCatching { services.deps.stores.library.rename(projectKey, clean) }
+                .onFailure { if (it !is ReadOnlyProjectException && it !is IllegalArgumentException) throw it }
+        }
+    }
+
+    /** Updates the project's one-line summary (`한 줄 소개`) as an undoable project edit. */
+    fun updateOneLiner(raw: String) {
+        val clean = raw.trim().nfc().ifEmpty { null }
+        val ctx = services.deps.stores.actionContext()
+        edit("한 줄 소개") { d ->
+            if (d.project.oneLiner == clean) {
+                d
+            } else {
+                d.copy(project = d.project.copy(oneLiner = clean, updatedAt = ctx.now, updatedBy = ctx.device))
+            }
+        }
+    }
 
     /** One switch (LIB-25): hiding off asks first; the rating never changes. */
     fun switch(protection: Protection, on: Boolean) {

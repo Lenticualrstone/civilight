@@ -10,10 +10,13 @@
     public static ** Companion;
     public final kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class * implements io.github.lenticualrstone.civilight.navigation.SheetKey {
+    *;
+}
 -keep class * implements androidx.navigation3.runtime.NavKey$Companion {
     public final kotlinx.serialization.KSerializer serializer(...);
 }
--keep class io.github.lenticualrstone.civilight.navigation.**$Companion {
+-keep class io.github.lenticualrstone.civilight.**$Companion {
     public final kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class **$$serializer { *; }

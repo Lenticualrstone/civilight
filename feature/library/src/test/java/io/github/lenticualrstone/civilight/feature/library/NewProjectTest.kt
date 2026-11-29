@@ -152,22 +152,30 @@ class NewProjectTest {
     }
 
     @Test
-    fun `R-06 step 4 hide switch starts off and the author's choice is final (R19-11 to R19-13 rating parts no longer apply)`() {
-        // (0.2.0, LIB-92) No rating to derive it from: off, whatever the stored defaults say.
+    fun `R-06 step 4 hide switch derives from rating defaults and preserves chosen rating on create`() {
         assertFalse(NewProjectRules.hideSwitch(NewProjectForm()))
-        assertFalse(NewProjectRules.hideSwitch(NewProjectForm(rating = Rating.R18)))
+        assertFalse(NewProjectRules.hideSwitch(NewProjectForm(rating = Rating.R15)))
+        assertTrue(NewProjectRules.hideSwitch(NewProjectForm(rating = Rating.R18)))
         assertTrue(NewProjectRules.hideSwitch(NewProjectForm(step4Hide = true)))
-        assertFalse(NewProjectRules.hideSwitch(NewProjectForm(step4Hide = false)))
-        // G-01: a new project is `all` with every protection off.
+        assertFalse(NewProjectRules.hideSwitch(NewProjectForm(rating = Rating.R18, step4Hide = false)))
         val plain = LibFx.created(NewProjectForm(name = "새 글")).project
         assertEquals(Rating.ALL, plain.rating.known)
         assertEquals(Protections(), plain.protections)
-        // A project built from a stored R-18 form (the creator's own rule, kept while the code exists):
 
         val created = LibFx.created(NewProjectForm(name = "검은 서약", rating = Rating.R18, step4Hide = false))
+        assertEquals(Rating.R18, created.project.rating.known)
         val p = created.project.protections
         assertFalse(p.hidden)
         assertTrue(p.captureBlock && p.nameMask && p.recorderLinkMask)
+
+        val createdHiddenR18 = LibFx.created(NewProjectForm(name = "심야 서약", rating = Rating.R18, step4Hide = true))
+        assertEquals(Rating.R18, createdHiddenR18.project.rating.known)
+        assertTrue(createdHiddenR18.project.protections.hidden)
+
+        val createdHiddenR15 = LibFx.created(NewProjectForm(name = "외전 비밀", rating = Rating.R15, step4Hide = true))
+        assertEquals(Rating.R15, createdHiddenR15.project.rating.known)
+        assertTrue(createdHiddenR15.project.protections.hidden)
+
         val r15 = LibFx.created(NewProjectForm(name = "외전", rating = Rating.R15)).project.protections
         assertFalse(r15.hidden || r15.captureBlock || r15.nameMask || r15.recorderLinkMask)
     }
