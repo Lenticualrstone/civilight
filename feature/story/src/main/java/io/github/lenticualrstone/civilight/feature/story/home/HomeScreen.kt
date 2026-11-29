@@ -115,7 +115,12 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
             onMic = if (settings.lifeRecorderEnabled) ({ navigator.push(Recording(projectKey = route.projectKey)) }) else null,
         )
     }
-    val goBackToLibrary: () -> Unit = { if (!navigator.popTo(Library)) navigator.resetTo(Library) }
+    val goBack: () -> Unit = {
+        if (!navigator.pop()) {
+            if (!navigator.popTo(Library)) navigator.resetTo(Library)
+        }
+    }
+    val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
     val openCoverPicker: (HomeUi) -> Unit = { u ->
         sheets.open(ImagePickSheet(u.projectKey, ImageOwnerKind.PROJECT, u.projectKey, ImageSlot.PROJECT_COVER))
     }
@@ -127,11 +132,14 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
                 // The head always names the project (QA U-06), also right after the wizard; empty only while loading.
                 title = ui?.name.orEmpty(),
                 smallLine = if (studioWide) ui?.meta else null,
-                back = if (studioWide) IconAction(HomeCopy.BACK_TO_LIBRARY, goBackToLibrary) else null,
+                back = if (studioWide) IconAction(HomeCopy.BACK_TO_LIBRARY, goBack) else null,
                 actions = {
                     if (studioWide) {
                         ui?.takeIf { it.coverEditable }?.let { u ->
                             CivilightIconButton(IconId.Pencil, u.coverLabel, { openCoverPicker(u) })
+                        }
+                        if (workspaceDrawer != null) {
+                            CivilightIconButton(IconId.Panel, io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN, { workspaceDrawer.open() })
                         }
                     }
                 },
@@ -172,8 +180,8 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
                             // Masked as before: home is reachable only while a hidden project is open (STO-01, LIB-89).
                             title = u.name,
                             subtitle = u.meta,
-                            // DS-70 A13: back leads to the 서재; the `목록 + 상세` detail pane has no back (the list is beside it).
-                            onBack = if (inDetailPane) null else goBackToLibrary,
+                            // DS-70 A13: back returns to previous screen (숨긴 항목 보기 or 서재); detail pane has no back.
+                            onBack = if (inDetailPane) null else goBack,
                             backLabel = HomeCopy.BACK_TO_LIBRARY,
                             // Full-bleed behind the frame bar when in a pane; bottomInset lifts resting title & scroll end cleanly.
                             bottomInset = if (inPane) padding.calculateBottomPadding() else null,
@@ -183,6 +191,9 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
                                 // U-08 LIB-83: the visible way to the cover picker (never on the read-only example).
                                 if (u.coverEditable) {
                                     ImmersiveHeaderButton(IconId.Pencil, u.coverLabel, { openCoverPicker(u) })
+                                }
+                                if (!inPane && workspaceDrawer != null) {
+                                    ImmersiveHeaderButton(IconId.Panel, io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN, { workspaceDrawer.open() })
                                 }
                             },
                             bottomBar = if (inPane) null else commandBar,
@@ -660,7 +671,7 @@ private fun ShortcutList(shortcuts: List<HomeShortcut>, onShortcut: (HomeShortcu
                 "페이지" -> IconId.File
                 "연표" -> IconId.Clock
                 "점검" -> IconId.Check
-                "설정" -> IconId.Settings
+                "설정" -> IconId.Sliders
                 else -> IconId.Folder
             }
             ListRow(

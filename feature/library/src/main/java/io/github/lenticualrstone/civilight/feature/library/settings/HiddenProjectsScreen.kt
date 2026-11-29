@@ -120,6 +120,12 @@ internal fun HiddenProjectsScreen(services: LibraryServices) {
                 if (unlock.hiddenGroupOpen) {
                     CivilightButton(ShelfCopy.RELOCK, vm::relock, variant = ButtonVariant.COMPACT_GHOST, icon = IconId.Lock)
                 }
+                io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
+                    IconId.Sliders,
+                    SettingsCopy.HIDING,
+                    onClick = { navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsHiding) },
+                    tint = CivilightTheme.colors.ink2,
+                )
             },
             sheets = sheets,
             localSheets = { key ->

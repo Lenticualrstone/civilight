@@ -1210,7 +1210,9 @@ private fun ScriptFrame(
                                     },
                                     onTimelineToggle = if (!wide && (hasExplicitPlotScenes || branches.isNotEmpty())) ({ coverTimelineOpen = !coverTimelineOpen }) else null,
                                     timelineShown = showTimeline,
-                                    onSettings = if (!seamShown || !panelState.closed) ({ deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) }) else null,
+                                    onWorkspaceDrawer = if (!seamShown) {
+                                        io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current?.let { d -> { d.open() } }
+                                    } else null,
                                     soundscapeActive = soundscape.anyActive,
                                     onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen; if (soundscapeOpen) digestOpen = false }) else null,
                                     digestActive = digestOpen,
@@ -1667,13 +1669,25 @@ private fun ScriptFrame(
                         )
                 }
             }
-            val footerActions = listOf(
-                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                    icon = IconId.Settings,
-                    label = "앱 설정",
-                    onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
-                ),
-            )
+            val unlockState by deps.unlock.state.collectAsState()
+            val footerActions = buildList {
+                if (unlockState.anythingOpen) {
+                    add(
+                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                            icon = IconId.Lock,
+                            label = "다시 잠그기",
+                            onClick = { deps.unlock.relockNow() },
+                        ),
+                    )
+                }
+                add(
+                    io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
+                        icon = IconId.Settings,
+                        label = "앱 설정",
+                        onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
+                    ),
+                )
+            }
             PanelRail(
                 state = panelState,
                 side = panelSide,

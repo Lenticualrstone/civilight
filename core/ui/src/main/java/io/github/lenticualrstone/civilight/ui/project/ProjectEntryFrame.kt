@@ -144,16 +144,25 @@ private fun ReadyFrame(store: ProjectStore, deps: FeatureDeps, content: @Composa
     val unhide = rememberUnhide(revealed = !locked)
     if (locked) {
         val scope = rememberCoroutineScope()
+        var autoPrompted by remember(store.key, locked) { mutableStateOf(false) }
         fun ask(credentialOnly: Boolean) {
             scope.launch {
                 when (deps.biometric.authenticate(AuthRequest(AuthCopy.HIDDEN_PROJECTS, credentialOnly = credentialOnly))) {
                     AuthResult.SUCCESS -> deps.unlock.unlockHiddenGroup()
-                    else -> {
-                        deps.unlock.lockHiddenGroup()
-                        deps.navigator.resetTo(Library)
-                    }
+                    // Keep the group locked safely on HiddenProjectLockScreen without destroying the
+                    // user's navigation stack; the user can retry immediately or leave via Back / 서재로.
+                    else -> deps.unlock.lockHiddenGroup()
                 }
             }
+        }
+        LaunchedEffect(store.key, locked) {
+            if (!autoPrompted) {
+                autoPrompted = true
+                ask(credentialOnly = false)
+            }
+        }
+        io.github.lenticualrstone.civilight.designsystem.theme.LocalBackHandler.current(true) {
+            if (!deps.navigator.pop()) deps.navigator.resetTo(Library)
         }
         HiddenProjectLockScreen(
             onBiometric = { ask(credentialOnly = false) },

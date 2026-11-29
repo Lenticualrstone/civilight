@@ -458,15 +458,20 @@ private fun CategoryHubRow(
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     val rowShape = RoundedCornerShape(18.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .then(if (showDivider && !selected) Modifier.padding(horizontal = 10.dp).topHairline(colors.line) else Modifier)
-            .padding(vertical = 2.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
+        if (showDivider && !selected) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .height(1.dp)
+                    .background(colors.line),
+            )
+        }
         Row(
             Modifier
                 .fillMaxWidth()
+                .padding(vertical = 2.dp)
                 .clip(rowShape)
                 .then(if (selected) Modifier.background(colors.sel) else Modifier)
                 .pressable(PressAction.Click(onClick), role = Role.Button, shape = rowShape, scaleOnPress = false)
@@ -633,6 +638,8 @@ private fun CategoryDetailBody(
             }
         }
         SettingsCategory.SECURITY -> {
+            val securityDeps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current
+            val unlockState = securityDeps?.unlock?.state?.collectAsState()?.value
             SettingsGroupCard {
                 SwitchLinkRow(ui.drive, leadingIcon = IconId.Drive, divider = RowDivider.NONE, verticalDivider = true) { open(SettingsRootRow.DRIVE) }
                 LinkRow(ui.recovery, leadingIcon = IconId.Shield) { open(SettingsRootRow.RECOVERY) }
@@ -640,12 +647,21 @@ private fun CategoryDetailBody(
             SettingsGroupCard {
                 SwitchSettingRow(ui.appLock, leadingIcon = IconId.Lock, divider = false, verticalDivider = true, onChange = vm::setAppLock)
                 LinkRow(ui.hiding, leadingIcon = IconId.EyeOff) { open(SettingsRootRow.HIDING) }
-                SettingsRow(
+                SettingsValueRow(
                     title = SettingsCopy.HIDDEN_VIEW_TITLE,
                     subtitle = SettingsCopy.HIDDEN_VIEW_SUB,
+                    value = if (unlockState?.hiddenGroupOpen == true) "열림" else null,
                     leadingIcon = IconId.Lock,
                     onClick = openHiddenProjects,
                 )
+                if (unlockState?.anythingOpen == true && securityDeps != null) {
+                    SettingsRow(
+                        title = "다시 잠그기",
+                        subtitle = "열려 있는 숨김 항목을 즉시 잠금",
+                        leadingIcon = IconId.EyeOff,
+                        onClick = { securityDeps.unlock.relockNow() },
+                    )
+                }
                 SettingsRow(
                     title = "수위 등급 기본 규칙",
                     subtitle = "전체 · 15세 · R-18 기본 보호 및 내보내기 표시",
@@ -942,7 +958,7 @@ private fun projectRailIcon(item: MiniRailProjectItem): IconId = when (item) {
     MiniRailProjectItem.TIMELINE -> IconId.Clock
     MiniRailProjectItem.CHECKS -> IconId.Check
     MiniRailProjectItem.GALLERY -> IconId.Image
-    MiniRailProjectItem.SETTINGS -> IconId.Settings
+    MiniRailProjectItem.SETTINGS -> IconId.Sliders
 }
 
 private fun projectRailLabel(item: MiniRailProjectItem): String = when (item) {
@@ -953,7 +969,7 @@ private fun projectRailLabel(item: MiniRailProjectItem): String = when (item) {
     MiniRailProjectItem.TIMELINE -> "연표"
     MiniRailProjectItem.CHECKS -> "점검"
     MiniRailProjectItem.GALLERY -> "갤러리"
-    MiniRailProjectItem.SETTINGS -> "설정"
+    MiniRailProjectItem.SETTINGS -> "프로젝트 설정"
 }
 
 private fun profilePresetLabel(preset: ProfileTabPreset): String = ProfileTabSetupCopy.presetLabel(preset)

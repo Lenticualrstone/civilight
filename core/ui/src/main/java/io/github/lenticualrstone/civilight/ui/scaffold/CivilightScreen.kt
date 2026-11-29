@@ -125,12 +125,14 @@ private fun ScreenFrame(
     val motion = LocalMotion.current
     val shownBanner = rememberLastNonNull(banner)
     val deps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current
+    val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
     val paneRole = LocalPaneRole.current
     val topRoute = deps?.navigator?.backStack?.lastOrNull()
-    val canShowGlobalSettings = deps != null &&
-        paneRole != io.github.lenticualrstone.civilight.ui.nav.PaneRole.DETAIL &&
-        topRoute != null &&
-        shouldShowGlobalSettingsAction(topRoute)
+    val canShowWorkspaceDrawer = deps != null &&
+        workspaceDrawer != null &&
+        paneRole == io.github.lenticualrstone.civilight.ui.nav.PaneRole.SINGLE &&
+        topRoute is io.github.lenticualrstone.civilight.navigation.ProjectRoute &&
+        topRoute !is io.github.lenticualrstone.civilight.navigation.ProjectHome
     GlassScaffold(
         modifier = modifier,
         topBar = {
@@ -141,11 +143,11 @@ private fun ScreenFrame(
                     // S-1, CST-70, WLD-71: the lens chip left on the cast and world heads is the small one.
                     if (lens != null) LensChip(lens.text, lens.state, onLens, small = true)
                     actions()
-                    if (canShowGlobalSettings) {
+                    if (canShowWorkspaceDrawer) {
                         io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
-                            io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
-                            "앱 설정",
-                            onClick = { deps!!.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
+                            io.github.lenticualrstone.civilight.designsystem.icon.IconId.Panel,
+                            io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN,
+                            onClick = { workspaceDrawer!!.open() },
                             tint = io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme.colors.ink2,
                         )
                     }
@@ -231,18 +233,3 @@ private val BANNER_RISE = 8.dp
 
 /** A toast sits 6 dp above the bottom bar (DS-27). */
 private val TOAST_GAP = 6.dp
-
-/**
- * (0.8.0) Shows the quiet global Settings gear button on every workspace screen except routes that already
- * own a Settings button (Library), are already inside Settings/Onboarding/Wizards, or are lock screens.
- */
-private fun shouldShowGlobalSettingsAction(route: Any): Boolean {
-    val name = route::class.simpleName.orEmpty()
-    if (name == "Library") return false
-    if (name.startsWith("Settings")) return false
-    if (name.startsWith("Onboarding")) return false
-    if (name.startsWith("NewProject")) return false
-    if (name.contains("Lock")) return false
-    if (name == "Trash" || name == "Help" || name == "BackupRestore") return false
-    return true
-}

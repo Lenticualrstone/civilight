@@ -102,8 +102,8 @@ fun ScriptTopBar(
     timelineShown: Boolean = false,
     /** (0.7.3) Optional strip (Plot Timeline) tucked snugly right under the header inside the same glass bar. */
     bottomStrip: (@Composable () -> Unit)? = null,
-    /** (0.8.0) Quick global Settings button when rail footer is not visible (cover or open side panel). */
-    onSettings: (() -> Unit)? = null,
+    /** (0.8.3) Opens the expanded frosted Mini Icon Rail drawer on Cover / narrow screens without a persistent rail. */
+    onWorkspaceDrawer: (() -> Unit)? = null,
     /** (0.8.0, Labs) Optional ambient soundscape quick toggle. */
     soundscapeActive: Boolean = false,
     onSoundscapeToggle: (() -> Unit)? = null,
@@ -154,10 +154,10 @@ fun ScriptTopBar(
             if (onLayers != null) io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
                 io.github.lenticualrstone.civilight.designsystem.icon.IconButtonSpec.DISPLAY_LAYERS, onLayers,
             )
-            if (onSettings != null) CivilightIconButton(
-                IconId.Settings,
-                "앱 설정",
-                onSettings,
+            if (onWorkspaceDrawer != null) CivilightIconButton(
+                IconId.Panel,
+                io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN,
+                onWorkspaceDrawer,
                 tint = colors.ink2,
             )
         }
@@ -177,7 +177,6 @@ fun ScriptTopBar(
                 GlassBackground(
                     surface = GlassSurface.DOCK,
                     modifier = Modifier.matchParentSize(),
-                    fill = colors.glass.copy(alpha = if (colors.isDark) 0.54f else 0.64f),
                 )
                 OnGlass {
                     Column(Modifier.fillMaxWidth()) {

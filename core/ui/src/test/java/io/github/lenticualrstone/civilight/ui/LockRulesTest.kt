@@ -169,5 +169,9 @@ class LockRulesTest {
         val c = UnlockController(now = { at("09:00") }, policy = { RelockPolicy.SCREEN_OFF_ONLY }, appLockEnabled = { false })
         c.unlockHiddenGroup()
         assertTrue(c.state.value.projectOpen("any"))
+        assertTrue(c.state.value.itemsOpen("any"))
+        c.relockNow()
+        assertFalse(c.state.value.projectOpen("any"))
+        assertFalse(c.state.value.itemsOpen("any"))
     }
 }

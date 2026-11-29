@@ -294,17 +294,19 @@ fun CivilightRoot(
                             .lockedContent(lockLevel, locked = lockMode != null),
                     ) {
                         CompositionLocalProvider(LocalRelocked provides relocked) {
-                        NavDisplay(
-                            backStack = backStack,
-                            modifier = Modifier.overlayBackdrop(backdrop) { motionState.value.reduced },
-                            onBack = { navigator.pop() },
-                            entryDecorators = listOf(saveable, entryViewModels),
-                            sceneStrategies = listOf(overlays, listDetail),
-                            transitionSpec = { sceneTransition(motion, forward = true) },
-                            popTransitionSpec = { sceneTransition(motion, forward = false) },
-                            predictivePopTransitionSpec = { sceneTransition(motion, forward = false) },
-                            entryProvider = provider,
-                        )
+                            io.github.lenticualrstone.civilight.ui.window.ProjectWorkspaceDrawerHost {
+                                NavDisplay(
+                                    backStack = backStack,
+                                    modifier = Modifier.overlayBackdrop(backdrop) { motionState.value.reduced },
+                                    onBack = { navigator.pop() },
+                                    entryDecorators = listOf(saveable, entryViewModels),
+                                    sceneStrategies = listOf(overlays, listDetail),
+                                    transitionSpec = { sceneTransition(motion, forward = true) },
+                                    popTransitionSpec = { sceneTransition(motion, forward = false) },
+                                    predictivePopTransitionSpec = { sceneTransition(motion, forward = false) },
+                                    entryProvider = provider,
+                                )
+                            }
                         }
                     }
                 }

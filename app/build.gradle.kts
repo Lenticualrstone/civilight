@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.lenticualrstone.civilight"
         minSdk = 29
         targetSdk = 37
-        versionCode = 26
-        versionName = "0.8.2(Antigravity)"
+        versionCode = 27
+        versionName = "0.8.3(Antigravity)"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

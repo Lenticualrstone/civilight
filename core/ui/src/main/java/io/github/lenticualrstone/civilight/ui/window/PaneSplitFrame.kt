@@ -402,16 +402,28 @@ private fun rememberProjectMiniRailActions(
         ?: return emptyList<MiniRailAction>() to emptyList()
     val paneSplits = LocalPaneSplits.current
     val settings by deps.settings.collectAsState()
+    val unlock by deps.unlock.state.collectAsState()
     val projectKey = deps.navigator.backStack
         .filterIsInstance<io.github.lenticualrstone.civilight.navigation.ProjectRoute>()
         .lastOrNull()?.projectKey
-    val globalSettingsFooter = listOf(
-        MiniRailAction(
-            icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
-            label = "앱 설정",
-            onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
-        ),
-    )
+    val globalSettingsFooter = buildList {
+        if (unlock.anythingOpen) {
+            add(
+                MiniRailAction(
+                    icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Lock,
+                    label = "다시 잠그기",
+                    onClick = { deps.unlock.relockNow() },
+                ),
+            )
+        }
+        add(
+            MiniRailAction(
+                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
+                label = "앱 설정",
+                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
+            ),
+        )
+    }
     if (projectKey == null) {
         return emptyList<MiniRailAction>() to globalSettingsFooter
     }
