@@ -43,16 +43,35 @@ internal fun SheetScope.BundlePickerContent(
     onPick: (FieldBundle, Key?) -> Unit,
     templates: List<FieldTemplate> = emptyList(),
     onPickTemplate: (Key) -> Unit = {},
+    onOpenCustomEditor: () -> Unit = {},
 ) {
     val scope = this
-    var showSources by rememberSaveable { mutableStateOf(form.bundle == FieldBundle.FROM_PROJECT) }
+    val hasCustom = form.customFields != null || form.customFactionFields != null || form.customEventFields != null
+    var showSources by rememberSaveable { mutableStateOf(form.bundle == FieldBundle.FROM_PROJECT && !hasCustom) }
     SheetHeader(title = FieldBundles.ROW_TITLE, onClose = scope::close, closeLabel = NewProjectCopy.CLOSE)
     SheetScrollBody(Modifier.padding(top = 8.dp)) {
+        RadioRow(
+            title = "직접 구성 · 사용자 지정",
+            selected = hasCustom,
+            onClick = {
+                scope.close()
+                onOpenCustomEditor()
+            },
+            subtitle = if (hasCustom) {
+                buildList {
+                    form.customFields?.let { add("인물 ${it.size}") }
+                    form.customFactionFields?.takeIf { it.isNotEmpty() }?.let { add("국가·세력 ${it.size}") }
+                    form.customEventFields?.takeIf { it.isNotEmpty() }?.let { add("사건 ${it.size}") }
+                }.joinToString(" · ").ifEmpty { "항목 없음 · 탭해서 편집" }
+            } else {
+                "인물 · 국가 · 세력 · 사건 속성 드래그 정렬 및 유형 설정"
+            },
+        )
         FieldBundles.PICKER.forEach { bundle ->
             val names = FieldBundles.fields(bundle).joinToString(" · ") { it.field.name }
             RadioRow(
                 title = FieldBundles.label(bundle),
-                selected = if (bundle == FieldBundle.FROM_PROJECT) showSources else form.bundle == bundle && !showSources,
+                selected = !hasCustom && (if (bundle == FieldBundle.FROM_PROJECT) showSources else form.bundle == bundle && !showSources),
                 onClick = {
                     if (bundle == FieldBundle.FROM_PROJECT) {
                         showSources = true
@@ -71,7 +90,7 @@ internal fun SheetScope.BundlePickerContent(
                 if (project.hidden) ProtectWindow(WindowProtection.forProject(project.protections))
                 RadioRow(
                     title = project.name,
-                    selected = form.bundle == FieldBundle.FROM_PROJECT && form.bundleSourceKey == project.key,
+                    selected = !hasCustom && form.bundle == FieldBundle.FROM_PROJECT && form.bundleSourceKey == project.key,
                     onClick = {
                         onPick(FieldBundle.FROM_PROJECT, project.key)
                         scope.close()
@@ -88,7 +107,7 @@ internal fun SheetScope.BundlePickerContent(
                 if (t.hidden) ProtectWindow(WindowProtection(secure = true, hideRecentsPreview = true, taskLabel = TaskLabel.APP_NAME))
                 RadioRow(
                     title = t.name,
-                    selected = form.bundle == FieldBundle.TEMPLATE && form.bundleTemplateKey == t.key,
+                    selected = !hasCustom && form.bundle == FieldBundle.TEMPLATE && form.bundleTemplateKey == t.key,
                     onClick = {
                         onPickTemplate(t.key)
                         scope.close()

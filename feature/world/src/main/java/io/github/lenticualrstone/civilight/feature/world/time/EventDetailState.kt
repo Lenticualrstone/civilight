@@ -46,6 +46,11 @@ data class EventDetailUi(
     val changeOffered: Boolean = false,
     /** (0.7.4) Tags attached to this event (`TagScope.EVENT` or `ALL`). */
     val tags: List<io.github.lenticualrstone.civilight.model.cast.Tag> = emptyList(),
+    /** (0.9.0) Custom project fields visible on this event page (respects per-page `hiddenFieldKeys`). */
+    val fields: io.github.lenticualrstone.civilight.feature.world.common.FieldSectionUi =
+        io.github.lenticualrstone.civilight.feature.world.common.FieldSectionUi(emptyList(), emptyList()),
+    /** (0.9.0) Total live shared `EntityKind.EVENT` field definitions in this project. */
+    val totalFieldDefCount: Int = 0,
 )
 
 /** Builds the event detail from `domain:world` [EventDetails] (WLD-32 editing, WLD-33 view). */
@@ -61,6 +66,8 @@ object EventDetailState {
             return EventDetailUi(eventKey, EventAccess.Locked, WorldCopy.TIMELINE_TITLE, WorldCopy.HIDDEN_SCENE, "", emptyList(), emptyList(), emptyList(), true)
         }
         val detail = EventDetails(doc, StoryEngine(doc)).detail(eventKey, hiddenUnlocked = hiddenOpen)!!
+        val lens = io.github.lenticualrstone.civilight.ui.lens.LensRules.effective(doc, doc.app.view.lens.point)
+        val kind = io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT
         return EventDetailUi(
             eventKey = eventKey,
             access = EventAccess.Open,
@@ -73,6 +80,10 @@ object EventDetailState {
             descriptionLocked = CardText.hasLockedLinks(doc, event.description, hiddenOpen),
             changeOffered = EventChanges.offered(doc, eventKey),
             tags = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.eventTags(doc, eventKey),
+            fields = io.github.lenticualrstone.civilight.feature.world.common.FieldRows.build(
+                doc, kind, eventKey, event.fields, lens, event.hiddenFieldKeys.toSet(),
+            ),
+            totalFieldDefCount = io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.liveDefs(doc, kind).size,
         )
     }
 }

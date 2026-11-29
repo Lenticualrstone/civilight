@@ -114,8 +114,32 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
                 inputs = inputs,
                 update = ::update,
                 onPickBundle = { sheets.open(BundlePickerSheet) },
+                onCustomizeFields = { sheets.open(CustomFieldsEditorSheet) },
             )
         }
+    }
+
+    fun seedForCustomEditor(): List<CustomFieldDraft> = when {
+        form.customFields != null -> form.customFields!!
+        form.bundle == FieldBundle.FROM_PROJECT -> vm.sourceDoc(form)?.let { CustomFieldSeeds.fromProject(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER) }
+            ?: CustomFieldSeeds.fromBundle(FieldBundle.BASIC)
+        form.bundle == FieldBundle.TEMPLATE -> vm.template(form)?.let { CustomFieldSeeds.fromTemplate(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER) }
+            ?: CustomFieldSeeds.fromBundle(FieldBundle.BASIC)
+        else -> CustomFieldSeeds.fromBundle(form.bundle)
+    }
+
+    fun seedForFactionEditor(): List<CustomFieldDraft> = when {
+        form.customFactionFields != null -> form.customFactionFields!!
+        form.bundle == FieldBundle.FROM_PROJECT -> vm.sourceDoc(form)?.let { CustomFieldSeeds.fromProject(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION) }.orEmpty()
+        form.bundle == FieldBundle.TEMPLATE -> vm.template(form)?.let { CustomFieldSeeds.fromTemplate(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION) }.orEmpty()
+        else -> emptyList()
+    }
+
+    fun seedForEventEditor(): List<CustomFieldDraft> = when {
+        form.customEventFields != null -> form.customEventFields!!
+        form.bundle == FieldBundle.FROM_PROJECT -> vm.sourceDoc(form)?.let { CustomFieldSeeds.fromProject(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT) }.orEmpty()
+        form.bundle == FieldBundle.TEMPLATE -> vm.template(form)?.let { CustomFieldSeeds.fromTemplate(it, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT) }.orEmpty()
+        else -> emptyList()
     }
 
     SheetHostLayout(
@@ -125,9 +149,26 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
                 is BundlePickerSheet -> sheetBody {
                     BundlePickerContent(
                         form, inputs.bundleSources,
-                        onPick = { bundle, source -> update { it.copy(bundle = bundle, bundleSourceKey = source, bundleTemplateKey = null) } },
+                        onPick = { bundle, source -> update { it.copy(bundle = bundle, bundleSourceKey = source, bundleTemplateKey = null, customFields = null, customFactionFields = null, customEventFields = null) } },
                         templates = inputs.visibleTemplates,
-                        onPickTemplate = { key -> update { it.copy(bundle = FieldBundle.TEMPLATE, bundleSourceKey = null, bundleTemplateKey = key) } },
+                        onPickTemplate = { tplKey -> update { it.copy(bundle = FieldBundle.TEMPLATE, bundleSourceKey = null, bundleTemplateKey = tplKey, customFields = null, customFactionFields = null, customEventFields = null) } },
+                        onOpenCustomEditor = { sheets.open(CustomFieldsEditorSheet) },
+                    )
+                }
+                is CustomFieldsEditorSheet -> sheetBody {
+                    CustomFieldsEditorContent(
+                        initialCharacterFields = seedForCustomEditor(),
+                        initialFactionFields = seedForFactionEditor(),
+                        initialEventFields = seedForEventEditor(),
+                        onApply = { charFields, facFields, evtFields ->
+                            update {
+                                it.copy(
+                                    customFields = charFields,
+                                    customFactionFields = facFields.takeIf { list -> list.isNotEmpty() || it.customFactionFields != null },
+                                    customEventFields = evtFields.takeIf { list -> list.isNotEmpty() || it.customEventFields != null },
+                                )
+                            }
+                        },
                     )
                 }
                 else -> null

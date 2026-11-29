@@ -9,8 +9,8 @@ import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.cast.EntityKind
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 
-/** The kinds behind the `인물 · 장소 · 용어 · 세력` tabs, in tab order. */
-val FIELD_KINDS: List<EntityKind> = listOf(EntityKind.CHARACTER, EntityKind.PLACE, EntityKind.TERM, EntityKind.FACTION)
+/** The kinds behind the `인물 · 장소 · 용어 · 세력 · 사건` tabs, in tab order. */
+val FIELD_KINDS: List<EntityKind> = listOf(EntityKind.CHARACTER, EntityKind.PLACE, EntityKind.TERM, EntityKind.FACTION, EntityKind.EVENT)
 
 /** The computed fixed fields a record header can hide (CST-14): `첫 등장` and `보이스`. */
 enum class HeaderFixed(val label: String) { FIRST_APPEARANCE(CastUiCopy.FIRST_APPEARANCE), VOICE(CastUiCopy.VOICE) }

@@ -303,7 +303,8 @@ class ReferenceScanner(private val doc: ProjectDoc, private val recorder: Record
         doc.cast.characters.filter { it.deletedAt == null }.map { EntityFields(EntityKind.CHARACTER, it.key, it.fields) } +
             doc.world.places.filter { it.deletedAt == null }.map { EntityFields(EntityKind.PLACE, it.key, it.fields) } +
             doc.world.terms.filter { it.deletedAt == null }.map { EntityFields(EntityKind.TERM, it.key, it.fields) } +
-            doc.world.factions.filter { it.deletedAt == null }.map { EntityFields(EntityKind.FACTION, it.key, it.fields) }
+            doc.world.factions.filter { it.deletedAt == null }.map { EntityFields(EntityKind.FACTION, it.key, it.fields) } +
+            doc.world.events.filter { it.deletedAt == null }.map { EntityFields(EntityKind.EVENT, it.key, it.fields) }
 
     private fun collectLinks(): List<LinkSite> = buildList {
         fun runs(runs: List<TextRun>, surface: LinkSurface, container: Key, scene: Key? = null, block: Key? = null) {

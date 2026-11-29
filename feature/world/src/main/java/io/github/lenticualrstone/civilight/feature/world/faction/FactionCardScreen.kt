@@ -45,6 +45,9 @@ import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.CardAccess
 import io.github.lenticualrstone.civilight.feature.world.common.DescriptionSheet
 import io.github.lenticualrstone.civilight.feature.world.common.FieldSection
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleContent
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet
 import io.github.lenticualrstone.civilight.feature.world.common.ItemMenuSheet
 import io.github.lenticualrstone.civilight.feature.world.common.LensBanner
 import io.github.lenticualrstone.civilight.feature.world.common.LockedCard
@@ -174,6 +177,27 @@ class FactionCardViewModel(projectKey: Key, val factionKey: Key, env: WorldEnv) 
         }
         return outcome
     }
+
+    /** (0.9.0) Per-page attribute toggle for this nation/faction. */
+    fun toggleFieldVisible(defKey: Key, visible: Boolean) = edit("표시 속성") { d ->
+        val ctx = editContext()
+        PageFieldToggleRules.setFieldVisible(
+            d, EntityKind.FACTION, factionKey, defKey, visible, ctx.now(), ctx.device,
+        )
+    }
+
+    fun setAllFieldsVisible(visible: Boolean) = edit("표시 속성") { d ->
+        val ctx = editContext()
+        PageFieldToggleRules.setAllVisible(
+            d, EntityKind.FACTION, factionKey, visible, ctx.now(), ctx.device,
+        )
+    }
+
+    fun applyCategoryPreset(preset: io.github.lenticualrstone.civilight.feature.world.common.FieldCategoryPreset) = edit(preset.label) { d ->
+        io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.applyCategoryPreset(
+            d, EntityKind.FACTION, factionKey, preset, actionContext().edit,
+        )
+    }
 }
 
 /**
@@ -229,6 +253,21 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
             when (key) {
                 is FactionBaseSheet -> doc?.let { d -> { FactionBaseContent(key.factionKey, d, gate, readOnly, vm) } }
                 is FactionTagSheet -> doc?.let { d -> { FactionTagContent(key.factionKey, d, readOnly, vm) } }
+                is PageFieldToggleSheet -> doc?.let { d ->
+                    {
+                        PageFieldToggleContent(
+                            doc = d,
+                            kind = EntityKind.FACTION,
+                            entityKey = route.factionKey,
+                            readOnly = readOnly,
+                            onToggleField = vm::toggleFieldVisible,
+                            onSetAll = vm::setAllFieldsVisible,
+                            onApplyPreset = vm::applyCategoryPreset,
+                            onOpenSettings = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.FieldSettings(p, EntityKind.FACTION)) },
+                            onAddField = { sheets.open(AddFieldSheet(p, EntityKind.FACTION, route.factionKey)) },
+                        )
+                    }
+                }
                 else -> itemSheet(key, doc, vm as WorldViewModel, readOnly, gate)
             }
         },
@@ -321,7 +360,11 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                                 }
                             }
                         }
-                        WorldSection(PlaceCopy.fieldsTitle(card.fields.filled.size))
+                        WorldSection(
+                            PlaceCopy.fieldsTitle(card.fields.filled.size),
+                            trailing = if (!readOnly) "표시 속성" else null,
+                            onTrailing = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
+                        )
                         BaseRow(
                             card = card,
                             onClick = when {
@@ -330,6 +373,25 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                                 else -> null
                             },
                         )
+                        if (card.fields.filled.isEmpty() && card.fields.empty.isEmpty() && !readOnly) {
+                            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 6.dp, bottom = 6.dp)) {
+                                if (card.totalFieldDefCount == 0) {
+                                    io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.FACTION_PRESETS.forEach { preset ->
+                                        io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                            label = "+ ${preset.label} 속성",
+                                            selected = false,
+                                            onClick = { vm.applyCategoryPreset(preset) },
+                                        )
+                                    }
+                                } else {
+                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                        label = "숨긴 속성 켜기 (${card.totalFieldDefCount})",
+                                        selected = false,
+                                        onClick = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
+                                    )
+                                }
+                            }
+                        }
                         FieldSection(
                             section = card.fields,
                             showEmpty = showEmpty,

@@ -55,6 +55,7 @@ object WorldTargets {
             EntityKind.PLACE -> PlaceCardRoute(projectKey, spot.entityKey)
             EntityKind.TERM -> TermCardRoute(projectKey, spot.entityKey)
             EntityKind.FACTION -> FactionCardRoute(projectKey, spot.entityKey)
+            EntityKind.EVENT -> EventDetail(projectKey, spot.entityKey)
         }
     }
 
@@ -93,6 +94,7 @@ object WorldTargets {
                 EntityKind.PLACE -> doc.index.place(spot.entityKey)?.hidden == true
                 EntityKind.TERM -> doc.index.term(spot.entityKey)?.hidden == true
                 EntityKind.FACTION -> doc.index.faction(spot.entityKey)?.hidden == true
+                EntityKind.EVENT -> false
             }
             else -> false
         }

@@ -28,8 +28,16 @@ data class FieldSectionUi(val filled: List<FieldRowUi>, val empty: List<FieldRow
  * over the base value; `예정` records are not applied at 최신).
  */
 object FieldRows {
-    fun build(doc: ProjectDoc, kind: EntityKind, entityKey: Key, base: Map<Key, FieldValue>, lens: LensPoint): FieldSectionUi {
-        val defs = doc.index.fieldDefs(kind).filter { it.deletedAt == null && !it.definitionHidden }
+    fun build(
+        doc: ProjectDoc,
+        kind: EntityKind,
+        entityKey: Key,
+        base: Map<Key, FieldValue>,
+        lens: LensPoint,
+        hiddenFieldKeys: Set<Key> = emptySet(),
+    ): FieldSectionUi {
+        val defs = doc.index.fieldDefs(kind)
+            .filter { it.deletedAt == null && !it.definitionHidden && it.key !in hiddenFieldKeys }
         val rows = defs.map { def ->
             val target = ChangeTarget.Field(kind, entityKey, def.key)
             val record = doc.recordAt(target, lens)

@@ -14,7 +14,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleContent
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -81,7 +86,9 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
     val sheets = rememberSheetHost()
     val gate = rememberHiddenGate(route.projectKey)
     val scope = rememberCoroutineScope()
+    var showEmpty by rememberSaveable(route.eventKey) { mutableStateOf(false) }
     val detail = ui
+    val p = route.projectKey
     val edit: (() -> Unit)? = if (readOnly || detail?.access != EventAccess.Open) null else ({ sheets.open(EventEditSheet(route.eventKey)) })
 
     CivilightScreen(
@@ -152,6 +159,21 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
                             },
                             onUseExisting = vm::attachTag,
                             onWiden = null,
+                        )
+                    }
+                }
+                is PageFieldToggleSheet -> doc?.let { d ->
+                    {
+                        PageFieldToggleContent(
+                            doc = d,
+                            kind = io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                            entityKey = route.eventKey,
+                            readOnly = readOnly,
+                            onToggleField = vm::toggleFieldVisible,
+                            onSetAll = vm::setAllFieldsVisible,
+                            onApplyPreset = vm::applyCategoryPreset,
+                            onOpenSettings = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.FieldSettings(p, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT)) },
+                            onAddField = { sheets.open(io.github.lenticualrstone.civilight.navigation.AddFieldSheet(p, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT, route.eventKey)) },
                         )
                     }
                 }
@@ -227,6 +249,73 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
                             item(key = "rows") {
                                 Column(civilightItem().fillMaxWidth().padding(top = 14.dp)) {
                                     detail.rows.forEach { (label, value) -> FieldTableRow(label, value, onClick = edit) }
+                                }
+                            }
+                            item(key = "customFields") {
+                                Column(civilightItem().fillMaxWidth()) {
+                                    io.github.lenticualrstone.civilight.feature.world.place.WorldSection(
+                                        io.github.lenticualrstone.civilight.feature.world.place.PlaceCopy.fieldsTitle(detail.fields.filled.size),
+                                        trailing = if (!readOnly) "표시 속성" else null,
+                                        onTrailing = {
+                                            sheets.open(
+                                                io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(
+                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                                                    route.eventKey,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                    if (detail.fields.filled.isEmpty() && detail.fields.empty.isEmpty() && !readOnly) {
+                                        io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 4.dp, bottom = 6.dp)) {
+                                            if (detail.totalFieldDefCount == 0) {
+                                                io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.EVENT_PRESETS.forEach { preset ->
+                                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                        label = "+ ${preset.label}",
+                                                        selected = false,
+                                                        onClick = { vm.applyCategoryPreset(preset) },
+                                                    )
+                                                }
+                                            } else {
+                                                io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                    label = "숨긴 속성 켜기 (${detail.totalFieldDefCount})",
+                                                    selected = false,
+                                                    onClick = {
+                                                        sheets.open(
+                                                            io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(
+                                                                io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                                                                route.eventKey,
+                                                            ),
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    io.github.lenticualrstone.civilight.feature.world.common.FieldSection(
+                                        section = detail.fields,
+                                        showEmpty = showEmpty,
+                                        readOnly = readOnly,
+                                        onShowEmpty = { showEmpty = true },
+                                        onEdit = {
+                                            sheets.open(
+                                                io.github.lenticualrstone.civilight.navigation.FieldValueEditSheet(
+                                                    p,
+                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                                                    route.eventKey,
+                                                    it.fieldDefKey,
+                                                ),
+                                            )
+                                        },
+                                        onAdd = {
+                                            sheets.open(
+                                                io.github.lenticualrstone.civilight.navigation.AddFieldSheet(
+                                                    p,
+                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                                                    route.eventKey,
+                                                ),
+                                            )
+                                        },
+                                    )
                                 }
                             }
                             val canAdd = detail.changeOffered && !readOnly

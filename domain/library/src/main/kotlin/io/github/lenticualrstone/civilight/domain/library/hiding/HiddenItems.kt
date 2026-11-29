@@ -65,6 +65,7 @@ class HiddenItems(private val doc: ProjectDoc) {
         EntityKind.PLACE -> key in places
         EntityKind.TERM -> key in terms
         EntityKind.FACTION -> key in factions
+        EntityKind.EVENT -> false
     }
 
     fun isEndHidden(ref: EntityRef): Boolean = when (ref.kind.known) {

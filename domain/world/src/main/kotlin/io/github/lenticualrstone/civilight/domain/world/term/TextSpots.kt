@@ -191,6 +191,7 @@ object TextSpots {
         }
         for (e in doc.world.events.filter { it.deletedAt == null }) {
             out += paragraphs(e.description) { OutsideSpot.Description(DescribedKind.EVENT, e.key, it) }
+            out += fieldTexts(doc, EntityKind.EVENT, e.key, e.fields)
         }
         return out
     }

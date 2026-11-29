@@ -66,6 +66,10 @@ data object SettingsHiding : LibraryRoute
 @Serializable
 data object SettingsHiddenProjects : LibraryRoute
 
+/** (0.8.4) 설정 · TTS 모델 관리: on-demand neural Korean TTS pack downloader and selector. */
+@Serializable
+data object SettingsTtsModels : LibraryRoute
+
 /** 설정 · 수위 등급 (LIB-23). */
 @Serializable
 data object SettingsRating : LibraryRoute

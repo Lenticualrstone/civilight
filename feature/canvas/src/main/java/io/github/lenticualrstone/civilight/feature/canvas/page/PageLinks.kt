@@ -111,6 +111,7 @@ object PageLinks {
         EntityKind.TERM -> ItemKind.TERM
         EntityKind.PLACE -> ItemKind.PLACE
         EntityKind.FACTION -> ItemKind.FACTION
+        EntityKind.EVENT -> ItemKind.EVENT
     }
 
     fun routeOf(projectKey: Key, kind: EntityKind, key: Key): Route = when (kind) {
@@ -118,5 +119,6 @@ object PageLinks {
         EntityKind.TERM -> TermCard(projectKey, key)
         EntityKind.PLACE -> PlaceCard(projectKey, key)
         EntityKind.FACTION -> FactionCard(projectKey, key)
+        EntityKind.EVENT -> io.github.lenticualrstone.civilight.navigation.EventDetail(projectKey, key)
     }
 }

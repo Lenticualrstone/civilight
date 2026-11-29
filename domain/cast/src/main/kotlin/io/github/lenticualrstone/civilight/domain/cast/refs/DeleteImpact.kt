@@ -173,6 +173,7 @@ data class DeleteImpact(
                 EntityKind.PLACE -> doc.index.place(key)?.hidden
                 EntityKind.TERM -> doc.index.term(key)?.hidden
                 EntityKind.FACTION -> doc.index.faction(key)?.hidden
+                EntityKind.EVENT -> false
             } ?: false
             val refs = References.scan(doc, kind, key, recorderLinks).filter { it.live }
             val speaker = refs.filter { it.kind == RefKind.SPEAKER }

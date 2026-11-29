@@ -114,7 +114,7 @@ object FieldConversion {
         EntityKind.FACTION -> doc.world.factions.firstOrNull { it.deletedAt == null && it.name.nfc() == name }?.key
         EntityKind.PLACE -> doc.world.places.firstOrNull { it.deletedAt == null && it.name.nfc() == name }?.key
         EntityKind.TERM -> doc.world.terms.firstOrNull { it.deletedAt == null && it.name.nfc() == name }?.key
-        EntityKind.CHARACTER -> null
+        EntityKind.CHARACTER, EntityKind.EVENT -> null
     }
 
     /** Distinct short-text values of the field in entity order, then record order. */

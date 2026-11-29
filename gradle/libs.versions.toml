@@ -19,6 +19,8 @@ mlkitGenai = "1.0.0-beta1"
 mlkitSubjectSeg = "16.0.0-beta1"
 coroutinesGuava = "1.11.0"
 coroutinesPlayServices = "1.11.0"
+commonsCompress = "1.27.1"
+onnxRuntime = "1.28.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -55,6 +57,8 @@ mlkit-genai-rewriting = { module = "com.google.mlkit:genai-rewriting", version.r
 mlkit-subject-segmentation = { module = "com.google.android.gms:play-services-mlkit-subject-segmentation", version.ref = "mlkitSubjectSeg" }
 kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutinesGuava" }
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxRuntime" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

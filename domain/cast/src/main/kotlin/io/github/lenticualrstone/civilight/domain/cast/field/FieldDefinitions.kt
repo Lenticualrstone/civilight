@@ -342,6 +342,8 @@ object FieldDefinitions {
             .map { Triple(it.key, it.name, it.fields) }
         EntityKind.FACTION -> doc.world.factions.filter { it.deletedAt == null }.sortedWith(compareBy({ it.order }, { it.key }))
             .map { Triple(it.key, it.name, it.fields) }
+        EntityKind.EVENT -> doc.world.events.filter { it.deletedAt == null }.sortedWith(compareBy({ it.order }, { it.key }))
+            .map { Triple(it.key, it.title, it.fields) }
     }
 
     /**

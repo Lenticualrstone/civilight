@@ -141,6 +141,8 @@ data class Faction(
     val kind: OpenEnum<FactionKind> = FactionKind.FACTION.open(),
     /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys. Written only when not empty. */
     val tagKeys: List<Key> = emptyList(),
+    /** (0.9.0) Shared project field definition keys toggled off for this specific nation/faction page. Written only when not empty. */
+    val hiddenFieldKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 
@@ -170,6 +172,10 @@ data class TimelineEvent(
     @EncodeDefault override val updatedBy: String = "",
     /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys (scope `event` or `all`). Written only when not empty. */
     val tagKeys: List<Key> = emptyList(),
+    /** (0.9.0) Base custom field values on this event, by field definition key. Written only when not empty. */
+    val fields: Map<Key, FieldValue> = emptyMap(),
+    /** (0.9.0) Shared project field definition keys toggled off for this specific event page. Written only when not empty. */
+    val hiddenFieldKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 

@@ -77,6 +77,96 @@ object FieldBundles {
         ),
     )
 
+    /** (0.9.0) Standard Nation (`국가`) starter field bundle for `EntityKind.FACTION`. */
+    val NATION_DEFAULTS: List<BundleField> = listOf(
+        f("nation.polity", NewField("정체", FieldType.CHOICE, entityKind = EntityKind.FACTION, inHeader = true, inFilter = true, options = listOf("제국", "왕국", "공화국", "연방", "신정국", "자치령", "도시국가"), allowFreeText = true)),
+        f("nation.ruler", NewField("통치자", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inHeader = true, inList = true)),
+        f("nation.population", NewField("인구", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("nation.ideology", NewField("국교 · 이념", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inFilter = true)),
+        f("nation.military", NewField("군사력 · 전력", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("nation.economy", NewField("경제 · 특산물", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("nation.diplomacy", NewField("외교 성향", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("nation.history", NewField("건국 · 역사", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("nation.secret", NewField("비밀 정보", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION, isSecret = true)),
+    )
+
+    /** (0.9.0) Standard Faction/Organization (`조직 · 세력`) starter field bundle for `EntityKind.FACTION`. */
+    val FACTION_DEFAULTS: List<BundleField> = listOf(
+        f("faction.kind", NewField("유형", FieldType.CHOICE, entityKind = EntityKind.FACTION, inHeader = true, inFilter = true, options = listOf("길드", "기사단", "교단", "상단", "기업", "무장단체", "비밀결사", "학파"), allowFreeText = true)),
+        f("faction.leader", NewField("수장", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inHeader = true, inList = true)),
+        f("faction.scale", NewField("규모", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.goal", NewField("목적 · 강령", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.activity", NewField("주요 활동", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.secret", NewField("비밀 정보", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION, isSecret = true)),
+    )
+
+    /** (0.9.0) Corporation (`기업`) category fields for `EntityKind.FACTION`. */
+    val FACTION_CORP_DEFAULTS: List<BundleField> = listOf(
+        f("faction.corp.industry", NewField("업종 · 산업", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inHeader = true, inFilter = true)),
+        f("faction.corp.ceo", NewField("대표자", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inHeader = true, inList = true)),
+        f("faction.corp.hq", NewField("본사 위치", FieldType.LINK, entityKind = EntityKind.FACTION, linkTargetKind = FieldLinkTargetKind.PLACE)),
+        f("faction.corp.assets", NewField("규모 · 자산", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.corp.products", NewField("주력 제품 · 기술", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.corp.affiliates", NewField("계열사 · 제휴", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.secret", NewField("비밀 정보", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION, isSecret = true)),
+    )
+
+    /** (0.9.0) Armed group (`무장단체`) category fields for `EntityKind.FACTION`. */
+    val FACTION_ARMED_DEFAULTS: List<BundleField> = listOf(
+        f("faction.armed.type", NewField("무장 유형", FieldType.CHOICE, entityKind = EntityKind.FACTION, inHeader = true, inFilter = true, options = listOf("정규군", "용병단", "반군", "기사단", "민병대", "암살단", "사병조직"), allowFreeText = true)),
+        f("faction.armed.commander", NewField("지휘관", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION, inHeader = true, inList = true)),
+        f("faction.armed.troops", NewField("병력 규모", FieldType.SHORT_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.armed.gear", NewField("주력 장비 · 전술", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.armed.zone", NewField("활동 지역", FieldType.LINK, entityKind = EntityKind.FACTION, linkTargetKind = FieldLinkTargetKind.PLACE)),
+        f("faction.armed.rivals", NewField("적대 · 우호 세력", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION)),
+        f("faction.secret", NewField("비밀 정보", FieldType.LONG_TEXT, entityKind = EntityKind.FACTION, isSecret = true)),
+    )
+
+    /** (0.9.0) Deduplicated union of all Nation / Faction category fields for shared project pools. */
+    val FACTION_ALL_PRESET: List<BundleField> =
+        (NATION_DEFAULTS + FACTION_DEFAULTS + FACTION_CORP_DEFAULTS + FACTION_ARMED_DEFAULTS)
+            .distinctBy { it.field.name }
+
+    /** (0.9.0) Common Event (`사건 공통`) starter fields for `EntityKind.EVENT`. */
+    val EVENT_COMMON_DEFAULTS: List<BundleField> = listOf(
+        f("event.category", NewField("사건 유형", FieldType.CHOICE, entityKind = EntityKind.EVENT, inHeader = true, inFilter = true, options = listOf("전쟁 · 전투", "정치 · 조약", "재해 · 사고", "발견 · 기술", "종교 · 문화", "경제", "범죄 · 음모", "기타"), allowFreeText = true)),
+        f("event.cause", NewField("발발 원인", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.parties", NewField("핵심 당사자", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT, inHeader = true)),
+        f("event.aftermath", NewField("결과 · 여파", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.secret", NewField("비밀 내막", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT, isSecret = true)),
+    )
+
+    /** (0.9.0) War / Battle (`전쟁 · 전투`) category fields for `EntityKind.EVENT`. */
+    val EVENT_WAR_DEFAULTS: List<BundleField> = listOf(
+        f("event.war.belligerents", NewField("교전 세력", FieldType.LINK, entityKind = EntityKind.EVENT, inHeader = true, linkTargetKind = FieldLinkTargetKind.FACTION)),
+        f("event.war.front", NewField("전장 · 작전 지역", FieldType.LINK, entityKind = EntityKind.EVENT, linkTargetKind = FieldLinkTargetKind.PLACE)),
+        f("event.war.commanders", NewField("지휘관", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.war.strength", NewField("동원 병력", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.war.casualties", NewField("사상자 · 피해", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.war.outcome", NewField("승패 · 전과", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+    )
+
+    /** (0.9.0) Politics / Treaty (`정치 · 조약`) category fields for `EntityKind.EVENT`. */
+    val EVENT_POLITICS_DEFAULTS: List<BundleField> = listOf(
+        f("event.politics.signatories", NewField("체결 당사국 · 세력", FieldType.LINK, entityKind = EntityKind.EVENT, linkTargetKind = FieldLinkTargetKind.FACTION)),
+        f("event.politics.terms", NewField("조약 · 핵심 내용", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.politics.backers", NewField("이해관계 · 배후", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.politics.impact", NewField("정치적 파장", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+    )
+
+    /** (0.9.0) Disaster / Incident (`재해 · 사고`) category fields for `EntityKind.EVENT`. */
+    val EVENT_DISASTER_DEFAULTS: List<BundleField> = listOf(
+        f("event.disaster.area", NewField("피해 지역", FieldType.LINK, entityKind = EntityKind.EVENT, linkTargetKind = FieldLinkTargetKind.PLACE)),
+        f("event.disaster.scale", NewField("피해 규모", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.disaster.victims", NewField("인명 피해", FieldType.SHORT_TEXT, entityKind = EntityKind.EVENT)),
+        f("event.disaster.response", NewField("복구 · 대응", FieldType.LONG_TEXT, entityKind = EntityKind.EVENT)),
+    )
+
+    /** (0.9.0) Deduplicated union of all Event category fields for shared project pools. */
+    val EVENT_ALL_PRESET: List<BundleField> =
+        (EVENT_COMMON_DEFAULTS + EVENT_WAR_DEFAULTS + EVENT_POLITICS_DEFAULTS + EVENT_DISASTER_DEFAULTS)
+            .distinctBy { it.field.name }
+
     /** Fields of a built-in bundle for a kind (only characters have bundles; other kinds start empty). */
     fun fields(bundle: FieldBundle, kind: EntityKind = EntityKind.CHARACTER): List<BundleField> =
         if (kind != EntityKind.CHARACTER) emptyList() else when (bundle) {
@@ -98,6 +188,7 @@ object FieldBundles {
             EntityKind.PLACE -> names.copy(place = label(bundle))
             EntityKind.TERM -> names.copy(term = label(bundle))
             EntityKind.FACTION -> names.copy(faction = label(bundle))
+            EntityKind.EVENT -> names.copy(event = label(bundle))
         }
         val p = result.doc.project
         return BundleResult(result.doc.copy(project = p.copy(cast = p.cast.copy(bundleName = named))), result.added)

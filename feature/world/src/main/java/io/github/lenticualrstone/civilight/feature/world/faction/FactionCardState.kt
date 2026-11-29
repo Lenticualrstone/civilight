@@ -55,6 +55,8 @@ data class FactionCardUi(
     val tags: List<io.github.lenticualrstone.civilight.model.cast.Tag> = emptyList(),
     /** (0.7.4) Linked map target to open directly from `지도에서 보기` (null → open `MapList`). */
     val primaryMapTarget: Route? = null,
+    /** (0.9.0) Total live shared `EntityKind.FACTION` field definitions in this project. */
+    val totalFieldDefCount: Int = 0,
 ) {
     val title: String
         get() = when (access) {
@@ -117,13 +119,14 @@ object FactionCardState {
             base = FixedRowUi(baseLabel, members?.base ?: WorldCopy.EMPTY_VALUE, editable = !readOnly),
             baseKey = members?.baseKey,
             baseDeleted = members?.baseDeleted == true,
-            fields = FieldRows.build(doc, EntityKind.FACTION, factionKey, faction.fields, lens),
+            fields = FieldRows.build(doc, EntityKind.FACTION, factionKey, faction.fields, lens, faction.hiddenFieldKeys.toSet()),
             members = members,
             sections = sections,
             descriptionLocked = CardText.hasLockedLinks(doc, faction.description, hiddenOpen),
             isNation = isNation,
             tags = io.github.lenticualrstone.civilight.domain.world.item.WorldTags.factionTags(doc, factionKey),
             primaryMapTarget = areas.firstOrNull { it.target != null }?.target,
+            totalFieldDefCount = io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.liveDefs(doc, EntityKind.FACTION).size,
         )
     }
 }

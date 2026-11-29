@@ -48,6 +48,7 @@ class SpotDescriber(private val doc: ProjectDoc, private val codes: StoryCodes =
             EntityKind.PLACE -> "장소"
             EntityKind.TERM -> "용어"
             EntityKind.FACTION -> "세력"
+            EntityKind.EVENT -> "사건"
         } + Copy.SEP + doc.index.nameOf(spot.entityKind, spot.entityKey).orEmpty()
     }
 

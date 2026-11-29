@@ -23,6 +23,7 @@ object CastHiding {
         EntityKind.PLACE -> doc.index.place(key)?.hidden
         EntityKind.TERM -> doc.index.term(key)?.hidden
         EntityKind.FACTION -> doc.index.faction(key)?.hidden
+        EntityKind.EVENT -> false
     } == true
 
     private fun hiddenEnd(doc: ProjectDoc, end: EntityRef): Boolean = when (end.kind.known) {

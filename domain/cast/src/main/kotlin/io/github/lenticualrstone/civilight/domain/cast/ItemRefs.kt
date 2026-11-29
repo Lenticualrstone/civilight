@@ -7,13 +7,14 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.trash.NameTagKind
 import io.github.lenticualrstone.civilight.model.trash.NameTagState
 
-/** Display word of an item kind: `인물 · 장소 · 용어 · 세력`. */
+/** Display word of an item kind: `인물 · 장소 · 용어 · 세력 · 사건`. */
 val EntityKind.label: String
     get() = when (this) {
         EntityKind.CHARACTER -> "인물"
         EntityKind.PLACE -> "장소"
         EntityKind.TERM -> "용어"
         EntityKind.FACTION -> "세력"
+        EntityKind.EVENT -> "사건"
     }
 
 /** `연결` target kind as an item kind. */
@@ -27,12 +28,13 @@ val FieldLinkTargetKind.entityKind: EntityKind
 /** `세력 · 장소 · 용어`. */
 val FieldLinkTargetKind.label: String get() = entityKind.label
 
-internal val EntityKind.nameTagKind: NameTagKind
+internal val EntityKind.nameTagKind: NameTagKind?
     get() = when (this) {
         EntityKind.CHARACTER -> NameTagKind.CHARACTER
         EntityKind.PLACE -> NameTagKind.PLACE
         EntityKind.TERM -> NameTagKind.TERM
         EntityKind.FACTION -> NameTagKind.FACTION
+        EntityKind.EVENT -> null
     }
 
 /**
@@ -109,6 +111,7 @@ object ItemRefs {
             EntityKind.PLACE -> doc.index.place(key)?.let { Triple(it.name, it.hidden, it.deletedAt == null) }
             EntityKind.TERM -> doc.index.term(key)?.let { Triple(it.name, it.hidden, it.deletedAt == null) }
             EntityKind.FACTION -> doc.index.faction(key)?.let { Triple(it.name, it.hidden, it.deletedAt == null) }
+            EntityKind.EVENT -> doc.index.event(key)?.let { Triple(it.title, false, it.deletedAt == null) }
         }
         if (row != null) {
             val (name, hidden, live) = row
@@ -116,7 +119,8 @@ object ItemRefs {
             return if (live) ResolvedItem.Live(key, kind, name, hidden) else ResolvedItem.Trashed(key, kind, name)
         }
         val tag = doc.index.nameTag(key)
-        if (tag != null && tag.kind.known == kind.nameTagKind) {
+        val tagKind = kind.nameTagKind
+        if (tag != null && tagKind != null && tag.kind.known == tagKind) {
             return ResolvedItem.Tagged(
                 key = key, kind = kind, name = tag.name,
                 purged = tag.state.known != NameTagState.NOT_EXPORTED,

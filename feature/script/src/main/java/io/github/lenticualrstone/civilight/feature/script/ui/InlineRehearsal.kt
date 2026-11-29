@@ -199,9 +199,19 @@ internal fun InlineRehearsalEngine(
                     } else {
                         ReadAloudNav.speakerPitch(block.speaker?.text) to 1f
                     }
-                    // (0.8.1) Prefer Sherpa-ONNX offline Korean VITS neural voice when enabled; seamlessly fall back to Android TTS.
+                    // (0.8.4) Prefer active downloaded neural Korean TTS (with multi-speaker ID mapping for Supertonic); seamlessly fall back to Android TTS.
+                    val neuralSpeakerId = if (block.kind == BlockKind.NARRATION) {
+                        0
+                    } else {
+                        val speakers = voiceBridge.activeSpeakerCount.coerceAtLeast(1)
+                        if (speakers <= 1) 0 else 1 + (kotlin.math.abs((speakerKey ?: "default").hashCode()) % (speakers - 1))
+                    }
                     val neuralAudio = if (voiceProfiles && voiceBridge.neuralTtsReady) {
-                        voiceBridge.synthesizeKorean(text, speed = (state.speed * rateMul).coerceIn(0.65f, 1.8f))
+                        voiceBridge.synthesizeKorean(
+                            text = text,
+                            speed = (state.speed * rateMul).coerceIn(0.65f, 1.8f),
+                            speakerId = neuralSpeakerId,
+                        )
                     } else null
                     if (neuralAudio != null && state.active && !state.paused && state.voiceEnabled) {
                         playSynthesizedPcm(

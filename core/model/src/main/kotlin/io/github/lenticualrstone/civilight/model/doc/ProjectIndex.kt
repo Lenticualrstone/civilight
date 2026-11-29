@@ -209,6 +209,7 @@ class ProjectIndex internal constructor(private val doc: ProjectDoc) {
         EntityKind.PLACE -> place(key)?.fields
         EntityKind.TERM -> term(key)?.fields
         EntityKind.FACTION -> faction(key)?.fields
+        EntityKind.EVENT -> event(key)?.fields
     }
 
     /** Display name of an item that can be a link or reference target, from its live or trashed row. */
@@ -217,6 +218,7 @@ class ProjectIndex internal constructor(private val doc: ProjectDoc) {
         EntityKind.PLACE -> place(key)?.name
         EntityKind.TERM -> term(key)?.name
         EntityKind.FACTION -> faction(key)?.name
+        EntityKind.EVENT -> event(key)?.title
     }
 
     // --- Maps ---

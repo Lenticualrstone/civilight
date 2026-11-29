@@ -51,7 +51,7 @@ data class Character(
 ) : Entity, Ordered, Trashable
 
 /** Kinds of items that carry custom fields (and change-record `field` targets). */
-enum class EntityKind { CHARACTER, PLACE, TERM, FACTION }
+enum class EntityKind { CHARACTER, PLACE, TERM, FACTION, EVENT }
 
 /**
  * A tag (`project.json › tags`); names are unique among **live** tags (CST-75). (0.2.0, N-44) A

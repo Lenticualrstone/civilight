@@ -47,7 +47,7 @@ data class FieldSettingsScreen(
 object FieldSettings {
     const val HEAD = "프로젝트 설정"
     const val TITLE = "인물 항목"
-    val TABS = listOf("인물", "장소", "용어", "세력")
+    val TABS = listOf("인물", "장소", "용어", "세력", "사건")
     const val HIDDEN_MARK = "숨김"
     const val REORDER_ACTION = "순서 바꾸기"
     const val ORDER_NOTE = "끌기 · 앞으로 · 뒤로"
@@ -111,6 +111,7 @@ object FieldSettings {
             EntityKind.PLACE -> names.place
             EntityKind.TERM -> names.term
             EntityKind.FACTION -> names.faction
+            EntityKind.EVENT -> names.event
         }
         return stored ?: if (kind == EntityKind.CHARACTER) FieldBundles.label(FieldBundles.DEFAULT) else "비어 있음"
     }

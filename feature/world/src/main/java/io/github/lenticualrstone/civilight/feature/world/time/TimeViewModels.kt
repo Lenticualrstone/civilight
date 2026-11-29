@@ -128,6 +128,27 @@ class EventDetailViewModel(projectKey: Key, val eventKey: Key, env: WorldEnv) : 
         }
         return outcome
     }
+
+    /** (0.9.0) Per-page attribute toggle for this event. */
+    fun toggleFieldVisible(defKey: Key, visible: Boolean) = edit("표시 속성") { d ->
+        val ctx = editContext()
+        io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.setFieldVisible(
+            d, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT, eventKey, defKey, visible, ctx.now(), ctx.device,
+        )
+    }
+
+    fun setAllFieldsVisible(visible: Boolean) = edit("표시 속성") { d ->
+        val ctx = editContext()
+        io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.setAllVisible(
+            d, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT, eventKey, visible, ctx.now(), ctx.device,
+        )
+    }
+
+    fun applyCategoryPreset(preset: io.github.lenticualrstone.civilight.feature.world.common.FieldCategoryPreset) = edit(preset.label) { d ->
+        io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.applyCategoryPreset(
+            d, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT, eventKey, preset, actionContext().edit,
+        )
+    }
 }
 
 /** `프로젝트 설정 › 세계 시간` (WLD-29). */

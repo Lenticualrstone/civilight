@@ -6,7 +6,11 @@ import io.github.lenticualrstone.civilight.navigation.NavResults
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.shell.Startup
 import io.github.lenticualrstone.civilight.shell.StartupPurge
+import io.github.lenticualrstone.civilight.feature.recorder.speech.SpeechEngines
+import io.github.lenticualrstone.civilight.model.recorder.TranscriptionMode
+import io.github.lenticualrstone.civilight.studio.AndroidSpeechEngine
 import io.github.lenticualrstone.civilight.studio.AndroidStudioAiBridge
+import io.github.lenticualrstone.civilight.studio.AndroidStudioAnalysisBridge
 import io.github.lenticualrstone.civilight.studio.AndroidStudioDictionaryBridge
 import io.github.lenticualrstone.civilight.studio.AndroidStudioVoiceBridge
 import io.github.lenticualrstone.civilight.store.StoreContainer
@@ -61,6 +65,9 @@ class ServiceLocator(context: Context) {
     /** (0.8.1) Bundled 365k-entry offline Korean dictionary & synonym SQLite bridge. */
     val studioDict = AndroidStudioDictionaryBridge(context.applicationContext)
 
+    /** (0.8.4) On-demand uncensored ONNX manuscript & illustration analysis bridge. */
+    val studioAnalysis = AndroidStudioAnalysisBridge(context.applicationContext)
+
     private val _start = MutableStateFlow<List<Route>?>(null)
 
     /** The first back stack (LIB-08 routing), null until settings, onboarding and the seed are ready. */
@@ -78,6 +85,11 @@ class ServiceLocator(context: Context) {
     }
 
     init {
+        // (0.8.4) Wire native Android on-device SpeechRecognizer for Life Recorder live STT (zero bundled ASR weight).
+        val appContext = context.applicationContext
+        SpeechEngines.factory = { mode ->
+            AndroidSpeechEngine(appContext, preferOffline = mode == TranscriptionMode.ON_DEVICE)
+        }
         appScope.launch {
             val result = Startup(stores).prepare()
             _settings.value = result.settings

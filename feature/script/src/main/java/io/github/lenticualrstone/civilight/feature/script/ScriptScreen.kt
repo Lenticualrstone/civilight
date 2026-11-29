@@ -1190,6 +1190,9 @@ private fun ScriptFrame(
                             if (sel) {
                                 SelectTopBar(header.line, onAll = { vm.checkAll(rows, headerScene) }, onDone = vm::leaveSelect)
                             } else {
+                                val analysisCatalog by deps.studioAnalysis.analysisCatalog.collectAsState()
+                                val showDigestAction = scriptSettings.labGeminiNanoAssist ||
+                                    io.github.lenticualrstone.civilight.ui.feature.AnalysisModelId.MANUSCRIPT_EMBEDDER in analysisCatalog.installedIds
                                 ScriptTopBar(
                                     title = doc.project.name,
                                     // SCR-60: `읽기 전용 · 편집 불가` replaces the position line.
@@ -1216,7 +1219,7 @@ private fun ScriptFrame(
                                     soundscapeActive = soundscape.anyActive,
                                     onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen; if (soundscapeOpen) digestOpen = false }) else null,
                                     digestActive = digestOpen,
-                                    onDigestToggle = if (scriptSettings.labGeminiNanoAssist) ({ digestOpen = !digestOpen; if (digestOpen) soundscapeOpen = false }) else null,
+                                    onDigestToggle = if (showDigestAction) ({ digestOpen = !digestOpen; if (digestOpen) soundscapeOpen = false }) else null,
                                     sprintProgress = if (scriptSettings.labSprintLightBar) sprintProgress else null,
                                     bottomStrip = if (showTimeline) {
                                         {
@@ -1278,10 +1281,14 @@ private fun ScriptFrame(
                                 onDismiss = { leadingPopupOpen = false },
                             )
                         }
-                        if (digestOpen && scriptSettings.labGeminiNanoAssist && !zenMode) {
+                        if (digestOpen && (scriptSettings.labGeminiNanoAssist || deps.studioAnalysis.manuscriptAnalysisReady) && !zenMode) {
                             io.github.lenticualrstone.civilight.feature.script.ui.ScriptDigestCard(
                                 rows = rows,
                                 aiCoreReady = aiCoreReady,
+                                onOpenModelManager = {
+                                    digestOpen = false
+                                    deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels)
+                                },
                                 onDismiss = { digestOpen = false },
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)

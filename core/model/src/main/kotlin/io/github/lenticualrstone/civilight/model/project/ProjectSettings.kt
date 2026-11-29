@@ -180,6 +180,7 @@ data class BundleNames(
     val place: String? = null,
     val term: String? = null,
     val faction: String? = null,
+    val event: String? = null,
     override val ext: JsonObject? = null,
 ) : HasExt
 

@@ -177,6 +177,7 @@ object EventMasks {
         io.github.lenticualrstone.civilight.model.cast.EntityKind.PLACE -> doc.index.place(key)?.hidden == true
         io.github.lenticualrstone.civilight.model.cast.EntityKind.TERM -> doc.index.term(key)?.hidden == true
         io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION -> doc.index.faction(key)?.hidden == true
+        io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT -> false
         null -> false
     }
 

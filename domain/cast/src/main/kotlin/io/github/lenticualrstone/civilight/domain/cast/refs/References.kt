@@ -67,25 +67,28 @@ data class ItemReference(
 
 /** Finds every key reference to a character, place, term or faction (§3 reference surfaces). */
 object References {
-    private fun EntityKind.linkKind(): LinkTargetKind = when (this) {
+    private fun EntityKind.linkKind(): LinkTargetKind? = when (this) {
         EntityKind.CHARACTER -> LinkTargetKind.CHARACTER
         EntityKind.PLACE -> LinkTargetKind.PLACE
         EntityKind.TERM -> LinkTargetKind.TERM
         EntityKind.FACTION -> LinkTargetKind.FACTION
+        EntityKind.EVENT -> null
     }
 
-    private fun EntityKind.recorderKind(): RecorderTargetKind = when (this) {
+    private fun EntityKind.recorderKind(): RecorderTargetKind? = when (this) {
         EntityKind.CHARACTER -> RecorderTargetKind.CHARACTER
         EntityKind.PLACE -> RecorderTargetKind.PLACE
         EntityKind.TERM -> RecorderTargetKind.TERM
         EntityKind.FACTION -> RecorderTargetKind.FACTION
+        EntityKind.EVENT -> null
     }
 
     /** Link runs of a run list pointing at the item. */
-    private fun linksIn(runs: List<TextRun>, kind: LinkTargetKind, key: Key): List<TextRun.Link> =
-        runs.filterIsInstance<TextRun.Link>().filter { it.target.kind.known == kind && it.target.key == key && it.target.projectKey == null }
+    private fun linksIn(runs: List<TextRun>, kind: LinkTargetKind?, key: Key): List<TextRun.Link> =
+        if (kind == null) emptyList() else runs.filterIsInstance<TextRun.Link>().filter { it.target.kind.known == kind && it.target.key == key && it.target.projectKey == null }
 
-    private fun linksInDoc(doc: RichDoc, kind: LinkTargetKind, key: Key): List<TextRun.Link> = doc.flatMap { linksIn(it.runs, kind, key) }
+    private fun linksInDoc(doc: RichDoc, kind: LinkTargetKind?, key: Key): List<TextRun.Link> =
+        if (kind == null) emptyList() else doc.flatMap { linksIn(it.runs, kind, key) }
 
     /**
      * Every reference to [key] of [kind] in the project, plus recorder chips from [recorderLinks]
@@ -146,7 +149,7 @@ object References {
                 EntityKind.TERM -> ItemRefKind.TERM
                 EntityKind.PLACE -> ItemRefKind.PLACE
                 EntityKind.FACTION -> ItemRefKind.FACTION
-                EntityKind.CHARACTER -> null
+                EntityKind.CHARACTER, EntityKind.EVENT -> null
             }
             if (relatedKind != null && t.related.any { it.kind.known == relatedKind && it.key == key }) {
                 out += ItemReference(RefKind.TERM_RELATED, "term", t.key, "related", live = t.deletedAt == null && t.key != key)
@@ -174,7 +177,8 @@ object References {
                 doc.cast.characters.map { Triple("character", it.key, (it.deletedAt == null) to it.fields) } +
                     doc.world.places.map { Triple("place", it.key, (it.deletedAt == null) to it.fields) } +
                     doc.world.terms.map { Triple("term", it.key, (it.deletedAt == null) to it.fields) } +
-                    doc.world.factions.map { Triple("faction", it.key, (it.deletedAt == null) to it.fields) }
+                    doc.world.factions.map { Triple("faction", it.key, (it.deletedAt == null) to it.fields) } +
+                    doc.world.events.map { Triple("event", it.key, (it.deletedAt == null) to it.fields) }
             for ((ownerKind, ownerKey, pair) in entities()) {
                 val (ownerLive, fields) = pair
                 for ((defKey, v) in fields) if (defKey in linkDefs && holds(v)) {
@@ -192,7 +196,7 @@ object References {
             EntityKind.CHARACTER -> CanvasNodeKind.CHARACTER
             EntityKind.FACTION -> CanvasNodeKind.FACTION
             EntityKind.TERM -> CanvasNodeKind.TERM
-            EntityKind.PLACE -> null
+            EntityKind.PLACE, EntityKind.EVENT -> null
         }
         if (nodeKind != null) for (canvas in doc.canvases.values) for (n in canvas.nodes) {
             if (n.kind.known == nodeKind && n.refKey == key) {
@@ -201,7 +205,7 @@ object References {
         }
         // Recorder chips.
         val rk = kind.recorderKind()
-        for (link in recorderLinks) {
+        if (rk != null) for (link in recorderLinks) {
             if (link.projectKey == doc.project.key && link.targetKind.known == rk && link.targetKey == key) {
                 out += ItemReference(RefKind.RECORDER, "recorderLink", link.key, "targetKey", live = link.purgedAt == null)
             }

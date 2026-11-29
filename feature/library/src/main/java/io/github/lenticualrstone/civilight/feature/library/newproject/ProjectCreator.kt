@@ -69,14 +69,81 @@ object ProjectCreator {
         template: FieldTemplate? = null,
     ): CreatedProject {
         val created = NewProjectFlow.create(NewProjectRules.toDraft(form), defaults, ctx.now, ctx.device, ctx.newKey)
-        val withFields = when (form.bundle) {
-            FieldBundle.FROM_PROJECT -> bundleSource?.let { FieldBundles.applyFromProject(created.doc, it, ctx.edit).doc } ?: created.doc
+        val withCharFields = when {
+            form.customFields != null -> {
+                val bundleFields = form.customFields
+                    .filter { it.name.isNotBlank() }
+                    .map { it.toBundleField(io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER) }
+                val applied = FieldBundles.addFields(
+                    doc = created.doc,
+                    fields = bundleFields,
+                    kind = io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER,
+                    ctx = ctx.edit,
+                    keepOrigin = { it.field.bundleOrigin },
+                ).doc
+                val p = applied.project
+                applied.copy(
+                    project = p.copy(
+                        cast = p.cast.copy(bundleName = p.cast.bundleName.copy(character = "사용자 지정")),
+                    ),
+                )
+            }
+            form.bundle == FieldBundle.FROM_PROJECT -> bundleSource?.let { src ->
+                var acc = FieldBundles.applyFromProject(created.doc, src, ctx.edit, io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER).doc
+                if (form.customFactionFields == null) {
+                    acc = FieldBundles.applyFromProject(acc, src, ctx.edit, io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION).doc
+                }
+                if (form.customEventFields == null) {
+                    acc = FieldBundles.applyFromProject(acc, src, ctx.edit, io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT).doc
+                }
+                acc
+            } ?: created.doc
             // CST-61: every kind at once; a template deleted before `만들기` falls back to `기본`.
-            FieldBundle.TEMPLATE -> template?.takeIf { it.deletedAt == null }?.let { FieldTemplates.forProjectCreation(created.doc, it, ctx.edit) }
+            form.bundle == FieldBundle.TEMPLATE -> template?.takeIf { it.deletedAt == null }?.let { FieldTemplates.forProjectCreation(created.doc, it, ctx.edit) }
                 ?: FieldBundles.apply(created.doc, FieldBundles.DEFAULT, ctx.edit).doc.let { d ->
                     d.copy(project = d.project.copy(fieldBundleAtCreation = FieldBundles.DEFAULT.open()))
                 }
             else -> FieldBundles.apply(created.doc, form.bundle, ctx.edit).doc
+        }
+        val withFactionFields = if (form.customFactionFields != null) {
+            val facBundleFields = form.customFactionFields
+                .filter { it.name.isNotBlank() }
+                .map { it.toBundleField(io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION) }
+            val applied = FieldBundles.addFields(
+                doc = withCharFields,
+                fields = facBundleFields,
+                kind = io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION,
+                ctx = ctx.edit,
+                keepOrigin = { it.field.bundleOrigin },
+            ).doc
+            val p = applied.project
+            applied.copy(
+                project = p.copy(
+                    cast = p.cast.copy(bundleName = p.cast.bundleName.copy(faction = "사용자 지정")),
+                ),
+            )
+        } else {
+            withCharFields
+        }
+        val withFields = if (form.customEventFields != null) {
+            val evtBundleFields = form.customEventFields
+                .filter { it.name.isNotBlank() }
+                .map { it.toBundleField(io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT) }
+            val applied = FieldBundles.addFields(
+                doc = withFactionFields,
+                fields = evtBundleFields,
+                kind = io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
+                ctx = ctx.edit,
+                keepOrigin = { it.field.bundleOrigin },
+            ).doc
+            val p = applied.project
+            applied.copy(
+                project = p.copy(
+                    cast = p.cast.copy(bundleName = p.cast.bundleName.copy(event = "사용자 지정")),
+                ),
+            )
+        } else {
+            withFactionFields
         }
         return CreatedProject(withNotation(withFields, notation), created.entry, emptyList(), created.protections)
     }

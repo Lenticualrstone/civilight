@@ -22,6 +22,14 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
 
+# (0.9.0) Preserve ONNX Runtime Java/JNI bridge & optional Commons Compress codecs under R8 Full Mode
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.**
+
 # (0.8.1) Preserve Google ML Kit GenAI, Subject Segmentation, MlKitInitProvider & ComponentRegistrars under AGP 9 R8 Full Mode
 -keep class * implements com.google.firebase.components.ComponentRegistrar {
     public <init>();

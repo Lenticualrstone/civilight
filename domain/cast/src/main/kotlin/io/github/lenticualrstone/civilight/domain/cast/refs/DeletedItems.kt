@@ -150,6 +150,7 @@ object DeletedItems {
             EntityKind.PLACE -> doc.index.place(key)?.trashEntryKey
             EntityKind.TERM -> doc.index.term(key)?.trashEntryKey
             EntityKind.FACTION -> doc.index.faction(key)?.trashEntryKey
+            EntityKind.EVENT -> doc.index.event(key)?.trashEntryKey
         }
         return entryKey?.let { doc.index.trashEntry(it) }
     }
@@ -303,7 +304,7 @@ object DeletedItems {
     /** The name tag a purged character leaves: name, kind, voice code, hidden mark (CST-44). */
     fun nameTag(character: Character, ctx: EditContext): NameTag = NameTag(
         key = character.key,
-        kind = EntityKind.CHARACTER.nameTagKind.open(),
+        kind = io.github.lenticualrstone.civilight.model.trash.NameTagKind.CHARACTER.open(),
         name = character.name,
         voiceCode = character.voiceCode,
         hidden = character.hidden,
@@ -357,6 +358,7 @@ object DeletedItems {
             EntityKind.PLACE -> doc.world.places.filter { it.deletedAt == null }.map { it.key to it.name }
             EntityKind.TERM -> doc.world.terms.filter { it.deletedAt == null }.map { it.key to it.name }
             EntityKind.FACTION -> doc.world.factions.filter { it.deletedAt == null }.map { it.key to it.name }
+            EntityKind.EVENT -> doc.world.events.filter { it.deletedAt == null }.map { it.key to it.title }
         }
         return items.groupBy { it.second.nfc() }.filter { it.value.size > 1 }.map { (name, list) -> SameNameNotice(name, list.map { it.first }) }
     }

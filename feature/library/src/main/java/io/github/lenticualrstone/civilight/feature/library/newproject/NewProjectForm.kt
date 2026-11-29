@@ -4,11 +4,18 @@ import io.github.lenticualrstone.civilight.domain.library.newproject.NewProjectD
 import io.github.lenticualrstone.civilight.domain.library.newproject.NewProjectFlow
 import io.github.lenticualrstone.civilight.domain.library.rating.NewProjectProtections
 import io.github.lenticualrstone.civilight.domain.library.rating.R18DefaultsBlock
+import io.github.lenticualrstone.civilight.domain.cast.field.BundleField
 import io.github.lenticualrstone.civilight.domain.cast.field.FieldBundles
 import io.github.lenticualrstone.civilight.domain.cast.field.FieldTemplates
+import io.github.lenticualrstone.civilight.domain.cast.field.NewField
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.app.FieldTemplate
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
+import io.github.lenticualrstone.civilight.model.cast.DatePrecision
+import io.github.lenticualrstone.civilight.model.cast.EntityKind
+import io.github.lenticualrstone.civilight.model.cast.FieldLinkTargetKind
+import io.github.lenticualrstone.civilight.model.cast.FieldType
+import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
 import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
@@ -17,6 +24,190 @@ import io.github.lenticualrstone.civilight.model.project.StructurePreset
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
 import io.github.lenticualrstone.civilight.navigation.NewProjectStep
 import kotlinx.serialization.Serializable
+
+/**
+ * (0.8.4) One user-customized character attribute in the New Project wizard's custom field builder.
+ */
+@Serializable
+data class CustomFieldDraft(
+    val id: String,
+    val name: String,
+    val type: FieldType = FieldType.SHORT_TEXT,
+    val inHeader: Boolean = false,
+    val inList: Boolean = false,
+    val inFilter: Boolean = false,
+    val isSecret: Boolean = false,
+    val unit: String = "",
+    val options: List<String> = emptyList(),
+    val allowFreeText: Boolean = true,
+    val datePrecision: DatePrecision = DatePrecision.YEAR,
+    val linkTargetKind: FieldLinkTargetKind = FieldLinkTargetKind.FACTION,
+    val bundleOrigin: String? = null,
+    val calcSourceOrigin: String? = null,
+) {
+    fun toBundleField(kind: EntityKind = EntityKind.CHARACTER): BundleField {
+        val cleanName = name.trim()
+        val cleanUnit = unit.trim().ifEmpty { null }
+        val cleanOpts = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val origin = bundleOrigin ?: "custom:$id"
+        return BundleField(
+            origin = origin,
+            field = NewField(
+                name = cleanName,
+                type = type,
+                entityKind = kind,
+                inHeader = inHeader,
+                inList = inList,
+                inFilter = inFilter,
+                isSecret = isSecret,
+                unit = if (type == FieldType.NUMBER) cleanUnit else null,
+                options = if (type == FieldType.CHOICE || type == FieldType.MULTI_CHOICE) cleanOpts else emptyList(),
+                allowFreeText = if (type == FieldType.CHOICE || type == FieldType.MULTI_CHOICE) allowFreeText else null,
+                datePrecision = if (type == FieldType.DATE) datePrecision else null,
+                linkTargetKind = if (type == FieldType.LINK) linkTargetKind else null,
+                bundleOrigin = bundleOrigin,
+            ),
+            calcSourceOrigin = calcSourceOrigin,
+        )
+    }
+}
+
+/** Seed & reorder helpers for [CustomFieldDraft] lists in the New Project custom field builder. */
+object CustomFieldSeeds {
+    fun fromBundle(bundle: FieldBundle): List<CustomFieldDraft> =
+        FieldBundles.fields(bundle, EntityKind.CHARACTER).mapIndexed { idx, bf ->
+            CustomFieldDraft(
+                id = bf.origin.ifBlank { "seed-$idx" },
+                name = bf.field.name,
+                type = bf.field.type,
+                inHeader = bf.field.inHeader,
+                inList = bf.field.inList,
+                inFilter = bf.field.inFilter,
+                isSecret = bf.field.isSecret,
+                unit = bf.field.unit.orEmpty(),
+                options = bf.field.options,
+                allowFreeText = bf.field.allowFreeText ?: true,
+                datePrecision = bf.field.datePrecision ?: DatePrecision.YEAR,
+                linkTargetKind = bf.field.linkTargetKind ?: FieldLinkTargetKind.FACTION,
+                bundleOrigin = bf.field.bundleOrigin,
+                calcSourceOrigin = bf.calcSourceOrigin,
+            )
+        }
+
+    fun fromProject(source: ProjectDoc, kind: EntityKind = EntityKind.CHARACTER): List<CustomFieldDraft> {
+        val defs = source.index.fieldDefs(kind).filter { it.deletedAt == null && it.scopeCharacterKey == null }
+        val originOf = defs.associate { it.key to (it.bundleOrigin ?: "project:${it.key}") }
+        return defs.map { d ->
+            CustomFieldDraft(
+                id = d.key,
+                name = d.name,
+                type = d.type.known ?: FieldType.SHORT_TEXT,
+                inHeader = d.inHeader,
+                inList = d.inList,
+                inFilter = d.inFilter,
+                isSecret = d.isSecret,
+                unit = d.unit.orEmpty(),
+                options = d.options.orEmpty().sortedBy { it.order }.map { it.label },
+                allowFreeText = d.allowFreeText ?: true,
+                datePrecision = d.datePrecision?.known ?: DatePrecision.YEAR,
+                linkTargetKind = d.linkTargetKind?.known ?: FieldLinkTargetKind.FACTION,
+                bundleOrigin = d.bundleOrigin,
+                calcSourceOrigin = d.calc?.sourceFieldDefKey?.let { originOf[it] },
+            )
+        }
+    }
+
+    fun fromTemplate(template: FieldTemplate, kind: EntityKind = EntityKind.CHARACTER): List<CustomFieldDraft> =
+        template.fields
+            .filter { it.entityKind.known == kind }
+            .mapIndexed { idx, f ->
+                CustomFieldDraft(
+                    id = "tpl-$idx-${f.name}",
+                    name = f.name,
+                    type = f.type.known ?: FieldType.SHORT_TEXT,
+                    inHeader = f.inHeader,
+                    inList = f.inList,
+                    inFilter = f.inFilter,
+                    isSecret = f.isSecret,
+                    unit = f.unit.orEmpty(),
+                    options = f.options,
+                    allowFreeText = f.allowFreeText ?: true,
+                    datePrecision = f.datePrecision?.known ?: DatePrecision.YEAR,
+                    linkTargetKind = f.linkTargetKind?.known ?: FieldLinkTargetKind.FACTION,
+                )
+            }
+
+    fun fromBundleFields(list: List<BundleField>): List<CustomFieldDraft> =
+        list.mapIndexed { idx, bf ->
+            CustomFieldDraft(
+                id = bf.origin.ifBlank { "bf-$idx" },
+                name = bf.field.name,
+                type = bf.field.type,
+                inHeader = bf.field.inHeader,
+                inList = bf.field.inList,
+                inFilter = bf.field.inFilter,
+                isSecret = bf.field.isSecret,
+                unit = bf.field.unit.orEmpty(),
+                options = bf.field.options,
+                allowFreeText = bf.field.allowFreeText ?: true,
+                datePrecision = bf.field.datePrecision ?: DatePrecision.YEAR,
+                linkTargetKind = bf.field.linkTargetKind ?: FieldLinkTargetKind.FACTION,
+                bundleOrigin = bf.field.bundleOrigin,
+                calcSourceOrigin = bf.calcSourceOrigin,
+            )
+        }
+
+    /** Nation (`국가`) starter preset for `EntityKind.FACTION`. */
+    fun nationPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.NATION_DEFAULTS)
+
+    /** Organization / Faction (`일반 세력`) starter preset for `EntityKind.FACTION`. */
+    fun factionPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.FACTION_DEFAULTS)
+
+    /** Corporation (`기업`) starter preset for `EntityKind.FACTION`. */
+    fun corpPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.FACTION_CORP_DEFAULTS)
+
+    /** Armed group (`무장단체`) starter preset for `EntityKind.FACTION`. */
+    fun armedPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.FACTION_ARMED_DEFAULTS)
+
+    /** Unified Nation + Faction + Corporation + Armed group shared pool (`통합`). */
+    fun factionAllPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.FACTION_ALL_PRESET)
+
+    /** Common Event (`사건 공통`) starter preset for `EntityKind.EVENT`. */
+    fun eventCommonPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.EVENT_COMMON_DEFAULTS)
+
+    /** War / Battle (`전쟁 · 전투`) starter preset for `EntityKind.EVENT`. */
+    fun eventWarPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.EVENT_COMMON_DEFAULTS + FieldBundles.EVENT_WAR_DEFAULTS)
+
+    /** Politics / Treaty (`정치 · 조약`) starter preset for `EntityKind.EVENT`. */
+    fun eventPoliticsPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.EVENT_COMMON_DEFAULTS + FieldBundles.EVENT_POLITICS_DEFAULTS)
+
+    /** Disaster / Incident (`재해 · 사고`) starter preset for `EntityKind.EVENT`. */
+    fun eventDisasterPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.EVENT_COMMON_DEFAULTS + FieldBundles.EVENT_DISASTER_DEFAULTS)
+
+    /** Unified Event shared pool (`통합`) combining all event categories. */
+    fun eventAllPreset(): List<CustomFieldDraft> = fromBundleFields(FieldBundles.EVENT_ALL_PRESET)
+
+    /** Subculture / visual-novel character profile starter preset. */
+    fun subculturePreset(): List<CustomFieldDraft> = listOf(
+        CustomFieldDraft("sub-gender", "성별", FieldType.CHOICE, inHeader = true, inFilter = true, options = listOf("여", "남", "기타"), allowFreeText = true),
+        CustomFieldDraft("sub-age", "나이", FieldType.NUMBER, inHeader = true, inList = true, unit = "세"),
+        CustomFieldDraft("sub-height", "신장", FieldType.NUMBER, inHeader = true, unit = "cm"),
+        CustomFieldDraft("sub-three", "쓰리사이즈", FieldType.SHORT_TEXT, inHeader = false),
+        CustomFieldDraft("sub-birthday", "생일", FieldType.ANNIVERSARY),
+        CustomFieldDraft("sub-affil", "소속", FieldType.LINK, inHeader = true, inList = true, inFilter = true, linkTargetKind = FieldLinkTargetKind.FACTION),
+        CustomFieldDraft("sub-appearance", "외형", FieldType.LONG_TEXT),
+        CustomFieldDraft("sub-personality", "성격", FieldType.LONG_TEXT),
+        CustomFieldDraft("sub-secret", "비밀 설정", FieldType.LONG_TEXT, isSecret = true),
+    )
+
+    fun move(list: List<CustomFieldDraft>, fromIndex: Int, toIndex: Int): List<CustomFieldDraft> {
+        if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) return list
+        val mutable = list.toMutableList()
+        val item = mutable.removeAt(fromIndex)
+        mutable.add(toIndex, item)
+        return mutable
+    }
+}
 
 /**
  * What the author typed and picked in the four steps (LIB-09 … LIB-12). Saved as JSON with each step
@@ -42,6 +233,12 @@ data class NewProjectForm(
     val bundleSourceKey: Key? = null,
     /** The 인물 템플릿 picked at step 4 when [bundle] is `TEMPLATE` (CST-61); the key only, never its name. */
     val bundleTemplateKey: Key? = null,
+    /** (0.8.4) Non-null when the author customized character attributes in the Custom Field Builder popup. */
+    val customFields: List<CustomFieldDraft>? = null,
+    /** (0.9.0) Non-null when the author customized Nation/Faction (`국가 · 세력`) attributes in the builder popup. */
+    val customFactionFields: List<CustomFieldDraft>? = null,
+    /** (0.9.0) Non-null when the author customized Event (`사건`) attributes in the builder popup. */
+    val customEventFields: List<CustomFieldDraft>? = null,
     /** Step-4 switch as left by the author; null = untouched (follows the rating's default). */
     val step4Hide: Boolean? = null,
     /** True once the author changed the step-2 structure by hand; until then it follows the 형식 ([NewProjectRules.withFormat]). */
@@ -160,6 +357,26 @@ object NewProjectRules {
      * `인물 항목 | 숨긴 템플릿 ›` with no counts; a template that is gone reads as `기본`.
      */
     fun bundleRow(form: NewProjectForm, templates: List<FieldTemplate>, hiddenUnlocked: Boolean): Triple<String, String, String> {
+        if (form.customFields != null || form.customFactionFields != null || form.customEventFields != null) {
+            val charFields = form.customFields ?: CustomFieldSeeds.fromBundle(form.bundle)
+            val facFields = form.customFactionFields.orEmpty()
+            val evtFields = form.customEventFields.orEmpty()
+            val sub = buildList {
+                if (charFields.isNotEmpty()) add("인물: ${charFields.joinToString(" · ") { it.name }}")
+                if (facFields.isNotEmpty()) add("국가·세력: ${facFields.joinToString(" · ") { it.name }}")
+                if (evtFields.isNotEmpty()) add("사건: ${evtFields.joinToString(" · ") { it.name }}")
+            }.joinToString(" / ")
+            val trailing = if (facFields.isNotEmpty() || evtFields.isNotEmpty()) {
+                buildList {
+                    add("인물 ${charFields.size}")
+                    if (facFields.isNotEmpty()) add("국가 ${facFields.size}")
+                    if (evtFields.isNotEmpty()) add("사건 ${evtFields.size}")
+                }.joinToString(" · ") + " ›"
+            } else {
+                "사용자 지정 (${charFields.size}) ›"
+            }
+            return Triple(FieldBundles.ROW_TITLE, sub, trailing)
+        }
         if (form.bundle != FieldBundle.TEMPLATE) return FieldBundles.newProjectRow(form.bundle)
         val t = templates.firstOrNull { it.key == form.bundleTemplateKey && it.deletedAt == null }
             ?: return FieldBundles.newProjectRow(FieldBundles.DEFAULT)

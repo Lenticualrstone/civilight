@@ -85,6 +85,9 @@ interface FeatureDeps {
 
     /** (0.8.1) Bundled 365k-entry offline Korean dictionary & synonym SQLite bridge (no-op in JVM tests). */
     val studioDict: StudioDictionaryBridge get() = StudioDictionaryBridge.NoOp
+
+    /** (0.8.4) On-device uncensored ONNX manuscript & illustration analysis bridge (no-op in JVM tests). */
+    val studioAnalysis: StudioAnalysisBridge get() = StudioAnalysisBridge.NoOp
 }
 
 /** The shell's [FeatureDeps] in composition (inside every entry and sheet). */

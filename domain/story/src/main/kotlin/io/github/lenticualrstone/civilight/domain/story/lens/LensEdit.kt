@@ -135,6 +135,9 @@ object LensEdit {
                     EntityKind.FACTION -> doc.copy(world = doc.world.copy(factions = doc.world.factions.map {
                         if (it.key == target.entityKey) it.copy(fields = it.fields.with<Unit>(), updatedAt = ctx.now, updatedBy = ctx.device) else it
                     }))
+                    EntityKind.EVENT -> doc.copy(world = doc.world.copy(events = doc.world.events.map {
+                        if (it.key == target.entityKey) it.copy(fields = it.fields.with<Unit>(), updatedAt = ctx.now, updatedBy = ctx.device) else it
+                    }))
                     null -> doc
                 }
             }

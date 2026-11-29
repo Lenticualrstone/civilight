@@ -63,6 +63,7 @@ class Liveness internal constructor(private val doc: ProjectDoc) {
         EntityKind.PLACE -> isPlaceLive(key)
         EntityKind.TERM -> isTermLive(key)
         EntityKind.FACTION -> isFactionLive(key)
+        EntityKind.EVENT -> isEventLive(key)
     }
 
     /** A relation end. */

@@ -220,6 +220,7 @@ internal fun ColumnScope.StartStep(
     inputs: StartInputs,
     update: FormUpdate,
     onPickBundle: () -> Unit,
+    onCustomizeFields: () -> Unit = {},
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
@@ -272,10 +273,25 @@ internal fun ColumnScope.StartStep(
     ) {
         Column(Modifier.weight(1f)) {
             CivilightText(title, type.itemTitleCompact, color = colors.ink)
-            val shownSub = if (form.bundle == FieldBundle.FROM_PROJECT) sourceName else sub.ifEmpty { null }
+            val hasCustom = form.customFields != null || form.customFactionFields != null || form.customEventFields != null
+            val shownSub = if (!hasCustom && form.bundle == FieldBundle.FROM_PROJECT) sourceName else sub.ifEmpty { null }
             if (shownSub != null) CivilightText(shownSub, type.small, color = colors.ink3, maxLines = 1)
         }
         CivilightText(value, type.label, color = colors.ink2, maxLines = 1)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        val hasCustom = form.customFields != null || form.customFactionFields != null || form.customEventFields != null
+        io.github.lenticualrstone.civilight.designsystem.component.CivilightButton(
+            text = if (hasCustom) "사용자 지정 속성 편집" else "인물 · 국가 · 사건 속성 구성",
+            onClick = onCustomizeFields,
+            variant = io.github.lenticualrstone.civilight.designsystem.component.ButtonVariant.COMPACT_GHOST,
+            icon = IconId.Sliders,
+        )
     }
     SwitchRow(
         title = NewProjectCopy.HIDE,

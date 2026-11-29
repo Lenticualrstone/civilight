@@ -172,7 +172,7 @@ class TemplateModelsTest {
     fun `TC-F-36 and 38 apply from the sheet model`() {
         val t = FieldTemplate(key = "T", name = "T", fields = listOf(tf("a", "특기"), tf("c", "기후", EntityKind.PLACE)), order = "a")
         val empty = ProjectDoc(Project(key = "B", name = "B"))
-        assertEquals("장소 · 용어 · 세력도" to "장소 1", BundleModel.otherKinds(empty, t, EntityKind.CHARACTER))
+        assertEquals("장소 · 용어 · 세력 · 사건도" to "장소 1", BundleModel.otherKinds(empty, t, EntityKind.CHARACTER))
         assertEquals(1, BundleModel.templatePreview(empty, t, EntityKind.CHARACTER, others = false).addedCount)
         val once = BundleModel.applyTemplate(empty, t, EntityKind.CHARACTER, others = true, ctx = ctx)
         assertEquals(0, BundleModel.templatePreview(once, t, EntityKind.CHARACTER, others = true).addedCount)

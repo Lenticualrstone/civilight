@@ -46,6 +46,7 @@ enum class ItemKind {
             PLACE -> EntityKind.PLACE
             TERM -> EntityKind.TERM
             FACTION -> EntityKind.FACTION
+            EVENT -> EntityKind.EVENT
             else -> null
         }
 
@@ -95,6 +96,7 @@ enum class ItemKind {
             EntityKind.PLACE -> PLACE
             EntityKind.TERM -> TERM
             EntityKind.FACTION -> FACTION
+            EntityKind.EVENT -> EVENT
         }
     }
 }

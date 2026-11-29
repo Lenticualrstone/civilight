@@ -54,6 +54,7 @@ internal fun LabsSettingsSection(
     settings: AppSettings,
     vm: SettingsViewModel,
     onOpenRecorder: () -> Unit,
+    onOpenTtsModels: () -> Unit = {},
 ) {
     val colors = CivilightTheme.colors
     val context = LocalContext.current
@@ -309,6 +310,12 @@ internal fun LabsSettingsSection(
                             onCheckedChange = vm::setLabOfflineVoiceTts,
                             leadingIcon = IconId.Volume,
                             verticalDivider = true,
+                        )
+                        SettingsRow(
+                            title = "AI · 음성 모델 관리",
+                            subtitle = "Supertonic 다화자 TTS · 무검열 원고/일러스트 분석 팩 다운로드 및 삭제",
+                            leadingIcon = IconId.Sliders,
+                            onClick = onOpenTtsModels,
                         )
                     }
                 }

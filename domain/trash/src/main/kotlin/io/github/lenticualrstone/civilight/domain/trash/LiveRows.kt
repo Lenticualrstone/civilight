@@ -69,6 +69,7 @@ internal data class LiveRows(
             doc.world.places.forEach { fields(EntityKind.PLACE, it.key, it.fields) }
             doc.world.terms.forEach { fields(EntityKind.TERM, it.key, it.fields) }
             doc.world.factions.forEach { fields(EntityKind.FACTION, it.key, it.fields) }
+            doc.world.events.forEach { fields(EntityKind.EVENT, it.key, it.fields) }
             return LiveRows(
                 items = items,
                 units = doc.story.units.filter(live::isLive).mapTo(HashSet()) { it.key },

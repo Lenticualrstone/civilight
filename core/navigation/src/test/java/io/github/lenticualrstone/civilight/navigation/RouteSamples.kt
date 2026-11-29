@@ -28,6 +28,7 @@ object RouteSamples {
         SettingsCardView,
         SettingsHiding,
         SettingsHiddenProjects,
+        SettingsTtsModels,
         SettingsRating,
         RatingDefaultsApply(Rating.R18),
         SettingsBackup,

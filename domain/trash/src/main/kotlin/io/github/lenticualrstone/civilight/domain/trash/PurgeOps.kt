@@ -349,6 +349,7 @@ object PurgeOps {
         EntityKind.PLACE -> ImageOwnerKind.PLACE
         EntityKind.TERM -> ImageOwnerKind.TERM
         EntityKind.FACTION -> ImageOwnerKind.FACTION
+        EntityKind.EVENT -> ImageOwnerKind.PROJECT
     }
 
     private fun logKind(kind: ItemKind): String = when (kind) {

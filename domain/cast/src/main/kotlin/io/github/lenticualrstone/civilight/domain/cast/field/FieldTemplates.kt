@@ -54,8 +54,8 @@ data class CalcWithoutSource(val calcKey: Key, val calcName: String, val sourceN
  * never writes to the source project (matching back goes through [TemplateField.sourceDefKeys]).
  */
 object FieldTemplates {
-    /** Tab order of the kinds (`인물 · 장소 · 용어 · 세력`). */
-    val KINDS: List<EntityKind> = listOf(EntityKind.CHARACTER, EntityKind.PLACE, EntityKind.TERM, EntityKind.FACTION)
+    /** Tab order of the kinds (`인물 · 장소 · 용어 · 세력 · 사건`). */
+    val KINDS: List<EntityKind> = listOf(EntityKind.CHARACTER, EntityKind.PLACE, EntityKind.TERM, EntityKind.FACTION, EntityKind.EVENT)
 
     /** `숨긴 템플릿`: the lock row, the switch and the bundle name a hidden template leaves (CST-62). */
     const val HIDDEN_NAME = "숨긴 템플릿"
@@ -318,6 +318,7 @@ object FieldTemplates {
                 EntityKind.PLACE -> names.copy(place = name)
                 EntityKind.TERM -> names.copy(term = name)
                 EntityKind.FACTION -> names.copy(faction = name)
+                EntityKind.EVENT -> names.copy(event = name)
             }
         }
         val p = doc.project

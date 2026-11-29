@@ -56,6 +56,9 @@ object FieldValueEdits {
             EntityKind.FACTION -> doc.copy(world = doc.world.copy(factions = doc.world.factions.map { f ->
                 if (f.key != entityKey) f else f.copy(fields = transform(f.fields), updatedAt = at ?: f.updatedAt, updatedBy = by ?: f.updatedBy)
             }))
+            EntityKind.EVENT -> doc.copy(world = doc.world.copy(events = doc.world.events.map { e ->
+                if (e.key != entityKey) e else e.copy(fields = transform(e.fields), updatedAt = at ?: e.updatedAt, updatedBy = by ?: e.updatedBy)
+            }))
         }
     }
 
@@ -66,6 +69,7 @@ object FieldValueEdits {
             EntityKind.PLACE -> doc.copy(world = doc.world.copy(places = doc.world.places.map { it.copy(fields = transform(it.fields)) }))
             EntityKind.TERM -> doc.copy(world = doc.world.copy(terms = doc.world.terms.map { it.copy(fields = transform(it.fields)) }))
             EntityKind.FACTION -> doc.copy(world = doc.world.copy(factions = doc.world.factions.map { it.copy(fields = transform(it.fields)) }))
+            EntityKind.EVENT -> doc.copy(world = doc.world.copy(events = doc.world.events.map { it.copy(fields = transform(it.fields)) }))
         }
 
     /** Sets (or with null, empties) the base value. */

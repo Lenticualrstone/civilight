@@ -45,4 +45,5 @@ class ShellDeps(
     override val studioAi = locator.studioAi
     override val studioVoice = locator.studioVoice
     override val studioDict = locator.studioDict
+    override val studioAnalysis = locator.studioAnalysis
 }

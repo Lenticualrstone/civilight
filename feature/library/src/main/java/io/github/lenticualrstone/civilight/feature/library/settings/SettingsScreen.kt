@@ -197,6 +197,7 @@ internal fun SettingsScreen(services: LibraryServices) {
             SettingsSearchHit(SettingsCopy.TYPEWRITER_SCROLL, SettingsCopy.TYPEWRITER_SCROLL_SUB, SettingsCategory.LABS, "타자기 스크롤 가운데 유지", { jumpToCategory(SettingsCategory.LABS) }),
             SettingsSearchHit(SettingsCopy.LAB_PAPER_GRAIN, SettingsCopy.LAB_PAPER_GRAIN_SUB, SettingsCategory.LABS, "한지 종이결 질감 셰이더", { jumpToCategory(SettingsCategory.LABS) }),
             SettingsSearchHit(SettingsCopy.LAB_GEMINI_NANO, SettingsCopy.LAB_TAB_AI, SettingsCategory.LABS, "Gemini Nano AI 온디바이스 음성 TTS", { jumpToCategory(SettingsCategory.LABS) }),
+            SettingsSearchHit("AI · 음성 모델 관리", "Supertonic 다화자 TTS · 무검열 원고/일러스트 분석 팩", SettingsCategory.WRITING, "TTS 모델 음성 Supertonic 다운로드 삭제 원고 분석 일러스트 체형 쓰리사이즈", { searchQuery = ""; navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) }),
             SettingsSearchHit(SettingsCopy.TRASH, null, SettingsCategory.SUPPORT, "휴지통 삭제 복원", { searchQuery = ""; open(SettingsRootRow.TRASH) }),
             SettingsSearchHit(SettingsCopy.HELP, null, SettingsCategory.SUPPORT, "도움말 안내 다시 보기", { searchQuery = ""; open(SettingsRootRow.HELP) }),
         )
@@ -226,6 +227,7 @@ internal fun SettingsScreen(services: LibraryServices) {
             openRatingRules = { navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsRating) },
             openMiniRail = { sheets.open(MiniRailSheet) },
             openProfileTabs = { sheets.open(ProfileTabsSheet) },
+            openTtsModels = { navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) },
         )
     }
 
@@ -527,6 +529,7 @@ private fun CategoryDetailBody(
     openRatingRules: () -> Unit,
     openMiniRail: () -> Unit,
     openProfileTabs: () -> Unit,
+    openTtsModels: () -> Unit,
 ) {
     when (category) {
         SettingsCategory.DISPLAY -> {
@@ -606,6 +609,12 @@ private fun CategoryDetailBody(
                 )
                 LinkRow(ui.more, leadingIcon = IconId.Map) { open(SettingsRootRow.MORE) }
                 LinkRow(ui.templates, leadingIcon = IconId.File) { open(SettingsRootRow.TEMPLATES) }
+                SettingsRow(
+                    title = "AI · 음성 모델 관리",
+                    subtitle = "다화자 TTS · 무검열 원고/일러스트 분석 팩 다운로드 및 삭제",
+                    leadingIcon = IconId.Volume,
+                    onClick = openTtsModels,
+                )
             }
         }
         SettingsCategory.FOLDABLE -> {
@@ -675,6 +684,7 @@ private fun CategoryDetailBody(
                 settings = settings,
                 vm = vm,
                 onOpenRecorder = { open(SettingsRootRow.RECORDER) },
+                onOpenTtsModels = openTtsModels,
             )
         }
         SettingsCategory.SUPPORT -> {

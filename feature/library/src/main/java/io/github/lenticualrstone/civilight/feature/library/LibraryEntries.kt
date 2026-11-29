@@ -26,6 +26,7 @@ import io.github.lenticualrstone.civilight.feature.library.settings.MoreSettings
 import io.github.lenticualrstone.civilight.feature.library.settings.MotionSettingsScreen
 import io.github.lenticualrstone.civilight.feature.library.settings.SettingsScreen
 import io.github.lenticualrstone.civilight.feature.library.settings.TextSizeScreen
+import io.github.lenticualrstone.civilight.feature.library.settings.TtsModelManagerScreen
 import io.github.lenticualrstone.civilight.feature.library.shelf.LibraryScreen
 import io.github.lenticualrstone.civilight.feature.library.trash.TrashScreen
 import io.github.lenticualrstone.civilight.navigation.ExampleTour
@@ -74,6 +75,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(deps: FeatureDeps) {
     }
     entry<SettingsHiding> { HidingSettingsScreen(services) }
     entry<SettingsHiddenProjects> { HiddenProjectsScreen(services) }
+    entry<io.github.lenticualrstone.civilight.navigation.SettingsTtsModels> { TtsModelManagerScreen(services) }
     entry<SettingsTextSize> { TextSizeScreen(services) }
     // (0.2.3, r3) `펼친 화면 배치` is gone. The route stays so a saved back stack still restores; it steps back at once.
     entry<SettingsLayout> { androidx.compose.runtime.LaunchedEffect(Unit) { deps.navigator.pop() } }
