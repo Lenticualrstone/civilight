@@ -21,6 +21,7 @@ data class LabsConfig(
     val sentenceFocusDim: Boolean = false,
     val sprintLightBar: Boolean = false,
     val holdToConfirmDelete: Boolean = false,
+    val swipePushDrawer: Boolean = true,
 )
 
 val LocalLabsConfig = staticCompositionLocalOf { LabsConfig() }

@@ -205,6 +205,14 @@ internal fun LabsSettingsSection(
                             leadingIcon = IconId.Trash,
                             verticalDivider = true,
                         )
+                        SwitchRow(
+                            title = SettingsCopy.LAB_SWIPE_PUSH_DRAWER,
+                            subtitle = SettingsCopy.LAB_SWIPE_PUSH_DRAWER_SUB,
+                            checked = settings.labSwipePushDrawer,
+                            onCheckedChange = vm::setLabSwipePushDrawer,
+                            leadingIcon = IconId.Panel,
+                            verticalDivider = true,
+                        )
                     }
                 }
                 LabsTab.SOUND -> {

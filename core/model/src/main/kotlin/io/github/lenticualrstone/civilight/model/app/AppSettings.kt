@@ -129,6 +129,8 @@ data class AppSettings(
     val labSprintLightBar: Boolean = false,
     /** (0.8.0, Labs · Motion/UX) Hold-to-confirm circular ring protection for destructive actions. */
     val labHoldToConfirmDelete: Boolean = false,
+    /** (0.9.2, Labs · Motion/UX) X-style full-screen left-to-right swipe that pushes content aside to reveal the side drawer. */
+    val labSwipePushDrawer: Boolean = true,
     /** (0.8.0, Labs · Sound/Focus) Real-time synthesized ambient soundscape mixer inside the script editor. */
     val labSoundscape: Boolean = false,
     /** (0.8.0, Labs · Sound/Focus) Subtle tactile micro-haptics on block commit and scene cuts. */

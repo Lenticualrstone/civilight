@@ -221,6 +221,7 @@ fun CivilightRoot(
                 sentenceFocusDim = settings.labSentenceFocusDim,
                 sprintLightBar = settings.labSprintLightBar,
                 holdToConfirmDelete = settings.labHoldToConfirmDelete,
+                swipePushDrawer = settings.labSwipePushDrawer,
             ),
         ) {
             // A file opened from outside waits until the app lock is passed (LIB-08).
@@ -294,7 +295,9 @@ fun CivilightRoot(
                             .lockedContent(lockLevel, locked = lockMode != null),
                     ) {
                         CompositionLocalProvider(LocalRelocked provides relocked) {
-                            io.github.lenticualrstone.civilight.ui.window.ProjectWorkspaceDrawerHost {
+                            io.github.lenticualrstone.civilight.ui.window.ProjectWorkspaceDrawerHost(
+                                openLayerCount = { backLayers.open },
+                            ) {
                                 NavDisplay(
                                     backStack = backStack,
                                     modifier = Modifier.overlayBackdrop(backdrop) { motionState.value.reduced },

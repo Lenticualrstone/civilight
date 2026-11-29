@@ -151,6 +151,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun setLabSentenceFocusDim(value: Boolean) = update { it.copy(labSentenceFocusDim = value) }
     suspend fun setLabSprintLightBar(value: Boolean) = update { it.copy(labSprintLightBar = value) }
     suspend fun setLabHoldToConfirmDelete(value: Boolean) = update { it.copy(labHoldToConfirmDelete = value) }
+    suspend fun setLabSwipePushDrawer(value: Boolean) = update { it.copy(labSwipePushDrawer = value) }
     suspend fun setLabSoundscape(value: Boolean) = update { it.copy(labSoundscape = value) }
     suspend fun setLabTypingHaptics(value: Boolean) = update { it.copy(labTypingHaptics = value) }
     suspend fun setLabConstellationGraph(value: Boolean) = update { it.copy(labConstellationGraph = value) }
@@ -177,6 +178,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             labSentenceFocusDim = false,
             labSprintLightBar = false,
             labHoldToConfirmDelete = false,
+            labSwipePushDrawer = true,
             labSoundscape = false,
             labTypingHaptics = false,
             labConstellationGraph = false,

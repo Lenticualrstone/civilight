@@ -218,6 +218,8 @@ object SettingsCopy {
     const val LAB_SPRINT_BAR_SUB = "스크립트 상단 바 끝에 얇은 집필 진행 빛줄기 표시"
     const val LAB_HOLD_DELETE = "길게 눌러 지우기 확인"
     const val LAB_HOLD_DELETE_SUB = "위험 동작을 원형 진행 링으로 길게 눌러 실수 방지"
+    const val LAB_SWIPE_PUSH_DRAWER = "화면 밀어 사이드 패널 열기"
+    const val LAB_SWIPE_PUSH_DRAWER_SUB = "어느 화면에서나 오른쪽으로 쓸어 본문을 밀어내며 사이드 패널 열람"
 
     const val LAB_SOUNDSCAPE = "앰비언트 백색소음 믹서"
     const val LAB_SOUNDSCAPE_SUB = "스크립트 상단에서 빗소리 · 모닥불 · 밤바람 · 카페 소음 실시간 합성"

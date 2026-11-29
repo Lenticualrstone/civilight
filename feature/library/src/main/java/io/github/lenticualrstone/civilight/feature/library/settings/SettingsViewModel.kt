@@ -246,6 +246,7 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
     fun setLabSentenceFocusDim(on: Boolean) { viewModelScope.launch { settingsStore.setLabSentenceFocusDim(on) } }
     fun setLabSprintLightBar(on: Boolean) { viewModelScope.launch { settingsStore.setLabSprintLightBar(on) } }
     fun setLabHoldToConfirmDelete(on: Boolean) { viewModelScope.launch { settingsStore.setLabHoldToConfirmDelete(on) } }
+    fun setLabSwipePushDrawer(on: Boolean) { viewModelScope.launch { settingsStore.setLabSwipePushDrawer(on) } }
     fun setLabSoundscape(on: Boolean) { viewModelScope.launch { settingsStore.setLabSoundscape(on) } }
     fun setLabTypingHaptics(on: Boolean) { viewModelScope.launch { settingsStore.setLabTypingHaptics(on) } }
     fun setLabConstellationGraph(on: Boolean) { viewModelScope.launch { settingsStore.setLabConstellationGraph(on) } }

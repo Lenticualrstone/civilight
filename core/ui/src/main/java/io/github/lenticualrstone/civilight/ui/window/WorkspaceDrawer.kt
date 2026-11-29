@@ -3,6 +3,8 @@ package io.github.lenticualrstone.civilight.ui.window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,14 +32,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,17 +78,25 @@ import io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
+import io.github.lenticualrstone.civilight.navigation.AppLock
+import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.Gallery
+import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
+import io.github.lenticualrstone.civilight.navigation.HoloExperiment
+import io.github.lenticualrstone.civilight.navigation.ImageCrop
 import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.MapList
+import io.github.lenticualrstone.civilight.navigation.MapRoute
 import io.github.lenticualrstone.civilight.navigation.NewProject
+import io.github.lenticualrstone.civilight.navigation.OverlayRoute
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.ProjectRoute
 import io.github.lenticualrstone.civilight.navigation.ProjectSettings
 import io.github.lenticualrstone.civilight.navigation.RecorderInbox
 import io.github.lenticualrstone.civilight.navigation.Recording
+import io.github.lenticualrstone.civilight.navigation.RelationMap
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Settings
 import io.github.lenticualrstone.civilight.navigation.SettingsBackup
@@ -92,6 +110,8 @@ import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.popTo
 import io.github.lenticualrstone.civilight.navigation.resetTo
 import io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Controller for the frosted side navigation drawer (both on Home `서재` and inside active project workspaces). */
 @Stable
@@ -115,24 +135,77 @@ class WorkspaceDrawerState {
 val LocalWorkspaceDrawer = staticCompositionLocalOf<WorkspaceDrawerState?> { null }
 
 /**
- * (0.9.1) Unified frosted side navigation drawer for both:
+ * (0.9.2) Pure gesture eligibility and settle rules for the X-style full-screen push drawer,
+ * separated from Compose so unit tests can verify route exclusions and fling/threshold decisions.
+ */
+object WorkspaceDrawerGesturePolicy {
+    const val HORIZONTAL_BIAS_RATIO: Float = 1.35f
+    const val OPEN_PROGRESS_THRESHOLD: Float = 0.35f
+    const val CLOSE_PROGRESS_THRESHOLD: Float = 0.65f
+
+    /**
+     * Returns true when a full-screen left-to-right swipe may open the side drawer on [topRoute].
+     * Disabled when another back-closing layer (sheet, panel, edit mode) is open, or on routes
+     * whose primary interaction is free-form 2D panning/dragging (maps, canvas, image crop, lock, overlays).
+     */
+    fun allowSwipeOpen(topRoute: Route?, otherLayersOpen: Boolean): Boolean {
+        if (otherLayersOpen || topRoute == null) return false
+        if (topRoute is OverlayRoute) return false
+        if (topRoute is AppLock || topRoute is HiddenProjectLock) return false
+        if (topRoute is MapRoute && topRoute !is MapList) return false
+        if (topRoute is CanvasBoard || topRoute is ImageCrop || topRoute is HoloExperiment || topRoute is RelationMap) return false
+        return true
+    }
+
+    /** True when the accumulated drag clearly favours horizontal motion past [touchSlop]. */
+    fun isHorizontalGesture(totalDx: Float, totalDy: Float, touchSlop: Float): Boolean =
+        abs(totalDx) >= touchSlop && abs(totalDx) > abs(totalDy) * HORIZONTAL_BIAS_RATIO
+
+    /** Decides whether releasing a drag at [progress] with horizontal [velocityPxPerSec] settles open. */
+    fun shouldSettleOpen(
+        progress: Float,
+        velocityPxPerSec: Float,
+        flingThresholdPxPerSec: Float,
+        wasOpen: Boolean,
+    ): Boolean {
+        if (velocityPxPerSec >= flingThresholdPxPerSec) return true
+        if (velocityPxPerSec <= -flingThresholdPxPerSec) return false
+        return if (wasOpen) progress >= CLOSE_PROGRESS_THRESHOLD else progress >= OPEN_PROGRESS_THRESHOLD
+    }
+}
+
+/**
+ * (0.9.1 / 0.9.2) Unified side navigation drawer for both:
  * 1) **Home (`서재`) mode** (`activeProjectKey == null`): 1-tap navigation to `서재`, `새 프로젝트`, `가린 항목`,
  *    `인물 · 속성 템플릿`, `빠른 메모`, `라이프 레코더`, `AI · 음성 모델 관리`, `백업 · 복원`, `휴지통`, and `앱 설정`.
  * 2) **Project Workspace mode** (`activeProjectKey != null`): project workspace tools (`작품 홈 · 원고 · 인물 · 세계 · 지도 · 연표 · 점검 · 갤러리 · 프로젝트 설정`)
  *    plus 1-tap `서재로 이동`, `가린 항목`, `다시 잠그기`, and `앱 설정`.
+ *
+ * When Labs `swipePushDrawer` is ON (default in 0.9.2), swiping left-to-right anywhere on eligible screens
+ * (including inside project sub-screens and character detail) pushes the main content aside X-style to reveal
+ * the drawer; when OFF, falls back to the classic frosted-glass overlay drawer.
  */
 @Composable
 fun ProjectWorkspaceDrawerHost(
     modifier: Modifier = Modifier,
+    openLayerCount: () -> Int = { 0 },
     content: @Composable () -> Unit,
 ) {
     val drawerState = remember { WorkspaceDrawerState() }
     val deps = LocalFeatureDeps.current
     val motion = LocalMotion.current
-    val fluidSprings = LocalLabsConfig.current.fluidSprings
+    val labs = LocalLabsConfig.current
+    val fluidSprings = labs.fluidSprings
+    val pushSwipeMode = labs.swipePushDrawer
     val glassMode = LocalGlassMode.current
     val haptics = rememberHaptics()
     val colors = CivilightTheme.colors
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    val drawerWidth = 272.dp
+    val drawerWidthPx = with(density) { drawerWidth.toPx() }
+    val flingThresholdPx = with(density) { 420.dp.toPx() }
 
     val topRoute = deps?.navigator?.backStack?.lastOrNull() as? Route
     val activeProjectKey = deps?.navigator?.backStack
@@ -152,26 +225,139 @@ fun ProjectWorkspaceDrawerHost(
 
     val progress = remember { Animatable(0f) }
     var composed by remember { mutableStateOf(false) }
-    LaunchedEffect(drawerState.isOpen) {
+    var isDragging by remember { mutableStateOf(false) }
+    var settleTrigger by remember { mutableIntStateOf(0) }
+    var pendingVelocity by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(drawerState.isOpen, settleTrigger) {
+        if (isDragging) return@LaunchedEffect
+        val velocity = pendingVelocity
+        pendingVelocity = 0f
         if (drawerState.isOpen) {
             composed = true
-            haptics.perform(HapticToken.TICK)
+            if (progress.value < 0.05f) haptics.perform(HapticToken.TICK)
             val spec = if (fluidSprings && !motion.reduced) motion.panelSpring() else motion.spec<Float>(CivilightMotion.panelSlide)
-            progress.animateTo(1f, spec)
+            progress.animateTo(1f, spec, initialVelocity = velocity)
         } else {
-            progress.animateTo(0f, motion.spec(CivilightMotion.exit))
-            composed = false
+            val spec = if (fluidSprings && !motion.reduced && velocity != 0f) motion.panelSpring() else motion.spec<Float>(CivilightMotion.exit)
+            progress.animateTo(0f, spec, initialVelocity = velocity)
+            if (!isDragging && !drawerState.isOpen) {
+                composed = false
+            }
         }
     }
 
     LocalBackHandler.current(drawerState.isOpen) { drawerState.close() }
 
+    val latestTopRoute by rememberUpdatedState(topRoute)
+    val latestOpenLayerCount by rememberUpdatedState(openLayerCount)
+    val latestPushSwipeMode by rememberUpdatedState(pushSwipeMode)
+    val latestDrawerWidthPx by rememberUpdatedState(drawerWidthPx)
+    val latestFlingThresholdPx by rememberUpdatedState(flingThresholdPx)
+
     val glassSource = rememberGlassSource()
-    val recordBackdrop = composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
+    val recordBackdrop = !pushSwipeMode && composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
+
+    val gestureModifier = if (pushSwipeMode && deps != null) {
+        Modifier.pointerInput(drawerState) {
+            val touchSlop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                val pointerId = down.id
+                val wasOpen = drawerState.isOpen || progress.value > 0.5f
+                val otherLayersOpen = latestOpenLayerCount() > (if (drawerState.isOpen) 1 else 0)
+                val canSwipeOpen = latestPushSwipeMode &&
+                    WorkspaceDrawerGesturePolicy.allowSwipeOpen(latestTopRoute, otherLayersOpen)
+
+                if (!wasOpen && !canSwipeOpen) return@awaitEachGesture
+
+                var totalDx = 0f
+                var totalDy = 0f
+                var dragLocked = false
+                var currentProgress = progress.value
+                val velocityTracker = VelocityTracker()
+                velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) break
+
+                        val dx = change.position.x - change.previousPosition.x
+                        val dy = change.position.y - change.previousPosition.y
+
+                        if (!dragLocked) {
+                            if (change.isConsumed) break
+                            totalDx += dx
+                            totalDy += dy
+
+                            if (abs(totalDy) >= touchSlop && abs(totalDy) > abs(totalDx)) {
+                                break
+                            }
+                            if (WorkspaceDrawerGesturePolicy.isHorizontalGesture(totalDx, totalDy, touchSlop)) {
+                                val opening = totalDx > 0f && !wasOpen && canSwipeOpen
+                                val closing = totalDx < 0f && (wasOpen || progress.value > 0.01f)
+                                if (!opening && !closing) break
+
+                                dragLocked = true
+                                isDragging = true
+                                composed = true
+                                if (opening) haptics.perform(HapticToken.TICK)
+                                change.consume()
+                                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                val widthPx = latestDrawerWidthPx.coerceAtLeast(1f)
+                                currentProgress = (progress.value + totalDx / widthPx).coerceIn(0f, 1f)
+                                val snapTarget = currentProgress
+                                scope.launch { progress.snapTo(snapTarget) }
+                            }
+                        } else {
+                            change.consume()
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            val widthPx = latestDrawerWidthPx.coerceAtLeast(1f)
+                            currentProgress = (currentProgress + dx / widthPx).coerceIn(0f, 1f)
+                            val snapTarget = currentProgress
+                            scope.launch { progress.snapTo(snapTarget) }
+                        }
+                    }
+                } finally {
+                    if (dragLocked) {
+                        val widthPx = latestDrawerWidthPx.coerceAtLeast(1f)
+                        val velocityX = velocityTracker.calculateVelocity().x
+                        val targetOpen = WorkspaceDrawerGesturePolicy.shouldSettleOpen(
+                            progress = currentProgress,
+                            velocityPxPerSec = velocityX,
+                            flingThresholdPxPerSec = latestFlingThresholdPx,
+                            wasOpen = wasOpen,
+                        )
+                        pendingVelocity = (velocityX / widthPx).coerceIn(-6f, 6f)
+                        isDragging = false
+                        if (targetOpen != drawerState.isOpen) {
+                            if (targetOpen) drawerState.open() else drawerState.close()
+                        } else {
+                            settleTrigger += 1
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
 
     CompositionLocalProvider(LocalWorkspaceDrawer provides drawerState) {
-        Box(modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().glassSource(glassSource, enabled = recordBackdrop)) {
+        Box(modifier.fillMaxSize().then(gestureModifier)) {
+            // Main content: pushed right 1:1 in X-style push mode; static underneath in classic overlay mode.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (pushSwipeMode && !motion.reduced) {
+                            translationX = progress.value * drawerWidth.toPx()
+                        }
+                    }
+                    .glassSource(glassSource, enabled = recordBackdrop),
+            ) {
                 content()
             }
 
@@ -180,13 +366,20 @@ fun ProjectWorkspaceDrawerHost(
                 val unlock by deps.unlock.state.collectAsState()
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                val drawerWidth = 272.dp
 
-                // Shade scrim
+                // Shade scrim: moves with the pushed content in push mode, covers full screen in overlay mode.
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = progress.value }
+                        .graphicsLayer {
+                            val p = progress.value
+                            if (pushSwipeMode && !motion.reduced) {
+                                translationX = p * drawerWidth.toPx()
+                                alpha = p * 0.45f
+                            } else {
+                                alpha = p
+                            }
+                        }
                         .background(colors.shade)
                         .clearAndSetSemantics { }
                         .clickable(
@@ -196,7 +389,7 @@ fun ProjectWorkspaceDrawerHost(
                         ),
                 )
 
-                // Frosted side navigation drawer
+                // Side navigation drawer (elevated solid surface in push mode; frosted glass in overlay mode).
                 CompositionLocalProvider(LocalGlassSource provides glassSource) {
                     Box(
                         Modifier
@@ -209,7 +402,11 @@ fun ProjectWorkspaceDrawerHost(
                                 alpha = if (motion.reduced) p else 1f
                             },
                     ) {
-                        GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
+                        if (pushSwipeMode) {
+                            Box(Modifier.matchParentSize().background(colors.raise))
+                        } else {
+                            GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
+                        }
                         OnGlass {
                             Column(
                                 Modifier
