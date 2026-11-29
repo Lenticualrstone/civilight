@@ -51,5 +51,5 @@
    - `<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment" />` 선언으로 설치 시 Google Play Services가 누끼 모델을 자동 사전 준비
 3. **`app/proguard-rules.pro`**
    - `-keep class com.k2fsa.sherpa.onnx.** { *; }` (JNI 콜백 보존)
-   - `-keep class com.google.mlkit.genai.** { *; }` (AICore Binder/AutoValue 보존)
-   - `-keep class com.google.mlkit.vision.segmentation.subject.** { *; }` (Subject Segmentation 결과 클래스 보존)
+   - `-keep class * implements com.google.firebase.components.ComponentRegistrar { public <init>(); public java.util.List getComponents(); }` (AGP 9.4 R8 Full Mode가 `MlKitInitProvider` 초기화용 `CommonComponentRegistrar` / `VisionCommonRegistrar` 기본 생성자를 제거하는 런타임 크래시 원천 차단)
+   - `-keep class com.google.mlkit.** { *; }`, `-keep class com.google.firebase.components.** { *; }`, `-keep class com.google.android.datatransport.** { *; }`

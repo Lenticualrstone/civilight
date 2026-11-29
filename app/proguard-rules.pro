@@ -22,8 +22,14 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
 
-# (0.8.1) Preserve Google ML Kit GenAI (Gemini Nano AICore Binder/AutoValue) & Subject Segmentation
--keep class com.google.mlkit.genai.** { *; }
--keep class com.google.mlkit.vision.segmentation.subject.** { *; }
+# (0.8.1) Preserve Google ML Kit GenAI, Subject Segmentation, MlKitInitProvider & ComponentRegistrars under AGP 9 R8 Full Mode
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+    public java.util.List getComponents();
+}
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.firebase.components.** { *; }
+-keep class com.google.android.datatransport.** { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.mlkit.**
+-dontwarn com.google.firebase.**

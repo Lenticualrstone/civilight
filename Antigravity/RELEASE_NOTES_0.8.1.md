@@ -1,9 +1,9 @@
 # Civilight `0.8.1 (Antigravity)` — Studio Offline Edition
 
-> **Tag**: `v0.8.1` (`versionCode = 24`, `versionName = "0.8.1(Antigravity)"`)  
+> **Tag**: `v0.8.1` (`versionCode = 25`, `versionName = "0.8.1(Antigravity)"`)  
 > **Release Type**: Pre-release (`v0.8.0` 보존)  
-> **Signed APK**: `Civilight-0.8.1-Antigravity.apk` (`497.6 MiB` / `521,746,970` bytes)  
-> **SHA-256**: `82dd52a99c508ea6b4a838af65f512b7065a33561382a0b9d88c3f7eb7b2b90c`
+> **Signed APK**: `Civilight-0.8.1-Antigravity.apk` (`497.9 MiB` / `522,074,650` bytes)  
+> **SHA-256**: `79170eaaf55c1fab018ec79dde31030f15304f41f092734592b989e55dfc1db1`
 
 ---
 
@@ -40,7 +40,7 @@
 
 ## 충돌 감사 및 안정화 검증 결과
 
-1. **R8 / ProGuard DEX 보존 검증 완료**: `OfflineTts`, `OfflineRecognizer`, `GeneratedAudio`, `com.google.mlkit.genai.summarization`, `com.google.mlkit.genai.rewriting`, `com.google.mlkit.vision.segmentation.subject` 6개 핵심 패키지 모두 최종 릴리즈 DEX 내 보존 확인
+1. **R8 Full Mode `MlKitInitProvider` 크래시 수정 및 실기동 검증 완료**: AGP 9.4 R8 Full Mode에서 `CommonComponentRegistrar` / `VisionCommonRegistrar` 기본 생성자 제거로 발생하던 부팅 크래시를 `ComponentRegistrar` + `com.google.mlkit.**` + `com.google.firebase.components.**` 보존 규칙으로 근본 해결. Android API 37 에뮬레이터 콜드 부팅·포그라운드 유지(`topResumedActivity = MainActivity`, 크래시 0건) 직접 검증 완료 (`versionCode = 25`로 기존 `versionCode = 24` 위에 삭제 없이 바로 덮어쓰기 가능)
 2. **AndroidManifest 사전 다운로드 메타데이터 추가**: `com.google.mlkit.vision.DEPENDENCIES = subject_segment` 선언으로 첫 누끼 실행 지연 최소화
 3. **사운드스케이프 생명주기 가드 추가**: `labSoundscape` 설정 OFF 전환 시 재생 중인 스테레오 믹서 즉시 정리
 4. **전 모듈 테스트·린트 통과**: `./gradlew test testDebugUnitTest --max-workers=4` + `./gradlew :app:assembleRelease --max-workers=4` (`CopyLint`, `MotionLint`, `IconButtonLint`, `StudioExportersTest`, `lintVitalRelease` 전부 통과)
