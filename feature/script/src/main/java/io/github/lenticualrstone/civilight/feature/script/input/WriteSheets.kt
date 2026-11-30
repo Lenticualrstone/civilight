@@ -41,6 +41,7 @@ import io.github.lenticualrstone.civilight.designsystem.foundation.PressAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
 import io.github.lenticualrstone.civilight.designsystem.foundation.topHairline
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 import io.github.lenticualrstone.civilight.domain.actions.VersionActions
 import io.github.lenticualrstone.civilight.domain.script.KindChange
 import io.github.lenticualrstone.civilight.domain.script.Labels
@@ -364,13 +365,15 @@ fun SheetScope.VersionCompareSheetBody(
     val rows = remember(doc, version, unlocked) { VersionDiff.rows(version, doc, key.episodeKey, unlocked) }
     val boxed = SpanStyle(background = colors.sel, color = colors.ink)
     val struck = SpanStyle(color = colors.ink3, textDecoration = TextDecoration.LineThrough)
+    // Manuscript text follows `원고 글꼴` (same as the script view).
+    val bodyStyle = type.body.inManuscriptFont()
     SheetScrollBody(Modifier.padding(top = 8.dp)) {
         rows.forEach { row ->
             Column(Modifier.fillMaxWidth().topHairline(colors.line).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (row) {
                     is VersionDiff.Row.Same -> {
                         CivilightText(Labels.number(row.number), type.number, color = colors.ink3, maxLines = 1)
-                        CivilightText(row.text, type.body, color = colors.ink2)
+                        CivilightText(row.text, bodyStyle, color = colors.ink2)
                     }
                     is VersionDiff.Row.Changed -> {
                         CivilightText(Labels.number(row.number), type.number, color = colors.ink3, maxLines = 1)
@@ -383,18 +386,18 @@ fun SheetScope.VersionCompareSheetBody(
                                 }
                             }
                         }.toAnnotatedString()
-                        RichText(text, type.body, colors.ink)
+                        RichText(text, bodyStyle, colors.ink)
                         if (!readOnly && VersionActions.canRestore(doc, row.versionBlock)) {
                             TextAction(WriteCopy.TO_THIS_VERSION, { onRestore(row.blockKey) })
                         }
                     }
                     is VersionDiff.Row.Deleted -> {
                         CivilightText(Labels.number(row.number), type.number, color = colors.ink3, maxLines = 1)
-                        RichText(AnnotatedString(row.text, listOf(AnnotatedString.Range(struck, 0, row.text.length))), type.body, colors.ink3)
+                        RichText(AnnotatedString(row.text, listOf(AnnotatedString.Range(struck, 0, row.text.length))), bodyStyle, colors.ink3)
                     }
                     is VersionDiff.Row.Added -> {
                         CivilightText(Labels.number(row.number), type.number, color = colors.ink3, maxLines = 1)
-                        RichText(AnnotatedString(row.text, listOf(AnnotatedString.Range(boxed, 0, row.text.length))), type.body, colors.ink)
+                        RichText(AnnotatedString(row.text, listOf(AnnotatedString.Range(boxed, 0, row.text.length))), bodyStyle, colors.ink)
                     }
                     is VersionDiff.Row.HiddenScene -> ListRow(title = WriteCopy.hiddenSceneRow(row.count), compact = true, onClick = onUnlock)
                 }

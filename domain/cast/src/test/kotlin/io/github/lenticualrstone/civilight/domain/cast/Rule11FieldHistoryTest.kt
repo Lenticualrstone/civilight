@@ -14,7 +14,6 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.doc.isPlanned
 import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.position.LensPoint
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -148,7 +147,6 @@ class Rule11FieldHistoryTest {
     @Test
     fun `TC-11-06 no manuscript`() {
         val settingOnly = doc.copy(
-            project = doc.project.copy(format = ProjectFormat.SETTING_ONLY.open()),
             episodes = emptyMap(),
             changes = doc.changes.copy(records = doc.changes.records.filterNot { it.key == K.R1 || it.key == K.R3 }),
         )

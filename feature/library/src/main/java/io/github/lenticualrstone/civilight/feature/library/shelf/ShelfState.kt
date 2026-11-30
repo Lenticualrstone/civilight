@@ -23,7 +23,6 @@ import io.github.lenticualrstone.civilight.model.app.OnboardingState
 import io.github.lenticualrstone.civilight.model.app.RecentItem
 import io.github.lenticualrstone.civilight.model.app.RelockPolicy
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
@@ -46,8 +45,6 @@ data class ProjectRowUi(
     val readOnly: Boolean,
     /** The 48 dp list thumbnail (D6): the cover's 1:1 crop, a preset, or the initial letter. */
     val thumb: CoverUi = CoverUi(null, null, null, "", holo = false),
-    /** (0.2.0, LIB-93 별자리) The project's 형식; null while the document loads or for a value this version does not know. */
-    val format: ProjectFormat? = null,
     /** (0.2.3, flat views) Characters, cast, progress cells and the last place; null while the document loads. */
     val facts: io.github.lenticualrstone.civilight.feature.library.shelf.flat.RowFacts? = null,
     /** (0.2.3) `오늘 08:12`, `어제`, `3일 전` …: the last edit alone (the meta line carries it among others). */
@@ -205,7 +202,6 @@ object ShelfState {
             protections = doc?.project?.protections ?: Protections(hidden = p.entry.hidden),
             readOnly = p.entry.readOnly || p.entry.isExample,
             thumb = ShelfCards.thumb(doc, doc?.project?.name ?: p.entry.name, fileExists),
-            format = doc?.project?.format?.known,
             facts = doc?.let(facts),
             edited = TimeLabels.relative(p.entry.updatedAt, now, zone),
             ageDays = ageDays(p.entry.updatedAt, now, zone),

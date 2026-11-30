@@ -33,7 +33,7 @@ class ProfileImmersiveTest {
     fun `disabled tabs drop and an empty set falls back to the standard preset`() {
         val off = game.map { it.copy(enabled = it.kind == ProfileTabKind.GAME_TEXT) }
         val shown = ProfileTabSet.visible(off, gameTools = false)
-        assertEquals(ProfileTabPreset.STANDARD.defaultTabs().map { it.id }, shown.map { it.id })
+        assertEquals(ProfileTabPreset.STANDARD.defaultTabs().filter { it.enabled }.map { it.id }, shown.map { it.id })
     }
 
     // ---- the one tab setup sheet ----

@@ -12,7 +12,6 @@ import io.github.lenticualrstone.civilight.domain.library.masking.Surface
 import io.github.lenticualrstone.civilight.domain.library.masking.VisibleContent
 import io.github.lenticualrstone.civilight.domain.library.masking.WindowGuards
 import io.github.lenticualrstone.civilight.model.app.AppSettings
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import org.junit.Assert.assertEquals
@@ -26,7 +25,7 @@ class MaskingTest {
     private val allOn = Protections(hidden = true, captureBlock = true, nameMask = true, recorderLinkMask = true)
 
     /** H = 검은 서약 (hidden, R-18). */
-    private val h = ProjectProfile.of(Fixtures.projectWith("검은 서약 (가제)", Rating.R18, allOn, ProjectFormat.SETTING_ONLY, characters = 5))
+    private val h = ProjectProfile.of(Fixtures.projectWith("검은 서약 (가제)", Rating.R18, allOn, characters = 5))
 
     /** 외전 · 오웬의 시장 (R-15, hidden). */
     private val side = ProjectProfile.of(Fixtures.projectWith("외전 · 오웬의 시장", Rating.R15, Protections(hidden = true), scenes = 2))
@@ -37,7 +36,7 @@ class MaskingTest {
     )
 
     /** N = 유리 정원. */
-    private val n = ProjectProfile.of(Fixtures.projectWith("유리 정원", Rating.ALL, format = ProjectFormat.SHORT, scenes = 6, characters = 4))
+    private val n = ProjectProfile.of(Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4))
 
     private fun at(surface: Surface, p: ProjectProfile, access: HiddenAccess = HiddenAccess.LOCKED, settings: AppSettings = AppSettings()) =
         ProjectSurfaces.present(surface, p, access, settings)

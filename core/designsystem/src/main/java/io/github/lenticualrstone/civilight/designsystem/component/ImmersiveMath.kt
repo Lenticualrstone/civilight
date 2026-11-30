@@ -46,9 +46,8 @@ object ImmersiveMath {
     const val BUTTON_CIRCLE_ALPHA: Float = 0.34f
     const val BUTTON_BLUR_DP: Float = 12f
 
-    /** Bottom bar: 64 dp row + 24 dp mask fade above it; tabs 6 dp above its bottom. */
+    /** Bottom bar: 64 dp row with a crisp top edge (no fade band since 11-30); tabs 6 dp above its bottom. */
     const val BAR_ROW_DP: Float = 64f
-    const val BAR_FADE_DP: Float = 24f
     const val BAR_CONTENT_BOTTOM_DP: Float = 6f
 
     /** Title / subtitle block: 20 dp above the bar row; subtitle 20 line + 4 gap. */
@@ -72,7 +71,7 @@ object ImmersiveMath {
 
     /**
      * Hero blur under reduced motion (`이미지 블러 고정`): the board gives no value; 0 keeps the art sharp and
-     * the panel glass still blurs behind itself. To confirm.
+     * the panel is a translucent tint over it. To confirm.
      */
     const val HERO_BLUR_REDUCED_DP: Float = 0f
 
@@ -240,8 +239,8 @@ object ImmersiveMath {
     fun shadeAlpha(p: Float): Float = clamp01(1f - clamp01(p) / SHADE_FADE_END)
 
     /**
-     * Panel glass alpha: dark .74 → .86, light .80 → .90 (e). Reading content stays crisp and legible
-     * while softly blurring the hero backdrop underneath.
+     * Panel tint alpha (e). The panel is a translucent tint only: the hero under it already carries its own
+     * progressive blur, so the panel never blurs it a second time (11-30).
      */
     fun panelGlassAlpha(e: Float, dark: Boolean, canBlur: Boolean = true): Float {
         val start = if (dark) PANEL_ALPHA_DARK_START else PANEL_ALPHA_LIGHT_START
@@ -253,8 +252,8 @@ object ImmersiveMath {
     fun panelBottomPadding(bottomInset: Float, hasBar: Boolean): Float =
         bottomInset + (if (hasBar) BAR_ROW_DP else 0f) + PANEL_BOTTOM_EXTRA_DP
 
-    /** Bar height: 64 + 24 fade (+ the navigation inset). */
-    fun barHeight(bottomInset: Float): Float = bottomInset + BAR_ROW_DP + BAR_FADE_DP
+    /** Bar height: the 64 dp row (+ the navigation inset). */
+    fun barHeight(bottomInset: Float): Float = bottomInset + BAR_ROW_DP
 
     /**
      * The bottom inset the scaffold uses: [override] when the screen already reserves the space below

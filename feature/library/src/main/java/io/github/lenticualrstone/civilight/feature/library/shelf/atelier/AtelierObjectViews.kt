@@ -445,10 +445,7 @@ private fun JewelCaseFrontLid(
                             .padding(horizontal = 7.dp, vertical = 3.dp),
                     ) {
                         CivilightText(
-                            buildString {
-                                append(catalogCode)
-                                item.card.row.format?.let { append(" · "); append(AtelierCopy.formatTag(it)) }
-                            },
+                            catalogCode,
                             TextStyle(fontSize = 9.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
                             color = Color(0xFF1A1C20),
                             maxLines = 1,

@@ -149,6 +149,14 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
     var creating by rememberSaveable(stateSaver = CreateCardSaver) { mutableStateOf<CreateCardState?>(null) }
     var highlighted by remember { mutableStateOf<Key?>(null) }
     var creatingBusy by remember { mutableStateOf(false) }
+    // Home 빠른 추가 `인물` (route.create): the create card opens once on arrival, never again on return.
+    var createHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(route.create, ready.readOnly) {
+        if (route.create && !createHandled && !ready.readOnly) {
+            createHandled = true
+            creating = CastCreate.openCharacter(CreateCardMode.LIST)
+        }
+    }
     val listState = rememberLazyListState()
     val filters = remember(filtersJson) { FilterStateCodec.decode(filtersJson) }
     val ui = CastListUi(selectedTag, typed.text, searching, cards, filters)
@@ -197,6 +205,13 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                     }
                 }
             },
+            // 2026-11-30: `새 인물` is the round add button right of the command bar (no floating button).
+            commandTrailing = if (state.readOnly) null else ({
+                io.github.lenticualrstone.civilight.designsystem.component.CommandAddButton(
+                    onClick = { creating = CastCreate.openCharacter(CreateCardMode.LIST) },
+                    contentDescription = CastUiCopy.NEW_CHARACTER,
+                )
+            }),
             sheets = sheets,
             localSheets = { key ->
                 when (key) {
@@ -273,15 +288,6 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                         onPickImage = if (state.readOnly) null else ({ key ->
                             sheets.open(ImagePickSheet(route.projectKey, ImageOwnerKind.CHARACTER, key, ImageSlot.CHARACTER_PORTRAIT))
                         }),
-                    )
-                }
-                if (!state.readOnly) {
-                    io.github.lenticualrstone.civilight.designsystem.component.FloatingCreateButton(
-                        contentDescription = CastUiCopy.NEW_CHARACTER,
-                        onClick = { creating = CastCreate.openCharacter(CreateCardMode.LIST) },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
                     )
                 }
             }
@@ -480,7 +486,8 @@ private fun CastLazyBody(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
+        // The add button sits beside the command bar now, so the list needs no room for a floating button.
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
     ) {
         if (view.empty == null) {
             item(key = CastListModel.MODE_KEY) {

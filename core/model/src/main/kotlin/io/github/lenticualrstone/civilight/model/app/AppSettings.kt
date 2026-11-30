@@ -119,8 +119,8 @@ data class AppSettings(
     val manuscriptFont: ManuscriptFont = ManuscriptFont.SYSTEM,
     /** (0.8.0, Labs · Motion/UX) Interruptible physics springs for side panel, mini-rail, and sheet motion. */
     val labFluidSprings: Boolean = true,
-    /** (0.8.0, Labs · Motion/UX) Soft top and bottom edge alpha feathering on scrolling manuscripts and lists. */
-    val labScrollFeather: Boolean = true,
+    /** (0.8.0, Labs · Motion/UX) Soft top and bottom edge alpha feathering on scrolling manuscripts and lists. Off by default (11-30). */
+    val labScrollFeather: Boolean = false,
     /** (0.8.0, Labs · Motion/UX) Rolling tabular digit transitions on word, block, and entry counters. */
     val labRollingCounters: Boolean = true,
     /** (0.8.0, Labs · Motion/UX) Spotlight dimming of inactive script blocks while editing a line. */
@@ -143,11 +143,11 @@ data class AppSettings(
     val labGlobeProjection: Boolean = false,
     /** (0.8.0, Labs · World/Spatial) Foldable book-posture two-page spread reading layout in Script. */
     val labTwoPageSpread: Boolean = false,
-    /** (0.8.0, Labs · AI/Voice) On-device Gemini Nano (Android AICore) short-burst writing assist opt-in. */
+    /** Retired (2026-11-30, AI removed): read by nothing; kept so older settings files still decode. */
     val labGeminiNanoAssist: Boolean = false,
     /** (0.8.0, Labs · AI/Voice) Enhanced offline voice rehearsal actor presets (pitch/rate profiles). */
     val labOfflineVoiceTts: Boolean = false,
-    /** (0.8.0, Labs · AI/Voice) Optional BYOK external cloud LLM opt-in for long-context consistency checks. */
+    /** Retired (2026-11-30, AI removed): read by nothing; kept so older settings files still decode. */
     val labByokCloudAi: Boolean = false,
 ) {
     /**
@@ -501,7 +501,11 @@ enum class ProfileTabKind {
     SPEECH,
     GAME_TEXT,
     SECRET,
-    CUSTOM;
+    CUSTOM,
+    /** (2026-11-30) `외형`: the color palette, then the fields assigned to the tab. */
+    LOOKS,
+    /** (2026-11-30) `기획 의도`: the fields assigned to the tab. */
+    INTENT;
 
     object Codec : LowerCamelEnumSerializer<ProfileTabKind>("ProfileTabKind", entries, CUSTOM)
 }
@@ -523,15 +527,20 @@ enum class ProfileTabPreset {
     GAME_VN,
     MINIMAL;
 
+    /**
+     * (2026-11-30) `STANDARD`: 개요 / 외형 / 장비 및 능력 / 작중 행적 / 여담 / 기획 의도. 관계 and the gallery live
+     * inside 개요. 말투 and 비밀 are listed off, so the tab setup sheet can turn them on.
+     */
     fun defaultTabs(): List<ProfileTabConfig> = when (this) {
         STANDARD -> listOf(
             ProfileTabConfig("overview", "개요", ProfileTabKind.OVERVIEW),
-            ProfileTabConfig("equipment", "장비", ProfileTabKind.EQUIPMENT),
-            ProfileTabConfig("abilities", "능력", ProfileTabKind.ABILITIES),
-            ProfileTabConfig("relations", "관계", ProfileTabKind.RELATIONS),
-            ProfileTabConfig("past", "과거", ProfileTabKind.PAST),
-            ProfileTabConfig("trivia", "여담", ProfileTabKind.TRIVIA),
+            ProfileTabConfig("looks", "외형", ProfileTabKind.LOOKS),
+            ProfileTabConfig("equipment", "장비 및 능력", ProfileTabKind.EQUIPMENT),
             ProfileTabConfig("appearances", "작중 행적", ProfileTabKind.APPEARANCES),
+            ProfileTabConfig("trivia", "여담", ProfileTabKind.TRIVIA),
+            ProfileTabConfig("intent", "기획 의도", ProfileTabKind.INTENT),
+            ProfileTabConfig("speech", "말투", ProfileTabKind.SPEECH, enabled = false),
+            ProfileTabConfig("secret", "비밀", ProfileTabKind.SECRET, enabled = false),
         )
         MODERN_DRAMA -> listOf(
             ProfileTabConfig("overview", "개요", ProfileTabKind.OVERVIEW),
@@ -558,17 +567,40 @@ enum class ProfileTabPreset {
         )
     }
 
+    companion object {
+        /** The 0.5.0 – 0.9.x `STANDARD` tabs (7 tabs), kept only to recognise a saved copy of them. */
+        val LEGACY_STANDARD: List<ProfileTabConfig> = listOf(
+            ProfileTabConfig("overview", "개요", ProfileTabKind.OVERVIEW),
+            ProfileTabConfig("equipment", "장비", ProfileTabKind.EQUIPMENT),
+            ProfileTabConfig("abilities", "능력", ProfileTabKind.ABILITIES),
+            ProfileTabConfig("relations", "관계", ProfileTabKind.RELATIONS),
+            ProfileTabConfig("past", "과거", ProfileTabKind.PAST),
+            ProfileTabConfig("trivia", "여담", ProfileTabKind.TRIVIA),
+            ProfileTabConfig("appearances", "작중 행적", ProfileTabKind.APPEARANCES),
+        )
+
+        /**
+         * (2026-11-30) A saved tab list that is exactly the old default reads as no custom list (the new
+         * default applies); any other saved list is the user's own and is kept as it is.
+         */
+        fun migrateCustom(custom: List<ProfileTabConfig>): List<ProfileTabConfig> =
+            if (custom == LEGACY_STANDARD) emptyList() else custom
+    }
+
     object Codec : LowerCamelEnumSerializer<ProfileTabPreset>("ProfileTabPreset", entries, STANDARD)
 }
 
-/** (0.8.1) Bundled publication-grade Korean literary font presets for manuscript & reader views. */
+/**
+ * (0.8.1) Bundled publication-grade Korean literary font presets for manuscript & reader views.
+ * (0.9.2) `pretendard` was dropped (same as the theme base); a saved `pretendard` or any unknown value
+ * decodes to [SYSTEM] (`기본`) through the codec fallback.
+ */
 @Serializable(with = ManuscriptFont.Codec::class)
 enum class ManuscriptFont {
     SYSTEM,
     RIDI_BATANG,
     MARU_BURI,
-    GOWUN_BATANG,
-    PRETENDARD;
+    GOWUN_BATANG;
 
     object Codec : LowerCamelEnumSerializer<ManuscriptFont>("ManuscriptFont", entries, SYSTEM)
 }

@@ -25,6 +25,7 @@ import io.github.lenticualrstone.civilight.feature.cast.common.bleed
 import io.github.lenticualrstone.civilight.feature.cast.gallery.GallerySection
 import io.github.lenticualrstone.civilight.feature.cast.image.rememberSlotPainter
 import io.github.lenticualrstone.civilight.ui.gallery.GalleryCard
+import io.github.lenticualrstone.civilight.ui.tour.tourTarget
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,7 +86,7 @@ class RecordActions(
     val onFieldHistory: (defKey: Key) -> Unit,
     val onFixed: (FixedField) -> Unit,
     val onDisplayNameHistory: () -> Unit,
-    val onToggleEmpty: () -> Unit,
+    /** `+ 항목` of `개요`: a field that shows on `개요`. */
     val onAddField: () -> Unit,
     val onMap: () -> Unit,
     val onAddRelation: () -> Unit,
@@ -121,6 +122,14 @@ class RecordActions(
     val onGalleryAll: () -> Unit = {},
     /** A small gallery card (GAL-01): the gallery screen, in its remembered view, with that item picked. */
     val onGalleryCard: (itemKey: Key) -> Unit = {},
+    /** (2026-11-30) `+ 항목` of a tab: a field that shows on the tab [tabId]. */
+    val onAddFieldIn: (tabId: String) -> Unit = {},
+    /** (2026-11-30) The quote block edited in place: the new `한 줄 소개`. */
+    val onOneLiner: (text: String) -> Unit = {},
+    /** The quote opens for editing on the same terms as the hero subtitle (not on a masked hidden record). */
+    val oneLinerEditable: Boolean = true,
+    /** (2026-11-30) A swatch of `컬러 팔레트` (its index), or null for `+ 넣기`. */
+    val onSwatch: (index: Int?) -> Unit = {},
 )
 
 /** A field row of the header table or the `항목` list with its planned row. */
@@ -144,27 +153,26 @@ fun FieldRowItem(doc: ProjectDoc, row: FieldRow, actions: RecordActions, modifie
 }
 
 /**
- * `개요` (CST-08): fixed rows and the `항목` list, `빈 항목 N · 보기 | + 항목`, the gallery section (GAL-01),
- * then the `긴 글` sections. [full] is the same record with every row `보기` can bring in, so a row that
- * `보기` adds or removes folds in and out instead of jumping (P2); [state] says which rows show now.
+ * `개요` (CST-08; 2026-11-30 사양): the one-liner quote block, the `같은 이름` notice, the `머리` rows ([head]), the
+ * fixed rows, the `항목` list and the empty `긴 글` rows (every row from the start, empty ones read `비어 있음`), `태그`
+ * last, `+ 항목` on the right, then `관계 · N` and `갤러리 · N`, each with `+ 넣기`, then the `긴 글` sections.
  */
 @Composable
 fun OverviewTab(
     doc: ProjectDoc,
     state: ProfileState,
-    full: ProfileState,
-    showEmpty: Boolean,
     gallery: GallerySection,
     inner: Boolean,
     actions: RecordActions,
     recorderLink: String? = null,
-    appearance: @Composable () -> Unit = {},
+    relationsTourTarget: Boolean = true,
+    head: @Composable () -> Unit = {},
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val shownFixed = remember(state) { state.fixedRows.mapTo(HashSet()) { it.field } }
-    val shownItems = remember(state) { state.overview.items.mapTo(HashSet()) { it.defKey } }
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        // Keyed by record: the inner pane swaps records under one screen, and typing never moves to the next one.
+        key(state.characterKey) { OneLinerQuote(state.oneLiner.orEmpty(), editable = actions.editable && actions.oneLinerEditable, onCommit = actions.onOneLiner) }
         // CST-46: `◇ 같은 이름 2 · 노아` with `합치기` (exact same name only).
         FoldRevealValue(state.sameName) { notice ->
             ListRow(
@@ -174,37 +182,13 @@ fun OverviewTab(
                 trailing = if (actions.editable) ({ TextAction(CastUiCopy.BTN_MERGE, actions.onSameNameMerge, color = colors.acc, style = type.label) }) else null,
             )
         }
-        for (row in full.fixedRows) {
-            key(row.field) {
-                FoldReveal(showEmpty || row.field in shownFixed) {
-                    Column {
-                        RecordFieldRow(
-                            label = row.label,
-                            value = row.value,
-                            since = row.since,
-                            hasHistory = row.hasHistory,
-                            onClick = { actions.onFixed(row.field) },
-                            onHistory = if (row.field == FixedField.DISPLAY_NAME) actions.onDisplayNameHistory else null,
-                        )
-                        row.planned?.let { (point, value) -> PlannedRow(point, value) }
-                    }
-                }
-            }
-        }
-        // CST-08 1a, CST-71: appearance bars and `마지막 등장` directly under the field table, before the `항목` list.
-        appearance()
-        for (row in full.overview.items) {
-            key(row.defKey) { FoldReveal(showEmpty || row.defKey in shownItems) { FieldRowItem(doc, row, actions) } }
-        }
-        for (row in full.emptyLongRows) {
-            key(row.defKey) { FoldReveal(showEmpty) { FieldRowItem(doc, row, actions) } }
-        }
-        Row(Modifier.fillMaxWidth().topHairline(colors.line), verticalAlignment = Alignment.CenterVertically) {
-            TextAction(state.emptyLabel, actions.onToggleEmpty, color = if (showEmpty) colors.acc else colors.ink3, style = type.small, modifier = Modifier.padding(start = 0.dp))
-            Spacer(Modifier.weight(1f))
-            // Icon list `＋ 항목` (class b): icon `plus` + `항목`, read as `항목 넣기`.
-            if (actions.editable) CivilightIconButton(IconButtonSpec.ADD_FIELD, actions.onAddField)
-        }
+        head()
+        for (row in state.fixedRows) key(row.field) { FixedRowItem(row, actions) }
+        for (row in state.overview.items) key(row.defKey) { FieldRowItem(doc, row, actions) }
+        for (row in state.emptyLongRows) key(row.defKey) { FieldRowItem(doc, row, actions) }
+        state.tagsRow?.let { row -> key(row.field) { FixedRowItem(row, actions) } }
+        AddFieldRow(actions.editable, actions.onAddField)
+        RelationsSection(state, actions, doc, tourTarget = relationsTourTarget)
         GallerySectionView(gallery, inner, actions)
         // CST-49: `레코더 · 정리 안 됨 1 ›` right of the first section header (or on its own line without one).
         FoldRevealValue(recorderLink.takeIf { state.overview.sections.isEmpty() }) { link ->
@@ -228,6 +212,70 @@ fun OverviewTab(
     }
 }
 
+/** A fixed row (`이름`, `표시 이름`, image slots, `태그`) with its planned row. */
+@Composable
+private fun FixedRowItem(row: FixedRow, actions: RecordActions) {
+    Column {
+        RecordFieldRow(
+            label = row.label,
+            value = row.value,
+            since = row.since,
+            hasHistory = row.hasHistory,
+            onClick = { actions.onFixed(row.field) },
+            onHistory = if (row.field == FixedField.DISPLAY_NAME) actions.onDisplayNameHistory else null,
+        )
+        row.planned?.let { (point, value) -> PlannedRow(point, value) }
+    }
+}
+
+/** `+ 항목` at the end of a row list, on the right (icon list `＋ 항목`, read as `항목 넣기`). */
+@Composable
+internal fun AddFieldRow(editable: Boolean, onAdd: () -> Unit) {
+    if (!editable) return
+    Row(Modifier.fillMaxWidth().topHairline(CivilightTheme.colors.line), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        CivilightIconButton(IconButtonSpec.ADD_FIELD, onAdd)
+    }
+}
+
+/**
+ * `관계 · N` inside `개요` (2026-11-30): the section head with `+ 넣기` and `관계도 ›`, then one block per partner
+ * from the viewer's side, the dotted rows of deleted partners and the hidden row.
+ */
+@Composable
+private fun RelationsSection(state: ProfileState, actions: RecordActions, doc: ProjectDoc, tourTarget: Boolean) {
+    val tab = state.relations
+    Column(Modifier.fillMaxWidth().padding(top = 22.dp)) {
+        RecordSectionHead(
+            CastUiCopy.relationsSection(tab.blocks.size),
+            onAdd = if (actions.editable) actions.onAddRelation else null,
+            link = tab.mapLink,
+            onLink = actions.onMap,
+            modifier = if (tourTarget) Modifier.tourTarget(CastTourSteps.RELATIONS, fallback = true) else Modifier,
+        )
+        RelationRows(state, actions, doc)
+    }
+}
+
+/** The partner blocks, deleted partners' dotted rows and the hidden row (shared by `관계` and `개요`). */
+@Composable
+private fun RelationRows(state: ProfileState, actions: RecordActions, doc: ProjectDoc?) {
+    val tab = state.relations
+    for (block in tab.blocks) RelationBlockView(block, doc = doc, onClick = if (actions.editable) ({ actions.onRelation(block.partnerKey) }) else null)
+    for (row in tab.deletedRows) {
+        val relationKey = state.deletedPartnerRelations[row.partnerKey]
+        val fixes = actions.editable && relationKey != null && row.partnerKey !in state.keptPartners
+        DeletedPartnerView(
+            row,
+            onOpen = { actions.onDeletedPartner(row.partnerKey) },
+            onRestore = if (fixes) ({ actions.onRestorePartner(row.partnerKey) }) else null,
+            onKeep = if (fixes) ({ actions.onKeepPartner(row.partnerKey, relationKey) }) else null,
+        )
+    }
+    tab.hiddenRow?.let { text ->
+        ListRow(text, compact = true, divider = RowDivider.DASHED)
+    }
+}
+
 /**
  * `갤러리 · 8` (GAL-01; board `GalProfile`): `넣기` and `전체 보기 ›` in the header, then one snapping row of small
  * gallery cards (132 × 176, pitch 146, at most 12; the shared `GalleryCard` without `⋯`). The row runs to the
@@ -239,20 +287,12 @@ private fun GallerySectionView(section: GallerySection, inner: Boolean, actions:
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     Column(Modifier.fillMaxWidth().padding(top = 22.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(section.header, Modifier.weight(1f))
-            if (actions.editable) {
-                Row(
-                    Modifier.pressable(onClick = actions.onGalleryAdd, scaleOnPress = false, hitTarget = HitTarget.BUTTON, onClickLabel = CastUiCopy.BTN_INSERT).heightIn(min = 44.dp).padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CivilightIcon(IconId.Plus, contentDescription = null, size = 16.dp, tint = colors.ink2)
-                    CivilightText(CastUiCopy.BTN_INSERT, type.label, color = colors.ink2, maxLines = 1)
-                }
-            }
-            if (section.showAll) TextAction(CastUiCopy.BTN_GALLERY_ALL, actions.onGalleryAll, color = colors.acc, style = type.label)
-        }
+        RecordSectionHead(
+            section.header,
+            onAdd = if (actions.editable) actions.onGalleryAdd else null,
+            link = CastUiCopy.BTN_GALLERY_ALL.takeIf { section.showAll },
+            onLink = actions.onGalleryAll,
+        )
         if (section.empty) {
             if (actions.editable) EmptyGalleryCard(actions.onGalleryAdd)
         } else {
@@ -326,20 +366,7 @@ fun RelationsTab(state: ProfileState, actions: RecordActions, doc: ProjectDoc? =
     Column(Modifier.fillMaxWidth().padding(top = 22.dp)) {
         SectionLabel(tab.header, trailing = tab.mapLink, onTrailing = actions.onMap, trailingAccent = false)
         Spacer(Modifier.padding(top = 6.dp))
-        for (block in tab.blocks) RelationBlockView(block, doc = doc, onClick = if (actions.editable) ({ actions.onRelation(block.partnerKey) }) else null)
-        for (row in tab.deletedRows) {
-            val relationKey = state.deletedPartnerRelations[row.partnerKey]
-            val fixes = actions.editable && relationKey != null && row.partnerKey !in state.keptPartners
-            DeletedPartnerView(
-                row,
-                onOpen = { actions.onDeletedPartner(row.partnerKey) },
-                onRestore = if (fixes) ({ actions.onRestorePartner(row.partnerKey) }) else null,
-                onKeep = if (fixes) ({ actions.onKeepPartner(row.partnerKey, relationKey) }) else null,
-            )
-        }
-        tab.hiddenRow?.let { text ->
-            ListRow(text, compact = true, divider = RowDivider.DASHED)
-        }
+        RelationRows(state, actions, doc)
         if (actions.editable) {
             Row(Modifier.fillMaxWidth().topHairline(colors.line)) {
                 TextAction(tab.addLabel, actions.onAddRelation, color = colors.ink2, style = type.label)

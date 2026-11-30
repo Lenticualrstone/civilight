@@ -5,6 +5,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +45,10 @@ import io.github.lenticualrstone.civilight.designsystem.card.CardViewMotion
 import io.github.lenticualrstone.civilight.designsystem.component.CheckboxRow
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
 import io.github.lenticualrstone.civilight.designsystem.component.EmptyBlock
-import io.github.lenticualrstone.civilight.designsystem.component.FloatingCreateButton
+import io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton
+import io.github.lenticualrstone.civilight.designsystem.component.CommandAddButton
+import io.github.lenticualrstone.civilight.designsystem.component.RowDivider
+import io.github.lenticualrstone.civilight.designsystem.icon.IconId
 import io.github.lenticualrstone.civilight.designsystem.component.ListRow
 import io.github.lenticualrstone.civilight.designsystem.component.LockRow
 import io.github.lenticualrstone.civilight.designsystem.component.SectionLabel
@@ -127,9 +135,10 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
     var createHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(route.createTerm, readOnly) {
         if (route.createTerm && !createHandled && !readOnly) {
+            // The create card of the route's tab (home 빠른 추가: 용어, 장소, 국가 · 세력); the flag keeps its old name.
             createHandled = true
-            vm.selectTab(WorldTab.TERMS)
-            createText = WorldCreateDraft.forTab(WorldTab.TERMS).encode()
+            vm.selectTab(route.tab)
+            createText = WorldCreateDraft.forTab(route.tab).encode()
         }
     }
 
@@ -176,8 +185,35 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                     tint = CivilightTheme.colors.ink2,
                 )
             }
+            // (2026-11-30) One fixed tool place for all five tabs: the tab's guidance link as an icon, then the
+            // view toggle last (as on 인물), so nothing below the tabs changes height between tabs.
+            when (tab) {
+                WorldTab.TERMS -> CivilightIconButton(
+                    IconId.Check,
+                    WorldCopy.TERM_HINT,
+                    onClick = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
+                    modifier = Modifier.tourTarget(WorldTourSteps.REVEAL),
+                )
+                WorldTab.EVENTS -> CivilightIconButton(
+                    IconId.Clock,
+                    WorldCopy.EVENT_HINT,
+                    onClick = { deps.navigator.push(Timeline(route.projectKey)) },
+                )
+                else -> Unit
+            }
+            WorldViewToggle(
+                tab = tab,
+                showCards = showCards,
+                onView = { cards ->
+                    scope.launch { deps.stores.settings.update { it.copy(viewByScreen = WorldCardRows.withView(it.viewByScreen, tab, cards)) } }
+                },
+            )
         },
         commandBar = { WorldCommandBar(deps, route.projectKey, WorldCopy.SEARCH_WORLD) },
+        // (2026-11-30) The add button sits right of the shortened command bar (not inside it); no floating `+`.
+        commandTrailing = if (readOnly) null else ({
+            CommandAddButton(onClick = { createText = WorldCreateDraft.forTab(tab).encode() }, contentDescription = WorldCopy.FAB_CREATE_WORLD)
+        }),
         sheets = sheets,
         localSheets = { key ->
             when (key) {
@@ -329,8 +365,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            CenterColumn {
+        CenterColumn {
                 WorldList(
                     ui = ui,
                     tab = tab,
@@ -339,13 +374,9 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                     readOnly = readOnly,
                     showCards = showCards,
                     cardRows = cardRows,
-                    onView = { cards ->
-                        scope.launch { deps.stores.settings.update { it.copy(viewByScreen = WorldCardRows.withView(it.viewByScreen, tab, cards)) } }
-                    },
                     onCard = { card -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, card.kind, card.key)) },
                     onSegment = { segment -> vm.selectTab(segment.tab) },
-                    onHint = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
-                    onTimelineHint = { deps.navigator.push(Timeline(route.projectKey)) },
+                    onCreate = { createText = WorldCreateDraft.forTab(tab).encode() },
                     onRow = { row -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, row.kind, row.key)) },
                     onEventRow = { row -> deps.navigator.openDetail(EventDetail(route.projectKey, row.key)) },
                     onUnlock = gate.unlock,
@@ -356,17 +387,6 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                     highlightKey = highlightKey,
                     onHighlightDone = { highlightKey = null },
                 )
-            }
-            // (0.7.4) SNS-style bottom-right floating `+` button always within thumb reach (no scrolling back to top).
-            if (!readOnly) {
-                FloatingCreateButton(
-                    contentDescription = WorldCopy.FAB_CREATE_WORLD,
-                    onClick = { createText = WorldCreateDraft.forTab(tab).encode() },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-                )
-            }
         }
 
         if (draft != null && !readOnly && !pickerSheetOpen) {
@@ -436,11 +456,9 @@ private fun WorldList(
     readOnly: Boolean,
     showCards: Boolean,
     cardRows: List<WorldCardRowUi>,
-    onView: (Boolean) -> Unit,
     onCard: (WorldCardUi) -> Unit,
     onSegment: (WorldSegment) -> Unit,
-    onHint: () -> Unit,
-    onTimelineHint: () -> Unit,
+    onCreate: () -> Unit,
     onRow: (WorldListItem.Row) -> Unit,
     onEventRow: (WorldListItem.EventRow) -> Unit,
     onUnlock: () -> Unit,
@@ -448,10 +466,7 @@ private fun WorldList(
     highlightKey: String?,
     onHighlightDone: () -> Unit,
 ) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
     val motion = CivilightTheme.motion
-    val inner = LocalWindowLayout.current.isInner
     val view = WorldView(tab, showCards)
     val body = remember(ui, cardRows, view) {
         val all = ui?.items.orEmpty()
@@ -465,36 +480,6 @@ private fun WorldList(
                 onSelect = { onSegment(WorldSegment.entries[it]) },
                 modifier = WorldTourSteps.TABS_FALLBACK.fold(Modifier.fillMaxWidth()) { m, step -> m.tourTarget(step, fallback = true) },
             )
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    FoldReveal(visible = tab == WorldTab.TERMS) {
-                        TextAction(
-                            text = WorldCopy.TERM_HINT,
-                            onClick = onHint,
-                            modifier = Modifier.tourTarget(WorldTourSteps.REVEAL),
-                            color = colors.ink3,
-                            style = type.small,
-                        )
-                    }
-                    FoldReveal(visible = tab == WorldTab.EVENTS) {
-                        TextAction(
-                            text = WorldCopy.EVENT_HINT,
-                            onClick = onTimelineHint,
-                            color = colors.ink3,
-                            style = type.small,
-                        )
-                    }
-                }
-                if (tab != WorldTab.EVENTS) {
-                    ViewToggle(
-                        showCards = showCards,
-                        onChange = onView,
-                        groupLabel = WorldCopy.VIEW_GROUP,
-                        listLabel = WorldCopy.VIEW_LIST,
-                        cardLabel = WorldCopy.VIEW_CARDS,
-                    )
-                }
-            }
         }
         val bodyTransition = updateTransition(body, label = "worldBody")
         bodyTransition.AnimatedContent(
@@ -510,10 +495,10 @@ private fun WorldList(
                     grows = false
                 }
             }
-            val bottom = padding.calculateBottomPadding() + 88.dp
-            val lines = ListLines(selectedKey, readOnly, onUnlock, onCandidate, onEventRow, highlightKey, onHighlightDone, shown.view.tab)
+            val bottom = padding.calculateBottomPadding() + 24.dp
+            val lines = ListLines(selectedKey, readOnly, onUnlock, onCandidate, onEventRow, highlightKey, onHighlightDone, shown.view.tab, onCreate)
             if (shown.view.cards) {
-                CardRowsBody(shown, grows, bottom, inner, onCard, lines)
+                CardGridBody(shown, grows, bottom, onCard, lines)
             } else {
                 RowsBody(shown, bottom, onRow, lines)
             }
@@ -530,7 +515,11 @@ private data class ListLines(
     val highlightKey: String?,
     val onHighlightDone: () -> Unit,
     val tab: WorldTab,
+    val onCreate: () -> Unit,
 )
+
+/** (2026-11-30) Air between the tabs and the first row (12-16 dp), with no divider above that row. */
+private val ListTop = 14.dp
 
 @Composable
 private fun RowsBody(
@@ -553,22 +542,26 @@ private fun RowsBody(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = bottom),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = ListTop, bottom = bottom),
     ) {
-        itemsIndexed(body.items, key = { i, _ -> keys[i] }) { _, item ->
+        itemsIndexed(body.items, key = { i, _ -> keys[i] }) { i, item ->
             Box(civilightItem()) {
-                ListItemView(item, lines, body.pending, onRow, tourLink = linkKey != null && (item as? WorldListItem.Row)?.key == linkKey)
+                ListItemView(item, lines, body.pending, onRow, tourLink = linkKey != null && (item as? WorldListItem.Row)?.key == linkKey, first = i == 0)
             }
         }
     }
 }
 
+/**
+ * (2026-11-30) The card view as a vertical grid (no more one horizontal row per section): 2 columns on the cover
+ * and in a narrow list pane, 3 or 4 on the inner screen, by the measured width. Section titles, lock, empty and
+ * candidate lines span the full width.
+ */
 @Composable
-private fun CardRowsBody(
+private fun CardGridBody(
     body: WorldBody,
     grows: Boolean,
     bottom: androidx.compose.ui.unit.Dp,
-    inner: Boolean,
     onCard: (WorldCardUi) -> Unit,
     lines: ListLines,
 ) {
@@ -577,18 +570,30 @@ private fun CardRowsBody(
     LaunchedEffect(lines.highlightKey, body.items) {
         if (lines.highlightKey != null && body.items.none { (it as? WorldListItem.Row)?.key == lines.highlightKey }) lines.onHighlightDone()
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottom),
-    ) {
-        items(body.cardRows, key = { it.id }) { row ->
-            Box(civilightItem()) {
-                Box(Modifier.growIn(grows)) { WorldCardRow(row, selectedKey, inner, onCard) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = WorldGrid.columns(maxWidth.value)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = ListTop, bottom = bottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            body.cardRows.forEachIndexed { r, row ->
+                row.title?.let { title ->
+                    item(key = "${row.id}:title", span = { GridItemSpan(maxLineSpan) }) {
+                        SectionLabel(title, civilightItem().padding(top = if (r == 0) 0.dp else 14.dp, bottom = 10.dp))
+                    }
+                }
+                items(row.cards, key = { "${row.id}:${it.key}" }) { card ->
+                    Box(civilightItem().padding(bottom = 16.dp)) {
+                        Box(Modifier.growIn(grows)) { WorldCardTile(card, selected = card.key == selectedKey, onClick = { onCard(card) }) }
+                    }
+                }
             }
-        }
-        itemsIndexed(body.items, key = { i, _ -> keys[i] }) { _, item ->
-            Box(civilightItem().padding(horizontal = 24.dp)) {
-                ListItemView(item, lines, body.pending, onRow = {})
+            body.items.forEachIndexed { i, line ->
+                item(key = keys[i], span = { GridItemSpan(maxLineSpan) }) {
+                    Box(civilightItem()) { ListItemView(line, lines, body.pending, onRow = {}, first = i == 0 && body.cardRows.isEmpty()) }
+                }
             }
         }
     }
@@ -601,25 +606,31 @@ private fun ListItemView(
     pending: Boolean,
     onRow: (WorldListItem.Row) -> Unit,
     tourLink: Boolean = false,
+    first: Boolean = false,
 ) {
+    val divider = if (first) RowDivider.NONE else RowDivider.SOLID
     val selectedKey = lines.selectedKey
     val onUnlock = lines.onUnlock
     when (item) {
-        is WorldListItem.Section -> SectionLabel(item.title, Modifier.padding(top = 18.dp, bottom = 6.dp))
+        is WorldListItem.Section -> SectionLabel(item.title, Modifier.padding(top = if (first) 0.dp else 18.dp, bottom = 6.dp))
         is WorldListItem.Lock -> LockRow(
             title = item.text,
             actionLabel = WorldCopy.UNLOCK,
             onAction = onUnlock,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = if (first) 0.dp else 12.dp),
         )
+        // (2026-11-30) The empty state offers the same add as the command bar's `+`.
         is WorldListItem.Empty -> EmptyBlock(
             title = item.line,
-            modifier = Modifier.padding(top = 48.dp),
+            modifier = Modifier.padding(top = 34.dp),
+            primaryLabel = item.button.takeUnless { lines.readOnly },
+            onPrimary = lines.onCreate.takeUnless { lines.readOnly },
         )
         is WorldListItem.CandidateRow -> ListRow(
             title = item.title,
             subtitle = item.fragment,
             onClick = { lines.onCandidate(item) },
+            divider = divider,
             trailing = item.right?.let { right ->
                 { CivilightText(right, CivilightTheme.type.small, color = CivilightTheme.colors.ink3, textAlign = TextAlign.End) }
             },
@@ -628,6 +639,7 @@ private fun ListItemView(
             title = item.title,
             subtitle = item.fragment.ifBlank { null },
             onClick = { lines.onEventRow(item) },
+            divider = divider,
             selected = item.key == selectedKey,
             modifier = Modifier.createdHighlight(item.key == lines.highlightKey, lines.onHighlightDone),
             trailing = item.right.takeIf { it.isNotEmpty() }?.let { right ->
@@ -638,6 +650,7 @@ private fun ListItemView(
             title = item.title,
             subtitle = item.fragment.ifBlank { null },
             onClick = { onRow(item) },
+            divider = divider,
             selected = item.key == selectedKey,
             modifier = Modifier.createdHighlight(item.key == lines.highlightKey, lines.onHighlightDone),
             trailing = { RightColumn(item, pending = pending, modifier = if (tourLink) Modifier.tourTarget(WorldTourSteps.LINK) else Modifier) },

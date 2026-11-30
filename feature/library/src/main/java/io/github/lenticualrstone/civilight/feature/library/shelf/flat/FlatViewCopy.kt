@@ -51,10 +51,7 @@ object FlatViewCopy {
     const val BOTH_SCREENS = "커버 · 내부 같이 바뀜"
     const val VIEW = "보기"
 
-    // Forms (NewProjectCopy words) and their seals (board `SEALC`).
-    const val FORM_SERIAL = "연재 장편"
-    const val FORM_SHORT = "단편"
-    const val FORM_SETTING = "설정만"
+    // Seals (board `SEALC`).
     const val SEAL_SERIAL = "장"
     const val SEAL_SHORT = "단"
     const val SEAL_SETTING = "설"
@@ -76,7 +73,6 @@ object FlatViewCopy {
     const val SCENE = "씬"
     const val NEW_PAPER = "새 원고지"
     const val NAME = "이름"
-    const val FORM = "형식"
     const val PROGRESS = "진행"
     const val EDITED = "고친 때"
     const val SUM = "합계"

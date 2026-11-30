@@ -454,11 +454,6 @@ private fun rememberProjectMiniRailActions(
                 onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.RecorderInbox()) },
             ),
             MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Spark,
-                label = "AI · 음성 모델",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) },
-            ),
-            MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Trash,
                 label = "휴지통",
                 onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Trash()) },

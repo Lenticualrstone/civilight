@@ -154,6 +154,6 @@ class SheetRowsTest {
         assertTrue(HomeShortcut.TIMELINE in HomeModel.shortcuts(doc))
         val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
         assertFalse(HomeShortcut.TIMELINE in HomeModel.shortcuts(none))
-        assertEquals(HomeShortcut.entries.size - 1, HomeModel.shortcuts(none).size)
+        assertEquals(HomeModel.shortcuts(doc).size - 1, HomeModel.shortcuts(none).size)
     }
 }

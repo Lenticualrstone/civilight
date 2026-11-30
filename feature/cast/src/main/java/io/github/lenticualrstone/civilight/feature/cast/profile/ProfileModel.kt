@@ -43,11 +43,12 @@ data class FixedRow(
     val planned: Pair<String, String>? = null,
 )
 
-/** What the user chose on the record: the tab, `보기` (empty fields shown) and `항목 더 보기`. */
+/**
+ * What the user chose on the record: the tab. (2026-11-30) Every row shows from the start, so the old `보기`
+ * and `항목 더 보기` switches are gone.
+ */
 data class ProfileUi(
     val tab: ProfileTab = ProfileTab.OVERVIEW,
-    val showEmpty: Boolean = false,
-    val headerExpanded: Boolean = false,
 )
 
 /** The record at one moment (CST-07, CST-08, CST-28). */
@@ -57,12 +58,12 @@ data class ProfileState(
     val oneLiner: String?,
     val header: RecordHeader,
     val overview: Overview,
-    /** `표시 이름`, `태그` (and, with `보기`, `이름` and `한 줄 소개`) at the top of the `항목` list. */
+    /** `이름`, `표시 이름`, `인물 초상`, `인물 배경` at the top of the `항목` list (the one-liner is the quote). */
     val fixedRows: List<FixedRow>,
-    /** Empty `긴 글` fields, listed as rows only while `보기` is on. */
+    /** `태그`: the last row of the list. */
+    val tagsRow: FixedRow?,
+    /** Empty `긴 글` fields, listed as rows (a filled one is a numbered section). */
     val emptyLongRows: List<FieldRow>,
-    /** `빈 항목 N · 보기`. */
-    val emptyLabel: String,
     val relations: RelationTab,
     val readOnly: Boolean,
     /** Relation of each deleted partner's dotted row (its `이대로 두기` acknowledges that one row). */
@@ -77,17 +78,37 @@ data class ProfileState(
 
 /** Pure builder of the character record over `domain:cast` [Profile] and [RelationViews]. */
 object ProfileModel {
-    /** The record, or null when the character is not live (trashed, gone) or hidden and locked. */
-    fun build(doc: ProjectDoc, characterKey: Key, ui: ProfileUi, cover: Boolean, hiddenUnlocked: Boolean, readOnly: Boolean): ProfileState? {
+    /**
+     * The record, or null when the character is not live (trashed, gone) or hidden and locked. Every row shows,
+     * empty ones too. [ownTabs] = ids of the shown tabs that list their own fields: a field assigned to one of
+     * them ([FieldDef.profileTab]) leaves `개요`; any other field (unassigned, or its tab not shown) stays here.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun build(
+        doc: ProjectDoc,
+        characterKey: Key,
+        ui: ProfileUi,
+        cover: Boolean,
+        hiddenUnlocked: Boolean,
+        readOnly: Boolean,
+        ownTabs: Set<String> = emptySet(),
+    ): ProfileState? {
         if (ItemRefs.character(doc, characterKey, hiddenUnlocked) !is ResolvedItem.Live) return null
         val c = doc.index.character(characterKey) ?: return null
         val lens = doc.castLens
-        val header = Profile.header(doc, characterKey, lens, cover = cover && !ui.headerExpanded)
-        val overview = Profile.overview(doc, characterKey, lens, showEmpty = ui.showEmpty)
+        val elsewhere = Profile.publicDefs(doc, characterKey).filter { it.profileTab != null && it.profileTab in ownTabs }.mapTo(HashSet()) { it.key }
+        val fullHeader = Profile.header(doc, characterKey, lens, cover = false, includeEmpty = true)
+        val header = fullHeader.copy(rows = fullHeader.rows.filter { it.defKey == null || it.defKey !in elsewhere })
+        val fullOverview = Profile.overview(doc, characterKey, lens, showEmpty = true)
+        val overview = fullOverview.copy(
+            items = fullOverview.items.filter { it.defKey !in elsewhere },
+            sections = fullOverview.sections.filter { it.defKey !in elsewhere },
+        )
         val withSection = overview.sections.map { it.defKey }.toSet()
-        val emptyLong = if (!ui.showEmpty) emptyList() else Profile.publicDefs(doc, characterKey)
-            .filter { it.type.known == FieldType.LONG_TEXT && it.key !in withSection }
+        val emptyLong = Profile.publicDefs(doc, characterKey)
+            .filter { it.type.known == FieldType.LONG_TEXT && it.key !in withSection && it.key !in elsewhere }
             .map { Profile.row(doc, characterKey, it, lens) }
+        val fixed = fixedRows(doc, characterKey, lens)
         val relations = RelationViews.tab(doc, characterKey, lens, hiddenUnlocked)
         val deletedRelations = relations.deletedRows.mapNotNull { row ->
             RelationReader.between(doc, characterKey, row.partnerKey)?.let { row.partnerKey to it.key }
@@ -98,9 +119,9 @@ object ProfileModel {
             oneLiner = c.oneLiner,
             header = header,
             overview = overview,
-            fixedRows = fixedRows(doc, characterKey, lens, ui.showEmpty),
+            fixedRows = fixed.filter { it.field != FixedField.TAGS },
+            tagsRow = fixed.firstOrNull { it.field == FixedField.TAGS },
             emptyLongRows = emptyLong,
-            emptyLabel = CastUiCopy.emptyRow(overview.emptyCount),
             relations = relations,
             readOnly = readOnly,
             deletedPartnerRelations = deletedRelations,
@@ -118,11 +139,20 @@ object ProfileModel {
         Fixes.sameNameNotice(doc, ItemId.character(characterKey), hiddenOpen = hiddenUnlocked)
 
     /**
-     * Fixed rows: `표시 이름` while an override is set or it has history, the image slots that hold an
-     * image, `태그` when there are tags; with `보기` all of them (`이름`, `표시 이름`, `한 줄 소개`,
-     * `인물 초상`, `인물 배경`, `태그`) so each can be edited.
+     * Fields assigned to the tab [tabId] ([FieldDef.profileTab]), in field order, empty ones too: the rows of an
+     * `외형`, `장비 및 능력`, `여담`, `기획 의도` or custom tab.
      */
-    fun fixedRows(doc: ProjectDoc, characterKey: Key, lens: LensPoint, showEmpty: Boolean): List<FixedRow> {
+    fun tabRows(doc: ProjectDoc, characterKey: Key, tabId: String): List<FieldRow> {
+        if (doc.index.character(characterKey) == null) return emptyList()
+        val lens = doc.castLens
+        return Profile.publicDefs(doc, characterKey).filter { it.profileTab == tabId }.map { Profile.row(doc, characterKey, it, lens) }
+    }
+
+    /**
+     * Fixed rows (2026-11-30, all of them from the start): `이름`, `표시 이름`, `인물 초상`, `인물 배경`, `태그`.
+     * `한 줄 소개` is the quote block under the meta line, so it is not a row.
+     */
+    fun fixedRows(doc: ProjectDoc, characterKey: Key, lens: LensPoint): List<FixedRow> {
         val c = doc.index.character(characterKey) ?: return emptyList()
         val target = DisplayNames.target(characterKey)
         val reading = DisplayNames.read(doc, characterKey, lens)
@@ -144,17 +174,6 @@ object ProfileModel {
         val images = CharacterImages.slotRows(doc, characterKey).map { row ->
             FixedRow(if (row.slot == ImageSlot.CHARACTER_PORTRAIT) FixedField.PORTRAIT else FixedField.BACKGROUND, row.label, row.value) to row.chosen
         }
-        return if (showEmpty) {
-            listOf(
-                FixedRow(FixedField.NAME, CastUiCopy.NAME, c.name),
-                display,
-                FixedRow(FixedField.ONE_LINER, CastUiCopy.ONE_LINER, c.oneLiner.orEmpty()),
-            ) + images.map { it.first } + tags
-        } else {
-            // (0.4.1) Always keep `인물 초상` visible even when empty so users can immediately add a portrait & holo effect.
-            listOfNotNull(display.takeIf { reading.isOverridden || hasHistory }) +
-                images.filter { it.second || it.first.field == FixedField.PORTRAIT }.map { it.first } +
-                listOfNotNull(tags.takeIf { tagNames.isNotEmpty() })
-        }
+        return listOf(FixedRow(FixedField.NAME, CastUiCopy.NAME, c.name), display) + images.map { it.first } + tags
     }
 }

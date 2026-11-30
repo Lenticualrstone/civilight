@@ -45,6 +45,9 @@ enum class MenuAction {
     /** A new unit of the same level after this one (`새 에피소드` / `새 장`, STO-05). */
     NEW_UNIT_AFTER,
 
+    /** (2026-11-30) Episode ⋯ `이름 바꾸기` → [UnitRenameSheet]. */
+    RENAME,
+
     /** `완료` on / off (STO-06). */
     MARK_DONE,
     UNMARK_DONE,
@@ -87,12 +90,15 @@ object UnitMenuModel {
         MenuCopy.NEW_SCENE_BEFORE to MenuAction.NEW_SCENE_BEFORE,
     )
 
-    /** The ⋯ of [unitKey] (scene, episode or a unit above), or null for a unit that is not live. */
-    fun build(doc: ProjectDoc, unitKey: Key, surface: MenuSurface, readOnly: Boolean): MenuModel? {
+    /**
+     * The ⋯ of [unitKey] (scene, episode or a unit above), or null for a unit that is not live. While hidden
+     * items are [locked] (rule 19) a hidden scene has no menu and a hidden previous scene reads `숨긴 씬`.
+     */
+    fun build(doc: ProjectDoc, unitKey: Key, surface: MenuSurface, readOnly: Boolean, locked: Boolean = false): MenuModel? {
         val unit = doc.index.unit(unitKey)?.takeIf { doc.liveness.isUnitLive(it.key) } ?: return null
         val structure = doc.project.structure
         return when (unit.level) {
-            structure.sceneLevel -> sceneMenu(doc, unit, surface, readOnly)
+            structure.sceneLevel -> sceneMenu(doc, unit, surface, readOnly, locked)
             else -> unitMenu(doc, unit, readOnly)
         }
     }
@@ -102,8 +108,8 @@ object UnitMenuModel {
      * list (STO-07): `장소와 때 · 전환 문구 · 앞 씬과 합치기` (disabled for an episode's first scene) `·
      * 여기서 나누기 · 옮기기`, `완료 표시` (`완료 표시 빼기` when set), then (0.3.2) `씬 지우기` last.
      */
-    private fun sceneMenu(doc: ProjectDoc, scene: StoryUnit, surface: MenuSurface, readOnly: Boolean): MenuModel? {
-        val head = SceneHeads(doc).menu(scene.key, readOnly) ?: return null
+    private fun sceneMenu(doc: ProjectDoc, scene: StoryUnit, surface: MenuSurface, readOnly: Boolean, locked: Boolean): MenuModel? {
+        val head = SceneHeads(doc).menu(scene.key, readOnly, locked) ?: return null
         val mapped = head.rows.mapNotNull { row -> headActions[row.label]?.let { MenuRow(it, row.label, row.value, row.enabled) } }
         if (surface == MenuSurface.SCENE_HEAD) return MenuModel(head.title, mapped).drawnOnly()
         fun from(action: MenuAction) = mapped.firstOrNull { it.action == action }
@@ -121,7 +127,7 @@ object UnitMenuModel {
     }
 
     /**
-     * Episode ⋯: `번호 다시 매기기 · 1-7` (the drawn item, STO-07 → SCR-22), (0.2.0) `판 남기기 · 지난 판` (N-29), `옮기기` (STO-08), then
+     * Episode ⋯: (2026-11-30) `이름 바꾸기`, `번호 다시 매기기 · 1-7` (the drawn item, STO-07 → SCR-22), (0.2.0) `판 남기기 · 지난 판` (N-29), `옮기기` (STO-08), then
      * `새 에피소드` and `완료 표시` / `완료 표시 빼기`. Units above the episode level: `옮기기` and `새 장`.
      */
     private fun unitMenu(doc: ProjectDoc, unit: StoryUnit, readOnly: Boolean): MenuModel {
@@ -130,6 +136,7 @@ object UnitMenuModel {
         val title = if (isEpisode) "${view.codes.episodeCode(unit)} · ${unit.title ?: StoryCopy.UNTITLED}" else view.codes.chapterHeader(unit)
         val newLabel = if (isEpisode) StoryCopy.NEW_EPISODE else StoryCopy.NEW_CHAPTER
         val rows = buildList {
+            if (isEpisode) add(mutating(MenuAction.RENAME, MenuCopy.RENAME, null, readOnly))
             if (isEpisode) add(mutating(MenuAction.RENUMBER, "${MenuCopy.RENUMBER} · ${view.codes.episodeCode(unit)}", null, readOnly))
             // (0.2.0, N-29) versions per episode; `지난 판` stays readable in a read-only project.
             if (isEpisode) add(mutating(MenuAction.KEEP_VERSION, MenuCopy.KEEP_VERSION, null, readOnly))

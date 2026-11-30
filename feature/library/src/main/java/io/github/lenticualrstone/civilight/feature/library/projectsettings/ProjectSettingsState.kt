@@ -2,7 +2,6 @@ package io.github.lenticualrstone.civilight.feature.library.projectsettings
 
 import io.github.lenticualrstone.civilight.domain.library.newproject.CoverSummary
 import io.github.lenticualrstone.civilight.domain.library.newproject.ProjectCounts
-import io.github.lenticualrstone.civilight.domain.library.newproject.StartBlock
 import io.github.lenticualrstone.civilight.domain.library.rating.ProjectProtectionSettings
 import io.github.lenticualrstone.civilight.domain.library.rating.RatingLabels
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
@@ -27,7 +26,6 @@ data class ProjectSettingsUi(
     /** `표지` (U-08 LIB-82), the first section. */
     val cover: CoverSettingsRow = CoverSettingsRow(ProjectSettingsCopy.COVER, ProjectSettingsCopy.COVER_SUB, CoverSummary.NONE),
     val oneLiner: String = "",
-    val formatLabel: String = "",
     val countsSummary: String = "",
     val kindFieldCounts: Map<EntityKind, Int> = emptyMap(),
 )
@@ -53,7 +51,6 @@ object ProjectSettingsState {
             world = ProjectSettingsRows.world(doc),
             cover = ProjectSettingsRows.cover(doc, fileExists),
             oneLiner = doc.project.oneLiner.orEmpty(),
-            formatLabel = StartBlock.formatLabel(doc.project.format.known),
             countsSummary = "씬 ${counts.scenes}개 · 인물 ${counts.characters} · 페이지 ${counts.pages}",
             kindFieldCounts = kindCounts,
         )

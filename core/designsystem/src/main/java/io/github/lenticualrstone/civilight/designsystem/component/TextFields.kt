@@ -87,8 +87,9 @@ fun CivilightTextField(
     val outlineWidth = animatedAlpha(outline.width.value, label = "fieldOutlineWidth")
     val enabledAlpha = animatedAlpha(if (enabled) 1f else DISABLED_ALPHA, label = "enabled")
     val shape = RoundedCornerShape(12.dp)
-    // U-02: single-line and multi-line fields stay visible above floating bars and the keyboard.
-    val caret = rememberCaretFollow(value, focused, enabled = enabled) {
+    // U-02: a focused field rises above floating bars and the keyboard once; only multi-line fields keep
+    // following the caret while typing (single-line ones jumped on every Korean keystroke, 0.8.2).
+    val caret = rememberCaretFollow(value, focused, enabled = enabled, followTyping = !singleLine) {
         if (visualTransformation === VisualTransformation.None) it.selection.end
         else visualTransformation.filter(AnnotatedString(it.text)).offsetMapping.originalToTransformed(it.selection.end)
     }
@@ -224,8 +225,6 @@ fun SearchField(
     val type = CivilightTheme.type
     val shape = RoundedCornerShape(14.dp)
     val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    val caret = rememberCaretFollow(value, focused)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -235,7 +234,6 @@ fun SearchField(
         keyboardOptions = KeyboardOptions.Default,
         keyboardActions = keyboardActions,
         interactionSource = source,
-        onTextLayout = caret::onTextLayout,
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Row(
@@ -254,7 +252,7 @@ fun SearchField(
                     if (value.text.isEmpty() && placeholder != null) {
                         CivilightText(placeholder, type.command, color = colors.ink3, maxLines = 1)
                     }
-                    Box(Modifier.caretFollow(caret)) { inner() }
+                    inner()
                 }
                 when {
                     onClose != null && closeLabel == io.github.lenticualrstone.civilight.designsystem.icon.IconButtonCopy.CLOSE ->

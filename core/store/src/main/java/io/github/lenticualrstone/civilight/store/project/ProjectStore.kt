@@ -227,6 +227,8 @@ class ProjectStore internal constructor(
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _saveState.value = SaveState.Failed(e.message ?: e.toString())
+            // The edits stay unsaved (savedVersion unchanged); try again later even without a new edit.
+            saver.retryAfterFailure()
         }
     }
 

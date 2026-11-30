@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import io.github.lenticualrstone.civilight.designsystem.component.ListRow
 import io.github.lenticualrstone.civilight.designsystem.component.SectionLabel
 import io.github.lenticualrstone.civilight.designsystem.component.TextAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.insetOutline
+import io.github.lenticualrstone.civilight.designsystem.foundation.topHairline
+import io.github.lenticualrstone.civilight.model.cast.FieldType
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
 import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
 import io.github.lenticualrstone.civilight.designsystem.icon.IconId
@@ -39,6 +42,8 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.domain.cast.AppearanceBars
 import io.github.lenticualrstone.civilight.domain.cast.Appearances
 import io.github.lenticualrstone.civilight.model.Key
+import io.github.lenticualrstone.civilight.domain.cast.field.FieldRow
+import io.github.lenticualrstone.civilight.model.cast.ColorSwatch
 import io.github.lenticualrstone.civilight.model.app.ProfileTabConfig
 import io.github.lenticualrstone.civilight.model.app.ProfileTabKind
 import io.github.lenticualrstone.civilight.model.app.ProfileTabPreset
@@ -77,6 +82,15 @@ internal fun ModularProfileTabBar(
 
 /** The tabs the record shows: the enabled ones; `게임 텍스트` only while `게임 제작 도구` is on (CST-74). */
 internal object ProfileTabSet {
+    /** Tab kinds that list their own fields (2026-11-30); the others draw fixed content. */
+    private val OWN_FIELDS = setOf(
+        ProfileTabKind.LOOKS, ProfileTabKind.EQUIPMENT, ProfileTabKind.ABILITIES, ProfileTabKind.PAST,
+        ProfileTabKind.TRIVIA, ProfileTabKind.INTENT, ProfileTabKind.CUSTOM,
+    )
+
+    /** Ids of the shown tabs whose `+ 항목` fields leave `개요` for the tab. */
+    fun fieldTabIds(shown: List<ProfileTabConfig>): Set<String> = shown.filter { it.kind in OWN_FIELDS }.mapTo(HashSet()) { it.id }
+
     fun visible(configured: List<ProfileTabConfig>, gameTools: Boolean): List<ProfileTabConfig> =
         configured.filter { it.enabled && (gameTools || it.kind != ProfileTabKind.GAME_TEXT) }
             .ifEmpty { ProfileTabPreset.STANDARD.defaultTabs().filter { it.enabled && (gameTools || it.kind != ProfileTabKind.GAME_TEXT) } }
@@ -223,66 +237,51 @@ internal object ModularTabCopy {
 }
 
 /**
- * (0.5.0) Modular section tab (`장비`, `능력`, `과거`, `여담`, or user-added custom tabs).
- * Displays matching custom fields + quick field add button, and for `여담` also exposes
- * existing speech summary & secret note links so zero legacy data is ever hidden.
+ * A section tab (`외형`, `장비 및 능력`, `여담`, `기획 의도`, the older `장비` · `능력` · `과거`, or a custom tab), 2026-11-30:
+ * no guessing by name; the tab lists the fields assigned to it ([rows], [FieldDef.profileTab]) and its `+ 항목`
+ * makes a field on this tab. `외형` starts with the `컬러 팔레트`. `여담` keeps the 말투 · 비밀 links so no older
+ * data is out of reach.
  */
 @Composable
 internal fun ModularSectionTab(
     doc: ProjectDoc,
     tab: ProfileTabConfig,
-    state: ProfileState,
+    rows: List<FieldRow>,
     actions: RecordActions,
     speechSummary: String?,
-    onEditSpeechSummary: (() -> Unit)?,
     onOpenSpeech: () -> Unit,
     onOpenSecret: () -> Unit,
+    palette: List<ColorSwatch> = emptyList(),
+    wide: Boolean = false,
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val keywords = remember(tab) {
-        when (tab.kind) {
-            ProfileTabKind.EQUIPMENT -> listOf("장비", "무기", "소지", "의상", "도구", "아이템", "착용")
-            ProfileTabKind.ABILITIES -> listOf("능력", "스킬", "마법", "특기", "약점", "전투", "스탯", "기술")
-            ProfileTabKind.PAST -> listOf("과거", "배경", "출신", "이력", "역사", "기억", "사건")
-            ProfileTabKind.TRIVIA -> listOf("여담", "취미", "버릇", "좋아", "싫어", "성격", "트리비아", "메모")
-            else -> listOf(tab.label)
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        if (tab.kind == ProfileTabKind.LOOKS) {
+            PaletteSection(palette, wide, actions.editable, actions.onSwatch)
+            Spacer(Modifier.height(18.dp))
         }
-    }
-    val allRows = remember(state) { state.overview.items + state.header.rows }
-    val matchedRows = remember(allRows, keywords) {
-        allRows.filter { row -> keywords.any { kw -> row.label.contains(kw, ignoreCase = true) } }
-            .distinctBy { it.label }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionLabel(tab.label)
-            if (actions.editable) {
-                TextAction(ModularTabCopy.ADD_FIELD, actions.onAddField, color = colors.acc, style = type.small)
+        for (row in rows) {
+            key(row.defKey) {
+                // A filled `긴 글` reads as prose under its name, as the numbered sections of `개요` do; empty, it is a row.
+                val longText = row.defKey?.let(doc.index::fieldDef)?.type?.known == FieldType.LONG_TEXT
+                if (longText && row.value.isNotBlank()) {
+                    LongTextBlock(row.label, row.value) { row.defKey?.let(actions.onField) }
+                } else {
+                    FieldRowItem(doc, row, actions)
+                }
             }
         }
-        if (matchedRows.isEmpty()) {
-            EmptyBlock(
-                icon = IconId.File,
-                title = ModularTabCopy.empty(tab.label),
-                subtitle = ModularTabCopy.hint(tab.kind),
-                primaryLabel = if (actions.editable) ModularTabCopy.BTN_ADD_FIELD else null,
-                onPrimary = if (actions.editable) actions.onAddField else null,
-            )
-        } else {
-            matchedRows.forEach { row ->
-                FieldRowItem(doc, row, actions)
+        if (rows.isEmpty()) {
+            ModularTabCopy.hint(tab.kind)?.let { hint ->
+                CivilightText(hint, type.small, Modifier.padding(vertical = 12.dp), color = colors.ink3)
             }
         }
+        AddFieldRow(actions.editable) { actions.onAddFieldIn(tab.id) }
 
-        // Preserve effortless access to speech & secret data inside `여담` when using the default 7-tab preset.
+        // Preserve effortless access to speech & secret data inside `여담`.
         if (tab.kind == ProfileTabKind.TRIVIA) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
             SectionLabel(ModularTabCopy.SHORTCUTS)
             ListRow(
                 title = ModularTabCopy.SPEECH_ROW,
@@ -299,5 +298,23 @@ internal fun ModularSectionTab(
                 onClick = onOpenSecret,
             )
         }
+    }
+}
+
+/** A filled `긴 글` field on a section tab: its name as a section label, then the text (tap to edit). */
+@Composable
+private fun LongTextBlock(label: String, body: String, onEdit: () -> Unit) {
+    val colors = CivilightTheme.colors
+    Column(Modifier.fillMaxWidth().topHairline(colors.line).padding(top = 14.dp, bottom = 12.dp)) {
+        SectionLabel(label)
+        CivilightText(
+            body,
+            CivilightTheme.type.body,
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .pressable(onClick = onEdit, scaleOnPress = false, onClickLabel = label),
+            color = colors.ink,
+        )
     }
 }

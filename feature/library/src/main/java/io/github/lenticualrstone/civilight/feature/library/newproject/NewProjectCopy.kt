@@ -1,11 +1,12 @@
 package io.github.lenticualrstone.civilight.feature.library.newproject
 
-/** Copy of 새 프로젝트 1/4 … 4/4 (LIB-09 … LIB-12, LIB-14; boards `NewName`, `NewNameR18`, `NewStructure`, `NewTime`, `NewStart`, `NewWide`). */
+/** Copy of 새 프로젝트 1/3 … 3/3 (2026-11-30: 이름 › 틀 › 시작 재료; LIB-09 … LIB-12, LIB-14). */
 object NewProjectCopy {
     const val SMALL = "새 프로젝트"
 
-    const val TITLE_NAME = "이름과 형식"
-    const val TITLE_STRUCTURE = "구조"
+    const val TITLE_NAME = "이름"
+    const val TITLE_STRUCTURE = "틀"
+    /** The time section label on step 2 `틀`. */
     const val TITLE_TIME = "시간"
     const val TITLE_START = "시작 재료"
 
@@ -13,28 +14,23 @@ object NewProjectCopy {
     const val NEXT = "다음"
     const val PREVIOUS = "이전"
     const val CREATE = "만들기"
+    /** Step 1: create at once with every later value at its default; off until a name is typed. */
+    const val CREATE_WITH_DEFAULTS = "기본값으로 만들기"
 
-    // 1/4
+    // 1/3
     const val NAME = "이름"
     const val ONE_LINER = "한 줄 소개 (선택)"
     const val ONE_LINER_PLACEHOLDER = "—"
-    const val FORMAT = "형식"
-    const val FORMAT_SERIAL = "연재 장편"
-    const val FORMAT_SERIAL_SUB = "장 · 에피소드 · 씬으로 길게"
-    const val FORMAT_SHORT = "단편"
-    const val FORMAT_SHORT_SUB = "씬만으로 짧게"
-    const val FORMAT_SETTING = "설정만"
-    const val FORMAT_SETTING_SUB = "원고 없이 세계와 인물만"
     const val RATING = "수위 등급"
     const val RATING_NOTE = "나중에 바꾸기 가능"
 
-    // 2/4
+    // 2/3
     const val STRUCTURE_DESC = "단계 이름은 나중에 바꾸기 가능"
     const val STRUCTURE_HOW = "나누는 방법"
     const val PRESET_CHAPTER = "장 › 에피소드 › 씬"
-    const val PRESET_CHAPTER_SUB = "서브컬처 게임 메인 스토리처럼"
-    const val PRESET_ACT = "막 › 장면"
-    const val PRESET_ACT_SUB = "연극 · 짧은 이벤트"
+    const val PRESET_CHAPTER_SUB = "길게 이어지는 이야기"
+    const val PRESET_ACT = "막 › 씬"
+    const val PRESET_ACT_SUB = "짧게 끝나는 이야기"
     const val PRESET_CUSTOM = "직접 정하기"
     const val PRESET_CUSTOM_SUB = "단계 수와 이름을 직접 (최대 4단계)"
     const val PRESET_CUSTOM_SUB_WIDE = "최대 4단계"
@@ -48,7 +44,7 @@ object NewProjectCopy {
     const val ADD_LEVEL = "단계 추가"
     const val REMOVE_LEVEL = "단계 빼기"
 
-    // 3/4
+    // 2/3 time
     const val TIME_YEAR = "연도만"
     const val TIME_YEAR_SUB = "예: 1200년"
     const val TIME_CALENDAR = "세계 달력 만들기"
@@ -59,7 +55,7 @@ object NewProjectCopy {
     const val START_YEAR_PLACEHOLDER = "1200"
     const val START_YEAR_HINT = "생일이 있으면 나이 자동 계산"
 
-    // 4/4
+    // 3/3
     const val PROTAGONIST = "주인공 (선택)"
     const val FIRST_SCENE = "첫 씬 제목 (선택)"
     const val FIRST_SCENE_PLACEHOLDER = "비워 두면 ‘씬 1’"
@@ -67,7 +63,7 @@ object NewProjectCopy {
     const val HIDE_SUB = "지문 · PIN으로 열림"
     const val CLOSE = "닫기"
 
-    // 인물 템플릿 at step 4 (CST-61).
+    // 인물 템플릿 at step 3 (CST-61).
     const val TEMPLATE_SECTION = "템플릿"
     const val TEMPLATE_GONE = "◇ 템플릿 없음 · 기본으로"
 

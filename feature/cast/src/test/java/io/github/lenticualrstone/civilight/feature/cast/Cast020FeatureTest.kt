@@ -288,7 +288,7 @@ class Cast020SweepTest {
         val live = doc.cast.characters.filter { it.deletedAt == null }
         for (c in live) {
             for (tab in ProfileTabs.shown(false)) {
-                val ui = io.github.lenticualrstone.civilight.feature.cast.profile.ProfileUi(tab, showEmpty = true, headerExpanded = true)
+                val ui = io.github.lenticualrstone.civilight.feature.cast.profile.ProfileUi(tab)
                 for (cover in listOf(true, false)) {
                     val state = io.github.lenticualrstone.civilight.feature.cast.profile.ProfileModel.build(doc, c.key, ui, cover, true, false) ?: continue
                     assertNoGameWords("profile ${c.name} $tab", state.header.toString() + state.fixedRows + state.overview)

@@ -28,7 +28,8 @@ class ProfileModelTest {
         ui: ProfileUi = ProfileUi(),
         cover: Boolean = true,
         unlocked: Boolean = false,
-    ) = ProfileModel.build(d, key, ui, cover, unlocked, readOnly = false)
+        ownTabs: Set<String> = emptySet(),
+    ) = ProfileModel.build(d, key, ui, cover, unlocked, readOnly = false, ownTabs = ownTabs)
 
     @Test
     fun `CST-07 record head reads number, lens, name and one-liner`() {
@@ -59,7 +60,7 @@ class ProfileModelTest {
     }
 
     @Test
-    fun `TC-F-18 the cover shows six header rows and 항목 더 보기, inner and expanded show all`() {
+    fun `2026-11-30 the cover shows every header row, no 항목 더 보기`() {
         var d = doc
         val ctx = CastFx.ctx()
         for (name in listOf("성별", "코드네임", "출신지", "특기")) {
@@ -67,34 +68,47 @@ class ProfileModelTest {
             d = FieldDefinitions.setPlaces(d, def.key, inHeader = true, inList = def.inList, inFilter = def.inFilter, ctx = ctx)
         }
         val cover = build(d)!!
-        assertEquals(6, cover.header.rows.size)
-        assertEquals("항목 더 보기", cover.header.moreLabel)
-        val expanded = build(d, ui = ProfileUi(headerExpanded = true))!!
-        assertTrue(expanded.header.rows.size > 6)
-        assertNull(expanded.header.moreLabel)
-        assertEquals(expanded.header.rows, build(d, cover = false)!!.header.rows)
+        assertTrue(cover.header.rows.size > 6)
+        assertNull(cover.header.moreLabel)
+        assertEquals(cover.header.rows, build(d, cover = false)!!.header.rows)
     }
 
     @Test
-    fun `TC-F-13 empty fields hide behind 빈 항목 N · 보기 and 보기 shows every fixed field`() {
+    fun `2026-11-30 every row shows from the start, the one-liner is no row and 태그 is last`() {
         var d = doc
         for (key in listOf(K.FIELD_CODENAME, K.FIELD_ORIGIN, K.FIELD_SPECIALTY)) {
             d = d.copy(cast = d.cast.copy(characters = d.cast.characters.map { if (it.key == K.RIEN) it.copy(fields = it.fields - key) else it }))
         }
         val view = build(d)!!
-        assertEquals("빈 항목 3 · 보기", view.emptyLabel)
-        assertTrue(view.overview.items.none { it.label in setOf("코드네임", "출신지", "특기") })
-        assertEquals(listOf(FixedField.PORTRAIT, FixedField.TAGS), view.fixedRows.map { it.field })
-
-        val shown = build(d, ui = ProfileUi(showEmpty = true))!!
-        assertTrue(shown.overview.items.map { it.label }.containsAll(listOf("코드네임", "출신지", "특기")))
+        assertTrue(view.overview.items.map { it.label }.containsAll(listOf("코드네임", "출신지", "특기")))
+        assertTrue(view.overview.items.filter { it.label in setOf("코드네임", "출신지", "특기") }.all { it.value.isEmpty() })
         assertEquals(
-            listOf(FixedField.NAME, FixedField.DISPLAY_NAME, FixedField.ONE_LINER, FixedField.PORTRAIT, FixedField.BACKGROUND, FixedField.TAGS),
-            shown.fixedRows.map { it.field },
+            listOf(FixedField.NAME, FixedField.DISPLAY_NAME, FixedField.PORTRAIT, FixedField.BACKGROUND),
+            view.fixedRows.map { it.field },
         )
-        assertEquals("이미지 고르기", shown.fixedRows.single { it.field == FixedField.PORTRAIT }.value)
-        assertEquals("리엔", shown.fixedRows.first().value)
-        assertEquals("", shown.fixedRows.single { it.field == FixedField.DISPLAY_NAME }.value)
+        assertEquals(FixedField.TAGS, view.tagsRow?.field)
+        assertEquals("이미지 고르기", view.fixedRows.single { it.field == FixedField.PORTRAIT }.value)
+        assertEquals("리엔", view.fixedRows.first().value)
+        assertEquals("", view.fixedRows.single { it.field == FixedField.DISPLAY_NAME }.value)
+    }
+
+    @Test
+    fun `2026-11-30 an empty header field is still a row`() {
+        val age = doc.project.fieldDefs.first { it.inHeader && it.entityKind.known == EntityKind.CHARACTER && it.type.known != io.github.lenticualrstone.civilight.model.cast.FieldType.CALC }
+        val d = doc.copy(cast = doc.cast.copy(characters = doc.cast.characters.map { if (it.key == K.RIEN) it.copy(fields = it.fields - age.key) else it }))
+        assertTrue(build(d)!!.header.rows.any { it.defKey == age.key })
+    }
+
+    @Test
+    fun `2026-11-30 a field assigned to a shown tab leaves 개요 and lists on that tab`() {
+        val def = doc.project.fieldDefs.first { it.name == "코드네임" && it.entityKind.known == EntityKind.CHARACTER }
+        val d = doc.copy(project = doc.project.copy(fieldDefs = doc.project.fieldDefs.map { if (it.key == def.key) it.copy(profileTab = "looks") else it }))
+        val shown = build(d, ownTabs = setOf("looks"))!!
+        assertTrue(shown.overview.items.none { it.defKey == def.key })
+        assertEquals(listOf(def.key), ProfileModel.tabRows(d, K.RIEN, "looks").map { it.defKey })
+        // Its tab not shown (turned off, or another preset): the field stays on 개요.
+        assertTrue(build(d)!!.overview.items.any { it.defKey == def.key })
+        assertTrue(ProfileModel.tabRows(d, K.RIEN, "equipment").isEmpty())
     }
 
     @Test
@@ -106,7 +120,7 @@ class ProfileModelTest {
 
     @Test
     fun `CST-12 the 태그 row lists the character's tags in order`() {
-        val tags = build()!!.fixedRows.single { it.field == FixedField.TAGS }
+        val tags = build()!!.tagsRow!!
         assertEquals("태그", tags.label)
         assertTrue(tags.value, tags.value.startsWith("주연"))
     }
@@ -163,34 +177,5 @@ class ProfileModelTest {
         val after = build(kept, key = K.OWEN)!!
         assertEquals(setOf(K.NOAH), after.keptPartners)
         assertEquals(listOf(K.NOAH), after.relations.deletedRows.map { it.partnerKey })
-    }
-
-    /** `sub` keeps its elements in the order of `all`, and holds nothing else. */
-    private fun <T> assertSubsequence(message: String, sub: List<T>, all: List<T>) {
-        val it = all.iterator()
-        for (item in sub) {
-            var found = false
-            while (it.hasNext()) if (it.next() == item) { found = true; break }
-            assertTrue("$message: $item is not in $all in the same order", found)
-        }
-    }
-
-    @Test
-    fun `row 6 every row the record shows is also in the expanded record, in the same order`() {
-        // The record folds rows in and out by drawing the expanded record's rows: a base row it lacks would vanish.
-        val unlockedDoc = doc
-        val characters = unlockedDoc.cast.characters.filter { it.deletedAt == null }.map { it.key }
-        for (key in characters) for (cover in listOf(true, false)) for (unlocked in listOf(false, true)) {
-            val full = build(key = key, ui = ProfileUi(showEmpty = true, headerExpanded = true), cover = cover, unlocked = unlocked) ?: continue
-            for (showEmpty in listOf(false, true)) for (expanded in listOf(false, true)) {
-                val base = build(key = key, ui = ProfileUi(showEmpty = showEmpty, headerExpanded = expanded), cover = cover, unlocked = unlocked)!!
-                val at = "$key cover=$cover unlocked=$unlocked showEmpty=$showEmpty expanded=$expanded"
-                assertSubsequence("$at header", base.header.rows.map { it.label }, full.header.rows.map { it.label })
-                assertSubsequence("$at items", base.overview.items.map { it.defKey }, full.overview.items.map { it.defKey })
-                assertSubsequence("$at fixed", base.fixedRows.map { it.field }, full.fixedRows.map { it.field })
-                // The empty long rows only exist with `보기`, and then they are the expanded record's too.
-                assertSubsequence("$at empty long", base.emptyLongRows.map { it.defKey }, full.emptyLongRows.map { it.defKey })
-            }
-        }
     }
 }

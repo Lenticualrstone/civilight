@@ -61,6 +61,7 @@ import io.github.lenticualrstone.civilight.feature.script.ScriptCopy
 import io.github.lenticualrstone.civilight.feature.script.records.BlockLineRow
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 import io.github.lenticualrstone.civilight.navigation.SheetKey
 import io.github.lenticualrstone.civilight.ui.feature.SheetScope
 import kotlinx.serialization.Serializable
@@ -140,7 +141,7 @@ fun SelectBlockRowView(row: SelectRowModel.Block, onToggle: () -> Unit, grip: Gr
                 }
             }
             androidx.compose.foundation.text.BasicText(label, style = type.small)
-            CivilightText(row.text, type.line.merge(TextStyle(fontSize = 15.sp, lineHeight = 24.sp)), color = colors.ink, maxLines = 3)
+            CivilightText(row.text, type.line.merge(TextStyle(fontSize = 15.sp, lineHeight = 24.sp)).inManuscriptFont(), color = colors.ink, maxLines = 3)
         }
         Box(
             Modifier
@@ -169,7 +170,7 @@ fun SelectBlockRowView(row: SelectRowModel.Block, onToggle: () -> Unit, grip: Gr
 fun SelectHeadView(row: SelectRowModel.Head, modifier: Modifier = Modifier) {
     val colors = CivilightTheme.colors
     Box(modifier.fillMaxWidth().topHairline(colors.line).padding(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)) {
-        CivilightText(row.text, CivilightTheme.type.line.merge(TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)), color = colors.ink2, maxLines = 1)
+        CivilightText(row.text, CivilightTheme.type.line.merge(TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)).inManuscriptFont(), color = colors.ink2, maxLines = 1)
     }
 }
 

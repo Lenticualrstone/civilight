@@ -2,8 +2,11 @@ package io.github.lenticualrstone.civilight.ui.image
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.ExifInterface
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,6 +60,10 @@ object ImageBitmaps {
         var sample = 1
         while (refWidth / (sample * 2) >= safeTarget && sample < (1 shl 20)) sample *= 2
 
+        // A crop decodes only its own region (a face cut from a 48 MP photo never decodes the whole
+        // photo); formats the region decoder cannot read fall back to the full decode below.
+        if (crop != null) decodeCropRegion(file, bounds.outWidth, bounds.outHeight, crop, sample)?.let { return it }
+
         val raw = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val upright = applyExifOrientation(file, raw)
         if (upright !== raw) raw.recycle()
@@ -81,6 +88,46 @@ object ImageBitmaps {
         val cropped = Bitmap.createBitmap(turned, x, y, w, h)
         if (cropped !== turned) turned.recycle()
         return cropped
+    }
+
+    /**
+     * [crop] of [file] decoded from its stored-pixel region ([CropRegion]) at [sample], then turned
+     * upright (EXIF) and by the crop's own turn. Null when the region decoder cannot read the file.
+     */
+    private fun decodeCropRegion(file: File, storedW: Int, storedH: Int, crop: Crop, sample: Int): Bitmap? {
+        val exif = ExifOrientation.transform(exifOrientation(file))
+        val user = CropRegion.turnOf(crop)
+        val rect = CropRegion.sourceRect(storedW, storedH, exif, crop) ?: return null
+        val region = runCatching {
+            val decoder = if (Build.VERSION.SDK_INT >= 31) {
+                BitmapRegionDecoder.newInstance(file.path)
+            } else {
+                @Suppress("DEPRECATION")
+                BitmapRegionDecoder.newInstance(file.path, false)
+            }
+            try {
+                decoder.decodeRegion(
+                    Rect(rect.left, rect.top, rect.right, rect.bottom),
+                    BitmapFactory.Options().apply { inSampleSize = sample },
+                )
+            } finally {
+                decoder.recycle()
+            }
+        }.getOrNull() ?: return null
+        val matrix = Matrix().apply {
+            if (exif.rotation != 0) postRotate(exif.rotation.toFloat())
+            if (exif.mirror) postScale(-1f, 1f)
+            if (user.rotation != 0) postRotate(user.rotation.toFloat())
+            if (user.mirror) postScale(-1f, 1f)
+        }
+        if (matrix.isIdentity) return region
+        val turned = runCatching { Bitmap.createBitmap(region, 0, 0, region.width, region.height, matrix, true) }.getOrNull()
+        if (turned == null) {
+            region.recycle()
+            return null
+        }
+        if (turned !== region) region.recycle()
+        return turned
     }
 
     fun getOrDecode(hash: String, file: File, crop: Crop?, targetSidePx: Int): ImageBitmap? {

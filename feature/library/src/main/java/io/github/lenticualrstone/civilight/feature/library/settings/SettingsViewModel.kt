@@ -253,8 +253,6 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
     fun setLabProceduralHeraldry(on: Boolean) { viewModelScope.launch { settingsStore.setLabProceduralHeraldry(on) } }
     fun setLabGlobeProjection(on: Boolean) { viewModelScope.launch { settingsStore.setLabGlobeProjection(on) } }
     fun setLabTwoPageSpread(on: Boolean) { viewModelScope.launch { settingsStore.setLabTwoPageSpread(on) } }
-    fun setLabGeminiNanoAssist(on: Boolean) { viewModelScope.launch { settingsStore.setLabGeminiNanoAssist(on) } }
     fun setLabOfflineVoiceTts(on: Boolean) { viewModelScope.launch { settingsStore.setLabOfflineVoiceTts(on) } }
-    fun setLabByokCloudAi(on: Boolean) { viewModelScope.launch { settingsStore.setLabByokCloudAi(on) } }
     fun resetLabs() { viewModelScope.launch { settingsStore.resetLabs() } }
 }

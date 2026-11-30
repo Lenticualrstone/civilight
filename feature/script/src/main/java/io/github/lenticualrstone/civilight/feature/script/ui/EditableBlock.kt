@@ -90,7 +90,8 @@ class RunsTransformation(
     }
 
     private fun styleOf(kind: SpanKind): SpanStyle = when (kind) {
-        SpanKind.PAREN -> SpanStyle(color = colors.ink3, fontSize = type.paren.fontSize, fontFamily = type.paren.fontFamily)
+        // The family follows the block (the user's `원고 글꼴`), as in reading (DecoratedText).
+        SpanKind.PAREN -> SpanStyle(color = colors.ink3, fontSize = type.paren.fontSize)
         SpanKind.LINK, SpanKind.HIDDEN_LINK -> SpanStyle(color = colors.ink, textDecoration = TextDecoration.Underline)
         SpanKind.DELETED_LINK -> SpanStyle(textDecoration = TextDecoration.Underline)
     }

@@ -2,6 +2,7 @@ package io.github.lenticualrstone.civilight.domain.library.crypto
 
 import io.github.lenticualrstone.civilight.domain.library.format.PackageZipException
 import io.github.lenticualrstone.civilight.domain.library.format.ZipCodec
+import io.github.lenticualrstone.civilight.domain.library.format.ZipSource
 import io.github.lenticualrstone.civilight.model.file.EncryptionHeader
 import io.github.lenticualrstone.civilight.model.file.PackageLockType
 import io.github.lenticualrstone.civilight.model.file.PackagePaths
@@ -59,6 +60,7 @@ object PackageCrypto {
     const val NONCE_BYTES = 12
     const val KEY_BYTES = 32
     private const val TAG_BITS = 128
+    private const val STREAM_CHUNK = 1 shl 20
     private val WRAP_AAD = "civilight-recovery-key".toByteArray(Charsets.US_ASCII)
 
     /** Encrypts [inner] with a password (`암호` of an export, lock type `export`). */
@@ -98,7 +100,7 @@ object PackageCrypto {
 
     /** The header of an encrypted container, or null when [outer] is not one. */
     fun headerOf(outer: ByteArray): EncryptionHeader? = try {
-        ZipCodec.read(outer)[PackagePaths.ENCRYPTION]?.let { parseHeader(it) }
+        ZipCodec.entry(outer, PackagePaths.ENCRYPTION)?.let { parseHeader(it.bytes) }
     } catch (e: PackageZipException) {
         null
     } catch (e: IllegalArgumentException) {
@@ -181,14 +183,34 @@ object PackageCrypto {
         }
     }
 
+    /**
+     * The outer ZIP. The ciphertext is streamed into `payload.bin` chunk by chunk instead of being
+     * built as a second whole-package array first; the bytes are the same as a one-shot `doFinal`.
+     */
     private fun container(header: EncryptionHeader, key: ByteArray, nonce: ByteArray, inner: ByteArray, time: Long, mimetype: String): ByteArray {
         val headerBytes = CivilightJson.encode(EncryptionHeader.serializer(), header).toByteArray(Charsets.UTF_8)
-        val payload = gcm(Cipher.ENCRYPT_MODE, key, nonce, headerBytes, inner)
-        return ZipCodec.write(
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+        cipher.updateAAD(headerBytes)
+        val out = java.io.ByteArrayOutputStream((inner.size.toLong() + headerBytes.size + 1024).coerceAtMost(Int.MAX_VALUE - 8L).toInt())
+        ZipCodec.write(
+            out,
             mimetype,
-            linkedMapOf(PackagePaths.ENCRYPTION to headerBytes, PackagePaths.PAYLOAD to payload),
+            listOf(
+                ZipSource(PackagePaths.ENCRYPTION) { it.write(headerBytes) },
+                ZipSource(PackagePaths.PAYLOAD) { zip ->
+                    var offset = 0
+                    while (offset < inner.size) {
+                        val n = minOf(STREAM_CHUNK, inner.size - offset)
+                        cipher.update(inner, offset, n)?.let { zip.write(it) }
+                        offset += n
+                    }
+                    zip.write(cipher.doFinal())
+                },
+            ),
             time,
         )
+        return out.toByteArray()
     }
 
     private fun parts(outer: ByteArray): Pair<ByteArray, ByteArray>? = try {

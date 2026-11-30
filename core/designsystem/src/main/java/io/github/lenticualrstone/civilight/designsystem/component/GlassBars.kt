@@ -7,6 +7,16 @@ import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
+import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -175,8 +185,8 @@ private fun TopBarRow(
 
 /**
  * DS-21 bottom glass bar: full width at the window bottom (behind the navigation bar), at least
- * [barHeight] (130; 150 with [extraRow]; 120 on onboarding) above the navigation inset, glass with the 70 %
- * edge mask. Contents: a column 8 dp apart, 12 dp sides, 18 dp above the navigation inset: the optional
+ * [barHeight] (82; 138 with [extraRow]; 120 on onboarding) above the navigation inset, glass with the 70 %
+ * edge mask. Contents: a column 8 dp apart, 12 dp from the top and the sides, 18 dp above the navigation inset: the optional
  * row (speaker pill · `Layers` · spacer · `줄바꿈`), then [commandBar].
  *
  * The bar rides above the keyboard: it is lifted by the IME inset minus the navigation inset (its own
@@ -188,6 +198,13 @@ private fun TopBarRow(
  * centred, 24 dp from the sides, at most 720 dp wide, 20 dp above the navigation inset. [leading] (the scope
  * switch of `목록 + 상세`) sits 8 dp before the command field. [paneRows] is drawn full width above the command
  * row with no side padding, for rows confined to their pane's column (the frame places them itself).
+ *
+ * [trailing] (cover and inner): content drawn **beside** the command field on its right, never inside it,
+ * [CommandTrailingGap] (10 dp) after the field, vertically centred on the field's row.
+ * With [trailing] the command field shrinks to the width left over (the row's padding and inner 720 dp cap
+ * still apply to the whole row: leading + field + trailing). Meant for [CommandAddButton], e.g.
+ * `BottomGlassBar(trailing = { CommandAddButton(onClick = ::add) }) { CommandBar(...) }`; through
+ * `CivilightScreen(commandTrailing = …)` it also reaches the frame bar of `목록 + 상세`.
  */
 @Composable
 fun BottomGlassBar(
@@ -198,6 +215,7 @@ fun BottomGlassBar(
     inner: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     paneRows: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     commandBar: @Composable () -> Unit,
 ) {
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -216,7 +234,7 @@ fun BottomGlassBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = bottom + inset, top = 24.dp),
+                    .padding(bottom = bottom + inset, top = BAR_TOP),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -233,17 +251,76 @@ fun BottomGlassBar(
                     .padding(horizontal = side)
                     .then(if (inner) Modifier.widthIn(max = LayoutMetrics.commandRowMaxInner) else Modifier)
                     .fillMaxWidth()
-                if (leading == null) {
+                if (leading == null && trailing == null) {
                     // A column, as before, so a caller that draws more than one child keeps them stacked 8 dp apart.
                     Column(row, verticalArrangement = Arrangement.spacedBy(8.dp)) { commandBar() }
                 } else {
-                    Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        leading()
+                    Row(row, verticalAlignment = Alignment.CenterVertically) {
+                        if (leading != null) {
+                            leading()
+                            Spacer(Modifier.width(8.dp))
+                        }
                         Box(Modifier.weight(1f)) { commandBar() }
+                        if (trailing != null) {
+                            Spacer(Modifier.width(CommandTrailingGap))
+                            trailing()
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** Space above the bar's first row (2026-11-30 §1-5: the bar is as tall as its content, no empty band). */
+private val BAR_TOP: Dp = 12.dp
+
+/** Gap between the command field and the [BottomGlassBar] `trailing` content. */
+val CommandTrailingGap: Dp = 10.dp
+
+/** Size of [CommandAddButton]: the command field's height, so both sit on one line. */
+val CommandAddButtonSize: Dp = 52.dp
+
+/** Copy of [CommandAddButton]. */
+object CommandAddCopy {
+    /** Accessibility name of the round add button. */
+    const val ADD: String = "추가"
+
+    val all: List<String> = listOf(ADD)
+}
+
+/**
+ * The round add button for the [BottomGlassBar] `trailing` slot: [CommandAddButtonSize] (52 dp) circle filled
+ * with `pri`, a `Plus` icon in `onpri`, icon only. [contentDescription] defaults to `추가` and must stay non-blank.
+ * It sits to the right of a shortened command field, never inside it:
+ *
+ * ```
+ * CivilightScreen(
+ *     title = …,
+ *     commandBar = { CommandBar(…) },
+ *     commandTrailing = { CommandAddButton(onClick = onAdd) },
+ * ) { … }
+ * ```
+ */
+@Composable
+fun CommandAddButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = CommandAddCopy.ADD,
+    enabled: Boolean = true,
+) {
+    val colors = CivilightTheme.colors
+    Box(
+        modifier = modifier
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .pressable(onClick = onClick, enabled = enabled, shape = CircleShape)
+            .size(CommandAddButtonSize)
+            .clip(CircleShape)
+            .background(colors.pri)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        CivilightIcon(IconId.Plus, contentDescription = null, size = 22.dp, tint = colors.onpri)
     }
 }
 

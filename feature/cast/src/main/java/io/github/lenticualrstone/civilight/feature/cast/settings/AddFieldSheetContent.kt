@@ -73,7 +73,7 @@ fun SheetScope.AddFieldSheetContent(sheet: AddFieldSheet) {
         return
     }
     AddFieldForm(sheet, doc, sheet.kind, sheet.entityKey) { saved ->
-        editor.act(CastUiCopy.ADD_FIELD_TITLE) { d, ctx -> AddFieldModel.add(d, saved, sheet.kind, sheet.entityKey, ctx) }
+        editor.act(CastUiCopy.ADD_FIELD_TITLE) { d, ctx -> AddFieldModel.add(d, saved, sheet.kind, sheet.entityKey, ctx, sheet.profileTab) }
     }
 }
 

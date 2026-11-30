@@ -123,8 +123,7 @@ class ProjectSettingsTest {
     }
 
     @Test
-    fun `0_9_1 ProjectSettingsUi exposes format counts and all five EntityKind field counts`() {
-        assertTrue(ui.formatLabel.isNotBlank())
+    fun `0_9_1 ProjectSettingsUi exposes counts and all five EntityKind field counts`() {
         assertTrue(ui.countsSummary.contains("씬"))
         assertEquals(5, ui.kindFieldCounts.size)
         assertEquals(11, ui.kindFieldCounts[io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER])

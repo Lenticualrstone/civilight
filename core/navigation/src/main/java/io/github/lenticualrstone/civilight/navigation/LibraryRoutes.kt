@@ -27,6 +27,7 @@ data class ExampleTour(override val projectKey: Key) : LibraryRoute, ProjectRout
 @Serializable
 data class NewProject(val step: NewProjectStep = NewProjectStep.NAME) : LibraryRoute
 
+/** (2026-11-30) Three steps: NAME · STRUCTURE (`틀`, with time) · START. [TIME] is kept only so a saved back stack decodes. */
 @Serializable
 enum class NewProjectStep { NAME, STRUCTURE, TIME, START }
 
@@ -66,7 +67,10 @@ data object SettingsHiding : LibraryRoute
 @Serializable
 data object SettingsHiddenProjects : LibraryRoute
 
-/** (0.8.4) 설정 · TTS 모델 관리: on-demand neural Korean TTS pack downloader and selector. */
+/**
+ * Retired (2026-11-30): the `AI · 음성 모델 관리` screen was removed and nothing opens it. Kept only so
+ * a saved back stack holding it still decodes (it shows the shell placeholder). Do not reuse.
+ */
 @Serializable
 data object SettingsTtsModels : LibraryRoute
 

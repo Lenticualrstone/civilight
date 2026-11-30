@@ -1,54 +1,29 @@
 package io.github.lenticualrstone.civilight.feature.story
 
-import io.github.lenticualrstone.civilight.domain.library.newproject.ChecklistItem
 import io.github.lenticualrstone.civilight.feature.story.Fx.node
+import io.github.lenticualrstone.civilight.feature.story.Fx.withUnit
+import io.github.lenticualrstone.civilight.feature.story.home.HomeFactId
 import io.github.lenticualrstone.civilight.feature.story.home.HomeModel
+import io.github.lenticualrstone.civilight.feature.story.home.HomeNewScene
+import io.github.lenticualrstone.civilight.feature.story.home.HomeRecentKind
+import io.github.lenticualrstone.civilight.feature.story.home.HomeShortcut
 import io.github.lenticualrstone.civilight.feature.story.home.HomeStartModel
-import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
-import io.github.lenticualrstone.civilight.navigation.CastList
-import io.github.lenticualrstone.civilight.navigation.Script
-import io.github.lenticualrstone.civilight.navigation.World
+import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
+import io.github.lenticualrstone.civilight.model.open
+import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The 만든 직후 block hosted on home (STO-01 + LIB-13, board `NewReady`). */
+/** 프로젝트 홈 as a dashboard (2026-11-30): facts, `바로 쓰기`, `+ 씬` · `+ 화`, marks, recent edits, shortcuts. */
 class HomeStartModelTest {
     private val fresh = Fx.mini(listOf("장", "에피소드", "씬"), node("C1", null, null, node("E1", null, null, node("S1"), node("S2"))))
 
-    @Test
-    fun newProjectShowsTheBlockUntilClosed() {
-        val start = HomeStartModel.build(fresh, RecorderLibrary(), readOnly = false)!!
-        assertEquals("시작해 볼 것 · 0/4", start.header)
-        assertEquals("1장 · 에피소드 1-1 · 씬 1", start.quickWrite)
-        assertEquals(Script(fresh.project.key, sceneKey = "S1"), start.quickWriteRoute)
-        val byId = start.items.associateBy { it.id }
-        assertEquals(CastList(fresh.project.key), byId.getValue(ChecklistItem.Id.PROTAGONIST).route)
-        assertEquals(World(fresh.project.key, io.github.lenticualrstone.civilight.navigation.WorldTab.TERMS, createTerm = true), byId.getValue(ChecklistItem.Id.TERM).route)
-        assertEquals("no character yet: domain:library now draws the sub line (it was TODO_COPY_LIB13_PROTAGONIST_SUB)", "인물", byId.getValue(ChecklistItem.Id.PROTAGONIST).sub)
-        assertTrue(start.items.none { it.sub.startsWith("TODO_COPY_") || it.title.startsWith("TODO_COPY_") })
-        assertEquals(start.quickWriteRoute, byId.getValue(ChecklistItem.Id.FIRST_LINE).route)
-        assertTrue("no linked records → that row is left out", ChecklistItem.Id.LINKED_RECORDS !in byId)
-
-        val closed = fresh.copy(app = HomeStartModel.dismiss(fresh.app))
-        assertTrue(closed.app.activity.startChecklist.dismissed)
-        assertNull(HomeStartModel.build(closed, RecorderLibrary(), readOnly = false))
-    }
-
-    @Test
-    fun theReadOnlyExampleNeverShowsIt() {
-        assertNull(HomeStartModel.build(Fx.doc(), RecorderLibrary(), readOnly = true))
-    }
-
-    @Test
-    fun itemsCompleteByFact() {
-        val start = HomeStartModel.build(Fx.doc(), RecorderLibrary(), readOnly = false)!!
-        val byId = start.items.associateBy { it.id }
-        assertTrue(byId.getValue(ChecklistItem.Id.PROTAGONIST).done)
-        assertTrue(byId.getValue(ChecklistItem.Id.FIRST_LINE).done)
-    }
+    private fun ui(doc: ProjectDoc, locked: Boolean = false, readOnly: Boolean = false) =
+        HomeModel.build(doc, readOnly = readOnly, locked = locked, today = Fx.today, zone = Fx.zone)
 
     @Test
     fun firstSceneFollowsTheFirstUnitOfEveryLevel() {
@@ -58,80 +33,70 @@ class HomeStartModelTest {
     }
 
     @Test
-    fun newReadyOnlyUntilThereIsSomethingToResume() {
-        fun ui(doc: io.github.lenticualrstone.civilight.model.doc.ProjectDoc) =
-            HomeModel.build(doc, readOnly = false, locked = false, today = Fx.today, zone = Fx.zone)
-                .copy(start = HomeStartModel.build(doc, RecorderLibrary(), readOnly = false))
-        val fresh = ui(fresh)
-        assertNull(fresh.resume)
-        assertTrue(fresh.newReady)
-        // The example as a writable project: the block stays on top, but home is `Home` again.
+    fun quickWriteOnlyWhileThereIsNothingToResume() {
+        val new = ui(fresh)
+        assertNull(new.resume)
+        assertEquals("1장 · 에피소드 1-1 · 씬 1", new.quickWrite!!.line)
+        assertEquals("S1", new.quickWrite!!.sceneKey)
         val written = ui(Fx.doc())
-        assertTrue(written.start != null && written.resume != null)
-        assertFalse(written.newReady)
-        assertFalse(ui(Fx.doc().copy(app = HomeStartModel.dismiss(Fx.doc().app))).newReady)
+        assertNotNull(written.resume)
+        assertNull(written.quickWrite)
     }
 
-    /**
-     * Emulator round 1 (`목록 닫기`): the rows below moved up over the block while it was still fading in place,
-     * because its lazy item was removed. The start slot stays in the list across the dismiss (the block folds
-     * inside it), and every item that is in both lists keeps its order.
-     */
     @Test
-    fun dismissKeepsTheStartSlotSoTheRowsBelowFollowTheFold() {
-        fun ui(doc: io.github.lenticualrstone.civilight.model.doc.ProjectDoc) =
-            HomeModel.build(doc, readOnly = false, locked = false, today = Fx.today, zone = Fx.zone)
-                .copy(start = HomeStartModel.build(doc, RecorderLibrary(), readOnly = false))
-        val before = ui(fresh)
-        val after = ui(fresh.copy(app = HomeStartModel.dismiss(fresh.app)))
-        assertTrue(before.newReady)
-        assertNull(after.start)
-        val keysBefore = HomeModel.slots(before).map { it.key }
-        val keysAfter = HomeModel.slots(after).map { it.key }
-        assertTrue("start" in keysBefore && "start" in keysAfter)
-        assertEquals(listOf("name", "start"), keysBefore.take(2))
-        assertEquals(listOf("name", "stats", "start"), keysAfter.take(3))
-        val common = keysBefore.filter { it in keysAfter }
-        assertEquals(common, keysAfter.filter { it in keysBefore })
-        assertEquals("work", keysAfter.last())
-        assertTrue(keysAfter.any { it.startsWith("row:") })
-        // A project that never had the block still has the (empty) slot.
-        assertTrue("start" in HomeModel.slots(ui(Fx.doc().copy(app = HomeStartModel.dismiss(Fx.doc().app)))).map { it.key })
+    fun factsRowsInOrder() {
+        val facts = ui(Fx.doc()).facts
+        assertEquals(listOf(HomeFactId.RATING, HomeFactId.STRUCTURE, HomeFactId.TIME, HomeFactId.TODAY, HomeFactId.CAST), facts.map { it.id })
+        assertEquals(listOf("등급", "구조", "시간", "오늘 쓴 글자", "인물"), facts.map { it.label })
+        assertEquals("장 › 에피소드 › 씬", facts[1].value)
+        assertEquals("연도만 · 1200년", facts[2].value)
+        val none = Fx.doc().let { it.copy(project = it.project.copy(worldTime = it.project.worldTime.copy(mode = WorldTimeMode.NONE.open()))) }
+        assertEquals("시간 없이", ui(none).facts[2].value)
     }
 
-    /** QA 0.1.1 backlog: a 1-level home kept its `k/n 씬` line hidden while `시작해 볼 것` was open. */
     @Test
-    fun oneLevelNewReadyShowsOnlyTheSceneProgress() {
-        fun ui(doc: io.github.lenticualrstone.civilight.model.doc.ProjectDoc) =
-            HomeModel.build(doc, readOnly = false, locked = false, today = Fx.today, zone = Fx.zone)
-                .copy(start = HomeStartModel.build(doc, RecorderLibrary(), readOnly = false))
-        val oneLevel = Fx.mini(listOf("씬"), node("A1"), node("A2"), node("A3"))
-        val open = ui(oneLevel)
-        assertTrue(open.newReady)
-        assertEquals(listOf("name", "stats", "start"), HomeModel.slots(open).map { it.key }.take(3))
-        assertEquals(listOf("0/3" to "씬"), HomeModel.shownStats(open).map { it.value to it.label })
-
-        // Closed: board `Home`, every stat again.
-        val closed = ui(oneLevel.copy(app = HomeStartModel.dismiss(oneLevel.app)))
-        assertFalse(closed.newReady)
-        assertEquals(closed.stats, HomeModel.shownStats(closed))
-        assertEquals("0/3" to "씬", HomeModel.shownStats(closed).first().let { it.value to it.label })
-        assertEquals(listOf("name", "stats", "start"), HomeModel.slots(closed).map { it.key }.take(3))
-
-        // Deeper structures keep the board's `NewReady`: no stats.
-        val deep = ui(fresh)
-        assertTrue(deep.newReady)
-        assertTrue(HomeModel.shownStats(deep).isEmpty())
-        assertFalse("stats" in HomeModel.slots(deep).map { it.key })
+    fun newSceneGoesAfterTheLastSceneOfTheEpisodeBeingWritten() {
+        assertEquals(HomeNewScene("E1", "S2"), ui(fresh).newScene)
+        val one = Fx.mini(listOf("씬"), node("A1"), node("A2"))
+        assertEquals(HomeNewScene(null, "A2"), ui(one).newScene)
+        assertFalse(ui(one).canAddEpisode)
+        assertTrue(ui(fresh).canAddEpisode)
+        assertEquals("E1", ui(fresh).newEpisodeAfter)
     }
 
-    /** QA U-06: the head names the project in every state; the model carries the name even on `NewReady`. */
     @Test
-    fun newReadyStillCarriesTheProjectName() {
-        val doc = fresh.copy(project = fresh.project.copy(name = "등불 연대기"))
-        val ui = HomeModel.build(doc, readOnly = false, locked = false, today = Fx.today, zone = Fx.zone)
-            .copy(start = HomeStartModel.build(doc, RecorderLibrary(), readOnly = false))
-        assertTrue(ui.newReady)
-        assertEquals("등불 연대기", ui.name)
+    fun shortcutsAreTheDashboardRows() {
+        assertEquals(
+            listOf(HomeShortcut.CAST, HomeShortcut.WORLD, HomeShortcut.TIMELINE, HomeShortcut.MAP, HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.CHECKS, HomeShortcut.SETTINGS),
+            ui(Fx.doc()).shortcuts,
+        )
+    }
+
+    @Test
+    fun recentEditsNewestFirstWithoutLockedHiddenOnes() {
+        val doc = Fx.doc()
+        val recent = ui(doc, locked = false).recent
+        assertTrue(recent.size <= HomeModel.LIST_MAX)
+        assertTrue(recent.all { it.kind in HomeRecentKind.entries })
+        val newest = doc.cast.characters.filter { it.deletedAt == null }.maxByOrNull { it.updatedAt }!!
+        val hidden = doc.copy(cast = doc.cast.copy(characters = doc.cast.characters.map { if (it.key == newest.key) it.copy(hidden = true, updatedAt = Long.MAX_VALUE) else it }))
+        assertEquals(newest.key, ui(hidden, locked = false).recent.first().key)
+        assertTrue(ui(hidden, locked = true).recent.none { it.key == newest.key })
+    }
+
+    @Test
+    fun theStoryLabelNamesTheCurrentChapter() {
+        val u = ui(Fx.doc())
+        assertTrue(u.storyLabel, u.storyLabel.startsWith("스토리 · "))
+        assertEquals("스토리", ui(Fx.mini(listOf("씬"), node("A1"))).storyLabel)
+    }
+
+    @Test
+    fun openMarksLeaveOutLockedHiddenScenes() {
+        val u = ui(Fx.doc(), locked = true)
+        assertTrue(u.marks.size <= HomeModel.LIST_MAX)
+        assertTrue(u.openMarks >= u.marks.size)
+        val hiddenAll = Fx.doc().let { d -> d.story.units.fold(d) { acc, unit -> acc.withUnit(unit.key) { it.copy(hidden = true) } } }
+        assertEquals(0, ui(hiddenAll, locked = true).openMarks)
     }
 }

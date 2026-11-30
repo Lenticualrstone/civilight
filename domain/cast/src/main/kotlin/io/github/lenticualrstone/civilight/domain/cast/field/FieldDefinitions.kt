@@ -43,6 +43,8 @@ data class NewField(
     /** `이 인물만` (CST-22); null = `모든 인물에`. */
     val scopeCharacterKey: Key? = null,
     val bundleOrigin: String? = null,
+    /** (2026-11-30) The character record tab id the field shows on; null = `개요`. */
+    val profileTab: String? = null,
 )
 
 /** What deleting a field definition touches (CST-55, TC-F-30). */
@@ -120,6 +122,7 @@ object FieldDefinitions {
             linkTargetKind = if (field.type == FieldType.LINK) (field.linkTargetKind ?: FieldLinkTargetKind.FACTION).open() else null,
             calc = if (field.type == FieldType.CALC) field.calcSourceKey?.let { CalcSpec(sourceFieldDefKey = it) } else null,
             bundleOrigin = field.bundleOrigin,
+            profileTab = field.profileTab?.takeIf { field.entityKind == EntityKind.CHARACTER && it.isNotBlank() },
             updatedAt = ctx.now,
             updatedBy = ctx.device,
         )

@@ -4,9 +4,12 @@ import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.cast.EntityKind
 import kotlinx.serialization.Serializable
 
-/** 인물 목록 (CST-01 … CST-06; S1–S3), list or card view. */
+/**
+ * 인물 목록 (CST-01 … CST-06; S1–S3), list or card view. [create] = open the new-character card on arrival (home
+ * 빠른 추가, 2026-11-30); consumed once by the screen, as `World.createTerm` is.
+ */
 @Serializable
-data class CastList(override val projectKey: Key) : CastRoute, ProjectRoute, LensScreen, ListPaneRoute
+data class CastList(override val projectKey: Key, val create: Boolean = false) : CastRoute, ProjectRoute, LensScreen, ListPaneRoute
 
 /** 인물 기록 (CST-07 … CST-18; S5–S8) opened on [tab]. */
 @Serializable

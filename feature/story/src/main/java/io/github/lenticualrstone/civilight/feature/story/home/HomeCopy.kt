@@ -40,6 +40,53 @@ object HomeCopy {
     fun metaCount(levelName: String, n: Int): String = "$levelName ${n}개"
     fun metaLatest(sceneRef: String): String = "$META_LATEST $sceneRef"
 
+    // (2026-11-30) Dashboard.
+    const val ONE_LINER = "한 줄 소개"
+    const val FACT_RATING = "등급"
+    const val FACT_STRUCTURE = "구조"
+    const val FACT_TIME = "시간"
+    const val TIME_YEAR = "연도만"
+    const val TIME_CALENDAR = "세계 달력"
+    const val TIME_NONE = "시간 없이"
+    const val STORY = "스토리"
+    const val ADD_SCENE = "+ 씬"
+    const val ADD_EPISODE = "+ 화"
+    const val WHOLE_STRUCTURE = "전체 구조"
+    const val EPISODE_MENU = "메뉴"
+    const val MARKS_ALL = "전체"
+    const val RECENT = "최근 고친 항목"
+    const val RECENT_CHARACTER = "인물"
+    const val RECENT_TERM = "용어"
+    const val RECENT_PLACE = "장소"
+    const val SHORTCUTS = "바로 가기"
+    const val NAME = "이름"
+    const val SAVE = "저장"
+
+    /** Head `⋯`. */
+    const val MENU = "메뉴"
+    const val MENU_HIDE = "프로젝트 숨기기"
+
+    /** A hidden project's head `⋯`: as the 숨긴 프로젝트 group's row says it (LIB-31 `숨김 풀기`). */
+    const val MENU_UNHIDE = "숨김 풀기"
+    const val MENU_EXPORT = "내보내기"
+    const val MENU_BACKUP = "백업"
+    const val MENU_TRASH = "휴지통"
+    const val MENU_SETTINGS = "프로젝트 설정 전체"
+
+    /** `프로젝트 숨기기` refused: the device has no secure lock screen (as the 서재 says it, LIB-31). */
+    const val HIDE_NO_DEVICE_LOCK = "기기 잠금 필요"
+
+    /** Command bar `+` (빠른 추가). */
+    const val ADD = "추가"
+    const val ADD_TITLE = "빠른 추가"
+    const val ADD_SCENE_TILE = "씬"
+    const val ADD_CHARACTER = "인물"
+    const val ADD_TERM = "용어"
+    const val ADD_MEMO = "메모"
+    const val ADD_PLACE = "장소"
+    const val ADD_FACTION = "국가 · 세력"
+    const val ADD_EVENT = "사건"
+
     /** Untitled episode in compact rows (STO-03). */
     const val NO_TITLE = "—"
 

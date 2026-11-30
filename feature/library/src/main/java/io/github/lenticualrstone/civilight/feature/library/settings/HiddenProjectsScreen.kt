@@ -289,7 +289,6 @@ internal class HiddenProjectsViewModel(private val services: LibraryServices) : 
                     protections = doc?.project?.protections ?: Protections(hidden = true),
                     readOnly = entry.readOnly,
                     thumb = ShelfCards.thumb(doc, name, fileExists),
-                    format = doc?.project?.format?.known,
                     edited = TimeLabels.relative(entry.updatedAt, now, zone),
                     ageDays = ShelfState.ageDays(entry.updatedAt, now, zone),
                 )

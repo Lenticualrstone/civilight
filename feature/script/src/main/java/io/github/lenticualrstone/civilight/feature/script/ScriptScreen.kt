@@ -690,16 +690,7 @@ private fun ScriptFrame(
     }
     val soundscape = io.github.lenticualrstone.civilight.feature.script.sound.rememberAmbientSoundscape()
     var soundscapeOpen by remember { mutableStateOf(false) }
-    var digestOpen by remember { mutableStateOf(false) }
     val typingHaptics = io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics()
-    val appContext = androidx.compose.ui.platform.LocalContext.current
-    val aiCoreReady = remember(appContext) {
-        runCatching {
-            @Suppress("DEPRECATION")
-            appContext.packageManager.getPackageInfo("com.google.android.aicore", 0)
-            true
-        }.getOrDefault(false)
-    }
     val sessionStartChars = remember(c.unitKey) { c.rows.filterIsInstance<BlockRow>().sumOf { it.text.length } }
     val currentTotalChars = remember(c.rows) { c.rows.filterIsInstance<BlockRow>().sumOf { it.text.length } }
     val sprintProgress = ((currentTotalChars - sessionStartChars).coerceAtLeast(0) % 1000) / 1000f
@@ -1190,9 +1181,6 @@ private fun ScriptFrame(
                             if (sel) {
                                 SelectTopBar(header.line, onAll = { vm.checkAll(rows, headerScene) }, onDone = vm::leaveSelect)
                             } else {
-                                val analysisCatalog by deps.studioAnalysis.analysisCatalog.collectAsState()
-                                val showDigestAction = scriptSettings.labGeminiNanoAssist ||
-                                    io.github.lenticualrstone.civilight.ui.feature.AnalysisModelId.MANUSCRIPT_EMBEDDER in analysisCatalog.installedIds
                                 ScriptTopBar(
                                     title = doc.project.name,
                                     // SCR-60: `읽기 전용 · 편집 불가` replaces the position line.
@@ -1217,9 +1205,7 @@ private fun ScriptFrame(
                                         io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current?.let { d -> { d.open() } }
                                     } else null,
                                     soundscapeActive = soundscape.anyActive,
-                                    onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen; if (soundscapeOpen) digestOpen = false }) else null,
-                                    digestActive = digestOpen,
-                                    onDigestToggle = if (showDigestAction) ({ digestOpen = !digestOpen; if (digestOpen) soundscapeOpen = false }) else null,
+                                    onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen }) else null,
                                     sprintProgress = if (scriptSettings.labSprintLightBar) sprintProgress else null,
                                     bottomStrip = if (showTimeline) {
                                         {
@@ -1279,20 +1265,6 @@ private fun ScriptFrame(
                                 onEditCurrentSceneWhere = { sceneKey?.let { sheets.open(SceneWhereSheet(route.projectKey, it)) } },
                                 onOpenOutline = { sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey(route.projectKey, c.unitKey)) },
                                 onDismiss = { leadingPopupOpen = false },
-                            )
-                        }
-                        if (digestOpen && (scriptSettings.labGeminiNanoAssist || deps.studioAnalysis.manuscriptAnalysisReady) && !zenMode) {
-                            io.github.lenticualrstone.civilight.feature.script.ui.ScriptDigestCard(
-                                rows = rows,
-                                aiCoreReady = aiCoreReady,
-                                onOpenModelManager = {
-                                    digestOpen = false
-                                    deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels)
-                                },
-                                onDismiss = { digestOpen = false },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = padding.calculateTopPadding() + 8.dp, end = 12.dp),
                             )
                         }
                         if (soundscapeOpen && scriptSettings.labSoundscape && !zenMode) {

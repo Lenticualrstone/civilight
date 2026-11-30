@@ -97,6 +97,7 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.HapticToken
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.animatedAlpha
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -685,10 +686,11 @@ private fun InputFieldRow(
     }
 }
 
-/** The field's text style: serif 15 / 24 (`line` family). */
+/** The field's text style: 15 / 24 in the `line` role, in the user's `원고 글꼴`. */
 @Composable
 internal fun inputFieldTextStyle(): TextStyle =
     CivilightTheme.type.line.merge(TextStyle(fontSize = 15.sp, lineHeight = 24.sp, color = CivilightTheme.colors.ink))
+        .inManuscriptFont()
 
 @Composable
 private fun InputField(

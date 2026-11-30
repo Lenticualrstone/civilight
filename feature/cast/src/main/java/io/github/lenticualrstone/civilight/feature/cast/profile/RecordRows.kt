@@ -55,7 +55,8 @@ fun RecordFieldRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CivilightText(if (mark) "$label ${CastCopy.SOFT_MARK}" else label, type.command, color = colors.ink3, maxLines = 1)
+        // 2026-11-30 사양: the name ink2, the value ink, an empty value ink3 `비어 있음`.
+        CivilightText(if (mark) "$label ${CastCopy.SOFT_MARK}" else label, type.command, color = colors.ink2, maxLines = 1)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             if (value.isEmpty()) {
                 CivilightText(CastUiCopy.EMPTY_VALUE, type.command, color = colors.ink3, maxLines = 1)

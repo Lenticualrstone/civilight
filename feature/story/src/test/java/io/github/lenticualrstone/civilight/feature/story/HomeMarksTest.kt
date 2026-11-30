@@ -9,9 +9,12 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.marks.MarkState
 import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.script.BlockKind
+import io.github.lenticualrstone.civilight.model.text.LinkTarget
+import io.github.lenticualrstone.civilight.model.text.LinkTargetKind
 import io.github.lenticualrstone.civilight.model.text.TextRun
 import io.github.lenticualrstone.civilight.model.sample.ExampleKeys as K
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -94,6 +97,49 @@ class HomeMarksTest {
         assertEquals("1-7 씬 3", locked.sub)
         val open = HomeMarks.build(hidden, MarkState.OPEN, locked = false).rows.single { it.key == lamp }
         assertEquals("1-7 씬 3 · 거둘 곳 · 2-5", open.sub)
+    }
+
+    /** Rule 19: a to-do's first line names a hidden character's link `숨긴 인물` while locked, as the manuscript does. */
+    @Test
+    fun aTodoLinkingAHiddenCharacterIsMaskedWhileLocked() {
+        val base = Fx.doc()
+        val who = base.characters.first()
+        val runs = listOf(
+            TextRun.Plain("다시 보기 "),
+            TextRun.Link("LINK000000000901", LinkTarget(LinkTargetKind.CHARACTER, who.key), who.name),
+        )
+        var doc = base.copy(
+            episodes = base.episodes.mapValues { (_, f) ->
+                f.copy(blocks = f.blocks.map { if (it.key == K.BLOCK_040) it.copy(kind = BlockKind.MEMO.open(), speakerKey = null, runs = runs) else it })
+            },
+        )
+        doc = BlockFieldActions.setTodo(doc, K.BLOCK_040, true, ctx)
+        doc = doc.copy(cast = doc.cast.copy(characters = doc.cast.characters.map { if (it.key == who.key) it.copy(hidden = true) else it }))
+        val locked = HomeMarks.build(doc, MarkState.OPEN, locked = true).rows.single { it.key == K.BLOCK_040 }
+        assertEquals("다시 보기 숨긴 인물", locked.title)
+        assertFalse(locked.title.contains(who.name))
+        val open = HomeMarks.build(doc, MarkState.OPEN, locked = false).rows.single { it.key == K.BLOCK_040 }
+        assertEquals("다시 보기 ${who.name}", open.title)
+    }
+
+    /** Rule 19: a hidden term's link reads `숨긴 항목` while locked (`Runs.displayText`, as the manuscript). */
+    @Test
+    fun aTodoLinkingAHiddenTermReadsHiddenItemWhileLocked() {
+        val base = Fx.doc()
+        val term = base.world.terms.first { it.deletedAt == null }
+        val runs = listOf(
+            TextRun.Plain("확인 "),
+            TextRun.Link("LINK000000000902", LinkTarget(LinkTargetKind.TERM, term.key), term.name),
+        )
+        var doc = base.copy(
+            episodes = base.episodes.mapValues { (_, f) ->
+                f.copy(blocks = f.blocks.map { if (it.key == K.BLOCK_040) it.copy(kind = BlockKind.MEMO.open(), speakerKey = null, runs = runs) else it })
+            },
+        )
+        doc = BlockFieldActions.setTodo(doc, K.BLOCK_040, true, ctx)
+        doc = doc.copy(world = doc.world.copy(terms = doc.world.terms.map { if (it.key == term.key) it.copy(hidden = true) else it }))
+        assertEquals("확인 숨긴 항목", HomeMarks.build(doc, MarkState.OPEN, locked = true).rows.single { it.key == K.BLOCK_040 }.title)
+        assertEquals("확인 ${term.name}", HomeMarks.build(doc, MarkState.OPEN, locked = false).rows.single { it.key == K.BLOCK_040 }.title)
     }
 
     @Test

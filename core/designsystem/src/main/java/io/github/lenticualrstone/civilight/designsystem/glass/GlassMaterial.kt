@@ -16,13 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -96,7 +93,7 @@ val LocalGlassBudget = staticCompositionLocalOf { GlassBudget() }
 
 /**
  * Draws the glass material of [surface] in the current [GlassMode]: backdrop blur (API 31+) with
- * saturation, the fill, the bars' edge masks and the opaque-mode borders. Hidden from accessibility.
+ * saturation, the fill and the bars' 1 dp `line` edge. Hidden from accessibility.
  * Use as the first child of a surface, sized with `matchParentSize()`.
  */
 @Composable
@@ -145,15 +142,6 @@ fun GlassBackground(
     val cachedColorFilter = remember(saturation) {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
     }
-    val cachedMaskBrush = remember(style.mask) {
-        style.mask?.let { m ->
-            if (m.anchoredAtTop) {
-                Brush.verticalGradient(0f to Color.Black, m.opaqueFraction to Color.Black, 1f to Color.Transparent)
-            } else {
-                Brush.verticalGradient(0f to Color.Transparent, 1f - m.opaqueFraction to Color.Black, 1f to Color.Black)
-            }
-        }
-    }
     val blurLayer = rememberGraphicsLayer()
     var selfPosition by remember { mutableStateOf(Offset.Zero) }
     val liquidGlass = io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig.current.liquidGlass
@@ -164,7 +152,6 @@ fun GlassBackground(
             .graphicsLayer {
                 this.shape = shape
                 clip = true
-                compositingStrategy = if (style.mask != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
             .drawBehind {
                 val amount = blurAmount.value
@@ -178,9 +165,6 @@ fun GlassBackground(
                     drawLayer(blurLayer)
                 }
                 drawRect(fillColor.value)
-                cachedMaskBrush?.let { brush ->
-                    drawRect(brush, blendMode = BlendMode.DstIn)
-                }
                 val hair = 1.dp.toPx()
                 bottomBorder.value.takeIf { it.alpha > 0f }?.let { drawRect(it, Offset(0f, size.height - hair), size.copy(height = hair)) }
                 topBorder.value.takeIf { it.alpha > 0f }?.let { drawRect(it, Offset.Zero, size.copy(height = hair)) }

@@ -16,6 +16,12 @@ interface SpeechListener {
 
     /** After [SpeechEngine.stop]: the last final result (if any) was delivered. */
     fun onFinished()
+
+    /**
+     * The engine gave up listening on its own (repeated errors, no permission, language missing):
+     * the take keeps recording audio but no more text comes, so the screen must not read as listening.
+     */
+    fun onStopped() = Unit
 }
 
 /**

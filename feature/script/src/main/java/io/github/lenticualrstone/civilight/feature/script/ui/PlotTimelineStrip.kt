@@ -58,6 +58,7 @@ import io.github.lenticualrstone.civilight.designsystem.glass.OnGlass
 import io.github.lenticualrstone.civilight.designsystem.icon.CivilightIcon
 import io.github.lenticualrstone.civilight.designsystem.icon.IconId
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 import io.github.lenticualrstone.civilight.feature.script.BranchOps
 import io.github.lenticualrstone.civilight.feature.script.layout.ScriptLayout
 import io.github.lenticualrstone.civilight.model.Key
@@ -529,7 +530,7 @@ private fun BranchBlockCard(
                             maxLines = 1,
                         )
                     }
-                    CivilightText(text, type.line, color = colors.ink)
+                    CivilightText(text, type.line.inManuscriptFont(), color = colors.ink)
                 }
             }
             BlockKind.MEMO -> {
@@ -553,7 +554,7 @@ private fun BranchBlockCard(
                         type.body.copy(
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        ),
+                        ).inManuscriptFont(),
                         color = colors.ink2,
                     )
                 }

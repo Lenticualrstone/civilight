@@ -25,7 +25,6 @@ import io.github.lenticualrstone.civilight.designsystem.component.travelBarFract
 import io.github.lenticualrstone.civilight.designsystem.foundation.HitSize
 import io.github.lenticualrstone.civilight.designsystem.foundation.HitTarget
 import io.github.lenticualrstone.civilight.designsystem.foundation.hitArea
-import io.github.lenticualrstone.civilight.designsystem.glass.GlassMask
 import io.github.lenticualrstone.civilight.designsystem.glass.GlassMode
 import io.github.lenticualrstone.civilight.designsystem.glass.GlassSurface
 import io.github.lenticualrstone.civilight.designsystem.glass.glassStyle
@@ -238,9 +237,18 @@ class ComponentStylesTest {
             assertEquals(c.glass, blurTop.fill)
             assertEquals(36.dp, blurTop.blur)
             assertEquals(1.4f, blurTop.saturation, 0f)
-            assertEquals(GlassMask(0.72f, anchoredAtTop = true), blurTop.mask)
-            assertNull(blurTop.bottomBorder)
-            assertEquals(GlassMask(0.70f, anchoredAtTop = false), glassStyle(GlassMode.BLUR, GlassSurface.BOTTOM_BAR, c).mask)
+            // 11-30: no gradient mask; a uniform frost with a crisp 1 dp `line` edge in every mode.
+            assertNull(blurTop.mask)
+            assertEquals(c.line, blurTop.bottomBorder)
+            assertNull(blurTop.topBorder)
+            val blurBottom = glassStyle(GlassMode.BLUR, GlassSurface.BOTTOM_BAR, c)
+            assertNull(blurBottom.mask)
+            assertEquals(c.line, blurBottom.topBorder)
+            assertNull(blurBottom.bottomBorder)
+            val scrimTop = glassStyle(GlassMode.SCRIM, GlassSurface.TOP_BAR, c)
+            assertNull(scrimTop.mask)
+            assertEquals(c.line, scrimTop.bottomBorder)
+            assertNull(glassStyle(GlassMode.BLUR, GlassSurface.SHEET, c).topBorder)
             assertEquals(12.dp, glassStyle(GlassMode.BLUR, GlassSurface.CHIP, c).blur)
             assertEquals(0xEB, (glassStyle(GlassMode.SCRIM, GlassSurface.SHEET, c).fill.alpha * 255 + 0.5f).toInt())
         }

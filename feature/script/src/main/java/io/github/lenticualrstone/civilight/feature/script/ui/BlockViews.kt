@@ -78,6 +78,7 @@ import io.github.lenticualrstone.civilight.feature.script.state.SlotModel
 import io.github.lenticualrstone.civilight.feature.script.state.SpeakerLook
 import io.github.lenticualrstone.civilight.feature.script.state.SpeakerModel
 import io.github.lenticualrstone.civilight.model.script.BlockKind
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 
 /** DS decoration of a display span. */
 fun SpanKind.decoration(): InlineDecoration = when (this) {
@@ -435,7 +436,7 @@ fun BlockView(
             }
 
             null -> {
-                CivilightText(row.text, type.body, color = colors.ink2)
+                CivilightText(row.text, type.body.inManuscriptFont(), color = colors.ink2)
             }
         }
     }
@@ -516,9 +517,9 @@ fun OptionView(option: OptionLine, selected: Boolean, onTap: (() -> Unit)?, text
 @Composable
 fun optionIndexStyle(): TextStyle = CivilightTheme.type.number.merge(TextStyle(fontSize = 12.sp))
 
-/** Option text: serif 16 / 26. */
+/** Option text: 16 / 26 in the user's `원고 글꼴`. */
 @Composable
-fun optionTextStyle(): TextStyle = CivilightTheme.type.body.merge(TextStyle(lineHeight = 26.sp))
+fun optionTextStyle(): TextStyle = CivilightTheme.type.body.merge(TextStyle(lineHeight = 26.sp)).inManuscriptFont()
 
 /** A [SlotModel] line. */
 @Composable

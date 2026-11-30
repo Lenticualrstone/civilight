@@ -796,6 +796,12 @@ class CaptureHub(
         override fun onFinished() {
             if (token == engineToken) _state.update { it.copy(finalising = false) }
         }
+
+        override fun onStopped() {
+            if (token != engineToken) return
+            _level.value = 0f
+            _state.update { it.copy(engineUnavailable = true) }
+        }
     }
 
     /** A late final result while `정리 중`: it replaces the tail taken as final at the stop. */

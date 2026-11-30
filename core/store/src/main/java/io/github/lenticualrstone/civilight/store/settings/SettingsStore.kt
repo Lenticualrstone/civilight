@@ -173,7 +173,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             labInkReveal = false,
             labSerifTypography = false,
             labFluidSprings = true,
-            labScrollFeather = true,
+            labScrollFeather = false,
             labRollingCounters = true,
             labSentenceFocusDim = false,
             labSprintLightBar = false,

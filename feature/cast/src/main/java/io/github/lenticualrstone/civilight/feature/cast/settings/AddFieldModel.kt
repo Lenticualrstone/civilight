@@ -61,7 +61,7 @@ object AddFieldModel {
         calcSourceKey = if (type == FieldType.CALC) draft.calcSourceKey ?: calcSources(doc, kind).firstOrNull()?.key else draft.calcSourceKey,
     )
 
-    fun toNewField(draft: AddFieldDraft, kind: EntityKind, characterKey: Key?): NewField = NewField(
+    fun toNewField(draft: AddFieldDraft, kind: EntityKind, characterKey: Key?, profileTab: String? = null): NewField = NewField(
         name = draft.name,
         type = draft.type,
         entityKind = kind,
@@ -78,6 +78,7 @@ object AddFieldModel {
         linkTargetKind = draft.linkTarget,
         calcSourceKey = draft.calcSourceKey,
         scopeCharacterKey = characterKey?.takeIf { kind == EntityKind.CHARACTER && draft.scope == FieldScope.THIS_CHARACTER },
+        profileTab = profileTab?.takeIf { kind == EntityKind.CHARACTER },
     )
 
     /** `넣기` is enabled with a name (and, for `계산`, a source field); same name shows `◇ 같은 이름 항목 있음`. */
@@ -87,7 +88,7 @@ object AddFieldModel {
         return AddFieldCheck(base.canSave && calcOk, base.sameNameNotice)
     }
 
-    /** Adds the field at the end of its kind's order. */
-    fun add(doc: ProjectDoc, draft: AddFieldDraft, kind: EntityKind, characterKey: Key?, ctx: EditContext): ProjectDoc =
-        if (!check(doc, draft, kind).canSave) doc else FieldDefinitions.add(doc, toNewField(draft, kind, characterKey), ctx).first
+    /** Adds the field at the end of its kind's order; [profileTab] = the record tab it was added from (`+ 항목`). */
+    fun add(doc: ProjectDoc, draft: AddFieldDraft, kind: EntityKind, characterKey: Key?, ctx: EditContext, profileTab: String? = null): ProjectDoc =
+        if (!check(doc, draft, kind).canSave) doc else FieldDefinitions.add(doc, toNewField(draft, kind, characterKey, profileTab), ctx).first
 }

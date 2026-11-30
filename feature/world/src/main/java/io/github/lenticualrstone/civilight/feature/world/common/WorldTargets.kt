@@ -5,6 +5,7 @@ import io.github.lenticualrstone.civilight.domain.world.term.DescribedKind
 import io.github.lenticualrstone.civilight.domain.world.term.OutsideSpot
 import io.github.lenticualrstone.civilight.domain.world.term.ScriptSpot
 import io.github.lenticualrstone.civilight.domain.world.term.TextSpot
+import io.github.lenticualrstone.civilight.domain.world.time.EventMasks
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.cast.EntityKind
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
@@ -64,7 +65,7 @@ object WorldTargets {
 
     /**
      * True when [spot] must not be shown while hidden items are locked: text of a hidden scene, of a
-     * hidden character, or of a hidden term, place or faction (rule 19 §6).
+     * hidden character, of a hidden term, place or faction, or of an event on a hidden scene (rule 19 §6).
      */
     fun isLocked(doc: ProjectDoc, spot: TextSpot, hiddenOpen: Boolean): Boolean {
         if (hiddenOpen) return false
@@ -87,18 +88,26 @@ object WorldTargets {
                 DescribedKind.TERM -> doc.index.term(spot.key)?.hidden == true
                 DescribedKind.PLACE -> doc.index.place(spot.key)?.hidden == true
                 DescribedKind.FACTION -> doc.index.faction(spot.key)?.hidden == true
-                DescribedKind.EVENT -> false
+                DescribedKind.EVENT -> eventLocked(doc, spot.key)
             }
             is OutsideSpot.FieldText -> when (spot.entityKind) {
                 EntityKind.CHARACTER -> doc.index.character(spot.entityKey)?.hidden == true
                 EntityKind.PLACE -> doc.index.place(spot.entityKey)?.hidden == true
                 EntityKind.TERM -> doc.index.term(spot.entityKey)?.hidden == true
                 EntityKind.FACTION -> doc.index.faction(spot.entityKey)?.hidden == true
-                EntityKind.EVENT -> false
+                EntityKind.EVENT -> eventLocked(doc, spot.entityKey)
             }
             else -> false
         }
     }
+
+    /**
+     * An event has no hidden flag of its own: it is hidden with its scene (a story event on a hidden
+     * scene, masked `숨긴 씬` on the timeline), so its description and field values (`비밀 내막` too) stay
+     * out while hidden items are locked.
+     */
+    private fun eventLocked(doc: ProjectDoc, eventKey: Key): Boolean =
+        doc.index.event(eventKey)?.let { EventMasks.sceneHidden(doc, it) } == true
 }
 
 /** Opens [route]: world cards beside the world list (CNV-33 `openDetail`), anything else on top. */

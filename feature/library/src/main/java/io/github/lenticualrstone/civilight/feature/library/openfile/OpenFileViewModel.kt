@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 
@@ -69,7 +70,6 @@ internal class OpenFileViewModel(
         val data = withContext(Dispatchers.IO) { runCatching { readUri() }.getOrNull() }
         bytes = data
         val library = stores.library.state.value.entries
-        loadSceneCounts(library)
         val name = withContext(Dispatchers.IO) { runCatching { displayName() }.getOrNull() } ?: Uri.parse(uri).lastPathSegment.orEmpty()
         val next = withContext(Dispatchers.Default) {
             OpenFileFlow.open(data, name, library, ::sceneCountOf, deps.clock.now(), deps.clock.zone)
@@ -148,6 +148,9 @@ internal class OpenFileViewModel(
     }
 
     private suspend fun show(next: OpenStage) {
+        // The file's raw bytes are only needed to try another password; once the package is read
+        // (or refused), let them go instead of holding a second copy of the whole file.
+        if (next !is OpenStage.Password) bytes = null
         if (next is OpenStage.Ask && next.existingHidden) {
             val existing = (next.decision as? OpenDecision.AskSameProject)?.existing
             if (existing != null && !deps.unlock.state.value.projectOpen(existing.key)) {
@@ -161,13 +164,18 @@ internal class OpenFileViewModel(
         _stage.value = next
     }
 
-    private suspend fun loadSceneCounts(library: List<LibraryEntry>) {
-        for (entry in library.filter { it.deletedAt == null }) {
-            sceneCounts[entry.key] = runCatching { stores.library.readDoc(entry.key).manuscript.liveScenes.size }.getOrDefault(0)
-        }
+    /**
+     * Scene count of the library project the file matches (`서재 · 씬 N`), read only when the flow asks
+     * for it (once per key): opening a file never reads every project of the library. Called from
+     * the flow's background thread.
+     */
+    private fun sceneCountOf(entry: LibraryEntry): Int {
+        if (entry.deletedAt != null) return 0
+        synchronized(sceneCounts) { sceneCounts[entry.key]?.let { return it } }
+        val count = runCatching { runBlocking { stores.library.readDoc(entry.key).manuscript.liveScenes.size } }.getOrDefault(0)
+        synchronized(sceneCounts) { sceneCounts[entry.key] = count }
+        return count
     }
-
-    private fun sceneCountOf(entry: LibraryEntry): Int = sceneCounts[entry.key] ?: 0
 
     private fun readUri(): ByteArray? =
         context.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }

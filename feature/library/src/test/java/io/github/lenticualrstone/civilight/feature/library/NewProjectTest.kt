@@ -12,7 +12,6 @@ import io.github.lenticualrstone.civilight.feature.library.newproject.ProjectCre
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.StructurePreset
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
@@ -46,9 +45,8 @@ class NewProjectTest {
     }
 
     @Test
-    fun `step 1 defaults - 연재 장편 and ALL`() {
+    fun `step 1 defaults - ALL`() {
         val form = NewProjectForm()
-        assertEquals(ProjectFormat.SERIAL, form.format)
         assertEquals(Rating.ALL, form.rating)
         assertEquals(StructurePreset.CHAPTER_EPISODE_SCENE, form.structurePreset)
         assertEquals(WorldTimeMode.YEAR_ONLY, form.timeMode)
@@ -73,7 +71,7 @@ class NewProjectTest {
             NewProjectRules.preview(NewProjectForm()),
         )
         val act = NewProjectRules.withPreset(NewProjectForm(), StructurePreset.ACT_SCENE)
-        assertEquals(listOf(0 to "막 1", 1 to "장면 1", 1 to "장면 2"), NewProjectRules.preview(act))
+        assertEquals(listOf(0 to "막 1", 1 to "씬 1", 1 to "씬 2"), NewProjectRules.preview(act))
     }
 
     @Test
@@ -97,50 +95,32 @@ class NewProjectTest {
     }
 
     @Test
-    fun `단편 picked in step 1 makes step 2 start on 씬 only`() {
-        val short = NewProjectRules.withFormat(NewProjectForm(name = "유리 정원"), ProjectFormat.SHORT)
-        assertEquals(ProjectFormat.SHORT, short.format)
-        assertEquals(StructurePreset.CUSTOM, short.structurePreset)
-        assertEquals(listOf("씬"), NewProjectRules.levels(short))
-        assertEquals(listOf(0 to "씬 1", 0 to "씬 2"), NewProjectRules.preview(short))
-        assertTrue(NewProjectRules.canProceed(short, NewProjectStep.STRUCTURE))
-        assertEquals(listOf("씬"), NewProjectRules.toDraft(short).levels)
-        // Back to 연재 장편 / 설정만 while untouched: their own default again, nothing left over.
-        val serial = NewProjectRules.withFormat(short, ProjectFormat.SERIAL)
-        assertEquals(NewProjectForm(name = "유리 정원"), serial)
-        val setting = NewProjectRules.withFormat(short, ProjectFormat.SETTING_ONLY)
-        assertEquals(StructurePreset.CHAPTER_EPISODE_SCENE, setting.structurePreset)
-        assertEquals(listOf("장", "에피소드", "씬"), NewProjectRules.levels(setting))
-        // Re-tapping the selected 장 › 에피소드 › 씬 card is not a manual change.
-        val retapped = NewProjectRules.withPreset(NewProjectForm(name = "x"), StructurePreset.CHAPTER_EPISODE_SCENE)
-        assertEquals(listOf("씬"), NewProjectRules.levels(NewProjectRules.withFormat(retapped, ProjectFormat.SHORT)))
-        // Step 2 on 단편: 직접 정하기 with the one level, which cannot be removed.
-        assertFalse(NewProjectRules.canRemoveLevel(short))
+    fun `three steps - 이름 › 틀 › 시작 재료, the former 시간 step is part of 틀`() {
+        assertEquals(listOf(NewProjectStep.NAME, NewProjectStep.STRUCTURE, NewProjectStep.START), NewProjectRules.ORDER)
+        assertEquals(NewProjectStep.STRUCTURE, NewProjectRules.next(NewProjectStep.NAME))
+        assertEquals(NewProjectStep.START, NewProjectRules.next(NewProjectStep.STRUCTURE))
+        assertNull(NewProjectRules.next(NewProjectStep.START))
+        assertEquals(NewProjectStep.STRUCTURE, NewProjectRules.shown(NewProjectStep.TIME))
+        assertEquals(NewProjectStep.START, NewProjectRules.next(NewProjectStep.TIME))
+        assertEquals("새 프로젝트 · 2/3", NewProjectRules.smallLine(NewProjectStep.TIME))
+        assertEquals(listOf("이름", "틀", "시작 재료"), NewProjectRules.ORDER.map(NewProjectRules::title))
     }
 
     @Test
-    fun `a structure picked by hand survives a format change`() {
-        val act = NewProjectRules.withPreset(NewProjectForm(name = "x"), StructurePreset.ACT_SCENE)
-        val short = NewProjectRules.withFormat(act, ProjectFormat.SHORT)
-        assertEquals(ProjectFormat.SHORT, short.format)
-        assertEquals(StructurePreset.ACT_SCENE, short.structurePreset)
-        // Edited 단편 levels stay when the format changes again.
-        val edited = NewProjectRules.addLevel(NewProjectRules.withFormat(NewProjectForm(name = "x"), ProjectFormat.SHORT))
-        val named = NewProjectRules.setLevel(edited, 1, "컷")
-        val serial = NewProjectRules.withFormat(named, ProjectFormat.SERIAL)
-        assertEquals(StructurePreset.CUSTOM, serial.structurePreset)
-        assertEquals(listOf("씬", "컷"), serial.customLevels)
-        // The flag survives process death with the draft.
-        assertEquals(serial, NewProjectDraftHolder.decode(NewProjectDraftHolder.encode(serial)))
+    fun `기본값으로 만들기 - off until a name, keeps name one-liner rating only`() {
+        assertFalse(NewProjectRules.canCreateWithDefaults(NewProjectForm(name = " ")))
+        val typed = NewProjectForm(name = "유리 정원", oneLiner = "한 줄", rating = Rating.R15, structurePreset = StructurePreset.ACT_SCENE, protagonist = "리엔")
+        assertTrue(NewProjectRules.canCreateWithDefaults(typed))
+        assertEquals(NewProjectForm(name = "유리 정원", oneLiner = "한 줄", rating = Rating.R15), NewProjectRules.withDefaults(typed))
+        val doc = LibFx.created(NewProjectRules.withDefaults(typed))
+        assertEquals(listOf("장", "에피소드", "씬"), doc.project.structure.levels)
+        assertEquals(3, doc.story.units.size)
     }
 
     @Test
-    fun `만들기 after 단편 creates a scene-only project`() {
-        val doc = LibFx.created(NewProjectRules.withFormat(NewProjectForm(name = "유리 정원"), ProjectFormat.SHORT))
-        assertEquals(ProjectFormat.SHORT, doc.project.format.known)
-        assertEquals(StructurePreset.CUSTOM, doc.project.structure.preset.known)
-        assertEquals(listOf("씬"), doc.project.structure.levels)
-        assertEquals(1, doc.story.units.size)
+    fun `a draft saved with the former format still decodes`() {
+        val old = """{"name":"유리 정원","format":"SETTING_ONLY","structureTouched":true}"""
+        assertEquals(NewProjectForm(name = "유리 정원"), NewProjectDraftHolder.decode(old))
     }
 
     @Test
@@ -183,7 +163,7 @@ class NewProjectTest {
     @Test
     fun `the draft survives a restart once and a new run starts empty`() {
         val holder = NewProjectDraftHolder()
-        val saved = NewProjectDraftHolder.encode(NewProjectForm(name = "유리 정원", format = ProjectFormat.SHORT, linkedRecordKeys = listOf("R1")))
+        val saved = NewProjectDraftHolder.encode(NewProjectForm(name = "유리 정원", linkedRecordKeys = listOf("R1")))
         holder.restore(saved)
         assertEquals("유리 정원", holder.form.value.name)
         holder.update { it.copy(name = "유리 정원 2") }
@@ -211,10 +191,10 @@ class NewProjectTest {
     }
 
     @Test
-    fun `P-04 설정만 still gets the 기본 field set and no scene`() {
-        val doc = LibFx.created(NewProjectForm(name = "검은 서약", format = ProjectFormat.SETTING_ONLY))
+    fun `P-04 the 기본 field set and a first scene for every project`() {
+        val doc = LibFx.created(NewProjectForm(name = "검은 서약"))
         assertEquals(FieldBundle.BASIC, NewProjectForm().bundle)
-        assertTrue(doc.story.units.isEmpty())
+        assertEquals(3, doc.story.units.size)
         val basic = LibFx.created(NewProjectForm(name = "a", bundle = FieldBundle.BASIC))
         val game = LibFx.created(NewProjectForm(name = "b", bundle = FieldBundle.GAME_PROFILE))
         assertTrue(game.project.fieldDefs.size > basic.project.fieldDefs.size)

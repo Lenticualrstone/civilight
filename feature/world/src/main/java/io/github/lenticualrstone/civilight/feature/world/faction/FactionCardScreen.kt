@@ -42,6 +42,10 @@ import io.github.lenticualrstone.civilight.domain.world.common.Copy
 import io.github.lenticualrstone.civilight.domain.world.item.BaseResult
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.feature.world.WorldCopy
+import io.github.lenticualrstone.civilight.feature.world.common.CardMetaLine
+import io.github.lenticualrstone.civilight.feature.world.common.CardOverview
+import io.github.lenticualrstone.civilight.feature.world.common.CardQuote
+import io.github.lenticualrstone.civilight.feature.world.common.CardRow
 import io.github.lenticualrstone.civilight.feature.world.common.CardAccess
 import io.github.lenticualrstone.civilight.feature.world.common.DescriptionSheet
 import io.github.lenticualrstone.civilight.feature.world.common.FieldSection
@@ -213,7 +217,6 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
     val readOnly by vm.readOnly.collectAsState()
     val sheets = rememberSheetHost()
     val gate = rememberHiddenGate(route.projectKey)
-    var showEmpty by rememberSaveable(route.factionKey) { mutableStateOf(false) }
     var tab by rememberSaveable(route.factionKey) { mutableIntStateOf(FactionCardUi.TAB_OVERVIEW) }
     val reorder = rememberReorderState(route.factionKey)
     ReorderBackHandler(reorder)
@@ -329,42 +332,15 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                                 }
                             }
                         }
-                        WorldSection(
-                            PlaceCopy.SEC_DESCRIPTION,
-                            first = true,
-                            trailing = if (readOnly || card.descriptionLocked) null else WorldCopy.EDIT_DESCRIPTION,
-                            onTrailing = { sheets.open(DescriptionSheet(WorldKind.FACTION.name, route.factionKey)) },
-                        )
-                        if (head != null && head.description.isNotEmpty()) {
-                            LeadDescription(head.description)
-                        } else {
-                            CivilightText(WorldCopy.EMPTY_VALUE, CivilightTheme.type.lead, color = CivilightTheme.colors.ink3)
+                        if (head != null) {
+                            CardMetaLine(doc?.let { CardOverview.meta(it, head.eyebrow) } ?: head.eyebrow)
+                            CardQuote(
+                                head.description,
+                                WorldCopy.DESCRIPTION_HINT,
+                                onClick = if (readOnly || card.descriptionLocked) null else ({ sheets.open(DescriptionSheet(WorldKind.FACTION.name, route.factionKey)) }),
+                            )
                         }
                         SameNameLine(doc, WorldKind.FACTION, route.factionKey, readOnly, gate.open) { sheets.open(MergePickSheet(WorldKind.FACTION.name, route.factionKey)) }
-                        if (card.tags.isNotEmpty() || !readOnly) {
-                            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 12.dp)) {
-                                card.tags.forEach { tag ->
-                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                        label = tag.name,
-                                        selected = true,
-                                        onClick = if (readOnly) ({}) else ({ sheets.open(FactionTagSheet(route.factionKey)) }),
-                                        tagColor = tag.color,
-                                    )
-                                }
-                                if (!readOnly) {
-                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                        label = WorldCopy.ADD_TAG,
-                                        selected = false,
-                                        onClick = { sheets.open(FactionTagSheet(route.factionKey)) },
-                                    )
-                                }
-                            }
-                        }
-                        WorldSection(
-                            PlaceCopy.fieldsTitle(card.fields.filled.size),
-                            trailing = if (!readOnly) "표시 속성" else null,
-                            onTrailing = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
-                        )
                         BaseRow(
                             card = card,
                             onClick = when {
@@ -373,32 +349,36 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
                                 else -> null
                             },
                         )
-                        if (card.fields.filled.isEmpty() && card.fields.empty.isEmpty() && !readOnly) {
-                            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 6.dp, bottom = 6.dp)) {
-                                if (card.totalFieldDefCount == 0) {
-                                    io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.FACTION_PRESETS.forEach { preset ->
-                                        io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                            label = "+ ${preset.label} 속성",
-                                            selected = false,
-                                            onClick = { vm.applyCategoryPreset(preset) },
-                                        )
-                                    }
-                                } else {
-                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                        label = "숨긴 속성 켜기 (${card.totalFieldDefCount})",
-                                        selected = false,
-                                        onClick = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
-                                    )
-                                }
-                            }
-                        }
                         FieldSection(
                             section = card.fields,
-                            showEmpty = showEmpty,
                             readOnly = readOnly,
-                            onShowEmpty = { showEmpty = true },
                             onEdit = { sheets.open(FieldValueEditSheet(p, EntityKind.FACTION, route.factionKey, it.fieldDefKey)) },
                             onAdd = { sheets.open(AddFieldSheet(p, EntityKind.FACTION, route.factionKey)) },
+                            tags = card.tags.map { it.name }.takeIf { it.isNotEmpty() || !readOnly },
+                            onTags = if (readOnly) null else ({ sheets.open(FactionTagSheet(route.factionKey)) }),
+                            settingsLabel = WorldCopy.PAGE_FIELDS,
+                            onSettings = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
+                            extra = {
+                                if (card.fields.filled.isEmpty() && card.fields.empty.isEmpty() && !readOnly) {
+                                    io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 6.dp, bottom = 6.dp)) {
+                                        if (card.totalFieldDefCount == 0) {
+                                            io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.FACTION_PRESETS.forEach { preset ->
+                                                io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                    label = "+ ${preset.label} 속성",
+                                                    selected = false,
+                                                    onClick = { vm.applyCategoryPreset(preset) },
+                                                )
+                                            }
+                                        } else {
+                                            io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
+                                                label = "숨긴 속성 켜기 (${card.totalFieldDefCount})",
+                                                selected = false,
+                                                onClick = { sheets.open(io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(EntityKind.FACTION, route.factionKey)) },
+                                            )
+                                        }
+                                    }
+                                }
+                            },
                         )
                         val hasAreasSection = card.sections.any { it.id == "areas" }
                         card.sections.forEach { section ->
@@ -438,27 +418,16 @@ fun FactionCardScreen(route: FactionCardRoute, deps: FeatureDeps) {
     }
 }
 
-/** `거점 | 하층 거리` (a fixed row; dotted when the place is deleted, rule 20). */
+/** `거점 | 하층 거리` in the card's row style (dotted when the place is deleted, rule 20). */
 @Composable
 private fun BaseRow(card: FactionCardUi, onClick: (() -> Unit)?) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
     val row = card.base ?: return
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .topHairline(colors.line)
-            .then(if (onClick != null) Modifier.pressable(PressAction.Click(onClick), role = Role.Button, scaleOnPress = false) else Modifier)
-            .heightIn(min = 44.dp)
-            .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CivilightText(row.label, type.command, color = colors.ink3, maxLines = 1)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            RefText(row.value, type.command, card.baseDeleted)
-        }
-    }
+    CardRow(
+        label = row.label,
+        value = row.value,
+        onClick = onClick,
+        content = if (card.baseDeleted) ({ RefText(row.value, CivilightTheme.type.command, true) }) else null,
+    )
 }
 
 /** `소속 인물` (the place card's calculation for one faction) with the shared reorder rows. */

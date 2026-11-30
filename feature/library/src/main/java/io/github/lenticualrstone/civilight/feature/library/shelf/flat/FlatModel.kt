@@ -5,7 +5,6 @@ import io.github.lenticualrstone.civilight.domain.story.text.BlockText
 import io.github.lenticualrstone.civilight.feature.library.shelf.ShelfCardItem
 import io.github.lenticualrstone.civilight.model.app.LibraryStyle
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import java.util.IdentityHashMap
 import kotlin.math.max
 import kotlin.math.min
@@ -65,7 +64,6 @@ data class RowFacts(
         }
 
         private fun progress(doc: ProjectDoc, overview: StoryOverview): ProgressCells? {
-            if (doc.project.format.known == ProjectFormat.SETTING_ONLY) return null
             val structure = doc.project.structure
             val current = overview.currentSceneKey
             val chapters = overview.chapters
@@ -223,10 +221,10 @@ object FillRows {
 }
 
 /** 표 sorting (board `order()`): the lock row always last, ties keep the 서재 order. */
-enum class TableSort { NAME, FORM, PROGRESS, CHARS, EDITED }
+enum class TableSort { NAME, PROGRESS, CHARS, EDITED }
 
 object TableOrder {
-    /** First tap on a column: names and forms ascending, numbers descending, 고친 때 newest first. */
+    /** First tap on a column: names ascending, numbers descending, 고친 때 newest first. */
     fun firstDescending(sort: TableSort): Boolean = sort == TableSort.CHARS || sort == TableSort.PROGRESS
 
     fun toggle(current: TableSort, descending: Boolean, tapped: TableSort): Pair<TableSort, Boolean> =
@@ -240,7 +238,6 @@ object TableOrder {
             val rb = (b.value as ShelfCardItem.Project).card.row
             val c = when (sort) {
                 TableSort.NAME -> ra.title.compareTo(rb.title)
-                TableSort.FORM -> formOrder(ra.format).compareTo(formOrder(rb.format))
                 TableSort.PROGRESS -> (ra.facts?.progress?.percent ?: -1).compareTo(rb.facts?.progress?.percent ?: -1)
                 TableSort.CHARS -> (ra.facts?.chars ?: 0).compareTo(rb.facts?.chars ?: 0)
                 // The 서재 order is newest first: by index, so ascending = newest first.
@@ -252,11 +249,6 @@ object TableOrder {
         return projects.sortedWith(cmp).map { it.value } + rest
     }
 
-    private fun formOrder(f: ProjectFormat?): Int = when (f) {
-        ProjectFormat.SERIAL, null -> 0
-        ProjectFormat.SHORT -> 1
-        ProjectFormat.SETTING_ONLY -> 2
-    }
 }
 
 /** 원고지: a tile of [cols] × [rows] cells; the name one glyph a cell (two lines at most, `…` cut). */

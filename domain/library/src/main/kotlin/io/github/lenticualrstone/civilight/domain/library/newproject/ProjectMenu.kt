@@ -30,7 +30,7 @@ data class ProjectMenu(val title: String, val ratingBadge: String, val sub: Stri
 
 object ProjectMenus {
     /**
-     * Header sub `<format> · 씬 <s>개 · 인물 <c> · 페이지 <p>`. The example project shows only `열기`
+     * Header sub `씬 <s>개 · 인물 <c> · 페이지 <p>`. The example project shows only `열기`
      * (`ED`, read-only); a hidden project (reachable only while the group is open) offers `숨김 풀기`
      * instead of `프로젝트 숨기기`. `표지 이미지` follows `이름 바꾸기` with `지금 <source word>` or
      * `없음 · 첫 글자 카드` (U-08 LIB-81); [fileExists] says whether a cover original is on this device.
@@ -57,7 +57,7 @@ object ProjectMenus {
         return ProjectMenu(
             title = p.name,
             ratingBadge = RatingLabels.badge(p.rating),
-            sub = "${StartBlock.formatLabel(p.format.known)} · 씬 ${c.scenes}개 · 인물 ${c.characters} · 페이지 ${c.pages}",
+            sub = "씬 ${c.scenes}개 · 인물 ${c.characters} · 페이지 ${c.pages}",
             rows = rows,
         )
     }

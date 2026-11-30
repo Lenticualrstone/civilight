@@ -16,7 +16,7 @@ data class LabsConfig(
     val serifTypography: Boolean = false,
     val manuscriptFont: ManuscriptFontStyle = ManuscriptFontStyle.SYSTEM,
     val fluidSprings: Boolean = true,
-    val scrollFeather: Boolean = true,
+    val scrollFeather: Boolean = false,
     val rollingCounters: Boolean = true,
     val sentenceFocusDim: Boolean = false,
     val sprintLightBar: Boolean = false,

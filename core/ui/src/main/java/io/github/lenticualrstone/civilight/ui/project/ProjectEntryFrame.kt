@@ -142,9 +142,11 @@ private fun ReadyFrame(store: ProjectStore, deps: FeatureDeps, content: @Composa
     // CNV-43: the lock shows at once; unlocking plays the unhide (blur 7 → 0, .55 → 1) on the content while
     // the lock screen fades out over it. Locked content is never composed.
     val unhide = rememberUnhide(revealed = !locked)
+    // The prompt comes up by itself only when the project is entered locked. A re-lock in place
+    // (`다시 잠그기`, time-out) shows the lock screen and waits for a tap; so does entering it open.
+    var mayAutoPrompt by remember(store.key) { mutableStateOf(locked) }
     if (locked) {
         val scope = rememberCoroutineScope()
-        var autoPrompted by remember(store.key, locked) { mutableStateOf(false) }
         fun ask(credentialOnly: Boolean) {
             scope.launch {
                 when (deps.biometric.authenticate(AuthRequest(AuthCopy.HIDDEN_PROJECTS, credentialOnly = credentialOnly))) {
@@ -155,9 +157,9 @@ private fun ReadyFrame(store: ProjectStore, deps: FeatureDeps, content: @Composa
                 }
             }
         }
-        LaunchedEffect(store.key, locked) {
-            if (!autoPrompted) {
-                autoPrompted = true
+        LaunchedEffect(store.key) {
+            if (mayAutoPrompt) {
+                mayAutoPrompt = false
                 ask(credentialOnly = false)
             }
         }

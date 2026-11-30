@@ -397,12 +397,15 @@ class PutTest {
     }
 
     @Test
-    fun manuscriptDestinationsExcludeSettingOnlyAndExample() {
-        val settingOnly = Fx.p2Doc().let { it.copy(project = it.project.copy(format = io.github.lenticualrstone.civilight.model.project.ProjectFormat.SETTING_ONLY.open())) }
-        val e = Fx.env(p2 = settingOnly, p1Entry = Fx.entry(Fx.p1Doc(), isExample = true))
+    fun manuscriptDestinationsExcludeTheExample() {
+        val e = Fx.env(p1Entry = Fx.entry(Fx.p1Doc(), isExample = true))
         val keys = Destinations.options(e, PutKind.MANUSCRIPT).map { it.projectKey }
         assertFalse(Fx.P1 in keys)
-        assertFalse(Fx.P2 in keys)
+        assertTrue("every project has a manuscript (2026-11-30)", Fx.P2 in keys)
+        // A former `설정만` project not opened since (no scene yet) is not offered for the manuscript.
+        val noScene = Fx.p2Doc().let { it.copy(story = it.story.copy(units = emptyList()), episodes = emptyMap()) }
+        val bare = Fx.env(p2 = noScene, p1Entry = Fx.entry(Fx.p1Doc(), isExample = true))
+        assertFalse(Fx.P2 in Destinations.options(bare, PutKind.MANUSCRIPT).map { it.projectKey })
         assertTrue(Fx.P2 in Destinations.options(e, PutKind.PAGE).map { it.projectKey })
     }
 }

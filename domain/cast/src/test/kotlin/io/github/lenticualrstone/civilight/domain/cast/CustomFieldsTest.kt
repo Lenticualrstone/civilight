@@ -36,7 +36,6 @@ import io.github.lenticualrstone.civilight.model.project.CalendarMonth
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
 import io.github.lenticualrstone.civilight.model.project.MonthDay
 import io.github.lenticualrstone.civilight.model.project.Project
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.WorldCalendar
 import io.github.lenticualrstone.civilight.model.project.WorldTime
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
@@ -285,7 +284,7 @@ class CustomFieldsTest {
         assertEquals(Triple("인물 항목", "출생 · 나이 · 생일 · 소속 · 성격", "기본 ›"), FieldBundles.newProjectRow())
         assertEquals(FieldBundle.BASIC, FieldBundles.DEFAULT)
 
-        val fresh = ProjectDoc(project = Project(key = Fx.key("PRJT", 1), name = "새 프로젝트", format = ProjectFormat.SETTING_ONLY.open()))
+        val fresh = ProjectDoc(project = Project(key = Fx.key("PRJT", 1), name = "새 프로젝트"))
         val basic = FieldBundles.apply(fresh, FieldBundle.BASIC, ctx).doc
         val birth = Fx.def(basic, "출생")
         val withRien = Fx.addCharacter(

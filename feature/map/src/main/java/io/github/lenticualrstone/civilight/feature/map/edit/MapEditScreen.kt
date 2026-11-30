@@ -11,6 +11,7 @@ import io.github.lenticualrstone.civilight.ui.tour.TourStepAbsent
 import io.github.lenticualrstone.civilight.ui.tour.tourTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -159,7 +160,10 @@ private fun MapEditorScreen(projectKey: String, mapKey: String, deps: FeatureDep
     val menu = rememberMapMenuHost(route.projectKey, route.mapKey, deps, vm, sheets)
     val settings by deps.settings.collectAsState()
     val lens = d?.let { MapScreenViewModel.lensOf(it) } ?: LensPoint.Latest
-    val tools = if (detail) EditTool.DETAIL else EditTool.BASE
+    // (2026-11-30, decision 4) First screen: image + pins; `도구` opens the rest (EditToolSplit). Session only.
+    var toolsChoice by rememberSaveable { mutableStateOf(EditToolSplit.sessionOpen) }
+    val toolsOpen = EditToolSplit.isOpen(detail, toolsChoice, editor.tool)
+    val tools = EditToolSplit.shown(detail, toolsChoice, editor.tool)
     val layerActions = remember(vm, sheets) {
         object : LayerActions {
             override fun setVisible(layerKey: Key, visible: Boolean) { vm.setLayerVisible(layerKey, visible) }
@@ -224,8 +228,8 @@ private fun MapEditorScreen(projectKey: String, mapKey: String, deps: FeatureDep
         }
     }
 
-    // 상세 지형 · 편집 has no `경로` cell: the tour skips that step there.
-    if (detail) TourStepAbsent(MapTourSteps.ROUTE)
+    // 상세 지형 · 편집 has no `경로` cell, and the folded bar hides it: the tour skips that step then.
+    if (detail || !toolsOpen) TourStepAbsent(MapTourSteps.ROUTE)
     CivilightScreen(
         title = if (detail) MapCopy.DETAIL_TITLE else ui?.title.orEmpty(),
         smallLine = if (detail) map?.name else ui?.small,
@@ -502,17 +506,27 @@ private fun MapEditorScreen(projectKey: String, mapKey: String, deps: FeatureDep
                 },
             )
             TopBarTapGuard(padding.calculateTopPadding())
-            val toolCells = remember(detail) { tools.map { MapTool(it.label, it.icon) } }
+            val toolCells = remember(tools) { tools.map { MapTool(it.label, it.icon) } }
             val motion = CivilightTheme.motion
             val toolbar: @Composable (Modifier) -> Unit = { mod ->
-                // LIB-19 map tour: the tool bar and its `경로` cell are the holes of `도구 줄` and `경로` (MapTourSteps).
-                MapToolbar(
-                    tools.indexOf(editor.tool).coerceAtLeast(0),
-                    { set(Editor.chooseTool(editor, tools[it], detail)) },
-                    mod.tourTarget(MapTourSteps.TOOLBAR).animateContentSize(motion.move(CivilightMotion.standard)),
-                    tools = toolCells,
-                    label = MapCopy.TOOLBAR,
-                ) { i -> MapTourSteps.stepOfTool(tools[i])?.let { Modifier.tourTarget(it) } ?: Modifier }
+                // LIB-19 map tour: the tool bar (with its `도구` toggle) and its `경로` cell are the holes of `도구 줄`
+                // and `경로` (MapTourSteps).
+                Row(mod.tourTarget(MapTourSteps.TOOLBAR), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MapToolbar(
+                        tools.indexOf(editor.tool).coerceAtLeast(0),
+                        { set(Editor.chooseTool(editor, tools[it], detail)) },
+                        Modifier.weight(1f, fill = false).animateContentSize(motion.move(CivilightMotion.standard)),
+                        tools = toolCells,
+                        label = MapCopy.TOOLBAR,
+                    ) { i -> MapTourSteps.stepOfTool(tools[i])?.let { Modifier.tourTarget(it) } ?: Modifier }
+                    if (EditToolSplit.splits(detail)) {
+                        EditToolsToggle(toolsOpen, { open ->
+                            toolsChoice = open
+                            EditToolSplit.sessionOpen = open
+                            if (!open) set(EditToolSplit.fold(editor))
+                        })
+                    }
+                }
             }
             val shapeEdit = editor.shapeEdit
             val shapeChoice = shapeEdit?.let { pending -> d?.let { ShapeEdits.choice(it, route.mapKey, pending.regionKey, lens) } as? EditChoice.TwoButtons }
@@ -561,8 +575,9 @@ private fun MapEditorScreen(projectKey: String, mapKey: String, deps: FeatureDep
                     }
                 }
             }
+            // Folded, the inner screen draws no side panel: a picked pin's properties use the card above the tool bar.
             SidePanelHost(
-                inner,
+                inner && toolsOpen,
                 Modifier.align(Alignment.TopEnd).padding(top = padding.calculateTopPadding() + MapAsideRules.TOP_GAP.dp, bottom = padding.calculateBottomPadding() + 12.dp),
             ) {
                 MapAside(
@@ -599,11 +614,11 @@ private fun MapEditorScreen(projectKey: String, mapKey: String, deps: FeatureDep
             FoldSwitch(inner) { isInner ->
                 val kind = MapBars.edit(
                     moving != null, shapeChoice != null, editor.tool == EditTool.LAYER, state.props != null,
-                    detail && editor.tool == EditTool.STAMP, MapBars.panelShown(isInner, aside.closed),
+                    detail && editor.tool == EditTool.STAMP, toolsOpen && MapBars.panelShown(isInner, aside.closed),
                 )
                 val slot = kind?.let { MapBarSlot(it, EditBar(state, editor, shapeChoice, shapeEdit, readOnly)) }
                 if (isInner) {
-                    val asideInset = if (aside.closed) 20.dp else 276.dp
+                    val asideInset = if (aside.closed || !toolsOpen) 20.dp else 276.dp
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = asideInset, bottom = padding.calculateBottomPadding() + 20.dp)) {
                         scaleLabel?.let { ScaleBar(it, Modifier.padding(bottom = 10.dp)) }
                         MapBar(slot) { k, b -> barContent(b, k, true) }

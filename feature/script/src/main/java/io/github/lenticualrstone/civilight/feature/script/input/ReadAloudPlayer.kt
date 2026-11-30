@@ -65,9 +65,12 @@ import io.github.lenticualrstone.civilight.domain.script.ReadAloud
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import io.github.lenticualrstone.civilight.designsystem.theme.inManuscriptFont
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sin
@@ -172,6 +175,24 @@ fun ReadAloudPlayer(
                 engine.shutdown()
                 ttsEngine = null
                 ttsReady = false
+            }
+        }
+    }
+
+    // Privacy (F-16): nothing is read aloud behind the app lock or from the background. Speech stops
+    // at once (no frame needed); auto play and voice turn off and never come back by themselves.
+    val unlock = LocalFeatureDeps.current.unlock
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        ttsEngine?.stop()
+        autoPlay = false
+        ttsOn = false
+    }
+    LaunchedEffect(unlock) {
+        unlock.state.collect { lock ->
+            if (lock.appLocked) {
+                ttsEngine?.stop()
+                autoPlay = false
+                ttsOn = false
             }
         }
     }
@@ -322,7 +343,7 @@ fun ReadAloudPlayer(
                         is ReadAloud.Step.Line -> {
                             s.speaker?.let { CivilightText(it, type.speakerName.merge(TextStyle(fontSize = 13.sp)), color = colors.acc, maxLines = 1) }
                             val shown = if (revealedChars >= s.text.length) s.text else s.text.take(revealedChars.coerceAtLeast(0))
-                            CivilightText(shown, type.line.merge(TextStyle(fontSize = 17.sp)), color = colors.ink)
+                            CivilightText(shown, type.line.merge(TextStyle(fontSize = 17.sp)).inManuscriptFont(), color = colors.ink)
                         }
                         is ReadAloud.Step.Caption -> {
                             val shown = if (revealedChars >= s.text.length) s.text else s.text.take(revealedChars.coerceAtLeast(0))
@@ -331,7 +352,7 @@ fun ReadAloudPlayer(
                         is ReadAloud.Step.Choices -> s.lines.forEachIndexed { i, line ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 CivilightText("${i + 1}", type.number.merge(TextStyle(fontSize = 12.sp)), color = colors.ink3, maxLines = 1)
-                                CivilightText(line, type.body.merge(TextStyle(lineHeight = 26.sp)), color = colors.ink)
+                                CivilightText(line, type.body.merge(TextStyle(lineHeight = 26.sp)).inManuscriptFont(), color = colors.ink)
                             }
                         }
                         null -> Unit

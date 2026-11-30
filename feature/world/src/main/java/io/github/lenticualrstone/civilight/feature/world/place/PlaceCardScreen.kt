@@ -44,7 +44,10 @@ import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.CardAccess
 import io.github.lenticualrstone.civilight.feature.world.common.DescriptionSheet
 import io.github.lenticualrstone.civilight.feature.world.common.FieldSection
-import io.github.lenticualrstone.civilight.feature.world.common.FixedRow
+import io.github.lenticualrstone.civilight.feature.world.common.CardFixedRow
+import io.github.lenticualrstone.civilight.feature.world.common.CardMetaLine
+import io.github.lenticualrstone.civilight.feature.world.common.CardOverview
+import io.github.lenticualrstone.civilight.feature.world.common.CardQuote
 import io.github.lenticualrstone.civilight.feature.world.common.ItemMenuSheet
 import io.github.lenticualrstone.civilight.feature.world.common.LensBanner
 import io.github.lenticualrstone.civilight.feature.world.common.LockedCard
@@ -116,7 +119,6 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
     val sheets = rememberSheetHost()
     val gate = rememberHiddenGate(route.projectKey)
     var tab by rememberSaveable(route.placeKey) { mutableIntStateOf(PlaceCardUi.tabIndex(route.tab)) }
-    var showEmpty by rememberSaveable(route.placeKey) { mutableStateOf(false) }
     var expanded by rememberSaveable(route.placeKey) { mutableStateOf(listOf<String>()) }
     val reorder = rememberReorderState(route.placeKey)
     ReorderBackHandler(reorder)
@@ -220,8 +222,6 @@ fun PlaceCardScreen(route: PlaceCardRoute, deps: FeatureDeps) {
                         card = card,
                         doc = doc,
                         readOnly = readOnly,
-                        showEmpty = showEmpty,
-                        onShowEmpty = { showEmpty = true },
                         onDescription = { sheets.open(DescriptionSheet(WorldKind.PLACE.name, route.placeKey)) },
                         onNation = { sheets.open(PlaceNationSheet(route.placeKey)) },
                         onParent = { sheets.open(ParentPlaceSheet(route.placeKey)) },
@@ -248,8 +248,6 @@ private fun OverviewTab(
     card: PlaceCardUi,
     doc: ProjectDoc?,
     readOnly: Boolean,
-    showEmpty: Boolean,
-    onShowEmpty: () -> Unit,
     onDescription: () -> Unit,
     onNation: () -> Unit,
     onParent: () -> Unit,
@@ -265,49 +263,21 @@ private fun OverviewTab(
     onMerge: () -> Unit,
 ) {
     val head = card.head ?: return
-    val colors = CivilightTheme.colors
     Column(Modifier.fillMaxWidth()) {
-        WorldSection(
-            PlaceCopy.SEC_DESCRIPTION,
-            first = true,
-            trailing = if (readOnly || card.descriptionLocked) null else WorldCopy.EDIT_DESCRIPTION,
-            onTrailing = onDescription,
-        )
-        if (head.description.isNotEmpty()) {
-            LeadDescription(head.description)
-        } else {
-            CivilightText(WorldCopy.EMPTY_VALUE, CivilightTheme.type.lead, color = colors.ink3)
-        }
+        CardMetaLine(doc?.let { CardOverview.meta(it, head.eyebrow) } ?: head.eyebrow)
+        CardQuote(head.description, WorldCopy.DESCRIPTION_HINT, onClick = if (readOnly || card.descriptionLocked) null else onDescription)
         SameNameLine(doc, WorldKind.PLACE, card.placeKey, readOnly, hiddenOpen, onMerge)
-        if (card.tags.isNotEmpty() || !readOnly) {
-            io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 12.dp)) {
-                card.tags.forEach { tag ->
-                    FilterChip(
-                        label = tag.name,
-                        selected = true,
-                        onClick = if (readOnly) ({}) else onTags,
-                        tagColor = tag.color,
-                    )
-                }
-                if (!readOnly) {
-                    FilterChip(label = WorldCopy.ADD_TAG, selected = false, onClick = onTags)
-                }
-            }
-        }
-        WorldSection(
-            PlaceCopy.fieldsTitle(card.fields.filled.size),
-            trailing = if (!readOnly) "항목 구성" else null,
-            onTrailing = onFieldSettings,
-        )
-        card.nation?.let { FixedRow(it, onNation) }
-        card.parent?.let { FixedRow(it, onParent) }
+        card.nation?.let { CardFixedRow(it, onNation) }
+        card.parent?.let { CardFixedRow(it, onParent) }
         FieldSection(
             section = card.fields,
-            showEmpty = showEmpty,
             readOnly = readOnly,
-            onShowEmpty = onShowEmpty,
             onEdit = { onField(it.fieldDefKey) },
             onAdd = onAddField,
+            tags = card.tags.map { it.name }.takeIf { it.isNotEmpty() || !readOnly },
+            onTags = onTags.takeIf { !readOnly },
+            settingsLabel = WorldCopy.FIELD_SETTINGS,
+            onSettings = onFieldSettings,
         )
         if (card.subPlaces.isNotEmpty() || card.hiddenSubPlaces > 0) {
             WorldSection(PlaceCopy.subPlacesTitle(card.subPlaces.size))
@@ -341,8 +311,8 @@ private fun OverviewTab(
 @Composable
 private fun AppearanceTab(card: PlaceCardUi, onOpen: (io.github.lenticualrstone.civilight.navigation.Route) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        card.appearance?.let { FixedRow(it) {} }
-        card.assets?.let { FixedRow(it) {} }
+        card.appearance?.let { CardFixedRow(it) {} }
+        card.assets?.let { CardFixedRow(it) {} }
         if (card.timeRows.isNotEmpty()) {
             WorldSection(PlaceCopy.SEC_TIME_HERE)
             card.timeRows.forEach { row ->

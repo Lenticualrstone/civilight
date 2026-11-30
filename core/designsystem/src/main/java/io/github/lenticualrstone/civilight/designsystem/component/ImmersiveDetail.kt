@@ -59,8 +59,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -85,7 +83,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -215,7 +212,6 @@ fun ImmersiveDetailScaffold(
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    val blurTokens = CivilightTheme.blur
     val motion = LocalMotion.current
     val glassMode = LocalGlassMode.current
     val density = LocalDensity.current
@@ -248,7 +244,6 @@ fun ImmersiveDetailScaffold(
         val hPx = constraints.maxHeight.toFloat()
         val viewportH = maxHeight
         val panelStartDp = ImmersiveMath.panelStartY(maxHeight.value, navDp.value, hasBar).dp
-        val panelStartPx = with(density) { panelStartDp.toPx() }
         val dockDp = ImmersiveMath.dockDistance(maxHeight.value, statusDp.value, navDp.value, hasBar)
         val dockPx = with(density) { dockDp.dp.toPx() }
         val wide = ImmersiveMath.isWide(maxWidth.value)
@@ -298,7 +293,6 @@ fun ImmersiveDetailScaffold(
         }
 
         val pageSource = rememberGlassSource()
-        val heroSource = rememberGlassSource()
 
         // Title geometry, shared by the drawn title and its tap target (1:1 synced with the rising panel).
         val startSp = ImmersiveMath.titleStartSp(wide)
@@ -333,7 +327,7 @@ fun ImmersiveDetailScaffold(
 
         // ---- Page: hero group + scroller (recorded for the header, bar and buttons) ----
         Box(Modifier.fillMaxSize().glassSource(pageSource, enabled = canBlur)) {
-            Box(Modifier.fillMaxSize().glassSource(heroSource, enabled = canBlur)) {
+            Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -355,7 +349,7 @@ fun ImmersiveDetailScaffold(
                     },
                 )
             }
-            // Bottom shade sits OUTSIDE heroSource so the glass panel never blurs a dark smear into itself,
+            // Bottom shade sits over the hero (not part of it), so the panel tint never carries a dark smear,
             // and only draws when hero art is present (never turning a coverless light surface into a gray wall).
             if (hasHeroArt) {
                 val shade = remember {
@@ -418,16 +412,10 @@ fun ImmersiveDetailScaffold(
                     }
                 }
                 ImmersivePanel(
-                    state = state,
-                    viewportPx = hPx,
-                    panelStartPx = panelStartPx,
                     minHeight = (viewportH - ImmersiveMath.headerHeight(statusDp.value).dp).coerceAtLeast(0.dp),
-                    heroSource = heroSource,
                     canBlur = canBlur,
                     opaque = opaque,
                     fadeE = fadeE,
-                    glassBlurPx = with(density) { blurTokens.glass.toPx() },
-                    saturation = blurTokens.glassSaturation,
                     modifier = Modifier.padding(
                         top = ImmersiveMath.PANEL_TOP_PAD_DP.dp,
                         start = if (contentGutter) gutter else 0.dp,
@@ -446,7 +434,7 @@ fun ImmersiveDetailScaffold(
                     .align(Alignment.BottomStart)
                     .padding(bottom = navDp)
                     .fillMaxWidth()
-                    .height((ImmersiveMath.BAR_ROW_DP + ImmersiveMath.BAR_FADE_DP).dp)
+                    .height(ImmersiveMath.BAR_ROW_DP.dp)
             } else {
                 Modifier
                     .align(Alignment.BottomStart)
@@ -611,29 +599,21 @@ fun ImmersiveDetailScaffold(
     }
 }
 
-/** The glass content panel: blurs the hero behind it, fill alpha by e, 1 px top line, top corners 24. */
+/**
+ * The content panel: a translucent tint only (fill alpha by e), 1 px top line, top corners 24. No backdrop
+ * blur of its own: the hero under it is already blurred progressively, so a second blur is never stacked.
+ */
 @Composable
 private fun ImmersivePanel(
-    state: ImmersiveDetailState,
-    viewportPx: Float,
-    panelStartPx: Float,
     minHeight: androidx.compose.ui.unit.Dp,
-    heroSource: GlassSource,
     canBlur: Boolean,
     opaque: Boolean,
     fadeE: () -> Float,
-    glassBlurPx: Float,
-    saturation: Float,
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CivilightTheme.colors
     val shape = remember { RoundedCornerShape(topStart = ImmersiveMath.PANEL_RADIUS_DP.dp, topEnd = ImmersiveMath.PANEL_RADIUS_DP.dp) }
-    val blurLayer = rememberGraphicsLayer()
-    val effect = remember(glassBlurPx, canBlur) {
-        if (canBlur && glassBlurPx > 0f && Build.VERSION.SDK_INT >= 31) BlurEffect(glassBlurPx, glassBlurPx, TileMode.Clamp) else null
-    }
-    val satFilter = remember(saturation) { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) }) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -643,20 +623,6 @@ private fun ImmersivePanel(
                 clip = true
             }
             .drawBehind {
-                // Panel top in viewport (= hero source) coordinates; only the visible part is blurred.
-                val top = panelStartPx - state.scrollState.value
-                if (effect != null) {
-                    val visibleFrom = (-top).coerceAtLeast(0f)
-                    val visibleH = (viewportPx - top.coerceAtLeast(0f)).coerceIn(0f, size.height - visibleFrom)
-                    if (size.width >= 1f && visibleH >= 1f) {
-                        blurLayer.renderEffect = effect
-                        blurLayer.colorFilter = satFilter
-                        blurLayer.record(size = IntSize(size.width.toInt(), visibleH.toInt())) {
-                            translate(0f, -(top + visibleFrom)) { drawLayer(heroSource.layer) }
-                        }
-                        translate(0f, visibleFrom) { drawLayer(blurLayer) }
-                    }
-                }
                 val fill = if (opaque) colors.bg else colors.glass.copy(alpha = ImmersiveMath.panelGlassAlpha(fadeE(), colors.isDark, canBlur))
                 drawRect(fill)
                 drawRect(colors.line, size = Size(size.width, 1.dp.toPx()))

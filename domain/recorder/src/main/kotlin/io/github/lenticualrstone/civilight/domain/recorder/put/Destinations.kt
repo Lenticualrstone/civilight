@@ -4,7 +4,6 @@ import io.github.lenticualrstone.civilight.domain.recorder.ProjectSnapshot
 import io.github.lenticualrstone.civilight.domain.recorder.RecorderCopy
 import io.github.lenticualrstone.civilight.domain.recorder.RecorderEnv
 import io.github.lenticualrstone.civilight.model.Key
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 
 /** Which 넣기 sheet asks for a destination project. */
@@ -28,13 +27,13 @@ sealed interface DestinationStep {
 /**
  * Protected destinations (LRC-32, rule 23 §4): choosing a locked hidden project or an R-18 project
  * runs the system biometric prompt at that moment; cancel → the choice is not made. Not offered
- * ([PROPOSED]): the read-only example, projects in the trash, and for `원고에 넣기` projects of
- * format `설정만`.
+ * ([PROPOSED]): the read-only example, projects in the trash, and for `원고에 넣기` a project with no live
+ * scene (2026-11-30: no format any more; a former `설정만` project gets its first scene when its home opens).
  */
 object Destinations {
     fun offered(project: ProjectSnapshot, kind: PutKind): Boolean =
         !project.trashed && !project.readOnly && !project.isExample &&
-            !(kind == PutKind.MANUSCRIPT && project.format == ProjectFormat.SETTING_ONLY)
+            !(kind == PutKind.MANUSCRIPT && project.doc.manuscript.liveScenes.isEmpty())
 
     fun needsAuth(project: ProjectSnapshot, env: RecorderEnv): Boolean =
         env.isLockedHidden(project) || project.rating == Rating.R18

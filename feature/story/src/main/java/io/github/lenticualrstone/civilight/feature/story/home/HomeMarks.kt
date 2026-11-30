@@ -1,12 +1,13 @@
 package io.github.lenticualrstone.civilight.feature.story.home
 
+import io.github.lenticualrstone.civilight.domain.script.Runs
 import io.github.lenticualrstone.civilight.domain.story.units.UnitCodes
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.marks.MarkItem
 import io.github.lenticualrstone.civilight.model.marks.MarkState
 import io.github.lenticualrstone.civilight.model.marks.Marks
-import io.github.lenticualrstone.civilight.model.text.plainText
+
 /** One filter chip: `열림 3`. */
 data class MarkChip(val state: MarkState, val label: String, val count: Int)
 
@@ -71,7 +72,9 @@ object HomeMarks {
             )
         }
         is MarkItem.Todo -> {
-            val line = item.block.runs.plainText.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+            // As the manuscript draws it: a link to a hidden item reads `숨긴 인물` / `숨긴 항목` while locked (rule 19).
+            val text = Runs.displayText(doc, item.block.runs, unlocked = !locked)
+            val line = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
             MarkRow(
                 key = item.key,
                 kind = HomeCopy.MARK_TODO,

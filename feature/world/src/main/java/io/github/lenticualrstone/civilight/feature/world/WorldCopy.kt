@@ -64,6 +64,21 @@ object WorldCopy {
     const val ROW_ASSETS = "배경 에셋"
     const val ADD_FIELD = "+ 항목"
     const val EMPTY_VALUE = "—"
+
+    /** (2026-11-30) An empty row of a card's field list, as on the character card. */
+    const val EMPTY_FIELD = "비어 있음"
+
+    /** (2026-11-30) The quote block's placeholder while the description is empty. */
+    const val DESCRIPTION_HINT = "설명"
+
+    /** (2026-11-30) `항목 구성` under a card's field list (the kind's field settings). */
+    const val FIELD_SETTINGS = "항목 구성"
+
+    /** (2026-11-30) The timeline's round `+` beside the command bar (accessibility name). */
+    const val NEW_EVENT_ADD = "새 사건"
+
+    /** (2026-11-30) `표시 속성` under a nation, faction or event card's field list (this page's shown fields). */
+    const val PAGE_FIELDS = "표시 속성"
     const val HIDDEN_ITEM = "숨긴 항목"
     const val HIDDEN_SCENE = "숨긴 씬"
     const val TAG_INTENDED = "맞음"

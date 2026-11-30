@@ -222,6 +222,23 @@ class ProjectStoreTest {
         assertEquals("새 이름", ProjectStore.read(Fx.P, dir, testEnv()).cast.characters.first { it.key == "C1" }.name)
     }
 
+    @Test
+    fun aFailedTimerSaveIsRetriedWithoutANewEdit() = runTest {
+        val dir = newDir()
+        val (store, _) = openStore(dir)
+        store.storeDirectory.faults = CrashAt(halfWriteOf = "cast.json")
+        store.update("이름") { it.renameCharacter("C1", "새 이름") }
+        advanceTimeBy(601)
+        runCurrent()
+        assertTrue(store.saveState.value is SaveState.Failed)
+        // The disk recovers; no flush, no edit: the retry saves on its own.
+        store.storeDirectory.faults = io.github.lenticualrstone.civilight.store.io.WriteFaults.None
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertEquals(SaveState.Saved, store.saveState.value)
+        assertEquals("새 이름", ProjectStore.read(Fx.P, dir, testEnv()).cast.characters.first { it.key == "C1" }.name)
+    }
+
     // ---- debounce and flush ----
 
     @Test

@@ -25,6 +25,18 @@ object UnitSettingsEdit {
     }
 
     /**
+     * (2026-11-30) The unit's name from its ⋯ `이름 바꾸기`: trimmed, blank clears it (the unit then reads by its code).
+     * Unknown or trashed units, and an unchanged name, leave the doc unchanged.
+     */
+    fun setTitle(doc: ProjectDoc, unitKey: Key, title: String?, ctx: EditContext): ProjectDoc {
+        val unit = doc.index.unit(unitKey) ?: return doc
+        val clean = title?.trim()?.ifEmpty { null }
+        if (!doc.liveness.isUnitLive(unitKey) || unit.title == clean) return doc
+        val changed = unit.copy(title = clean, updatedAt = ctx.now, updatedBy = ctx.device)
+        return doc.copy(story = doc.story.copy(units = doc.story.units.map { if (it.key == unitKey) changed else it }))
+    }
+
+    /**
      * `때 표기` (STO-17): `에피소드 기준` or `이야기 시작부터`. Only labels change; stored 때 stays
      * byte-identical (R11 §6).
      */

@@ -97,7 +97,11 @@ class FormatRegressionTest {
     fun `the current-version file holds the example project`() {
         val file = versionFiles().last { it.first == FormatVersion.CURRENT }.second
         val pkg = Fixtures.open(file.readBytes())
-        assertEquals(expected().copy(app = pkg.doc.app), pkg.doc)
+        // (2026-11-30) The file still carries the former `format`; it is kept verbatim as an unknown property.
+        val unknown = pkg.doc.project.ext?.get("_unknown")?.jsonObject
+        assertEquals(setOf("format"), unknown?.keys)
+        val built = expected()
+        assertEquals(built.copy(app = pkg.doc.app, project = built.project.copy(ext = pkg.doc.project.ext)), pkg.doc)
         assertEquals(ExampleRecorder.projectFile().records.map { it.key }.toSet(), pkg.recorder!!.records.map { it.key }.toSet())
     }
 }

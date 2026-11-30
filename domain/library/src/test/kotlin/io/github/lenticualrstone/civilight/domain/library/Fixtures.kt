@@ -12,7 +12,6 @@ import io.github.lenticualrstone.civilight.model.app.LibraryEntry
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.project.Project
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
@@ -99,10 +98,9 @@ object Fixtures {
         name: String,
         rating: Rating,
         protections: Protections = Protections(),
-        format: ProjectFormat = ProjectFormat.SERIAL,
         key: Key = keys(name.hashCode().toLong())(),
     ): ProjectDoc = ProjectDoc(
-        project = Project(key = key, name = name, format = format.open(), rating = rating.open(), protections = protections),
+        project = Project(key = key, name = name, rating = rating.open(), protections = protections),
     )
 
     /**
@@ -113,13 +111,12 @@ object Fixtures {
         name: String,
         rating: Rating,
         protections: Protections = Protections(),
-        format: ProjectFormat = ProjectFormat.SERIAL,
         scenes: Int = 0,
         characters: Int = 0,
         seed: Long = name.hashCode().toLong(),
     ): ProjectDoc {
         val next = keys(seed)
-        val base = otherProject(name, rating, protections, format, next())
+        val base = otherProject(name, rating, protections, next())
         if (scenes == 0 && characters == 0) return base
         val chapter = next()
         val episode = next()

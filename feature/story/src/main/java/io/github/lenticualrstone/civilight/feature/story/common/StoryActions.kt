@@ -9,6 +9,7 @@ import io.github.lenticualrstone.civilight.domain.story.structure.UnitSettingsEd
 import io.github.lenticualrstone.civilight.domain.story.units.UnitCodes
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
+import io.github.lenticualrstone.civilight.model.nfc
 import io.github.lenticualrstone.civilight.model.project.SceneNotation
 
 /**
@@ -51,6 +52,10 @@ object StoryActions {
     /** The author-set `완료` flag (STO-06). */
     fun setDone(doc: ProjectDoc, unitKey: Key, done: Boolean, ctx: ActionContext): ProjectDoc =
         UnitSettingsEdit.setDone(doc, unitKey, done, ctx.edit)
+
+    /** Episode ⋯ `이름 바꾸기` (2026-11-30 dashboard). */
+    fun setTitle(doc: ProjectDoc, unitKey: Key, title: String, ctx: ActionContext): ProjectDoc =
+        UnitSettingsEdit.setTitle(doc, unitKey, title.nfc(), ctx.edit)
 
     /** `때 표기` (STO-17). */
     fun setNotation(doc: ProjectDoc, notation: SceneNotation, ctx: ActionContext): ProjectDoc =

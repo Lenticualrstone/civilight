@@ -6,7 +6,6 @@ import io.github.lenticualrstone.civilight.model.Timestamp
 import io.github.lenticualrstone.civilight.model.app.LibraryEntry
 import io.github.lenticualrstone.civilight.model.app.UnlockSession
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +37,6 @@ data class ProjectSnapshot(val entry: LibraryEntry, val doc: ProjectDoc) {
     val trashed: Boolean get() = entry.deletedAt != null
     val isExample: Boolean get() = entry.isExample
     val readOnly: Boolean get() = entry.readOnly
-    val format: ProjectFormat? get() = doc.project.format.known
 
     companion object {
         /** A snapshot whose 서재 row is derived from the document (not the example, not trashed). */

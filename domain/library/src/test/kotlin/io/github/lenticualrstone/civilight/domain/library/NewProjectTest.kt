@@ -18,7 +18,6 @@ import io.github.lenticualrstone.civilight.model.app.RatingDefaults
 import io.github.lenticualrstone.civilight.model.doc.ProjectFileSet
 import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.StructurePreset
@@ -136,16 +135,14 @@ class NewProjectTest {
     }
 
     @Test
-    fun `P-04 the bundle is 기본 whatever the format`() {
-        for (format in ProjectFormat.entries) {
-            assertEquals(FieldBundle.BASIC, NewProjectDraft(name = "x", format = format).bundle)
-        }
-        val created = create(NewProjectDraft(name = "검은 서약", format = ProjectFormat.SETTING_ONLY))
+    fun `P-04 the bundle is 기본 and every project has a manuscript`() {
+        assertEquals(FieldBundle.BASIC, NewProjectDraft(name = "x").bundle)
+        val created = create(NewProjectDraft(name = "검은 서약"))
         assertEquals(FieldBundle.BASIC, created.doc.project.fieldBundleAtCreation.known)
-        // 설정만 creates no manuscript.
-        assertTrue(created.doc.story.units.isEmpty())
-        assertTrue(created.doc.episodes.isEmpty())
-        assertNull(StartBlock.quickWriteLine(created.doc))
+        // (2026-11-30) No format: every new project gets its first scene.
+        assertEquals(3, created.doc.story.units.size)
+        assertEquals(1, created.doc.episodes.size)
+        assertEquals("1장 · 에피소드 1-1 · 씬 1", StartBlock.quickWriteLine(created.doc))
         assertEquals("기본", NewProjectFlow.bundleLabel(FieldBundle.BASIC))
         assertEquals("다른 프로젝트에서", NewProjectFlow.bundleLabel(FieldBundle.FROM_PROJECT))
     }
@@ -224,16 +221,16 @@ class NewProjectTest {
 
     @Test
     fun `P-10 row meta of 유리 정원`() {
-        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, format = ProjectFormat.SHORT, scenes = 6, characters = 4)
-        assertEquals("단편 · 씬 6개 · 3일 전", RowMeta.of(glass, Fixtures.at("2026-11-19T03:00:00Z"), Fixtures.NOW, Fixtures.ZONE))
+        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4)
+        assertEquals("인물 4 · 3일 전", RowMeta.of(glass, Fixtures.at("2026-11-19T03:00:00Z"), Fixtures.NOW, Fixtures.ZONE))
     }
 
     @Test
     fun `P-11 row meta of 검은 서약`() {
         val black = Fixtures.projectWith(
-            "검은 서약 (가제)", Rating.R18, Protections(true, true, true, true), format = ProjectFormat.SETTING_ONLY, characters = 5,
+            "검은 서약 (가제)", Rating.R18, Protections(true, true, true, true), characters = 5,
         )
-        assertEquals("설정만 · 인물 5 · 11월 2일", RowMeta.of(black, Fixtures.at("2026-11-02T03:00:00Z"), Fixtures.NOW, Fixtures.ZONE))
+        assertEquals("인물 5 · 11월 2일", RowMeta.of(black, Fixtures.at("2026-11-02T03:00:00Z"), Fixtures.NOW, Fixtures.ZONE))
     }
 
     @Test
@@ -262,8 +259,8 @@ class NewProjectTest {
     @Test
     fun `a 2-level and a 1-level structure`() {
         val act = create(NewProjectDraft(name = "막극", structurePreset = StructurePreset.ACT_SCENE))
-        assertEquals(listOf("막", "장면"), act.doc.project.structure.levels)
-        assertEquals("1막 · 장면 1", StartBlock.quickWriteLine(act.doc))
+        assertEquals(listOf("막", "씬"), act.doc.project.structure.levels)
+        assertEquals("1막 · 씬 1", StartBlock.quickWriteLine(act.doc))
         val oneLevel = create(NewProjectDraft(name = "짧은 것", structurePreset = StructurePreset.CUSTOM, customLevels = listOf("씬")), seed = 4)
         assertEquals(1, oneLevel.doc.story.units.size)
         // 1-level projects number blocks on the project (§4.1).
@@ -272,30 +269,26 @@ class NewProjectTest {
     }
 
     @Test
-    fun `step 2 default follows the format - 단편 is scenes only (Q10)`() {
-        assertEquals(StructurePreset.CUSTOM to listOf("씬"), NewProjectFlow.defaultStructure(ProjectFormat.SHORT))
-        assertEquals(StructurePreset.CHAPTER_EPISODE_SCENE to listOf("장", "에피소드", "씬"), NewProjectFlow.defaultStructure(ProjectFormat.SERIAL))
-        assertEquals(StructurePreset.CHAPTER_EPISODE_SCENE to listOf("장", "에피소드", "씬"), NewProjectFlow.defaultStructure(ProjectFormat.SETTING_ONLY))
-        val (preset, levels) = NewProjectFlow.defaultStructure(ProjectFormat.SHORT)
+    fun `a scenes-only structure - 직접 정하기 with one level`() {
         val short = create(
-            NewProjectDraft(name = "유리 정원", format = ProjectFormat.SHORT, structurePreset = preset, customLevels = levels, startYear = 1200), seed = 5,
+            NewProjectDraft(name = "유리 정원", structurePreset = StructurePreset.CUSTOM, customLevels = NewProjectFlow.SCENE_ONLY_LEVELS, startYear = 1200), seed = 5,
         )
         assertEquals(listOf("씬"), short.doc.project.structure.levels)
         assertEquals(listOf(0), short.doc.story.units.map { it.level })
         assertNull(short.doc.project.structure.episodeLevel)
         // LIB-13: no chapter or episode left in the summary or the quick-write line.
-        assertEquals("단편 · 씬 · 1200년", StartBlock.of(short.doc, RecorderLibrary()).summary)
+        assertEquals("씬 · 1200년", StartBlock.of(short.doc, RecorderLibrary()).summary)
         assertEquals("씬 1", StartBlock.quickWriteLine(short.doc))
     }
 
     @Test
     fun `summary line of the 만든 직후 block`() {
         val serial = create(NewProjectDraft(name = "새 이야기", startYear = 1200))
-        assertEquals("연재 장편 · 장 › 에피소드 › 씬 · 1200년", StartBlock.of(serial.doc, RecorderLibrary()).summary)
+        assertEquals("장 › 에피소드 › 씬 · 1200년", StartBlock.of(serial.doc, RecorderLibrary()).summary)
         val r18 = NewProjectFlow.create(
             NewProjectDraft(name = "검은 서약", rating = Rating.R18, startYear = 1200, step4Hide = false), defaults, Fixtures.NOW, Fixtures.DEVICE, Fixtures.keys(5),
         )
-        assertEquals("연재 장편 · 장 › 에피소드 › 씬 · 1200년 · 숨김 · 끔", StartBlock.of(r18.doc, RecorderLibrary(), r18.protections).summary)
+        assertEquals("장 › 에피소드 › 씬 · 1200년 · 숨김 · 끔", StartBlock.of(r18.doc, RecorderLibrary(), r18.protections).summary)
         assertFalse(r18.doc.project.protections.hidden)
         assertTrue(r18.doc.project.protections.captureBlock)
         val hidden = NewProjectFlow.create(NewProjectDraft(name = "검은 서약", rating = Rating.R18), defaults, Fixtures.NOW, Fixtures.DEVICE, Fixtures.keys(6))
@@ -303,7 +296,7 @@ class NewProjectTest {
         assertTrue(hidden.entry.hidden)
         val noTime = create(NewProjectDraft(name = "시간 없는", timeMode = WorldTimeMode.NONE, startYear = 1200), seed = 7)
         assertNull(noTime.doc.project.worldTime.storyStartYear)
-        assertEquals("연재 장편 · 장 › 에피소드 › 씬", StartBlock.of(noTime.doc, RecorderLibrary()).summary)
+        assertEquals("장 › 에피소드 › 씬", StartBlock.of(noTime.doc, RecorderLibrary()).summary)
     }
 
     @Test
@@ -342,7 +335,7 @@ class NewProjectTest {
 
     @Test
     fun `project menu and delete confirm`() {
-        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, format = ProjectFormat.SHORT, scenes = 6, characters = 4).let { d ->
+        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4).let { d ->
             d.copy(pages = (1..3).associate { n ->
                 val key = Fixtures.keys(80L + n)()
                 key to io.github.lenticualrstone.civilight.model.canvas.Page(key = key, order = OrderKeys.evenlySpaced(3)[n - 1], name = "페이지 $n")
@@ -351,7 +344,7 @@ class NewProjectTest {
         val menu = io.github.lenticualrstone.civilight.domain.library.newproject.ProjectMenus.of(glass)
         assertEquals("유리 정원", menu.title)
         assertEquals("ALL", menu.ratingBadge)
-        assertEquals("단편 · 씬 6개 · 인물 4 · 페이지 3", menu.sub)
+        assertEquals("씬 6개 · 인물 4 · 페이지 3", menu.sub)
         assertEquals(
             listOf(
                 "열기" to "마지막 위치", "이름 바꾸기" to null, "표지 이미지" to "없음 · 첫 글자 카드",
@@ -374,5 +367,26 @@ class NewProjectTest {
         assertTrue(dialog.canConfirm(java.text.Normalizer.normalize("유리 정원", java.text.Normalizer.Form.NFD)))
         assertFalse(dialog.canConfirm("유리정원"))
         assertFalse(dialog.canConfirm("유리 정"))
+    }
+}
+
+class FirstSceneUpgradeTest {
+    @org.junit.Test
+    fun `a project without any unit gets its first scene once`() {
+        val bare = Fixtures.projectWith("검은 서약 (가제)", Rating.R18, characters = 2)
+        assertTrue(io.github.lenticualrstone.civilight.domain.library.newproject.FirstScene.needed(bare))
+        val keys = Fixtures.keys(900)
+        val up = io.github.lenticualrstone.civilight.domain.library.newproject.FirstScene.ensure(bare, Fixtures.NOW, Fixtures.DEVICE, keys)
+        assertEquals(listOf(0, 1, 2), up.story.units.map { it.level })
+        assertEquals(1, up.episodes.size)
+        assertEquals("1장 · 에피소드 1-1 · 씬 1", StartBlock.quickWriteLine(up))
+        assertFalse(io.github.lenticualrstone.civilight.domain.library.newproject.FirstScene.needed(up))
+        assertTrue("idempotent", io.github.lenticualrstone.civilight.domain.library.newproject.FirstScene.ensure(up, Fixtures.NOW, Fixtures.DEVICE, keys) === up)
+    }
+
+    @Test
+    fun `a project with units is left alone`() {
+        val written = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 2)
+        assertFalse(io.github.lenticualrstone.civilight.domain.library.newproject.FirstScene.needed(written))
     }
 }

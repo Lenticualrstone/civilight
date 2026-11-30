@@ -11,7 +11,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lenticualrstone.civilight.domain.actions.CharacterFieldActions
-import io.github.lenticualrstone.civilight.domain.cast.Appearances
 import io.github.lenticualrstone.civilight.feature.cast.common.toAction
 import io.github.lenticualrstone.civilight.feature.cast.common.CastAuth
 import io.github.lenticualrstone.civilight.model.game.GameTools
@@ -68,6 +67,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import io.github.lenticualrstone.civilight.designsystem.component.SectionLabel
 import io.github.lenticualrstone.civilight.designsystem.component.TextAction
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
@@ -281,14 +282,12 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    var showEmpty by rememberSaveable(c) { mutableStateOf(false) }
-    var headerExpanded by rememberSaveable(c) { mutableStateOf(false) }
     val wide = LocalWindowLayout.current.isInner
     val cover = !wide
-    val ui = ProfileUi(shownTab, showEmpty, headerExpanded)
-    val built = remember(doc, ui, cover, gate.open, ready.readOnly) { ProfileModel.build(doc, c, ui, cover, gate.open, ready.readOnly) }
-    // Every row `보기` or `항목 더 보기` can bring in, so those rows fold in and out instead of jumping (P2).
-    val full = remember(doc, ui, cover, gate.open, ready.readOnly) { ProfileModel.build(doc, c, ui.copy(showEmpty = true, headerExpanded = true), cover, gate.open, ready.readOnly) }
+    val ui = ProfileUi(shownTab)
+    // 2026-11-30: every row shows from the start; a field assigned to a shown section tab is listed there, not in 개요.
+    val fieldTabs = remember(modularTabs) { ProfileTabSet.fieldTabIds(modularTabs) }
+    val built = remember(doc, ui, cover, gate.open, ready.readOnly, fieldTabs) { ProfileModel.build(doc, c, ui, cover, gate.open, ready.readOnly, fieldTabs) }
     // A record that leaves because it was trashed or merged stays drawn while the screen pops (row 13); one that
     // is hidden and locked again goes at once, so protected content never lingers (D5).
     val lastState = rememberLastNonNull(built)
@@ -298,7 +297,6 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
         LaunchedEffect(c) { deps.navigator.pop() }
         return
     }
-    val fullState = rememberLastNonNull(full) ?: state
     val leaving = built == null
     if (leaving) LaunchedEffect(c) { deps.navigator.pop() }
     val motion = CivilightTheme.motion
@@ -328,7 +326,6 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
             )
         },
         onDisplayNameHistory = { sheets.open(DisplayNameHistorySheet(p, c)) },
-        onToggleEmpty = { showEmpty = !showEmpty },
         onAddField = { sheets.open(AddFieldSheet(p, EntityKind.CHARACTER, c)) },
         onMap = { deps.navigator.push(RelationMap(p, c)) },
         onAddRelation = { sheets.open(RelationEditSheet(p, endAKey = c)) },
@@ -349,6 +346,10 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
         onGalleryAll = { deps.navigator.push(Gallery.ofCharacter(p, c)) },
         // The gallery screen opens in its remembered view (card, grid or list) with this item picked (GAL-08).
         onGalleryCard = { item -> deps.navigator.push(Gallery.ofCharacter(p, c, pickKey = item)) },
+        onAddFieldIn = { tabId -> sheets.open(AddFieldSheet(p, EntityKind.CHARACTER, c, profileTab = tabId)) },
+        onOneLiner = { text -> writes.launch(CastUiCopy.BTN_SAVE, { d, ctx -> Step(FixedFieldEdits.setOneLiner(d, c, text, ctx.edit), Unit) }) },
+        onSwatch = { index -> sheets.open(PaletteSwatchSheet(p, c, index)) },
+        oneLinerEditable = RecordHeroTaps.subtitleField(editable, hidden = state.hidden, hiddenUnlocked = gate.open) != null,
     )
     val gallery = remember(doc, c, gate.open) { CastGallery.section(doc, c, gate.open) }
     val secret = SecretTabExtras(
@@ -408,28 +409,7 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                     is DisplayNameEditSheet -> { { DisplayNameSheetContent(key) } }
                     is DisplayNameHistorySheet -> { { DisplayNameHistoryContent(key) } }
                     is VoiceLineSheet -> { { VoiceLineContent(key) } }
-                    is IllustrationAnalysisSheet -> {
-                        {
-                            IllustrationAnalysisContent(
-                                sheet = key,
-                                doc = doc,
-                                hiddenUnlocked = gate.open,
-                                editable = editable,
-                                deps = deps,
-                                onPickPortrait = {
-                                    close()
-                                    actions.onFixed(RecordHeroTaps.cardField)
-                                },
-                                onApplyResult = { result ->
-                                    writes.launch(
-                                        "AI 분석 반영",
-                                        { d, ctx -> Step(applyIllustrationResultToCharacter(d, c, result, ctx.edit), Unit) },
-                                    )
-                                },
-                                onClose = { close() },
-                            )
-                        }
-                    }
+                    is PaletteSwatchSheet -> { { PaletteSwatchContent(key) } }
                     is BodyEditSheet -> { { BodyEditContent(key) } }
                     is RelationSlotSheet -> { { RelationSlotContent(key) } }
                     ProfileTabTemplatesSheetKey -> {
@@ -498,17 +478,6 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                         // Board deviation: the board's header has only back and `⋯`; the lens stays on screen here
                         // (values follow it), as the record's floating header had it.
                         RecordHeaderLens(lens) { sheets.open(LensSheet(p)) }
-                        val analyzeHash = cardPortrait?.blobHash ?: bgArt?.blobHash
-                        ImmersiveHeaderButton(
-                            icon = IconId.Spark,
-                            contentDescription = "캐릭터 AI 인텔리전스",
-                            onClick = {
-                                val detectedHeight = state.header.rows
-                                    .firstOrNull { it.label.contains("키") || it.label.contains("신장") }
-                                    ?.value?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(120, 220)
-                                sheets.open(IllustrationAnalysisSheet(p, c, analyzeHash, detectedHeight))
-                            },
-                        )
                         if (editable && gameTools && activeModularTab.kind == ProfileTabKind.GAME_TEXT && !speechOverride && !secretOverride) {
                             ImmersiveHeaderButton(IconId.Plus, ModularTabCopy.NEW_VOICE_LINE, { sheets.open(VoiceLineSheet(p, c)) })
                         }
@@ -534,7 +503,6 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                     onMore = if (editable) ({ sheets.open(RecordMenuSheet(p, c)) }) else null,
                 ) {
                     RecordTopLine(state)
-                    HeaderTable(doc, state, fullState, ui.headerExpanded, actions) { headerExpanded = true }
                     // One body for the tabs: they swap their content in place (row 3).
                     val tabKey = when {
                         secretOverride -> "secret_override"
@@ -555,7 +523,7 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                                         )
                                     }
-                                    TabBody(doc, c, state, fullState, ui.copy(tab = ProfileTab.SPEECH), gate.open, gallery, wide, actions, recorderLink, secret)
+                                    TabBody(doc, c, state, ui.copy(tab = ProfileTab.SPEECH), gate.open, gallery, wide, actions, recorderLink, secret)
                                 }
                             }
                             currentKey == "secret_override" || activeModularTab.kind == ProfileTabKind.SECRET -> {
@@ -574,16 +542,16 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                                                 modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                                             )
                                         }
-                                        TabBody(doc, c, state, fullState, ui.copy(tab = ProfileTab.SECRET), gate.open, gallery, wide, actions, recorderLink, secret)
+                                        TabBody(doc, c, state, ui.copy(tab = ProfileTab.SECRET), gate.open, gallery, wide, actions, recorderLink, secret)
                                     }
                                 }
                             }
                             activeModularTab.kind == ProfileTabKind.OVERVIEW ->
-                                TabBody(doc, c, state, fullState, ui.copy(tab = ProfileTab.OVERVIEW), gate.open, gallery, wide, actions, recorderLink, secret)
+                                TabBody(doc, c, state, ui.copy(tab = ProfileTab.OVERVIEW), gate.open, gallery, wide, actions, recorderLink, secret)
                             activeModularTab.kind == ProfileTabKind.RELATIONS ->
-                                TabBody(doc, c, state, fullState, ui.copy(tab = ProfileTab.RELATIONS), gate.open, gallery, wide, actions, recorderLink, secret)
+                                TabBody(doc, c, state, ui.copy(tab = ProfileTab.RELATIONS), gate.open, gallery, wide, actions, recorderLink, secret)
                             activeModularTab.kind == ProfileTabKind.GAME_TEXT ->
-                                TabBody(doc, c, state, fullState, ui.copy(tab = ProfileTab.GAME_TEXT), gate.open, gallery, wide, actions, recorderLink, secret)
+                                TabBody(doc, c, state, ui.copy(tab = ProfileTab.GAME_TEXT), gate.open, gallery, wide, actions, recorderLink, secret)
                             activeModularTab.kind == ProfileTabKind.APPEARANCES ->
                                 AppearancesTraceTab(
                                     doc = doc,
@@ -595,10 +563,11 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
                                 ModularSectionTab(
                                     doc = doc,
                                     tab = activeModularTab,
-                                    state = state,
+                                    rows = remember(doc, c, activeModularTab.id) { ProfileModel.tabRows(doc, c, activeModularTab.id) },
                                     actions = actions,
                                     speechSummary = doc.index.character(c)?.speechSummary,
-                                    onEditSpeechSummary = secret.summaryEdit,
+                                    palette = doc.index.character(c)?.palette.orEmpty(),
+                                    wide = wide,
                                     onOpenSpeech = {
                                         secretOverride = false
                                         speechOverride = true
@@ -628,7 +597,14 @@ fun ProfileScreen(route: CharacterProfile, deps: FeatureDeps) {
 @Composable
 private fun RecordTopLine(state: ProfileState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(state.header.title, Modifier.weight(1f, fill = false))
+        // 2026-11-30 사양: 13 sp, letter spacing 0.06 em, ink2.
+        CivilightText(
+            state.header.title,
+            CivilightTheme.type.sec.merge(androidx.compose.ui.text.TextStyle(fontSize = 13.sp, letterSpacing = 0.06.em)),
+            Modifier.weight(1f, fill = false),
+            color = CivilightTheme.colors.ink2,
+            maxLines = 1,
+        )
         FoldReveal(state.hidden, horizontal = true) { HiddenMark() }
     }
 }
@@ -659,24 +635,20 @@ internal object ProfileHeadLine {
 }
 
 /**
- * The field table (CST-07): `머리` fields, `첫 등장`, `보이스`; `항목 더 보기` on the cover; `예정` footnote. [full] has
- * every header row, so `항목 더 보기` folds the rest in instead of jumping (P2).
+ * The field table (CST-07): `머리` fields (empty ones too, 2026-11-30), `첫 등장`, `보이스`; `예정` footnote. Every
+ * row shows from the start (no `항목 더 보기`). Drawn by `개요` under the quote block.
  */
 @Composable
-private fun HeaderTable(doc: ProjectDoc, state: ProfileState, full: ProfileState, expanded: Boolean, actions: RecordActions, onMore: () -> Unit) {
+private fun HeaderTable(doc: ProjectDoc, state: ProfileState, actions: RecordActions) {
     val colors = CivilightTheme.colors
-    val shown = remember(state) { state.header.rows.mapTo(HashSet()) { it.label } }
     // LIB-19 cast tour: the `값이 바뀌는 때` hole (CastTourSteps.timedValueRow).
     val timed = remember(state) { CastTourSteps.timedValueRow(state.header.rows) }
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-        for (row in full.header.rows) {
+    Column(Modifier.fillMaxWidth()) {
+        for (row in state.header.rows) {
             key(row.label) {
-                FoldReveal(expanded || row.label in shown) {
-                    FieldRowItem(doc, row, actions, if (row.label == timed) Modifier.tourTarget(CastTourSteps.TIMED_VALUE) else Modifier)
-                }
+                FieldRowItem(doc, row, actions, if (row.label == timed) Modifier.tourTarget(CastTourSteps.TIMED_VALUE) else Modifier)
             }
         }
-        FoldRevealValue(state.header.moreLabel) { label -> TextAction(label, onMore, color = colors.ink2, style = CivilightTheme.type.small) }
         FoldRevealValue(state.header.plannedFootnote) { note -> CivilightText(note, CivilightTheme.type.small, Modifier.padding(top = 14.dp), color = colors.ink3) }
     }
 }
@@ -686,7 +658,6 @@ private fun TabBody(
     doc: ProjectDoc,
     characterKey: Key,
     state: ProfileState,
-    full: ProfileState,
     ui: ProfileUi,
     hiddenUnlocked: Boolean,
     gallery: GallerySection,
@@ -696,11 +667,9 @@ private fun TabBody(
     secret: SecretTabExtras,
 ) {
     when (ui.tab) {
-        ProfileTab.OVERVIEW -> {
-            // CST-71: appearance bars and `마지막 등장`, drawn by the tab directly under the field table.
-            val bars = remember(doc, characterKey, hiddenUnlocked) { Appearances.of(doc, characterKey, hiddenUnlocked) }
-            OverviewTab(doc, state, full, ui.showEmpty, gallery, inner, actions, recorderLink) { AppearanceSection(bars) }
-        }
+        // 2026-11-30: the quote, the field table and every row, `관계 · N` and `갤러리 · N`. The appearance bars
+        // (CST-71) moved to `작중 행적`.
+        ProfileTab.OVERVIEW -> OverviewTab(doc, state, gallery, inner, actions, recorderLink) { HeaderTable(doc, state, actions) }
         ProfileTab.RELATIONS -> RelationsTab(state, actions, doc = doc)
         ProfileTab.SPEECH -> {
             val c = doc.index.character(characterKey) ?: return

@@ -107,7 +107,8 @@ object Profile {
     /**
      * The header table: non-empty `머리` fields in field order, then `첫 등장` and `보이스` unless
      * hidden in the project's cast settings. On the cover at most [COVER_ROWS] rows show, then
-     * `항목 더 보기`.
+     * `항목 더 보기`. (2026-11-30) [includeEmpty]: empty `머리` fields are listed too (the record shows every
+     * row from the start).
      */
     fun header(
         doc: ProjectDoc,
@@ -115,13 +116,14 @@ object Profile {
         lens: LensPoint,
         cover: Boolean,
         dates: StoryDateSource = StoryDates.Default,
+        includeEmpty: Boolean = false,
     ): RecordHeader {
         val c = requireNotNull(doc.index.character(characterKey))
         val settings = doc.project.cast
         val rows = buildList {
             for (def in publicDefs(doc, characterKey).filter { it.inHeader }) {
                 val row = row(doc, characterKey, def, lens, dates)
-                if (row.display?.isEmpty != true) add(row)
+                if (includeEmpty || row.display?.isEmpty != true) add(row)
             }
             if (settings.showFirstAppearanceInHeader) {
                 FirstAppearance.label(doc, characterKey)?.let { add(FieldRow("첫 등장", it)) }

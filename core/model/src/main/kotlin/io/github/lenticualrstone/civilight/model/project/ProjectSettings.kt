@@ -33,7 +33,8 @@ data class StoryStructure(
 
     companion object {
         val DEFAULT_LEVELS = listOf("장", "에피소드", "씬")
-        val ACT_SCENE_LEVELS = listOf("막", "장면")
+        /** (2026-11-30) `막 › 씬` (one word per meaning: 씬). Only new projects take it; stored names are kept. */
+        val ACT_SCENE_LEVELS = listOf("막", "씬")
     }
 }
 

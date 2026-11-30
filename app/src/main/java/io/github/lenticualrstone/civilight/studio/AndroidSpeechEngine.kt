@@ -14,13 +14,19 @@ import io.github.lenticualrstone.civilight.feature.recorder.speech.SpeechListene
 import java.util.Locale
 
 /**
- * (0.8.4) Native Android on-device SpeechRecognizer implementing [SpeechEngine] for Life Recorder.
- * Uses `createOnDeviceSpeechRecognizer` on API 31+ when available (zero bundled ASR model size)
- * with automatic fallback to the platform recognizer, and segments across silences until [stop].
+ * Native Android SpeechRecognizer implementing [SpeechEngine] for the Life Recorder; segments
+ * across silences until [stop].
+ *
+ * - [onDeviceOnly] (the `기기` mode): only `createOnDeviceSpeechRecognizer` (API 31+). When the
+ *   device has no on-device recognizer the engine reports itself unavailable, so the take shows
+ *   `받아쓰기 쓸 수 없음`; it never falls back to the network recognizer.
+ * - Errors restart the session with a growing delay, at most [MAX_ERROR_RESTARTS] times in a row;
+ *   then (or at once on a fatal error) the engine stops listening and calls
+ *   [SpeechListener.onStopped] instead of looking like it still listens.
  */
 class AndroidSpeechEngine(
     private val context: Context,
-    private val preferOffline: Boolean = true,
+    private val onDeviceOnly: Boolean = true,
 ) : SpeechEngine {
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -28,10 +34,13 @@ class AndroidSpeechEngine(
     private var listening = false
     private var paused = false
     private var lastPartial = ""
+    private var errorRestarts = 0
+
+    private val onDeviceAvailable: Boolean
+        get() = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
     override val available: Boolean
-        get() = (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) ||
-            SpeechRecognizer.isRecognitionAvailable(context)
+        get() = if (onDeviceOnly) onDeviceAvailable else onDeviceAvailable || SpeechRecognizer.isRecognitionAvailable(context)
 
     override fun start(listener: SpeechListener) {
         main.post {
@@ -39,6 +48,7 @@ class AndroidSpeechEngine(
             this.listening = true
             this.paused = false
             this.lastPartial = ""
+            this.errorRestarts = 0
             startSessionOnMain()
         }
     }
@@ -55,6 +65,7 @@ class AndroidSpeechEngine(
         main.post {
             if (!listening || !paused) return@post
             paused = false
+            errorRestarts = 0
             startSessionOnMain()
         }
     }
@@ -82,14 +93,18 @@ class AndroidSpeechEngine(
     private fun startSessionOnMain() {
         if (!listening || paused) return
         destroyRecognizerOnMain()
-        val useOnDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val useOnDevice = onDeviceAvailable
         val rec = runCatching {
-            if (useOnDevice) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(context)
+            when {
+                useOnDevice -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                onDeviceOnly -> null
+                else -> SpeechRecognizer.createSpeechRecognizer(context)
             }
-        }.getOrNull() ?: return
+        }.getOrNull()
+        if (rec == null) {
+            giveUpOnMain()
+            return
+        }
         recognizer = rec
         rec.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -108,6 +123,7 @@ class AndroidSpeechEngine(
                 if (!listening || paused) return
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotEmpty()) {
+                    errorRestarts = 0
                     lastPartial = text
                     listener?.onPartial(text)
                 }
@@ -118,6 +134,7 @@ class AndroidSpeechEngine(
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                 val committed = text.ifEmpty { lastPartial.trim() }
                 lastPartial = ""
+                errorRestarts = 0
                 if (committed.isNotEmpty()) listener?.onFinal(committed)
                 if (!paused) scheduleRestart()
             }
@@ -125,9 +142,18 @@ class AndroidSpeechEngine(
             override fun onError(error: Int) {
                 if (!listening || paused) return
                 flushPartialAsFinal()
-                val fatal = error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
-                    error == SpeechRecognizer.ERROR_CLIENT
-                if (!fatal) scheduleRestart(delayMs = 300L)
+                when {
+                    error in FATAL_ERRORS -> giveUpOnMain()
+                    // Silence: keep listening through it (LRC-08); not a failure.
+                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        scheduleRestart(delayMs = 300L)
+                    errorRestarts >= MAX_ERROR_RESTARTS -> giveUpOnMain()
+                    else -> {
+                        val delayMs = (BASE_RETRY_MS shl errorRestarts).coerceAtMost(MAX_RETRY_MS)
+                        errorRestarts++
+                        scheduleRestart(delayMs = delayMs)
+                    }
+                }
             }
         })
 
@@ -135,17 +161,39 @@ class AndroidSpeechEngine(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.KOREAN.toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            if (preferOffline) {
+            if (onDeviceOnly) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
-        runCatching { rec.startListening(intent) }
+        runCatching { rec.startListening(intent) }.onFailure { giveUpOnMain() }
+    }
+
+    /** Stops listening for good (the audio take itself goes on) and tells the screen. */
+    private fun giveUpOnMain() {
+        if (!listening) return
+        flushPartialAsFinal()
+        destroyRecognizerOnMain()
+        listening = false
+        listener?.onStopped()
     }
 
     private fun scheduleRestart(delayMs: Long = 120L) {
         main.postDelayed({
             if (listening && !paused) startSessionOnMain()
         }, delayMs)
+    }
+
+    private companion object {
+        const val MAX_ERROR_RESTARTS = 5
+        const val BASE_RETRY_MS = 300L
+        const val MAX_RETRY_MS = 5_000L
+
+        /** Errors a restart cannot fix: no permission, Korean not supported or not installed. */
+        val FATAL_ERRORS = setOf(
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+        )
     }
 
     private fun destroyRecognizerOnMain() {

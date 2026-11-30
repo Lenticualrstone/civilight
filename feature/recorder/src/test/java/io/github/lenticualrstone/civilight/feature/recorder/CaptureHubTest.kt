@@ -188,6 +188,15 @@ class CaptureHubTest {
     }
 
     @Test
+    fun engineThatGivesUpShowsTheNoEngineLineInsteadOfListening() = runTest {
+        val f = HubFixture(this)
+        f.startFromScript()
+        assertNull(CaptureViews.recording(f.hub.state.value)!!.engineNote)
+        f.engine.listener!!.onStopped()
+        assertEquals(ShownCopy.NO_ENGINE, CaptureViews.recording(f.hub.state.value)!!.engineNote)
+    }
+
+    @Test
     fun LRC_06_reasonFirstThenSystemPromptThenMicOff() = runTest {
         val f = HubFixture(this)
         val entry = EntryRoutes.entryOf(fromScript)

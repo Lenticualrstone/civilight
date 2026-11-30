@@ -12,7 +12,6 @@ import io.github.lenticualrstone.civilight.model.file.CastFile
 import io.github.lenticualrstone.civilight.model.file.StoryIndexFile
 import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.project.Project
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.TravelMode
@@ -83,8 +82,8 @@ object Fx {
         readOnly = isExample, deletedAt = trashedAt,
     )
 
-    private fun project(key: Key, name: String, rating: Rating, format: ProjectFormat, protections: Protections) = Project(
-        key = key, name = name, format = format.open(), rating = rating.open(), protections = protections,
+    private fun project(key: Key, name: String, rating: Rating, protections: Protections) = Project(
+        key = key, name = name, rating = rating.open(), protections = protections,
         travelModes = TravelMode.defaults(keys(900 + key.takeLast(1).toInt() * 10)),
     )
 
@@ -96,7 +95,7 @@ object Fx {
 
     /** 「유리 정원」: ALL, 단편, not hidden; the pages of R5 … R12; a character 세라 only for LRC-T05. */
     fun p2Doc(withSera: Boolean = false): ProjectDoc = ProjectDoc(
-        project = project(P2, "유리 정원", Rating.ALL, ProjectFormat.SHORT, Protections()),
+        project = project(P2, "유리 정원", Rating.ALL, Protections()),
         story = StoryIndexFile(units("01JZ000000CHAP000000000021", "01JZ000000EPSD000000002101", "01JZ000000SCNE000000210101")),
         cast = CastFile(characters = if (withSera) listOf(Character(P2_SERA, 1, "세라", order = OrderKeys.FIRST)) else emptyList()),
         pages = (1..8).associate { n ->
@@ -106,7 +105,7 @@ object Fx {
 
     /** 「검은 서약 (가제)」: R-18, hidden, `recorderLinkMask`; a scene and 세라. */
     fun p3Doc(): ProjectDoc = ProjectDoc(
-        project = project(P3, "검은 서약 (가제)", Rating.R18, ProjectFormat.SERIAL, Protections(hidden = true, recorderLinkMask = true)),
+        project = project(P3, "검은 서약 (가제)", Rating.R18, Protections(hidden = true, recorderLinkMask = true)),
         story = StoryIndexFile(units(P3_CHAPTER, P3_EPISODE, P3_SCENE)),
         cast = CastFile(characters = listOf(Character(P3_SERA, 1, "세라", order = OrderKeys.FIRST))),
     )

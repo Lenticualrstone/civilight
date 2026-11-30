@@ -78,10 +78,10 @@ import io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
-import io.github.lenticualrstone.civilight.navigation.AppLock
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CheckCenter
+import io.github.lenticualrstone.civilight.navigation.ExampleTour
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
 import io.github.lenticualrstone.civilight.navigation.HoloExperiment
@@ -90,6 +90,8 @@ import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.MapRoute
 import io.github.lenticualrstone.civilight.navigation.NewProject
+import io.github.lenticualrstone.civilight.navigation.Onboarding
+import io.github.lenticualrstone.civilight.navigation.OpenFile
 import io.github.lenticualrstone.civilight.navigation.OverlayRoute
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.ProjectRoute
@@ -97,15 +99,19 @@ import io.github.lenticualrstone.civilight.navigation.ProjectSettings
 import io.github.lenticualrstone.civilight.navigation.RecorderInbox
 import io.github.lenticualrstone.civilight.navigation.Recording
 import io.github.lenticualrstone.civilight.navigation.RelationMap
+import io.github.lenticualrstone.civilight.navigation.RestoreBackup
+import io.github.lenticualrstone.civilight.navigation.Restoring
 import io.github.lenticualrstone.civilight.navigation.Route
+import io.github.lenticualrstone.civilight.navigation.Script
 import io.github.lenticualrstone.civilight.navigation.Settings
 import io.github.lenticualrstone.civilight.navigation.SettingsBackup
 import io.github.lenticualrstone.civilight.navigation.SettingsHiddenProjects
-import io.github.lenticualrstone.civilight.navigation.SettingsTtsModels
 import io.github.lenticualrstone.civilight.navigation.StoryStructure
 import io.github.lenticualrstone.civilight.navigation.TemplateList
 import io.github.lenticualrstone.civilight.navigation.Timeline
+import io.github.lenticualrstone.civilight.navigation.TimelineMap
 import io.github.lenticualrstone.civilight.navigation.Trash
+import io.github.lenticualrstone.civilight.navigation.Walkthrough
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.popTo
 import io.github.lenticualrstone.civilight.navigation.resetTo
@@ -145,15 +151,21 @@ object WorkspaceDrawerGesturePolicy {
 
     /**
      * Returns true when a full-screen left-to-right swipe may open the side drawer on [topRoute].
-     * Disabled when another back-closing layer (sheet, panel, edit mode) is open, or on routes
-     * whose primary interaction is free-form 2D panning/dragging (maps, canvas, image crop, lock, overlays).
+     * Disabled when another back-closing layer (sheet, panel, edit mode) is open; on routes whose
+     * primary interaction is free-form 2D panning/dragging (maps, timeline map, canvas, image crop,
+     * overlays); on the hidden-project lock; on the manuscript editor (its blocks swipe for buttons);
+     * and on one-way flows that must finish first (onboarding, tours, new project, file open, restore).
+     * The app lock is drawn above the navigation, never on the back stack, so it needs no check here.
      */
     fun allowSwipeOpen(topRoute: Route?, otherLayersOpen: Boolean): Boolean {
         if (otherLayersOpen || topRoute == null) return false
         if (topRoute is OverlayRoute) return false
-        if (topRoute is AppLock || topRoute is HiddenProjectLock) return false
+        if (topRoute is HiddenProjectLock) return false
         if (topRoute is MapRoute && topRoute !is MapList) return false
         if (topRoute is CanvasBoard || topRoute is ImageCrop || topRoute is HoloExperiment || topRoute is RelationMap) return false
+        if (topRoute is TimelineMap || topRoute is Script) return false
+        if (topRoute is Onboarding || topRoute is Walkthrough || topRoute is ExampleTour || topRoute is NewProject) return false
+        if (topRoute is OpenFile || topRoute is RestoreBackup || topRoute is Restoring) return false
         return true
     }
 
@@ -177,7 +189,7 @@ object WorkspaceDrawerGesturePolicy {
 /**
  * (0.9.1 / 0.9.2) Unified side navigation drawer for both:
  * 1) **Home (`서재`) mode** (`activeProjectKey == null`): 1-tap navigation to `서재`, `새 프로젝트`, `가린 항목`,
- *    `인물 · 속성 템플릿`, `빠른 메모`, `라이프 레코더`, `AI · 음성 모델 관리`, `백업 · 복원`, `휴지통`, and `앱 설정`.
+ *    `인물 · 속성 템플릿`, `빠른 메모`, `라이프 레코더`, `백업 · 복원`, `휴지통`, and `앱 설정`.
  * 2) **Project Workspace mode** (`activeProjectKey != null`): project workspace tools (`작품 홈 · 원고 · 인물 · 세계 · 지도 · 연표 · 점검 · 갤러리 · 프로젝트 설정`)
  *    plus 1-tap `서재로 이동`, `가린 항목`, `다시 잠그기`, and `앱 설정`.
  *
@@ -601,12 +613,6 @@ fun ProjectWorkspaceDrawerHost(
                                             label = "라이프 레코더",
                                             active = topRoute is RecorderInbox,
                                             onClick = { navigate(RecorderInbox()) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Spark,
-                                            label = "AI · 음성 모델 관리",
-                                            active = topRoute is SettingsTtsModels,
-                                            onClick = { navigate(SettingsTtsModels) },
                                         )
 
                                         Spacer(Modifier.height(6.dp))

@@ -30,7 +30,6 @@ import io.github.lenticualrstone.civilight.model.file.PackagePaths
 import io.github.lenticualrstone.civilight.model.file.RecorderFile
 import io.github.lenticualrstone.civilight.model.json.CivilightJson
 import io.github.lenticualrstone.civilight.model.open
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.TransitionMode
@@ -167,7 +166,7 @@ class ExportTest {
     fun `E-08 encryption default`() {
         assertFalse(ExportDefaults.encryptDefault(base))
         assertTrue(ExportDefaults.encryptDefault(Fixtures.withNoahHidden()))
-        val oath = Fixtures.projectWith("검은 서약 (가제)", Rating.R18, Protections(hidden = true, captureBlock = true, nameMask = true, recorderLinkMask = true), ProjectFormat.SETTING_ONLY)
+        val oath = Fixtures.projectWith("검은 서약 (가제)", Rating.R18, Protections(hidden = true, captureBlock = true, nameMask = true, recorderLinkMask = true))
         assertTrue(ExportDefaults.encryptDefault(oath))
         assertTrue(ExportDefaults.encryptDefault(Fixtures.withProtections(base, Rating.R18, Protections(captureBlock = true))))
         assertTrue(options(Fixtures.withNoahHidden(), ExportFormat.PROJECT_FILE).encrypt)

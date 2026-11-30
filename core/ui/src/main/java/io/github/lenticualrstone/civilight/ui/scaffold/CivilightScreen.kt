@@ -63,6 +63,10 @@ val LocalToasts = staticCompositionLocalOf { ToastController(MainScope()) }
  * [topBar] / [bottomBar] replace the DS bars when a screen needs its own (the script's 76 dp editing
  * header and keyboard toolbar); the toast host, banner and sheets stay. With [bottomBar] set,
  * [commandBar] and [bottomExtraRow] are ignored.
+ *
+ * [commandTrailing] (only with [commandBar]) is drawn right of the command field, outside it, which shrinks to
+ * make room (DS `BottomGlassBar` `trailing`), e.g. `commandTrailing = { CommandAddButton(onClick = onAdd) }`.
+ * In `목록 + 상세` it travels with the pane's registration and shows while that pane is the frame bar's target.
  */
 @Composable
 fun CivilightScreen(
@@ -75,6 +79,7 @@ fun CivilightScreen(
     actions: @Composable RowScope.() -> Unit = {},
     commandBar: (@Composable () -> Unit)? = null,
     bottomExtraRow: (@Composable RowScope.() -> Unit)? = null,
+    commandTrailing: (@Composable () -> Unit)? = null,
     banner: (@Composable () -> Unit)? = null,
     sheets: SheetHost? = null,
     localSheets: LocalSheets = { null },
@@ -92,13 +97,18 @@ fun CivilightScreen(
         val declared = commandBar.takeIf { bottomBar == null }
         val sheetShown = sheets?.top != null
         SideEffect {
-            paneHost.declare(CommandBarHost.Registration(token, scope, title, declared, bottomExtraRow.takeIf { declared != null }, locals))
+            paneHost.declare(
+                CommandBarHost.Registration(
+                    token, scope, title, declared, bottomExtraRow.takeIf { declared != null }, locals,
+                    trailing = commandTrailing.takeIf { declared != null },
+                ),
+            )
             paneHost.sheetOpen(token, sheetShown)
         }
         DisposableEffect(paneHost, token) { onDispose { paneHost.withdraw(token) } }
     }
     val frame: @Composable () -> Unit = {
-        ScreenFrame(title, modifier, smallLine, back, lens, onLens, actions, commandBar, bottomExtraRow, banner, topBar, bottomBar, paneHost, content)
+        ScreenFrame(title, modifier, smallLine, back, lens, onLens, actions, commandBar, bottomExtraRow, commandTrailing, banner, topBar, bottomBar, paneHost, content)
     }
     if (sheets != null) SheetHostLayout(sheets, localSheets = localSheets) { frame() } else frame()
 }
@@ -114,6 +124,7 @@ private fun ScreenFrame(
     actions: @Composable RowScope.() -> Unit,
     commandBar: (@Composable () -> Unit)?,
     bottomExtraRow: (@Composable RowScope.() -> Unit)?,
+    commandTrailing: (@Composable () -> Unit)?,
     banner: (@Composable () -> Unit)?,
     topBar: (@Composable () -> Unit)?,
     bottomBar: (@Composable () -> Unit)?,
@@ -175,7 +186,7 @@ private fun ScreenFrame(
                         if (paneHost.hasBar && paneHost.barHeight == 0.dp) LayoutMetrics.bottomBar + systemBottomWithoutKeyboard() else paneHost.panePadding,
                     ),
                 )
-                commandBar != null -> BottomGlassBar(extraRow = bottomExtraRow, inner = wide) { commandBar() }
+                commandBar != null -> BottomGlassBar(extraRow = bottomExtraRow, inner = wide, trailing = commandTrailing) { commandBar() }
             }
         },
         overlay = { padding ->

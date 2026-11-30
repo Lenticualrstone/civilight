@@ -39,13 +39,13 @@ class CommandBarHostTest {
         assertEquals(listOf("서재", "잿빛 새벽의 등불"), both.cells)
         assertEquals(listOf(LIST, DETAIL), both.cellScopes)
         assertEquals(DETAIL, both.target)
-        assertEquals(130, both.barHeight)
+        assertEquals(82, both.barHeight)
 
         val checks = PaneCommand(declared = true, title = "점검 센터")
         val script = PaneCommand(declared = true, title = "원고", hasExtraRow = true)
         val withRow = CommandBarRules.layout(800f, inner = true, list = checks, detail = script, scope = DETAIL)
         assertEquals(1, withRow.barCount)
-        assertEquals(150, withRow.barHeight)
+        assertEquals(138, withRow.barHeight)
         // The extra row lies inside the script pane's column only: 12 dp from the divider and the frame edge.
         val span = CommandBarRules.extraRowSpan(DETAIL, frameWidth = 800f, leftWidth = 390f)
         assertEquals(403f, span.start)
@@ -120,6 +120,17 @@ class CommandBarHostTest {
         assertFalse(ListDetailPairs.detailDrawsOwnBar(CharacterProfile("P", "C")))
         assertFalse(ListDetailPairs.detailDrawsOwnBar(ProjectHome("P")))
         assertFalse(ListDetailPairs.detailDrawsOwnBar(null))
+    }
+
+    /** The list's round `+` stays while a detail without its own (term, event card) is the target. */
+    @Test
+    fun `the list trailing stays when the detail is the target`() {
+        assertEquals(LIST, CommandBarRules.trailingScope(DETAIL, listHasTrailing = true, detailHasTrailing = false))
+        assertEquals(DETAIL, CommandBarRules.trailingScope(DETAIL, listHasTrailing = true, detailHasTrailing = true))
+        assertEquals(LIST, CommandBarRules.trailingScope(LIST, listHasTrailing = true, detailHasTrailing = true))
+        assertNull(CommandBarRules.trailingScope(LIST, listHasTrailing = false, detailHasTrailing = true))
+        assertNull(CommandBarRules.trailingScope(DETAIL, listHasTrailing = false, detailHasTrailing = false))
+        assertNull(CommandBarRules.trailingScope(null, listHasTrailing = true, detailHasTrailing = true))
     }
 
     @Test

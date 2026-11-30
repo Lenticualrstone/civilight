@@ -7,25 +7,20 @@ import io.github.lenticualrstone.civilight.model.app.ExampleState
 import io.github.lenticualrstone.civilight.model.app.LibraryEntry
 import io.github.lenticualrstone.civilight.model.app.OnboardingState
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
 import java.time.ZoneId
 
 /** The meta line of a 서재 row (LIB-01). */
 object RowMeta {
     /**
-     * 연재 장편 `<n>장 <e>/<E> · 인물 <c> · <time>`; 단편 `단편 · 씬 <s>개 · <time>`; 설정만
-     * `설정만 · 인물 <c> · <time>`. `<n>` = chapter of the furthest-written episode (the episode
+     * `<n>장 <e>/<E> · 인물 <c> · <time>` (no format word, 2026-11-30); the position drops out without an
+     * episode level or a written scene. `<n>` = chapter of the furthest-written episode (the episode
      * holding the 집필 선), `<e>` = its number in the chapter, `<E>` = live episodes of the chapter.
      */
     fun of(doc: ProjectDoc, modifiedAt: Timestamp, now: Timestamp, zone: ZoneId): String {
         val time = TimeLabels.relative(modifiedAt, now, zone)
         val characters = doc.cast.characters.count { it.deletedAt == null }
-        return when (doc.project.format.known) {
-            ProjectFormat.SHORT -> "단편 · 씬 ${doc.manuscript.liveScenes.size}개 · $time"
-            ProjectFormat.SETTING_ONLY -> "설정만 · 인물 $characters · $time"
-            else -> listOfNotNull(position(doc), "인물 $characters", time).joinToString(" · ")
-        }
+        return listOfNotNull(position(doc), "인물 $characters", time).joinToString(" · ")
     }
 
     /** `1장 7/10`, or null without a written scene or without an episode level. */

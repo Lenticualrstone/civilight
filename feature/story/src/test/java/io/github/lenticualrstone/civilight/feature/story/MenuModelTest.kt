@@ -2,6 +2,7 @@ package io.github.lenticualrstone.civilight.feature.story
 
 import io.github.lenticualrstone.civilight.domain.story.scene.SceneHeads
 import io.github.lenticualrstone.civilight.feature.story.Fx.node
+import io.github.lenticualrstone.civilight.feature.story.Fx.withUnit
 import io.github.lenticualrstone.civilight.feature.story.common.StoryActions
 import io.github.lenticualrstone.civilight.feature.story.menu.MenuAction
 import io.github.lenticualrstone.civilight.feature.story.menu.MenuSurface
@@ -86,14 +87,28 @@ class MenuModelTest {
         assertEquals("1-7 · 잿빛 새벽의 등불", menu.title)
         // `새 에피소드` and `완료 표시` follow the drawn rows (Q34 words, 2026-11-23).
         assertEquals(
-            listOf(MenuAction.RENUMBER, MenuAction.KEEP_VERSION, MenuAction.VERSIONS, MenuAction.MOVE, MenuAction.NEW_UNIT_AFTER, MenuAction.MARK_DONE),
+            listOf(MenuAction.RENAME, MenuAction.RENUMBER, MenuAction.KEEP_VERSION, MenuAction.VERSIONS, MenuAction.MOVE, MenuAction.NEW_UNIT_AFTER, MenuAction.MARK_DONE),
             menu.rows.map { it.action },
         )
-        assertEquals("번호 다시 매기기 · 1-7", menu.rows[0].label)
-        assertEquals(listOf("판 남기기", "지난 판"), menu.rows.subList(1, 3).map { it.label })
-        assertEquals("새 에피소드", menu.rows[4].label)
-        assertEquals("완료 표시", menu.rows[5].label)
+        assertEquals("이름 바꾸기", menu.rows[0].label)
+        assertEquals("번호 다시 매기기 · 1-7", menu.rows[1].label)
+        assertEquals(listOf("판 남기기", "지난 판"), menu.rows.subList(2, 4).map { it.label })
+        assertEquals("새 에피소드", menu.rows[5].label)
+        assertEquals("완료 표시", menu.rows[6].label)
         assertEquals("1-8 · 미정", UnitMenuModel.build(doc, K.EPISODE_1_8, MenuSurface.STORY_LIST, readOnly = false)!!.title)
+    }
+
+    /** (2026-11-30) Episode ⋯ `이름 바꾸기`: trimmed, blank clears the name, a trashed unit is left alone. */
+    @Test
+    fun episodeRenameSetsAndClearsTheTitle() {
+        val ctx = Fx.ctx()
+        val renamed = StoryActions.setTitle(doc, K.EPISODE_1_7, "  새 이름 ", ctx)
+        assertEquals("새 이름", renamed.index.unit(K.EPISODE_1_7)!!.title)
+        assertNull(StoryActions.setTitle(renamed, K.EPISODE_1_7, "   ", ctx).index.unit(K.EPISODE_1_7)!!.title)
+        assertEquals(doc, StoryActions.setTitle(doc, "unknown", "x", ctx))
+        val readOnlyRow = UnitMenuModel.build(doc, K.EPISODE_1_7, MenuSurface.STORY_LIST, readOnly = true)!!.rows.first()
+        assertEquals(MenuAction.RENAME, readOnlyRow.action)
+        assertEquals(false, readOnlyRow.enabled)
     }
 
     @Test
@@ -144,5 +159,22 @@ class MenuModelTest {
         assertEquals(MenuSurface.STORY_LIST, menuSurfaceFor(StoryStructure(K.PROJECT)))
         assertEquals(MenuSurface.STORY_LIST, menuSurfaceFor(ProjectHome(K.PROJECT)))
         assertEquals(MenuSurface.STORY_LIST, menuSurfaceFor(null))
+    }
+
+    /** Rule 19: while hidden items are locked the ⋯ never names a hidden scene, nor merges into one. */
+    @Test
+    fun lockedHiddenScenesStayMasked() {
+        val hidden = doc.withUnit(K.SCENE_1_7_3) { it.copy(hidden = true) }
+        for (surface in MenuSurface.entries) {
+            assertNull(UnitMenuModel.build(hidden, K.SCENE_1_7_3, surface, readOnly = false, locked = true))
+            val next = UnitMenuModel.build(hidden, K.SCENE_1_7_4, surface, readOnly = false, locked = true)!!
+            val merge = next.rows.single { it.action == MenuAction.MERGE_PREVIOUS }
+            assertEquals("씬 3 · 숨긴 씬", merge.value)
+            assertFalse(merge.enabled)
+            assertTrue(next.rows.none { it.value?.contains("꺼진 등불") == true })
+        }
+        val open = UnitMenuModel.build(hidden, K.SCENE_1_7_4, MenuSurface.STORY_LIST, readOnly = false, locked = false)!!
+        assertEquals("씬 3 · 꺼진 등불", open.rows.single { it.action == MenuAction.MERGE_PREVIOUS }.value)
+        assertTrue(UnitMenuModel.build(hidden, K.SCENE_1_7_3, MenuSurface.STORY_LIST, readOnly = false, locked = false) != null)
     }
 }

@@ -10,6 +10,7 @@ import io.github.lenticualrstone.civilight.feature.world.common.WorldCreateDraft
 import io.github.lenticualrstone.civilight.designsystem.component.createdHighlight
 import io.github.lenticualrstone.civilight.ui.picker.UnitPickerSheet
 import io.github.lenticualrstone.civilight.ui.picker.rememberHiddenGate
+import io.github.lenticualrstone.civilight.designsystem.component.CommandAddButton
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +142,10 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
             }
         },
         commandBar = { WorldCommandBar(deps, route.projectKey, timeline?.searchHint ?: WorldCopy.SEARCH_TIMELINE, EntrySurface.OTHER_IN_PROJECT) },
+        // (2026-11-30) `새 사건` is the round `+` right of the shortened command bar (was the list's first row).
+        commandTrailing = if (readOnly || timeline?.available != true) null else ({
+            CommandAddButton(onClick = { createText = WorldCreateDraft.event().encode() }, contentDescription = WorldCopy.NEW_EVENT_ADD)
+        }),
         sheets = sheets,
         localSheets = { key ->
             when (key) {
@@ -212,7 +217,6 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
                             if (chip.view == TimelineView.ANCHOR) sheets.open(AnchorPickSheet) else viewName = chip.view.name
                         },
                         onRow = { row -> row.eventKey?.let { deps.navigator.openDetail(EventDetail(route.projectKey, it)) } },
-                        onCreate = if (readOnly) null else ({ createText = WorldCreateDraft.event().encode() }),
                         highlightKey = highlightKey,
                         onHighlightDone = { highlightKey = null },
                     )
@@ -251,7 +255,6 @@ private fun TimelineList(
     selectedKey: String?,
     onChip: (ViewChipUi) -> Unit,
     onRow: (TimelineRowUi) -> Unit,
-    onCreate: (() -> Unit)?,
     highlightKey: String?,
     onHighlightDone: () -> Unit,
 ) {
@@ -260,7 +263,7 @@ private fun TimelineList(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // (U-15.6, WLD-70) After `만들기` the list scrolls to the new event only if its row is out of view.
     LaunchedEffect(highlightKey, ui.rows) {
-        val i = TimelineScroll.rowIndex(ui.rows, highlightKey, hasCreate = onCreate != null) ?: return@LaunchedEffect
+        val i = TimelineScroll.rowIndex(ui.rows, highlightKey, hasCreate = false) ?: return@LaunchedEffect
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == i }) listState.animateScrollToItem(i)
     }
     LazyColumn(
@@ -283,11 +286,6 @@ private fun TimelineList(
             ChipFlow(civilightItem().padding(top = 10.dp)) {
                 ui.chips.forEach { chip -> FilterChip(label = chip.label, selected = chip.selected, onClick = { onChip(chip) }) }
             }
-        }
-        // (0.2.0, U-15.4, WLD-74) The list's first row `＋ 새 사건` (class b), above the first event; not in a
-        // read-only project.
-        if (onCreate != null) {
-            item(key = "create") { ListCreateRow(CreateKind.EVENT, onCreate, civilightItem().padding(top = 6.dp)) }
         }
         items(ui.rows, key = { it.id }) { row ->
             if (row.kind == TimelineRowKind.DIVIDER) {

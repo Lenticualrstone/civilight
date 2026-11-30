@@ -107,9 +107,6 @@ fun ScriptTopBar(
     /** (0.8.0, Labs) Optional ambient soundscape quick toggle. */
     soundscapeActive: Boolean = false,
     onSoundscapeToggle: (() -> Unit)? = null,
-    /** (0.8.0, Labs) Optional on-device scene digest toggle (`labGeminiNanoAssist`). */
-    digestActive: Boolean = false,
-    onDigestToggle: (() -> Unit)? = null,
     /** (0.8.0, Labs) Optional silent sprint progress hairline (0f..1f) along the bottom edge of the top bar. */
     sprintProgress: Float? = null,
 ) {
@@ -124,12 +121,6 @@ fun ScriptTopBar(
             barHeight = if (bottomStrip != null) 66.dp else 76.dp,
         ) {
             if (positionLabel != null) LensChip(positionLabel, LensChipState.SCRIPT_POSITION, onPositionLabel)
-            if (onDigestToggle != null) CivilightIconButton(
-                IconId.Spark,
-                "원고 요약",
-                onDigestToggle,
-                tint = if (digestActive) colors.acc else colors.ink2,
-            )
             if (onSoundscapeToggle != null) CivilightIconButton(
                 IconId.Wave,
                 "앰비언트 사운드",

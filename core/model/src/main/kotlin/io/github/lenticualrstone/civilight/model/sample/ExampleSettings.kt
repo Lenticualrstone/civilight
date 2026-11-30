@@ -19,7 +19,6 @@ import io.github.lenticualrstone.civilight.model.project.CastSettings
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
 import io.github.lenticualrstone.civilight.model.project.Project
 import io.github.lenticualrstone.civilight.model.project.ProjectCounters
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.TravelMode
 import io.github.lenticualrstone.civilight.model.project.WorldTime
@@ -41,7 +40,6 @@ internal object ExampleSettings {
         key = K.PROJECT,
         name = NAME,
         oneLiner = ONE_LINER,
-        format = ProjectFormat.SERIAL.open(),
         rating = Rating.R15.open(),
         worldTime = WorldTime(mode = WorldTimeMode.YEAR_ONLY.open(), storyStartYear = 1200),
         cast = CastSettings(bundleName = BundleNames(character = "게임 프로필")),

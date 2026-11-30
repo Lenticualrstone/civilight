@@ -81,6 +81,42 @@ class CustomFieldsNewProjectTest {
     }
 
     @Test
+    fun `a computed field seeded from another project keeps its custom source in the new project`() {
+        val source = ProjectCreator.build(
+            form = NewProjectForm(
+                name = "원본",
+                customFields = listOf(
+                    CustomFieldDraft(id = "u-birth", name = "태어난 날", type = FieldType.DATE),
+                    CustomFieldDraft(id = "u-age", name = "나이", type = FieldType.CALC, calcSourceOrigin = "custom:u-birth"),
+                ),
+            ),
+            defaults = RatingDefaults(),
+            ctx = LibFx.ctx(),
+            bundleSource = null,
+        ).doc
+        // A project whose own fields carry no bundle origin (fields added by hand).
+        val sourceDoc = source.copy(project = source.project.copy(fieldDefs = source.project.fieldDefs.map { it.copy(bundleOrigin = null) }))
+        val sourceDefs = sourceDoc.index.fieldDefs(EntityKind.CHARACTER)
+        val sourceBirth = sourceDefs.first { it.name == "태어난 날" }
+        assertEquals(sourceBirth.key, sourceDefs.first { it.name == "나이" }.calc?.sourceFieldDefKey)
+
+        val seeded = CustomFieldSeeds.fromProject(sourceDoc)
+        val seededAge = seeded.first { it.name == "나이" }
+        assertEquals(seeded.first { it.name == "태어난 날" }.origin, seededAge.calcSourceOrigin)
+
+        val created = ProjectCreator.build(
+            form = NewProjectForm(name = "파생 작품", bundle = FieldBundle.FROM_PROJECT, bundleSourceKey = sourceDoc.key, customFields = seeded),
+            defaults = RatingDefaults(),
+            ctx = LibFx.ctx(),
+            bundleSource = sourceDoc,
+        )
+        val defs = created.doc.index.fieldDefs(EntityKind.CHARACTER)
+        val birth = defs.first { it.name == "태어난 날" }
+        val age = defs.first { it.name == "나이" }
+        assertEquals(birth.key, age.calc?.sourceFieldDefKey)
+    }
+
+    @Test
     fun `custom nation-faction and event fields are created in exact order alongside character fields`() {
         val facFields = CustomFieldSeeds.move(CustomFieldSeeds.nationPreset(), 0, 2) + CustomFieldDraft(
             id = "u-fac-1",

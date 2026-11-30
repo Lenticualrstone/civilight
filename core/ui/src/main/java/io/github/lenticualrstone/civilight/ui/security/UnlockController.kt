@@ -29,12 +29,11 @@ data class UnlockState(
     val hiddenGroupOpen: Boolean get() = hiddenGroupUnlockedAt != null
 
     /**
-     * Hidden items inside [projectKey] are open once unlocked directly OR while the hidden-vault
-     * session (or this project's kept-open session) is already authenticated — preventing redundant
-     * double biometric prompts inside an already-unlocked privacy session.
+     * Hidden items inside [projectKey] open only through their own unlock (LIB-36). Neither the open
+     * hidden-projects group nor a kept-open project opens them: keeping a project open after hiding it
+     * needs no prompt, and the group unlock must not open hidden items in every other project.
      */
-    fun itemsOpen(projectKey: Key): Boolean =
-        hiddenGroupOpen || projectKey in keptOpenSince || projectKey in itemsUnlockedAt
+    fun itemsOpen(projectKey: Key): Boolean = projectKey in itemsUnlockedAt
 
     val recordsOpen: Boolean get() = recordsUnlockedAt != null
 

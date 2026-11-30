@@ -136,9 +136,12 @@ data class FieldValueEditSheet(
     override val owner: FeatureModule get() = FeatureModule.CAST
 }
 
-/** + 항목 (CST-21/22; S12, S14); [entityKey] null = from 프로젝트 설정. */
+/**
+ * + 항목 (CST-21/22; S12, S14); [entityKey] null = from 프로젝트 설정. [profileTab] (2026-11-30): the character
+ * record tab id it was opened from; the new field shows on that tab (null = `개요`).
+ */
 @Serializable
-data class AddFieldSheet(override val projectKey: Key, val kind: EntityKind, val entityKey: Key? = null) : ProjectSheet {
+data class AddFieldSheet(override val projectKey: Key, val kind: EntityKind, val entityKey: Key? = null, val profileTab: String? = null) : ProjectSheet {
     override val owner: FeatureModule get() = FeatureModule.CAST
 }
 

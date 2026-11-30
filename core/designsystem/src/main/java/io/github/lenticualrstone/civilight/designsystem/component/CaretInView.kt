@@ -240,8 +240,10 @@ fun Modifier.caretFollow(follow: CaretFollow): Modifier =
  * Keeps the caret line of a focused text field in view above floating bars and the keyboard ([CaretInView]).
  * [value] is the field's value, [focused] its focus, [enabled] turns tracking on/off, [margin] is the
  * clearance kept around the caret, [followObstruction] brings the field into view on focus arrival and
- * whenever the keyboard or bottom bar rises over it, and [clipToContainerOnly] confines scrolling to the
- * field's own scroll box (used by bottom-docked composers already lifted above the keyboard).
+ * whenever the keyboard or bottom bar rises over it, [followTyping] re-brings the caret line on every edit or
+ * caret move (off for single-line fields: a Korean syllable is one edit per jamo, and the page must not jump
+ * per keystroke; they still rise above the keyboard once on focus), and [clipToContainerOnly] confines
+ * scrolling to the field's own scroll box (used by bottom-docked composers already lifted above the keyboard).
  */
 @Composable
 fun rememberCaretFollow(
@@ -250,6 +252,7 @@ fun rememberCaretFollow(
     enabled: Boolean = true,
     margin: Dp = CARET_MARGIN,
     followObstruction: Boolean = true,
+    followTyping: Boolean = true,
     clipToContainerOnly: Boolean = false,
     shownOffset: (TextFieldValue) -> Int = { it.selection.end },
 ): CaretFollow {
@@ -263,7 +266,8 @@ fun rememberCaretFollow(
     val navigation = WindowInsets.navigationBars
     val keyboard = remember(ime, navigation) { ime.union(navigation) }
     val density = LocalDensity.current
-    LaunchedEffect(follow, frame, keyboard, density, clipToContainerOnly) {
+    LaunchedEffect(follow, frame, keyboard, density, clipToContainerOnly, followTyping) {
+        if (!followTyping) return@LaunchedEffect
         var seen: CaretInView.Typing? = null
         snapshotFlow {
             val v = currentValue

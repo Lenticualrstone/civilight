@@ -47,8 +47,22 @@ data class Character(
     val speechSummary: String? = null,
     /** (0.2.0, CST-73) `이 탭 잠그기`: the 비밀 tab asks for the device lock on every opening. */
     val secretTabLocked: Boolean = false,
+    /** (2026-11-30) `컬러 팔레트` of the `외형` tab, in order; absent in older files. */
+    val palette: List<ColorSwatch> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
+
+/**
+ * One swatch of a character's `컬러 팔레트` (2026-11-30): [part] (`머리카락`, `눈`, or the writer's own word),
+ * [name] (`잿빛 은발`) and [hex] (`#A9B4C2`, upper case, six digits).
+ */
+@Serializable
+data class ColorSwatch(
+    val part: String = "",
+    val name: String = "",
+    val hex: String = "#000000",
+    override val ext: JsonObject? = null,
+) : io.github.lenticualrstone.civilight.model.HasExt
 
 /** Kinds of items that carry custom fields (and change-record `field` targets). */
 enum class EntityKind { CHARACTER, PLACE, TERM, FACTION, EVENT }

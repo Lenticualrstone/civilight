@@ -45,6 +45,11 @@ data class FieldDef(
     val calc: CalcSpec? = null,
     /** Bundle field id this came from (`basic.birth`). */
     val bundleOrigin: String? = null,
+    /**
+     * (2026-11-30) The character record tab that shows this field (`ProfileTabConfig.id`, e.g. `looks`); null,
+     * or an id no shown tab has, = `개요`. Absent in older files.
+     */
+    val profileTab: String? = null,
     override val deletedAt: Timestamp? = null,
     override val trashEntryKey: Key? = null,
     @EncodeDefault override val updatedAt: Timestamp = 0L,

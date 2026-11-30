@@ -21,7 +21,7 @@ enum class GlassMode {
     }
 }
 
-/** Which glass surface is drawn; bars get edge masks, chips use the 12 dp blur, DOCK is an unmasked arched tray. */
+/** Which glass surface is drawn; bars get a 1 dp `line` edge, chips use the 12 dp blur, DOCK is an arched tray. */
 enum class GlassSurface { TOP_BAR, BOTTOM_BAR, DOCK, SHEET, PANEL, POPOVER, BANNER, CHIP }
 
 /**
@@ -35,10 +35,11 @@ data class GlassStyle(
     val fill: Color,
     val blur: Dp,
     val saturation: Float,
+    /** Always null since 0.9 (bars are uniformly frosted with a crisp edge); kept for callers. */
     val mask: GlassMask?,
-    /** 1 dp border at the bottom edge (top bar in OPAQUE mode). */
+    /** 1 dp border at the bottom edge (the top bar, every mode). */
     val bottomBorder: Color?,
-    /** 1 dp border at the top edge (bottom bar in OPAQUE mode). */
+    /** 1 dp border at the top edge (the bottom bar, every mode). */
     val topBorder: Color?,
 )
 
@@ -51,11 +52,10 @@ fun glassStyle(
     colors: CivilightColors,
     blur: CivilightBlur = CivilightBlur(),
 ): GlassStyle {
-    val mask = when (surface) {
-        GlassSurface.TOP_BAR -> GlassMask(0.72f, anchoredAtTop = true)
-        GlassSurface.BOTTOM_BAR -> GlassMask(0.70f, anchoredAtTop = false)
-        else -> null
-    }
+    // Bars: one uniform frost over the whole bar and a crisp 1 dp `line` edge, no gradient fade (11-30).
+    val mask: GlassMask? = null
+    val bottomBorder = if (surface == GlassSurface.TOP_BAR) colors.line else null
+    val topBorder = if (surface == GlassSurface.BOTTOM_BAR) colors.line else null
     val blurRadius = if (surface == GlassSurface.CHIP) blur.chip else blur.glass
     return when (mode) {
         GlassMode.BLUR, GlassMode.BLUR_COSTLY -> GlassStyle(
@@ -63,24 +63,24 @@ fun glassStyle(
             blur = blurRadius,
             saturation = blur.glassSaturation,
             mask = mask,
-            bottomBorder = null,
-            topBorder = null,
+            bottomBorder = bottomBorder,
+            topBorder = topBorder,
         )
         GlassMode.SCRIM -> GlassStyle(
             fill = colors.raise.copy(alpha = SCRIM_ALPHA),
             blur = 0.dp,
             saturation = 1f,
             mask = mask,
-            bottomBorder = null,
-            topBorder = null,
+            bottomBorder = bottomBorder,
+            topBorder = topBorder,
         )
         GlassMode.OPAQUE -> GlassStyle(
             fill = colors.raise,
             blur = 0.dp,
             saturation = 1f,
             mask = null,
-            bottomBorder = if (surface == GlassSurface.TOP_BAR) colors.line else null,
-            topBorder = if (surface == GlassSurface.BOTTOM_BAR) colors.line else null,
+            bottomBorder = bottomBorder,
+            topBorder = topBorder,
         )
     }
 }

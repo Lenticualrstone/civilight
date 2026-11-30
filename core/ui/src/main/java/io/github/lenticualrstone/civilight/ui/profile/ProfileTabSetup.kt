@@ -64,13 +64,16 @@ object ProfileTabSetupCopy {
 
 /** The pure edits of the sheet: every change returns the whole new tab list, or null when it must not apply. */
 object ProfileTabSetup {
-    /** The tabs the user works on: the custom list, else the preset's. */
+    /**
+     * The tabs the user works on: the custom list, else the preset's. (2026-11-30) A saved copy of the old default
+     * tabs reads as no custom list ([ProfileTabPreset.migrateCustom]).
+     */
     fun active(settings: AppSettings): List<ProfileTabConfig> =
-        settings.customProfileTabs.ifEmpty { settings.profileTabPreset.defaultTabs() }
+        ProfileTabPreset.migrateCustom(settings.customProfileTabs).ifEmpty { settings.profileTabPreset.defaultTabs() }
 
     /** A preset row is selected only while no custom list overrides it. */
     fun presetSelected(settings: AppSettings, preset: ProfileTabPreset): Boolean =
-        settings.profileTabPreset == preset && settings.customProfileTabs.isEmpty()
+        settings.profileTabPreset == preset && ProfileTabPreset.migrateCustom(settings.customProfileTabs).isEmpty()
 
     /** Turning a tab on or off; null when it would leave no tab on. */
     fun toggle(tabs: List<ProfileTabConfig>, id: String, on: Boolean): List<ProfileTabConfig>? {
@@ -113,7 +116,7 @@ fun ColumnScope.ProfileTabSetupContent(
         ProfileTabPreset.entries.forEach { preset ->
             RadioRow(
                 title = ProfileTabSetupCopy.presetLabel(preset),
-                subtitle = preset.defaultTabs().joinToString(" · ") { it.label },
+                subtitle = preset.defaultTabs().filter { it.enabled }.joinToString(" · ") { it.label },
                 selected = ProfileTabSetup.presetSelected(settings, preset),
                 onClick = { onSelectPreset(preset) },
             )

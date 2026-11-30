@@ -20,7 +20,6 @@ import io.github.lenticualrstone.civilight.domain.library.rating.RatingSheets
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
 import io.github.lenticualrstone.civilight.model.app.RecentItem
 import io.github.lenticualrstone.civilight.model.app.RecentKind
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
@@ -172,7 +171,7 @@ class RatingSheetTest {
     fun `R19-11 R-18 with step-4 hide off`() {
         val p = NewProjectProtections.of(Rating.R18, defaults, step4Hide = false)
         assertEquals(Protections(hidden = false, captureBlock = true, nameMask = true, recorderLinkMask = true), p.protections)
-        val doc = Fixtures.projectWith("검은 서약 (가제)", Rating.R18, p.protections, ProjectFormat.SETTING_ONLY)
+        val doc = Fixtures.projectWith("검은 서약 (가제)", Rating.R18, p.protections)
         assertTrue(StartBlock.of(doc, RecorderLibrary(), p).summary.contains("숨김 · 끔"))
     }
 

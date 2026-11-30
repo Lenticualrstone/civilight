@@ -24,7 +24,6 @@ import io.github.lenticualrstone.civilight.model.app.BackupState
 import io.github.lenticualrstone.civilight.model.app.LockKind
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.file.PackageLockType
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.sample.ExampleKeys
@@ -38,9 +37,9 @@ import java.security.SecureRandom
 /** 60-library §4.7 backup cases B-01 … B-10. */
 class BackupTest {
     private val ash = Fixtures.example()
-    private val glass = Fixtures.projectWith("유리 정원", Rating.ALL, format = ProjectFormat.SHORT, scenes = 6, characters = 4)
+    private val glass = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4)
     private val black = Fixtures.projectWith(
-        "검은 서약 (가제)", Rating.R18, Protections(true, true, true, true), format = ProjectFormat.SETTING_ONLY, characters = 5,
+        "검은 서약 (가제)", Rating.R18, Protections(true, true, true, true), characters = 5,
     )
     private val side = Fixtures.projectWith("외전 · 오웬의 시장", Rating.R15, Protections(hidden = true), scenes = 2)
     private val hiddenTwo = listOf(black, side)

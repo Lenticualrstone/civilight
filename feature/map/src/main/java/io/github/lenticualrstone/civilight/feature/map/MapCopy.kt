@@ -23,6 +23,8 @@ object MapCopy {
     // --- WLD-36 지도 목록 · 새 지도 (board MapNew) ---
     const val LIST_TITLE = "지도"
     const val NEW_MAP = "새 지도"
+    /** The map list's command bar (opens the project search, which has places but no maps). */
+    const val LIST_SEARCH = "장소 · 세력 찾기"
     /** Board `MapNew`: the map list's second section. */
     const val RECENT_EDITS = "최근 고친 곳"
     const val PARENT = "상위"
@@ -62,6 +64,9 @@ object MapCopy {
     // --- WLD-40 편집 (boards MapEdit, MapRouteC, TourMap) ---
     const val EDIT_SUFFIX = "편집"
     const val TOOLBAR = "지도 도구"
+    /** (2026-11-30) The toggle beside the tool bar: `도구` opens 영역 · 경로 · 라벨 · 레이어, `접기` folds them. */
+    const val TOOLS_OPEN = "도구"
+    const val TOOLS_CLOSE = "접기"
     const val TOOL_MOVE = "이동"
     const val TOOL_PIN = "핀"
     const val TOOL_REGION = "영역"

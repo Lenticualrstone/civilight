@@ -31,6 +31,9 @@ class SceneHeads(
     private val places = PlaceNames(doc)
     private val transitions = Transitions(doc, times)
 
+    /** A hidden scene (rule 19): the same test the story rows mask by (`StoryOverview.sceneRow`). */
+    private fun masked(scene: io.github.lenticualrstone.civilight.model.story.StoryUnit): Boolean = scene.hidden
+
     /**
      * `씬 4 · 결사의 문 · 2일째 아침 06:10`, `씬 2 · 장소 없음 · 때 없음`, `씬 2 · 하층 거리 · 회상 · 1195`
      * (STO-24 order). A deleted place reads `지운 장소 · 잿더미 시장`.
@@ -58,9 +61,13 @@ class SceneHeads(
      * Rows `장소와 때`, `전환 문구`, `앞 씬과 합치기` (absent for the first scene of an episode),
      * `앞에 새 씬 | 빈 씬 · 씬 4 앞` (`[PROPOSED]`), then (0.3.2) `씬 지우기 | 휴지통 · 30일` last. Read-only projects
      * get every mutating row disabled with the value `읽기 전용`.
+     *
+     * While hidden items are [locked] (rule 19) a hidden scene gets no menu (null),
+     * and a hidden previous scene reads `숨긴 씬` with `앞 씬과 합치기` disabled: no title, no merge into it.
      */
-    fun menu(sceneKey: Key, readOnly: Boolean = false): HeadMenu? {
+    fun menu(sceneKey: Key, readOnly: Boolean = false, locked: Boolean = false): HeadMenu? {
         val scene = doc.index.unit(sceneKey) ?: return null
+        if (locked && masked(scene)) return null
         val episode = codes.episodeOf(scene)?.let(codes::episodeCode)
         val label = codes.sceneLabel(scene)
         val siblings = doc.index.children(scene.parentKey).filter { doc.liveness.isUnitLive(it.key) && it.level == scene.level }
@@ -69,7 +76,13 @@ class SceneHeads(
         val rows = buildList {
             add(row("장소와 때", placeAndTime(sceneKey)))
             add(row("전환 문구", transitions.menuValue(sceneKey)))
-            previous?.let { add(row("앞 씬과 합치기", "${codes.sceneLabel(it)} · ${it.title ?: "미정"}")) }
+            previous?.let {
+                if (locked && masked(it)) {
+                    add(HeadMenuRow("앞 씬과 합치기", "${codes.sceneLabel(it)} · 숨긴 씬", enabled = false))
+                } else {
+                    add(row("앞 씬과 합치기", "${codes.sceneLabel(it)} · ${it.title ?: "미정"}"))
+                }
+            }
             add(row("앞에 새 씬", "빈 씬 · $label 앞"))
             // (0.3.2) The destructive row comes last, under its own divider (drawn by the menu sheet).
             add(row("씬 지우기", "휴지통 · 30일"))

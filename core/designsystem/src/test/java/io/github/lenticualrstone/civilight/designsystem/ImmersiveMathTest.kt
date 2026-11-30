@@ -202,7 +202,7 @@ class ImmersiveMathTest {
         assertEquals(0.64f, ImmersiveMath.panelGlassAlpha(frame(1f).e, dark = true), eps)
         assertEquals(0.70f, ImmersiveMath.panelGlassAlpha(frame(1f).e, dark = false), eps)
         assertEquals(96f + 20f, ImmersiveMath.panelBottomPadding(20f, hasBar = true), eps)
-        assertEquals(88f + 20f, ImmersiveMath.barHeight(20f), eps)
+        assertEquals(64f + 20f, ImmersiveMath.barHeight(20f), eps)
     }
 
     @Test

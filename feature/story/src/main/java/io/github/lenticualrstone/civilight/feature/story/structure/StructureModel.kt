@@ -76,7 +76,10 @@ data class StructureUi(
     val newScene: NewSceneTarget?,
     val readOnly: Boolean,
     val commandHint: String,
-)
+) {
+    /** Whether [key] is a masked scene row (a locked hidden scene, rule 19). */
+    fun masked(key: Key): Boolean = items.any { it is SceneItem && it.masked && it.row.key == key }
+}
 
 /**
  * The 스토리 list as plain data (STO-04, STO-06, STO-11 masks), for any hierarchy of 1 to 4 levels

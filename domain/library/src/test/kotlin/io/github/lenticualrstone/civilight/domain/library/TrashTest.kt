@@ -12,7 +12,6 @@ import io.github.lenticualrstone.civilight.model.OrderKeys
 import io.github.lenticualrstone.civilight.model.cast.Character
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.open
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.sample.ExampleKeys as K
 import io.github.lenticualrstone.civilight.model.sample.ExampleRecorder
@@ -67,7 +66,7 @@ class TrashTest {
 
     @Test
     fun `T-01 project deleted yesterday`() {
-        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, format = ProjectFormat.SHORT, scenes = 6, characters = 4)
+        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4)
         val e = entry("E1", TrashKind.PROJECT, listOf(glass.key), Fixtures.at("2026-11-21T01:00:00Z"), projectKey = glass.key)
         val row = rows.row(e, glass)
         assertEquals("유리 정원", row.title)

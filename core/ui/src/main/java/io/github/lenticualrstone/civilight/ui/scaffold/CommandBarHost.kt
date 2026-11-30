@@ -116,8 +116,9 @@ object CommandBarRules {
     /** (0.2.3) Whether a pane of [scope] takes part in the frame bar: never the list while it is closed. */
     fun paneShown(scope: CommandScope, listClosed: Boolean): Boolean = !(listClosed && scope == CommandScope.LIST)
 
-    const val BAR: Int = 130
-    const val BAR_WITH_ROW: Int = 150
+    /** `LayoutMetrics.bottomBar` / `bottomBarWithRow` (2026-11-30 §1-5: the bar's real content height). */
+    const val BAR: Int = 82
+    const val BAR_WITH_ROW: Int = 138
     const val ROW_MAX_INNER: Float = 720f
     const val ROW_SIDE_INNER: Float = 24f
     const val ROW_SIDE_COVER: Float = 12f
@@ -151,6 +152,17 @@ object CommandBarRules {
         )
     }
 
+    /**
+     * Whose trailing button (the round `+`) the frame bar draws: the target pane's, else the list pane's, so opening
+     * a detail without its own `+` (a term or event card) never takes the list's add button away.
+     */
+    fun trailingScope(target: CommandScope?, listHasTrailing: Boolean, detailHasTrailing: Boolean): CommandScope? = when {
+        target == CommandScope.DETAIL && detailHasTrailing -> CommandScope.DETAIL
+        target == CommandScope.LIST && listHasTrailing -> CommandScope.LIST
+        target != null && listHasTrailing -> CommandScope.LIST
+        else -> null
+    }
+
     /** A pane's extra row: `[start, end]` in the frame, 12 dp inside the pane's edges (and the 1 dp divider). */
     fun extraRowSpan(scope: CommandScope, frameWidth: Float, leftWidth: Float, divider: Float = 1f): ClosedFloatingPointRange<Float> {
         val (from, to) = if (scope == CommandScope.LIST) 0f to leftWidth else (leftWidth + divider) to frameWidth
@@ -182,6 +194,8 @@ class CommandBarHost(initial: CommandScope = CommandScope.LIST) {
         val commandBar: (@Composable () -> Unit)?,
         val extraRow: (@Composable RowScope.() -> Unit)?,
         val locals: CompositionLocalContext,
+        /** Drawn right of the command field (`BottomGlassBar` `trailing`), e.g. `CommandAddButton`. */
+        val trailing: (@Composable () -> Unit)? = null,
     )
 
     private val registrations = mutableStateListOf<Registration>()
@@ -262,6 +276,11 @@ fun CommandFrameBar(host: CommandBarHost, leftWidth: () -> Float, modifier: Modi
     val detail = host.paneCommand(CommandScope.DETAIL)
     val layout = CommandBarRules.layout(width = 0f, inner = true, list = list, detail = detail, scope = host.scope)
     val target = layout.target?.let { host.active(it) }
+    val trailingFrom = CommandBarRules.trailingScope(
+        target = layout.target,
+        listHasTrailing = host.active(CommandScope.LIST)?.trailing != null,
+        detailHasTrailing = host.active(CommandScope.DETAIL)?.trailing != null,
+    )?.let { host.active(it) }
     AnimatedVisibility(
         visible = target != null && !host.anySheetOpen,
         modifier = modifier,
@@ -288,6 +307,15 @@ fun CommandFrameBar(host: CommandBarHost, leftWidth: () -> Float, modifier: Modi
             } else null,
             paneRows = if (listRow != null || detailRow != null) {
                 { PaneExtraRows(leftWidth, listRow, detailRow) }
+            } else null,
+            // The target pane's trailing button (right of the field), else the list's, with that pane's composition locals.
+            trailing = if (trailingFrom?.trailing != null) {
+                {
+                    ContentSwap(trailingFrom, contentKey = { it.token }, contentAlignment = Alignment.Center, label = "frameTrailing") { reg ->
+                        val slot = reg.trailing
+                        if (slot != null) CompositionLocalProvider(reg.locals) { OnGlass { slot() } }
+                    }
+                }
             } else null,
         ) {
             // The target pane's command bar, with that pane's composition locals (view models, project frame).

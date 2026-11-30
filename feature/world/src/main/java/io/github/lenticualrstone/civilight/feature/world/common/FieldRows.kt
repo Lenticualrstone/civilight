@@ -15,10 +15,10 @@ import io.github.lenticualrstone.civilight.model.position.LensPoint
 data class FieldRowUi(val fieldDefKey: Key, val label: String, val value: String?, val changed: Boolean)
 
 /**
- * The project fields of one card: [filled] rows show in view; [empty] rows only after `보기`
- * ([emptyLine] = `빈 항목 N · 보기`, null when nothing is empty).
+ * The project fields of one card. (2026-11-30) Every row shows from the start, in field order ([all]);
+ * [filled] and [empty] stay for counts. [emptyLine] (`빈 항목 N · 보기`) is no longer drawn.
  */
-data class FieldSectionUi(val filled: List<FieldRowUi>, val empty: List<FieldRowUi>) {
+data class FieldSectionUi(val filled: List<FieldRowUi>, val empty: List<FieldRowUi>, val all: List<FieldRowUi> = filled + empty) {
     val emptyLine: String? get() = if (empty.isEmpty()) null else WorldCopy.emptyFields(empty.size)
 }
 
@@ -45,6 +45,6 @@ object FieldRows {
             val text = FieldText.of(doc, value)?.takeIf { it.isNotBlank() }
             FieldRowUi(def.key, def.name, text, changed = doc.history(target).isNotEmpty())
         }
-        return FieldSectionUi(filled = rows.filter { it.value != null }, empty = rows.filter { it.value == null })
+        return FieldSectionUi(filled = rows.filter { it.value != null }, empty = rows.filter { it.value == null }, all = rows)
     }
 }

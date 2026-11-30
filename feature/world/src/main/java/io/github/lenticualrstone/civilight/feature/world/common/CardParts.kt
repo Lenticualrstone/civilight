@@ -125,28 +125,30 @@ fun FixedRow(row: FixedRowUi, onEdit: () -> Unit) {
 }
 
 /**
- * Project fields of a card (WLD-06): filled rows (`◆` when the value has history), then the line
- * `빈 항목 N · 보기` and `+ 항목`. [showEmpty] lists the empty fields too; every row opens the field
- * sheet (cast's `FieldValueEditSheet`, with `이 값 고치기 · 여기서부터 바뀜`).
+ * Project fields of a card (WLD-06), as the character card's rows (2026-11-30): every field from the start in
+ * field order (`◆` when the value has history, `비어 있음` when empty; no `빈 항목 N · 보기`), then the `태그`
+ * row last when [tags] is given, [extra] (a card's own preset chips), and the line with [settingsLabel] on the
+ * left and `+ 항목` on the right. Every row opens the field sheet (cast's `FieldValueEditSheet`).
  */
 @Composable
 fun FieldSection(
     section: FieldSectionUi,
-    showEmpty: Boolean,
     readOnly: Boolean,
-    onShowEmpty: () -> Unit,
     onEdit: (FieldRowUi) -> Unit,
     onAdd: () -> Unit,
+    tags: List<String>? = null,
+    onTags: (() -> Unit)? = null,
+    settingsLabel: String? = null,
+    onSettings: (() -> Unit)? = null,
+    extra: @Composable () -> Unit = {},
 ) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     Column(Modifier.fillMaxWidth()) {
-        section.filled.forEach { row -> FieldRowView(row, readOnly, onEdit) }
-        // `빈 항목 N · 보기` opens the empty fields: they fold in under the filled ones (P2).
-        section.empty.forEach { row -> FoldReveal(showEmpty) { FieldRowView(row, readOnly, onEdit) } }
-        val emptyLine = section.emptyLine
-        val showLine = emptyLine != null && !showEmpty
-        FoldReveal(showLine || !readOnly) {
+        section.all.forEach { row -> FieldRowView(row, readOnly, onEdit) }
+        if (tags != null) CardRow(WorldCopy.ROW_TAGS, tags.joinToString(WorldCopy.SEP), onClick = onTags)
+        extra()
+        if (!readOnly) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -155,9 +157,9 @@ fun FieldSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box { FoldRevealValue(emptyLine.takeIf { showLine }, horizontal = true) { line -> TextAction(line, onShowEmpty, color = colors.ink3, style = type.small) } }
+                Box { if (settingsLabel != null && onSettings != null) TextAction(settingsLabel, onSettings, color = colors.acc, style = type.small) }
                 // (0.2.0, ICON B12) `＋ 항목`: icon `plus` + `항목`, accessibility name `항목 넣기` (as on the cast profile).
-                if (!readOnly) io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(io.github.lenticualrstone.civilight.designsystem.icon.IconButtonSpec.ADD_FIELD, onAdd)
+                io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(io.github.lenticualrstone.civilight.designsystem.icon.IconButtonSpec.ADD_FIELD, onAdd)
             }
         }
     }
@@ -165,10 +167,10 @@ fun FieldSection(
 
 @Composable
 private fun FieldRowView(row: FieldRowUi, readOnly: Boolean, onEdit: (FieldRowUi) -> Unit) {
-    FieldTableRow(
+    CardRow(
         label = row.label,
-        value = row.value ?: WorldCopy.EMPTY_VALUE,
-        marker = if (row.changed) MarkerKind.CHANGE else null,
+        value = row.value,
+        changed = row.changed,
         onClick = if (readOnly) null else ({ onEdit(row) }),
     )
 }

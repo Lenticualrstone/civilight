@@ -11,6 +11,8 @@ import io.github.lenticualrstone.civilight.feature.story.move.MoveTargetContent
 import io.github.lenticualrstone.civilight.feature.story.move.MoveTargetSheet
 import io.github.lenticualrstone.civilight.feature.story.move.SceneMoveContent
 import io.github.lenticualrstone.civilight.feature.story.menu.UnitMenuContent
+import io.github.lenticualrstone.civilight.feature.story.menu.UnitRenameContent
+import io.github.lenticualrstone.civilight.feature.story.menu.UnitRenameSheet
 import io.github.lenticualrstone.civilight.feature.story.newunit.NewUnitContent
 import io.github.lenticualrstone.civilight.feature.story.settings.DayBandScreen
 import io.github.lenticualrstone.civilight.feature.story.settings.NotationScreen
@@ -52,6 +54,7 @@ fun EntryProviderScope<NavKey>.storyEntries(deps: FeatureDeps) {
     entry<LibrarySearch> { route -> LibrarySearchScreen(route, deps) }
     entry<io.github.lenticualrstone.civilight.navigation.MarksList> { route -> io.github.lenticualrstone.civilight.feature.story.home.MarksListScreen(route, deps) }
     deps.sheets.register<UnitMenuSheet> { sheet -> UnitMenuContent(sheet, deps) }
+    deps.sheets.register<UnitRenameSheet> { sheet -> UnitRenameContent(sheet, deps) }
     deps.sheets.register<NewUnitSheet> { sheet -> NewUnitContent(sheet, deps) }
     deps.sheets.register<SceneWhereSheet> { sheet -> SceneWhereContent(sheet, deps) }
     deps.sheets.register<SceneMoveSheet> { sheet -> SceneMoveContent(sheet, deps) }

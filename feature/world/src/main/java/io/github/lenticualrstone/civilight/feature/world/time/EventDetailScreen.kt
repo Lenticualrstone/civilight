@@ -60,6 +60,17 @@ import io.github.lenticualrstone.civilight.ui.tags.TagSheet
 import io.github.lenticualrstone.civilight.ui.tags.TagSheetCreate
 import io.github.lenticualrstone.civilight.ui.tags.TagSheetRow
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
+import io.github.lenticualrstone.civilight.designsystem.component.ChipFlow
+import io.github.lenticualrstone.civilight.designsystem.component.FilterChip
+import io.github.lenticualrstone.civilight.feature.world.common.CardMetaLine
+import io.github.lenticualrstone.civilight.feature.world.common.CardOverview
+import io.github.lenticualrstone.civilight.feature.world.common.CardQuote
+import io.github.lenticualrstone.civilight.feature.world.common.CardRow
+import io.github.lenticualrstone.civilight.feature.world.common.FieldSection
+import io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules
+import io.github.lenticualrstone.civilight.model.cast.EntityKind
+import io.github.lenticualrstone.civilight.navigation.AddFieldSheet
+import io.github.lenticualrstone.civilight.navigation.FieldValueEditSheet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -86,7 +97,6 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
     val sheets = rememberSheetHost()
     val gate = rememberHiddenGate(route.projectKey)
     val scope = rememberCoroutineScope()
-    var showEmpty by rememberSaveable(route.eventKey) { mutableStateOf(false) }
     val detail = ui
     val p = route.projectKey
     val edit: (() -> Unit)? = if (readOnly || detail?.access != EventAccess.Open) null else ({ sheets.open(EventEditSheet(route.eventKey)) })
@@ -212,127 +222,62 @@ fun EventDetailScreen(route: EventDetail, deps: FeatureDeps) {
                             }
                         }
                         EventAccess.Open -> {
+                            // (2026-11-30) The character card's skeleton: name, meta line, the description as the
+                            // quote block (tap = `고치기`), rows, project fields, `태그` last, `+ 항목`, then the sections.
                             item(key = "head") {
-                                Column(
-                                    civilightItem()
-                                        .fillMaxWidth()
-                                        .then(if (edit != null) Modifier.pressable(PressAction.Click(edit), role = Role.Button, scaleOnPress = false) else Modifier),
-                                ) {
-                                    CivilightText(detail.name, CivilightTheme.type.pageTitle, Modifier.padding(top = 20.dp), color = CivilightTheme.colors.ink)
-                                    if (detail.time.isNotEmpty()) {
-                                        CivilightText(detail.time, CivilightTheme.type.number, Modifier.padding(top = 4.dp), color = CivilightTheme.colors.ink3)
-                                    }
-                                    CardDescription(detail.description)
-                                }
-                            }
-                            if (detail.tags.isNotEmpty() || !readOnly) {
-                                item(key = "tags") {
-                                    io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(civilightItem().padding(top = 12.dp)) {
-                                        detail.tags.forEach { tag ->
-                                            io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                                label = tag.name,
-                                                selected = true,
-                                                onClick = if (readOnly) ({}) else ({ sheets.open(EventTagSheet(route.eventKey)) }),
-                                                tagColor = tag.color,
-                                            )
-                                        }
-                                        if (!readOnly) {
-                                            io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                                label = WorldCopy.ADD_TAG,
-                                                selected = false,
-                                                onClick = { sheets.open(EventTagSheet(route.eventKey)) },
-                                            )
-                                        }
-                                    }
+                                Column(civilightItem().fillMaxWidth()) {
+                                    CivilightText(detail.name, CivilightTheme.type.pageTitle, Modifier.padding(top = 20.dp, bottom = 8.dp), color = CivilightTheme.colors.ink)
+                                    CardMetaLine(doc?.let { CardOverview.meta(it, detail.time) } ?: detail.time)
+                                    CardQuote(detail.description, WorldCopy.DESCRIPTION_HINT, onClick = edit)
                                 }
                             }
                             item(key = "rows") {
-                                Column(civilightItem().fillMaxWidth().padding(top = 14.dp)) {
-                                    detail.rows.forEach { (label, value) -> FieldTableRow(label, value, onClick = edit) }
+                                Column(civilightItem().fillMaxWidth()) {
+                                    detail.rows.forEach { (label, value) -> CardRow(label, value, onClick = edit) }
                                 }
                             }
                             item(key = "customFields") {
                                 Column(civilightItem().fillMaxWidth()) {
-                                    io.github.lenticualrstone.civilight.feature.world.place.WorldSection(
-                                        io.github.lenticualrstone.civilight.feature.world.place.PlaceCopy.fieldsTitle(detail.fields.filled.size),
-                                        trailing = if (!readOnly) "표시 속성" else null,
-                                        onTrailing = {
-                                            sheets.open(
-                                                io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(
-                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
-                                                    route.eventKey,
-                                                ),
-                                            )
-                                        },
-                                    )
-                                    if (detail.fields.filled.isEmpty() && detail.fields.empty.isEmpty() && !readOnly) {
-                                        io.github.lenticualrstone.civilight.designsystem.component.ChipFlow(Modifier.padding(top = 4.dp, bottom = 6.dp)) {
-                                            if (detail.totalFieldDefCount == 0) {
-                                                io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleRules.EVENT_PRESETS.forEach { preset ->
-                                                    io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                                        label = "+ ${preset.label}",
-                                                        selected = false,
-                                                        onClick = { vm.applyCategoryPreset(preset) },
-                                                    )
-                                                }
-                                            } else {
-                                                io.github.lenticualrstone.civilight.designsystem.component.FilterChip(
-                                                    label = "숨긴 속성 켜기 (${detail.totalFieldDefCount})",
-                                                    selected = false,
-                                                    onClick = {
-                                                        sheets.open(
-                                                            io.github.lenticualrstone.civilight.feature.world.common.PageFieldToggleSheet(
-                                                                io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
-                                                                route.eventKey,
-                                                            ),
-                                                        )
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                    io.github.lenticualrstone.civilight.feature.world.common.FieldSection(
+                                    FieldSection(
                                         section = detail.fields,
-                                        showEmpty = showEmpty,
                                         readOnly = readOnly,
-                                        onShowEmpty = { showEmpty = true },
-                                        onEdit = {
-                                            sheets.open(
-                                                io.github.lenticualrstone.civilight.navigation.FieldValueEditSheet(
-                                                    p,
-                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
-                                                    route.eventKey,
-                                                    it.fieldDefKey,
-                                                ),
-                                            )
-                                        },
-                                        onAdd = {
-                                            sheets.open(
-                                                io.github.lenticualrstone.civilight.navigation.AddFieldSheet(
-                                                    p,
-                                                    io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT,
-                                                    route.eventKey,
-                                                ),
-                                            )
+                                        onEdit = { sheets.open(FieldValueEditSheet(p, EntityKind.EVENT, route.eventKey, it.fieldDefKey)) },
+                                        onAdd = { sheets.open(AddFieldSheet(p, EntityKind.EVENT, route.eventKey)) },
+                                        tags = detail.tags.map { it.name }.takeIf { it.isNotEmpty() || !readOnly },
+                                        onTags = if (readOnly) null else ({ sheets.open(EventTagSheet(route.eventKey)) }),
+                                        settingsLabel = WorldCopy.PAGE_FIELDS,
+                                        onSettings = { sheets.open(PageFieldToggleSheet(EntityKind.EVENT, route.eventKey)) },
+                                        extra = {
+                                            if (detail.fields.filled.isEmpty() && detail.fields.empty.isEmpty() && !readOnly) {
+                                                ChipFlow(Modifier.padding(top = 6.dp, bottom = 6.dp)) {
+                                                    if (detail.totalFieldDefCount == 0) {
+                                                        PageFieldToggleRules.EVENT_PRESETS.forEach { preset ->
+                                                            FilterChip(label = "+ ${preset.label}", selected = false, onClick = { vm.applyCategoryPreset(preset) })
+                                                        }
+                                                    } else {
+                                                        FilterChip(
+                                                            label = "숨긴 속성 켜기 (${detail.totalFieldDefCount})",
+                                                            selected = false,
+                                                            onClick = { sheets.open(PageFieldToggleSheet(EntityKind.EVENT, route.eventKey)) },
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         },
                                     )
                                 }
                             }
                             val canAdd = detail.changeOffered && !readOnly
                             if (detail.changes.isNotEmpty() || canAdd) {
-                                item(key = "changes") { SectionLabel(WorldCopy.EVENT_CHANGES, civilightItem().padding(top = 22.dp, bottom = 2.dp)) }
-                                items(detail.changes, key = { it.id }) { change -> Box(civilightItem()) { FieldTableRow(change.label, change.value) } }
-                                if (canAdd) {
-                                    item(key = "addChange") {
-                                        TextAction(
-                                            WorldCopy.CHANGE_ADD,
-                                            { sheets.open(EventChangeSheet(route.eventKey)) },
-                                            civilightItem().padding(top = 4.dp),
-                                            color = CivilightTheme.colors.acc,
-                                            style = CivilightTheme.type.small,
-                                        )
-                                    }
+                                item(key = "changes") {
+                                    SectionLabel(
+                                        WorldCopy.counted(WorldCopy.EVENT_CHANGES, detail.changes.size),
+                                        civilightItem().padding(top = 30.dp, bottom = 10.dp),
+                                        trailing = if (canAdd) WorldCopy.CHANGE_ADD else null,
+                                        onTrailing = { sheets.open(EventChangeSheet(route.eventKey)) },
+                                    )
                                 }
+                                items(detail.changes, key = { it.id }) { change -> Box(civilightItem()) { CardRow(change.label, change.value, onClick = null) } }
                             }
                         }
                     }

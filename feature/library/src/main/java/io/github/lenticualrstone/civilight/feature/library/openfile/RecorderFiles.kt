@@ -21,7 +21,8 @@ import io.github.lenticualrstone.civilight.model.file.PackagePaths
 object RecorderFiles {
     /** The first entry names the recorder library (an encrypted container keeps the inner mimetype). */
     fun isRecorderFile(bytes: ByteArray): Boolean = try {
-        ZipCodec.read(bytes).items.firstOrNull()?.let { it.path == PackagePaths.MIMETYPE && it.bytes.toString(Charsets.US_ASCII).trim() == PackagePaths.MIME_RECORDER } == true
+        // Only the first entry is read: the rest (audio) is never inflated for this check.
+        ZipCodec.first(bytes)?.let { it.path == PackagePaths.MIMETYPE && it.bytes.toString(Charsets.US_ASCII).trim() == PackagePaths.MIME_RECORDER } == true
     } catch (_: PackageZipException) {
         false
     }

@@ -203,18 +203,7 @@ fun CivilightRoot(
                 liquidGlass = settings.labLiquidGlass,
                 inkReveal = settings.labInkReveal,
                 serifTypography = settings.labSerifTypography,
-                manuscriptFont = when (settings.manuscriptFont) {
-                    io.github.lenticualrstone.civilight.model.app.ManuscriptFont.SYSTEM ->
-                        io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.SYSTEM
-                    io.github.lenticualrstone.civilight.model.app.ManuscriptFont.RIDI_BATANG ->
-                        io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.RIDI_BATANG
-                    io.github.lenticualrstone.civilight.model.app.ManuscriptFont.MARU_BURI ->
-                        io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.MARU_BURI
-                    io.github.lenticualrstone.civilight.model.app.ManuscriptFont.GOWUN_BATANG ->
-                        io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.GOWUN_BATANG
-                    io.github.lenticualrstone.civilight.model.app.ManuscriptFont.PRETENDARD ->
-                        io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.PRETENDARD
-                },
+                manuscriptFont = ThemeBridge.manuscriptFont(settings.manuscriptFont),
                 fluidSprings = settings.labFluidSprings,
                 scrollFeather = settings.labScrollFeather,
                 rollingCounters = settings.labRollingCounters,

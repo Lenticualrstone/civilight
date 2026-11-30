@@ -133,4 +133,29 @@ class EditorTest {
         val made = MapEdits.addRoute(doc, K.MAP_LOWER_DISTRICT, s.routeDraft.points, MapFx.ctx()) as MapEdit.Applied
         assertEquals(listOf(RoutePoint.pin(K.PIN_SOCIETY_GATE), RoutePoint.pin(K.PIN_ASH_MARKET)), made.value.points)
     }
+    @Test
+    fun `folded tool bar shows 이동 and 핀, the 도구 toggle opens the rest`() {
+        assertEquals(listOf(EditTool.MOVE, EditTool.PIN), EditToolSplit.shown(detail = false, open = false, tool = EditTool.MOVE))
+        assertEquals(EditTool.BASE, EditToolSplit.shown(detail = false, open = true, tool = EditTool.MOVE))
+        // The tool in use is never hidden.
+        assertEquals(EditTool.BASE, EditToolSplit.shown(detail = false, open = false, tool = EditTool.ROUTE))
+        assertTrue(EditToolSplit.isOpen(detail = false, open = false, tool = EditTool.LAYER))
+        assertFalse(EditToolSplit.isOpen(detail = false, open = false, tool = EditTool.PIN))
+        // Every base tool stays reachable through the toggle.
+        assertTrue(EditTool.BASE.containsAll(EditToolSplit.BASIC))
+        // 상세 지형 · 편집 is not split.
+        assertFalse(EditToolSplit.splits(detail = true))
+        assertEquals(EditTool.DETAIL, EditToolSplit.shown(detail = true, open = false, tool = EditTool.MOVE))
+    }
+
+    @Test
+    fun `folding goes back to 이동 and keeps the drafts`() {
+        var s = Editor.chooseTool(EditorState(), EditTool.REGION)
+        s = Editor.tap(s, lower, Point(0.1f, 0.1f), null).state
+        val folded = EditToolSplit.fold(s)
+        assertEquals(EditTool.MOVE, folded.tool)
+        assertEquals(s.region, folded.region)
+        val pin = Editor.chooseTool(EditorState(), EditTool.PIN)
+        assertEquals(pin, EditToolSplit.fold(pin))
+    }
 }

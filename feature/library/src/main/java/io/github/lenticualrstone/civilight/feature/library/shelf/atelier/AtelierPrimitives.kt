@@ -77,7 +77,6 @@ import io.github.lenticualrstone.civilight.feature.library.shelf.ShelfCopy
 import io.github.lenticualrstone.civilight.feature.library.shelf.ShelfViewInput
 import io.github.lenticualrstone.civilight.model.app.DragResistance
 import io.github.lenticualrstone.civilight.model.app.LibraryStyle
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -113,9 +112,6 @@ object AtelierCopy {
     const val LOCKED_PROJECT = "잠긴 프로젝트"
     const val RECENT_FILES = "최근 연 파일"
     const val MENU = "메뉴"
-    const val FORMAT_SERIAL = "연재"
-    const val FORMAT_SHORT = "단편"
-    const val FORMAT_SETTING = "설정"
     const val CD_OPEN_LID = "케이스 열기"
 
     val all: List<String> = listOf(
@@ -125,7 +121,7 @@ object AtelierCopy {
         FRAG_CD_JEWEL_CASE,
         FRAG_KINETIC_DECK, FRAG_HORIZONTAL_SWIPE, FRAG_BENTO_MOSAIC, FRAG_FILM_REEL, FRAG_PULSE_TIMELINE, FRAG_STUDIO_LIST,
         OPEN, UNLOCK, NEW_PROJECT, LOCKED_PROJECT, RECENT_FILES, MENU,
-        FORMAT_SERIAL, FORMAT_SHORT, FORMAT_SETTING, CD_OPEN_LID,
+        CD_OPEN_LID,
     )
 
     fun label(style: LibraryStyle): String = when (style) {
@@ -146,12 +142,6 @@ object AtelierCopy {
         LibraryStyle.FILM_REEL -> FRAG_FILM_REEL
         LibraryStyle.PULSE_TIMELINE -> FRAG_PULSE_TIMELINE
         LibraryStyle.LIST -> FRAG_STUDIO_LIST
-    }
-
-    fun formatTag(format: ProjectFormat): String = when (format) {
-        ProjectFormat.SERIAL -> FORMAT_SERIAL
-        ProjectFormat.SHORT -> FORMAT_SHORT
-        ProjectFormat.SETTING_ONLY -> FORMAT_SETTING
     }
 }
 

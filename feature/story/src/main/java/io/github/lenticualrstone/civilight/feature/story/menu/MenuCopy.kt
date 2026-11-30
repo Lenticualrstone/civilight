@@ -15,6 +15,10 @@ object MenuCopy {
     /** Scene ⋯ `옮기기` (STO-08, R12 §3). */
     const val MOVE = "옮기기"
 
+    /** (2026-11-30) Episode ⋯ `이름 바꾸기` and its sheet. */
+    const val RENAME = "이름 바꾸기"
+    const val SAVE = "저장"
+
     /** Episode ⋯ `번호 다시 매기기 · 1-7` (STO-07 → SCR-22 `RTRenumber`). */
     const val RENUMBER = "번호 다시 매기기"
 

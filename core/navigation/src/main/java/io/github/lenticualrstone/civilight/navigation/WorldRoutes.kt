@@ -4,8 +4,9 @@ import io.github.lenticualrstone.civilight.model.Key
 import kotlinx.serialization.Serializable
 
 /**
- * 세계: 용어 · 장소 · 세력 lists (WLD-01 … WLD-05) on [tab]. [createTerm] = open the new-term form
- * on arrival (LIB-13 `세계 용어 하나 적기`). The world screen consumes it once with an entry-scoped
+ * 세계: 용어 · 장소 · 세력 lists (WLD-01 … WLD-05) on [tab]. [createTerm] = open the create card of [tab]
+ * on arrival (LIB-13 `세계 용어 하나 적기`; 2026-11-30 home 빠른 추가 for places and nations too; the field keeps
+ * its name so stored routes still decode). The world screen consumes it once with an entry-scoped
  * `rememberSaveable` "handled" flag (do not replace the route: another route value is another entry,
  * which would reset the screen's view model, saved state and sheets).
  */

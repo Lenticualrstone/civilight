@@ -80,7 +80,10 @@ import io.github.lenticualrstone.civilight.feature.world.common.CardImageUi
 import io.github.lenticualrstone.civilight.feature.world.common.CardImages
 import io.github.lenticualrstone.civilight.feature.world.common.DescriptionSheet
 import io.github.lenticualrstone.civilight.feature.world.common.FieldSection
-import io.github.lenticualrstone.civilight.feature.world.common.FixedRow
+import io.github.lenticualrstone.civilight.feature.world.common.CardFixedRow
+import io.github.lenticualrstone.civilight.feature.world.common.CardMetaLine
+import io.github.lenticualrstone.civilight.feature.world.common.CardOverview
+import io.github.lenticualrstone.civilight.feature.world.common.CardQuote
 import io.github.lenticualrstone.civilight.feature.world.common.LensBanner
 import io.github.lenticualrstone.civilight.feature.world.common.LockedCard
 import io.github.lenticualrstone.civilight.feature.world.common.MergePickSheet
@@ -128,7 +131,6 @@ import io.github.lenticualrstone.civilight.navigation.TermCard as TermCardRoute
 /** What the open card's tab bodies call back (kept in one place so the three tabs stay small). */
 private class TermActions(
     val onTags: () -> Unit,
-    val onShowEmpty: () -> Unit,
     val onReveal: () -> Unit,
     val onRelated: () -> Unit,
     val onField: (String) -> Unit,
@@ -165,7 +167,6 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
     val sheets = rememberSheetHost()
     val gate = rememberHiddenGate(route.projectKey)
     val scope = rememberCoroutineScope()
-    var showEmpty by rememberSaveable(route.termKey) { mutableStateOf(false) }
     // (0.2.0, WLD-73) Opened from a `용어 후보 · N` row: open on `쓰인 곳` and scroll to the `후보` group once.
     var toCandidates by rememberSaveable(route.termKey) { mutableStateOf(TermCardScroll.take(route.projectKey, route.termKey)) }
     var tab by rememberSaveable(route.termKey) { mutableStateOf(if (toCandidates) TermTab.USES else TermTab.OVERVIEW) }
@@ -189,7 +190,6 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
 
     val actions = TermActions(
         onTags = { sheets.open(TermTagSheet(route.termKey)) },
-        onShowEmpty = { showEmpty = true },
         onReveal = { sheets.open(RevealSheet(route.termKey)) },
         onRelated = { sheets.open(RelatedSheet(route.termKey)) },
         onField = { def -> sheets.open(FieldValueEditSheet(route.projectKey, EntityKind.TERM, route.termKey, def)) },
@@ -287,7 +287,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
                         banner?.let { Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) { it() } }
                         AnimatedContent(tab, transitionSpec = { motion.swap(clip = false) }, label = "termTab") { t ->
                             when (t) {
-                                TermTab.OVERVIEW -> OverviewTab(c, readOnly, showEmpty, actions)
+                                TermTab.OVERVIEW -> OverviewTab(c, CardOverview.meta(d, c.head.eyebrow), readOnly, actions)
                                 TermTab.USES -> UsesTab(c, readOnly, actions) { candidatesTop = it }
                                 TermTab.LINKS -> LinksTab(c, readOnly, actions)
                             }
@@ -343,76 +343,35 @@ private fun BoxScope.TermHero(image: CardImageUi, name: String) {
     }
 }
 
-/** `개요`: tags, `설명`, aliases, `첫 공개`, `세부 항목` (board `ImmContent` term branch, top to bottom). */
+/**
+ * `개요` (2026-11-30, the character card's skeleton): meta line, the description as the quote block (tap to edit),
+ * the same-name line, rows `첫 공개 · 별칭`, every project field, `태그` last, then `항목 구성` and `+ 항목`.
+ */
 @Composable
-private fun OverviewTab(card: TermCardUi, readOnly: Boolean, showEmpty: Boolean, a: TermActions) {
+private fun OverviewTab(card: TermCardUi, meta: String, readOnly: Boolean, a: TermActions) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     val head = card.head ?: return
     Column(Modifier.fillMaxWidth()) {
-        if (card.tags.isNotEmpty() || card.canAddTag) {
-            ChipFlow(gap = 8.dp) {
-                card.tags.forEach { tag -> PlainChip(tag.name, onClick = if (card.canAddTag) a.onTags else null) }
-                if (card.canAddTag) AddChip(WorldCopy.ADD_TAG, a.onTags)
-            }
-        }
+        CardMetaLine(meta)
+        CardQuote(head.description, WorldCopy.DESCRIPTION_HINT, onClick = if (readOnly || card.descriptionLocked) null else a.onDescription)
         FoldRevealValue(card.sameName) { text ->
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CivilightText(text, type.small, color = colors.ink3)
                 if (!readOnly) TextAction(WorldCopy.MENU_MERGE, a.onMerge, color = colors.acc, style = type.small)
             }
         }
-        SectionLabel(
-            WorldCopy.SEC_DESCRIPTION,
-            Modifier.padding(top = 30.dp, bottom = 10.dp),
-            trailing = if (readOnly || card.descriptionLocked) null else WorldCopy.EDIT_DESCRIPTION,
-            onTrailing = a.onDescription,
-        )
-        Description(head.description)
-        // Aliases as chips; tapping opens the alias editor (WLD-16), `+ 별칭` adds.
-        if (card.aliasChips.isNotEmpty() || !readOnly) {
-            ChipFlow(Modifier.padding(top = 12.dp), gap = 8.dp) {
-                card.aliasChips.forEach { PlainChip(it, onClick = if (readOnly) null else a.onAliases) }
-                if (!readOnly) AddChip(WorldCopy.ADD_ALIAS, a.onAliases)
-            }
-            card.aliases?.note?.let { CivilightText(it, type.small, Modifier.padding(top = 6.dp), color = colors.acc) }
-        }
-        Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-            card.reveal?.let { FixedRow(it, a.onReveal) }
-        }
-        SectionLabel(
-            WorldCopy.counted(WorldCopy.SEC_FIELDS, card.fields.filled.size),
-            Modifier.padding(top = 30.dp, bottom = 10.dp),
-            trailing = if (!readOnly) "항목 구성" else null,
-            onTrailing = a.onFieldSettings,
-        )
+        card.reveal?.let { CardFixedRow(it, a.onReveal) }
+        card.aliases?.let { CardFixedRow(it, a.onAliases) }
         FieldSection(
             section = card.fields,
-            showEmpty = showEmpty,
             readOnly = readOnly,
-            onShowEmpty = a.onShowEmpty,
             onEdit = { a.onField(it.fieldDefKey) },
             onAdd = a.onAddField,
-        )
-    }
-}
-
-/** `설명`: the first paragraph as the large serif lead (19 / 33), the rest 16 / 28 in `ink2`; `@` links keep their shape. */
-@Composable
-private fun Description(paragraphs: List<ParagraphUi>) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
-    if (paragraphs.isEmpty()) {
-        CivilightText(WorldCopy.EMPTY_VALUE, type.lead, color = colors.ink3)
-        return
-    }
-    paragraphs.forEachIndexed { i, p ->
-        DecoratedText(
-            text = AnnotatedString(p.text),
-            style = if (i == 0) type.lead.merge(TextStyle(fontSize = 19.sp, lineHeight = 33.sp)) else type.lead.merge(TextStyle(lineHeight = 28.sp)),
-            modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp),
-            color = if (i == 0) colors.ink else colors.ink2,
-            decorations = p.decorations,
+            tags = card.tags.map { it.name }.takeIf { it.isNotEmpty() || card.canAddTag },
+            onTags = a.onTags.takeIf { card.canAddTag },
+            settingsLabel = WorldCopy.FIELD_SETTINGS,
+            onSettings = a.onFieldSettings,
         )
     }
 }
@@ -479,51 +438,20 @@ private fun LinksTab(card: TermCardUi, readOnly: Boolean, a: TermActions) {
     val type = CivilightTheme.type
     Column(Modifier.fillMaxWidth()) {
         if (card.neighbors.isNotEmpty()) {
-            SectionLabel(WorldCopy.SEC_NEIGHBORS, Modifier.padding(top = 4.dp, bottom = 10.dp))
+            SectionLabel(WorldCopy.counted(WorldCopy.SEC_NEIGHBORS, card.neighbors.size), Modifier.padding(top = 4.dp, bottom = 10.dp))
             ChipFlow(gap = 8.dp) { card.neighbors.forEach { KindChip(it, a.onOpen) } }
         }
         card.related?.let { related ->
-            Column(Modifier.fillMaxWidth().padding(top = if (card.neighbors.isEmpty()) 4.dp else 30.dp)) { FixedRow(related, a.onRelated) }
+            Column(Modifier.fillMaxWidth().padding(top = if (card.neighbors.isEmpty()) 4.dp else 30.dp)) { CardFixedRow(related, a.onRelated) }
         }
         if (card.linkingCharacters.isNotEmpty()) {
-            SectionLabel(WorldCopy.LINKED_CHARACTERS, Modifier.padding(top = 30.dp, bottom = 10.dp))
+            SectionLabel(WorldCopy.counted(WorldCopy.LINKED_CHARACTERS, card.linkingCharacters.size), Modifier.padding(top = 30.dp, bottom = 10.dp))
             ChipFlow(gap = 8.dp) { card.linkingCharacters.forEach { KindChip(it, a.onOpen) } }
         }
         if (card.neighbors.isEmpty() && card.linkingCharacters.isEmpty() && card.related == null) {
             CivilightText(WorldCopy.NO_LINKS, type.small, Modifier.padding(top = 12.dp), color = colors.ink3)
         }
     }
-}
-
-/** A 32 dp chip on `chip` (board `S.chip`); [onClick] null = not tappable. */
-@Composable
-private fun PlainChip(text: String, onClick: (() -> Unit)?) {
-    val colors = CivilightTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        Modifier
-            .then(if (onClick != null) Modifier.pressable(PressAction.Click(onClick), role = Role.Button, hitTarget = HitTarget.CHIP, shape = shape) else Modifier)
-            .heightIn(min = 32.dp)
-            .clip(shape)
-            .background(colors.chip)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) { CivilightText(text, CivilightTheme.type.chip, color = colors.ink2, maxLines = 1) }
-}
-
-/** `+ 태그` / `+ 별칭`: an outlined 32 dp chip (board `X.addChip`). */
-@Composable
-private fun AddChip(text: String, onClick: () -> Unit) {
-    val colors = CivilightTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        Modifier
-            .pressable(PressAction.Click(onClick), role = Role.Button, hitTarget = HitTarget.CHIP, shape = shape)
-            .heightIn(min = 32.dp)
-            .border(1.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) { CivilightText(text, CivilightTheme.type.chip, color = colors.ink2, maxLines = 1) }
 }
 
 /** `인물 하윤`: the kind word in `ink3` 11, then the name; opens the item. */

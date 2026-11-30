@@ -150,6 +150,10 @@ abstract class StoryViewModel(projectKey: Key, protected val services: StoryServ
     fun setDone(unitKey: Key, done: Boolean, label: String): Job =
         apply(label) { doc, ctx -> StoryActions.setDone(doc, unitKey, done, ctx) }
 
+    /** Episode ⋯ `이름 바꾸기` (2026-11-30 dashboard). */
+    fun setTitle(unitKey: Key, title: String, label: String): Job =
+        apply(label) { doc, ctx -> StoryActions.setTitle(doc, unitKey, title, ctx) }
+
     /** `때 표기` (STO-17). */
     fun setNotation(notation: SceneNotation, label: String): Job =
         apply(label) { doc, ctx -> StoryActions.setNotation(doc, notation, ctx) }

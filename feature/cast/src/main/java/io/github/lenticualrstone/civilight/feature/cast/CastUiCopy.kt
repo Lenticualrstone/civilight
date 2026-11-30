@@ -241,6 +241,18 @@ object CastUiCopy {
     /** The separator of joined fragments. */
     const val SEP = " · "
 
+    // --- 개요 · 외형 (2026-11-30) ---
+    /** `관계 · 3`: the relations section of `개요`, N = partner blocks. */
+    fun relationsSection(count: Int): String = "관계 · $count"
+
+    const val BTN_DONE = "완료"
+    const val PALETTE_PART = "부위"
+    const val PALETTE_CUSTOM = "직접"
+    const val PALETTE_NAME = "색 이름"
+    const val PALETTE_HEX = "HEX"
+    const val PALETTE_HEX_BAD = "#RRGGBB 형식"
+    const val PALETTE_PICKER = "색상 · 채도"
+
     // --- 갤러리 (GAL-01, GAL-02; 55-gallery.md) ---
     /** `갤러리 · 8`: the header of the profile section, N = live visible images. */
     fun gallerySection(count: Int): String = "갤러리 · $count"

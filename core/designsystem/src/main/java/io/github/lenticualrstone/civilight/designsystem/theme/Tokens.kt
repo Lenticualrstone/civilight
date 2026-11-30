@@ -101,8 +101,13 @@ object LayoutMetrics {
     val topBarContentTopInner: Dp = 18.dp
     val topBarStartCover: Dp = 20.dp
     val topBarStartInner: Dp = 32.dp
-    val bottomBar: Dp = 130.dp
-    val bottomBarWithRow: Dp = 150.dp
+    /**
+     * (2026-11-30 §1-5) The command bar's real content: 12 top + 52 field + 18 bottom (was 130, which left an
+     * empty frosted band about 60 dp tall above the field once the bar got its crisp top line). With an extra
+     * row: 12 + 48 row + 8 + 52 + 18 (was 150).
+     */
+    val bottomBar: Dp = 82.dp
+    val bottomBarWithRow: Dp = 138.dp
     val bottomBarOnboarding: Dp = 120.dp
     val commandBarSide: Dp = 12.dp
     val commandBarBottom: Dp = 18.dp

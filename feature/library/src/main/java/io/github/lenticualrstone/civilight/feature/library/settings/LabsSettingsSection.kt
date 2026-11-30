@@ -1,7 +1,5 @@
 package io.github.lenticualrstone.civilight.feature.library.settings
 
-import android.content.Context
-import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
 import io.github.lenticualrstone.civilight.designsystem.component.FilterChip
@@ -42,23 +38,20 @@ private enum class LabsTab(val label: String) {
     MOTION(SettingsCopy.LAB_TAB_MOTION),
     SOUND(SettingsCopy.LAB_TAB_SOUND),
     WORLD(SettingsCopy.LAB_TAB_WORLD),
-    AI(SettingsCopy.LAB_TAB_AI),
+    VOICE(SettingsCopy.LAB_TAB_VOICE),
 }
 
 /**
  * (0.8.0) Multi-tab `실험실` hub isolating experimental aesthetics, fluid motion, soundscapes,
- * spatial world tools, and on-device AI/voice options so everyday writing stays calm and uncluttered.
+ * spatial world tools, and read-aloud voice options so everyday writing stays calm and uncluttered.
  */
 @Composable
 internal fun LabsSettingsSection(
     settings: AppSettings,
     vm: SettingsViewModel,
     onOpenRecorder: () -> Unit,
-    onOpenTtsModels: () -> Unit = {},
 ) {
     val colors = CivilightTheme.colors
-    val context = LocalContext.current
-    val aiCoreReady = remember(context) { isAiCoreInstalled(context) }
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val activeTab = LabsTab.entries.getOrElse(tabIndex) { LabsTab.AESTHETICS }
 
@@ -103,6 +96,8 @@ internal fun LabsSettingsSection(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
                 LabsTab.AESTHETICS -> {
+                    // The serif switch only acts when `원고 글꼴` is `기본`; a picked font wins, so say so.
+                    val serifApplies = settings.manuscriptFont == io.github.lenticualrstone.civilight.model.app.ManuscriptFont.SYSTEM
                     SettingsGroupCard {
                         SwitchRow(
                             title = SettingsCopy.SCRIPT_AMBIENT_GLOW,
@@ -139,9 +134,10 @@ internal fun LabsSettingsSection(
                         )
                         SwitchRow(
                             title = SettingsCopy.LAB_SERIF_TYPO,
-                            subtitle = SettingsCopy.LAB_SERIF_TYPO_SUB,
+                            subtitle = if (serifApplies) SettingsCopy.LAB_SERIF_TYPO_SUB else SettingsCopy.LAB_SERIF_TYPO_OFF,
                             checked = settings.labSerifTypography,
                             onCheckedChange = vm::setLabSerifTypography,
+                            enabled = serifApplies,
                             leadingIcon = IconId.Text,
                             verticalDivider = true,
                         )
@@ -300,30 +296,16 @@ internal fun LabsSettingsSection(
                         )
                     }
                 }
-                LabsTab.AI -> {
+                LabsTab.VOICE -> {
                     SettingsGroupCard {
-                        SwitchRow(
-                            title = SettingsCopy.LAB_GEMINI_NANO,
-                            subtitle = if (aiCoreReady) SettingsCopy.LAB_GEMINI_NANO_READY else SettingsCopy.LAB_GEMINI_NANO_UNAVAILABLE,
-                            checked = settings.labGeminiNanoAssist,
-                            onCheckedChange = vm::setLabGeminiNanoAssist,
-                            leadingIcon = IconId.Spark,
-                            divider = false,
-                            verticalDivider = true,
-                        )
                         SwitchRow(
                             title = SettingsCopy.LAB_OFFLINE_TTS,
                             subtitle = SettingsCopy.LAB_OFFLINE_TTS_SUB,
                             checked = settings.labOfflineVoiceTts,
                             onCheckedChange = vm::setLabOfflineVoiceTts,
                             leadingIcon = IconId.Volume,
+                            divider = false,
                             verticalDivider = true,
-                        )
-                        SettingsRow(
-                            title = "AI · 음성 모델 관리",
-                            subtitle = "Supertonic 다화자 TTS · 무검열 원고/일러스트 분석 팩 다운로드 및 삭제",
-                            leadingIcon = IconId.Sliders,
-                            onClick = onOpenTtsModels,
                         )
                     }
                 }
@@ -333,13 +315,10 @@ internal fun LabsSettingsSection(
     }
 }
 
-private fun isAiCoreInstalled(context: Context): Boolean = runCatching {
-    @Suppress("DEPRECATION")
-    context.packageManager.getPackageInfo("com.google.android.aicore", PackageManager.GET_META_DATA)
-    true
-}.getOrDefault(false)
-
-/** (0.8.1) 5-preset bundled Korean literary font selector with live specimen preview. */
+/**
+ * (0.8.1) Bundled Korean literary font selector with live specimen preview. (0.9.2) `기본` is the app default
+ * (theme base, Ridi Batang narration); the duplicate Pretendard chip is gone. Memo / system rows stay monospace.
+ */
 @Composable
 internal fun ManuscriptFontPickerBlock(
     current: io.github.lenticualrstone.civilight.model.app.ManuscriptFont,
@@ -353,20 +332,8 @@ internal fun ManuscriptFontPickerBlock(
         io.github.lenticualrstone.civilight.model.app.ManuscriptFont.RIDI_BATANG to SettingsCopy.FONT_RIDI,
         io.github.lenticualrstone.civilight.model.app.ManuscriptFont.MARU_BURI to SettingsCopy.FONT_MARU,
         io.github.lenticualrstone.civilight.model.app.ManuscriptFont.GOWUN_BATANG to SettingsCopy.FONT_GOWUN,
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.PRETENDARD to SettingsCopy.FONT_PRETENDARD,
     )
-    val previewStyle = when (current) {
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.SYSTEM ->
-            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.SYSTEM
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.RIDI_BATANG ->
-            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.RIDI_BATANG
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.MARU_BURI ->
-            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.MARU_BURI
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.GOWUN_BATANG ->
-            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.GOWUN_BATANG
-        io.github.lenticualrstone.civilight.model.app.ManuscriptFont.PRETENDARD ->
-            io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle.PRETENDARD
-    }
+    val previewStyle = io.github.lenticualrstone.civilight.ui.theme.ThemeBridge.manuscriptFont(current)
     val resolvedFamily = io.github.lenticualrstone.civilight.designsystem.theme.CivilightFonts.resolveManuscript(previewStyle, serifFallback)
 
     Column(

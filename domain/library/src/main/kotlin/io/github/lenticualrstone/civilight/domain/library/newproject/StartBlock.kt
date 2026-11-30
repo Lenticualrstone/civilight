@@ -1,11 +1,11 @@
 package io.github.lenticualrstone.civilight.domain.library.newproject
 
 import io.github.lenticualrstone.civilight.domain.library.common.UnitCodes
+import io.github.lenticualrstone.civilight.domain.library.hiding.ItemSurfaces
 import io.github.lenticualrstone.civilight.domain.library.rating.NewProjectProtections
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
 import io.github.lenticualrstone.civilight.model.script.BlockKind
@@ -18,7 +18,7 @@ data class ChecklistItem(val id: Id, val title: String, val sub: String, val don
 
 /** The 만든 직후 block on the new project's home (LIB-13). */
 data class StartBlock(
-    /** `연재 장편 · 장 › 에피소드 › 씬 · 1200년` (+ ` · 숨김 · 끔`). */
+    /** `장 › 에피소드 › 씬 · 1200년` (+ ` · 숨김 · 끔`); no format word (2026-11-30). */
     val summary: String,
     /** `1장 · 에피소드 1-1 · 씬 1`, or null without a manuscript. */
     val quickWrite: String?,
@@ -36,17 +36,10 @@ data class StartBlock(
         /** Sub line of `주인공 만들기` before a protagonist exists: where the tap leads (as `기록함` does for the records row). */
         const val PROTAGONIST_SUB = "인물"
 
-        fun formatLabel(format: ProjectFormat?): String = when (format) {
-            ProjectFormat.SERIAL, null -> "연재 장편"
-            ProjectFormat.SHORT -> "단편"
-            ProjectFormat.SETTING_ONLY -> "설정만"
-        }
-
         fun of(doc: ProjectDoc, recorder: RecorderLibrary, protections: NewProjectProtections? = null): StartBlock {
             val p = doc.project
             val year = p.worldTime.storyStartYear?.takeIf { p.worldTime.mode.known != WorldTimeMode.NONE }?.let { "${it}년" }
             val summary = listOfNotNull(
-                formatLabel(p.format.known),
                 p.structure.levels.joinToString(" › "),
                 year,
                 protections?.summaryMarker,
@@ -95,9 +88,10 @@ data class StartBlock(
 
         /**
          * `바로 쓰기` line from the first unit of every level: top level `<n><level>` (`1장`), middle
-         * levels `<level> <code>` (`에피소드 1-1`), then the scene's title or `<scene level> <n>`.
+         * levels `<level> <code>` (`에피소드 1-1`), then the scene's title or `<scene level> <n>`. While hidden
+         * items are [locked], a chain with a hidden unit names the scene `숨긴 씬` instead of its title (rule 19).
          */
-        fun quickWriteLine(doc: ProjectDoc): String? {
+        fun quickWriteLine(doc: ProjectDoc, locked: Boolean = false): String? {
             val codes = UnitCodes(doc)
             val levels = doc.project.structure.levels
             val chain = ArrayList<StoryUnit>()
@@ -108,9 +102,11 @@ data class StartBlock(
                 parent = next.key
             }
             if (chain.isEmpty() || chain.last().level != doc.project.structure.sceneLevel) return null
+            val masked = locked && chain.any { it.hidden }
             return chain.mapIndexed { i, unit ->
                 val name = levels.getOrElse(unit.level) { "" }
                 when {
+                    unit.level == doc.project.structure.sceneLevel && masked -> ItemSurfaces.HIDDEN_SCENE
                     unit.level == doc.project.structure.sceneLevel -> unit.title ?: codes.sceneOrdinalLabel(unit.key).orEmpty()
                     i == 0 -> "${codes.code(unit.key)}$name"
                     else -> "$name ${codes.code(unit.key)}"

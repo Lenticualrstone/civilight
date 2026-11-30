@@ -18,7 +18,6 @@ import io.github.lenticualrstone.civilight.model.open
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
 import io.github.lenticualrstone.civilight.model.project.Project
 import io.github.lenticualrstone.civilight.model.project.ProjectCounters
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.StoryStructure
 import io.github.lenticualrstone.civilight.model.project.StructurePreset
@@ -32,11 +31,10 @@ import io.github.lenticualrstone.civilight.model.recorder.RecorderRecord
 import io.github.lenticualrstone.civilight.model.recorder.RecorderTargetKind
 import io.github.lenticualrstone.civilight.model.story.StoryUnit
 
-/** The four steps' values (LIB-09…12); nothing exists until `만들기`. */
+/** The three steps' values (이름 · 틀 · 시작 재료, 2026-11-30); nothing exists until `만들기`. */
 data class NewProjectDraft(
     val name: String = "",
     val oneLiner: String? = null,
-    val format: ProjectFormat = ProjectFormat.SERIAL,
     /** Step-1 default `ALL` (`ED`, §6 Q11). */
     val rating: Rating = Rating.ALL,
     val structurePreset: StructurePreset = StructurePreset.CHAPTER_EPISODE_SCENE,
@@ -48,9 +46,9 @@ data class NewProjectDraft(
     val firstSceneTitle: String = "",
     /** 기록함 records checked under `라이프 레코더 기록 연결`. */
     val linkedRecordKeys: List<Key> = emptyList(),
-    /** Always `기본` until the author picks another (never guessed from 형식, P-04). */
+    /** Always `기본` until the author picks another (never guessed, P-04). */
     val bundle: FieldBundle = FieldBundle.BASIC,
-    /** Step-4 `이 프로젝트 숨기기` as left by the author; null = untouched (initial from the rating). */
+    /** Step-3 `이 프로젝트 숨기기` as left by the author; null = untouched (initial from the rating). */
     val step4Hide: Boolean? = null,
 ) {
     val levels: List<String>
@@ -77,17 +75,8 @@ class CreatedProject(
 object NewProjectFlow {
     const val MAX_LEVELS = 4
 
-    /** The one level of 단편 (`씬만으로 짧게`): scenes only, no chapter or episode (§6 Q10). */
+    /** A scenes-only structure (`직접 정하기` with one level). */
     val SCENE_ONLY_LEVELS: List<String> = listOf("씬")
-
-    /**
-     * Step-2 default for a 형식 (LIB-10, §6 Q10): 단편 starts on `직접 정하기` with the one level [SCENE_ONLY_LEVELS];
-     * 연재 장편 and 설정만 start on `장 › 에피소드 › 씬`. Returns the preset and its level names.
-     */
-    fun defaultStructure(format: ProjectFormat): Pair<StructurePreset, List<String>> = when (format) {
-        ProjectFormat.SHORT -> StructurePreset.CUSTOM to SCENE_ONLY_LEVELS
-        ProjectFormat.SERIAL, ProjectFormat.SETTING_ONLY -> StructurePreset.CHAPTER_EPISODE_SCENE to StoryStructure.DEFAULT_LEVELS
-    }
 
     /** Step 1 `다음`: enabled when the name is not blank after trimming (P-06). */
     fun canProceedFromName(name: String): Boolean = name.isNotBlank()
@@ -112,7 +101,7 @@ object NewProjectFlow {
         }
     }
 
-    /** Step-4 record list: 기록함 records in state 정리 안 됨, newest first (`ED` filter). */
+    /** Step-3 record list: 기록함 records in state 정리 안 됨, newest first (`ED` filter). */
     fun startRecordCandidates(recorder: RecorderLibrary): List<RecorderRecord> =
         recorder.records.filter { RecordStates.isUnsorted(recorder, it) }.sortedByDescending { it.createdAt }
 
@@ -130,10 +119,10 @@ object NewProjectFlow {
     }
 
     /**
-     * `만들기`: keys, structure with the first unit of every level when the format has a manuscript
-     * (설정만 creates no scene, `ED`), time mode, field bundle ([fieldDefsFor] is the cast area's bundle
-     * definition), travel modes, protections from the rating, the protagonist and the record links.
-     * The first scene's title is the typed one, or none (shown as `씬 1`, a derived label).
+     * `만들기`: keys, structure with the first unit of every level (every project has a manuscript,
+     * 2026-11-30), time mode, field bundle ([fieldDefsFor] is the cast area's bundle definition), travel
+     * modes, protections from the rating, the protagonist and the record links. The first scene's title is
+     * the typed one, or none (shown as `씬 1`, a derived label).
      */
     fun create(
         draft: NewProjectDraft,
@@ -149,26 +138,7 @@ object NewProjectFlow {
         val projectKey = newKey()
         val protections = NewProjectProtections.of(draft.rating, defaults, draft.step4Hide)
         val structure = StoryStructure(preset = draft.structurePreset.open(), levels = levels)
-
-        val units = ArrayList<StoryUnit>()
-        val episodes = LinkedHashMap<Key, EpisodeFile>()
-        if (draft.format != ProjectFormat.SETTING_ONLY) {
-            var parent: Key? = null
-            for (level in levels.indices) {
-                val key = newKey()
-                val isScene = level == structure.sceneLevel
-                val isNumbering = level == structure.episodeLevel
-                units += StoryUnit(
-                    key = key, parentKey = parent, level = level, order = OrderKeys.between(null, null),
-                    title = if (isScene) draft.firstSceneTitle.trim().nfc().ifEmpty { null } else null,
-                    nextBlockNumber = if (isNumbering) 1 else null,
-                    updatedAt = now, updatedBy = device,
-                )
-                if (isNumbering) episodes[key] = EpisodeFile(unitKey = key)
-                parent = key
-            }
-            if (structure.episodeLevel == null) episodes[projectKey] = EpisodeFile(unitKey = projectKey)
-        }
+        val (units, episodes) = FirstScene.chain(structure, projectKey, draft.firstSceneTitle.trim().nfc().ifEmpty { null }, now, device, newKey)
 
         val protagonist = draft.protagonist.trim().nfc().takeIf { it.isNotEmpty() }?.let {
             Character(key = newKey(), recordNo = 1, name = it, order = OrderKeys.between(null, null), updatedAt = now, updatedBy = device)
@@ -177,7 +147,6 @@ object NewProjectFlow {
             key = projectKey,
             name = draft.name.trim().nfc(),
             oneLiner = draft.oneLiner?.trim()?.nfc()?.ifEmpty { null },
-            format = draft.format.open(),
             rating = draft.rating.open(),
             protections = protections.protections,
             structure = structure,
@@ -189,7 +158,7 @@ object NewProjectFlow {
             fieldBundleAtCreation = draft.bundle.open(),
             counters = ProjectCounters(
                 nextCharacterRecordNo = if (protagonist != null) 2 else 1,
-                nextBlockNumber = if (structure.episodeLevel == null && draft.format != ProjectFormat.SETTING_ONLY) 1 else null,
+                nextBlockNumber = if (structure.episodeLevel == null) 1 else null,
             ),
             fieldDefs = fieldDefsFor(draft.bundle),
             createdAt = now,
@@ -226,4 +195,64 @@ object RecordStates {
 
     fun isUnsorted(recorder: RecorderLibrary, record: RecorderRecord): Boolean =
         record.deletedAt == null && !isDone(record) && !isPlaced(recorder, record)
+}
+
+/**
+ * The first unit of every level, down to one scene (the chain `만들기` creates), and the one-time
+ * upgrade for projects made with the former format `설정만`, which had no unit and no episode file
+ * (2026-11-30: every project now has a manuscript, so `새 씬` and `바로 쓰기` work).
+ */
+object FirstScene {
+    /** The chain `<L1> 1 › … › <scene level> 1` and the episode file of the numbering unit (the project in 1 level). */
+    fun chain(
+        structure: StoryStructure,
+        projectKey: Key,
+        sceneTitle: String?,
+        now: Timestamp,
+        device: String,
+        newKey: () -> Key,
+    ): Pair<List<StoryUnit>, Map<Key, EpisodeFile>> {
+        val units = ArrayList<StoryUnit>()
+        val episodes = LinkedHashMap<Key, EpisodeFile>()
+        var parent: Key? = null
+        for (level in structure.levels.indices) {
+            val key = newKey()
+            val isScene = level == structure.sceneLevel
+            val isNumbering = level == structure.episodeLevel
+            units += StoryUnit(
+                key = key, parentKey = parent, level = level, order = OrderKeys.between(null, null),
+                title = if (isScene) sceneTitle else null,
+                nextBlockNumber = if (isNumbering) 1 else null,
+                updatedAt = now, updatedBy = device,
+            )
+            if (isNumbering) episodes[key] = EpisodeFile(unitKey = key)
+            parent = key
+        }
+        if (structure.episodeLevel == null) episodes[projectKey] = EpisodeFile(unitKey = projectKey)
+        return units to episodes
+    }
+
+    /**
+     * True for a project with no unit at all (live or in the trash) and no episode file: the former
+     * `설정만`. A project whose author deleted every unit still holds them in the trash and is left alone.
+     */
+    fun needed(doc: ProjectDoc): Boolean =
+        doc.story.units.isEmpty() && doc.episodes.isEmpty() && doc.project.structure.levels.isNotEmpty()
+
+    /** [doc] with the first chain added, or [doc] itself when [needed] is false. Idempotent. */
+    fun ensure(doc: ProjectDoc, now: Timestamp, device: String, newKey: () -> Key): ProjectDoc {
+        if (!needed(doc)) return doc
+        val p = doc.project
+        val (units, episodes) = chain(p.structure, p.key, null, now, device, newKey)
+        val counters = if (p.structure.episodeLevel == null && p.counters.nextBlockNumber == null) {
+            p.counters.copy(nextBlockNumber = 1)
+        } else {
+            p.counters
+        }
+        return doc.copy(
+            project = if (counters === p.counters) p else p.copy(counters = counters),
+            story = doc.story.copy(units = units),
+            episodes = doc.episodes + episodes.filterKeys { it !in doc.episodes },
+        )
+    }
 }

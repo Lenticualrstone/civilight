@@ -31,7 +31,6 @@ import io.github.lenticualrstone.civilight.model.position.PointRefKind
 import io.github.lenticualrstone.civilight.model.project.Band
 import io.github.lenticualrstone.civilight.model.project.DayBoundary
 import io.github.lenticualrstone.civilight.model.project.Project
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.recorder.PlacementKind
 import io.github.lenticualrstone.civilight.model.script.BlockKind
@@ -76,8 +75,8 @@ class JsonRoundTripTest {
     @Test
     fun projectJson() {
         val p = roundTrip("project.json", Project.serializer())
-        assertTrue(p.format.isUnknown)
-        assertEquals("anthology", p.format.raw)
+        // (2026-11-30) The former `format` field is gone; an old file's value is kept verbatim as unknown.
+        assertEquals(JsonPrimitive("anthology"), unknownOf(p.ext)["format"])
         assertEquals(Rating.R15, p.rating.known)
         assertEquals(DayBoundary.MIDNIGHT, p.sceneTime.dayBoundary.known)
         assertEquals(ClockTime.of(6, 30), p.sceneTime.bandStarts.startOf(Band.MORNING))
@@ -94,12 +93,12 @@ class JsonRoundTripTest {
     fun projectDefaultsAreWrittenForRequiredProperties() {
         val minimal = Project(key = "K", name = "새 프로젝트")
         val json = CivilightJson.encodeElement(Project.serializer(), minimal).jsonObject
-        for (name in listOf("format", "rating", "protections", "structure", "worldTime", "sceneTime", "script", "cast",
+        for (name in listOf("rating", "protections", "structure", "worldTime", "sceneTime", "script", "cast",
             "travelModes", "termMatching", "fieldBundleAtCreation", "counters", "fieldDefs", "tags", "relationKinds",
             "createdAt", "updatedAt", "updatedBy")) {
             assertTrue("$name is written", name in json)
         }
-        assertEquals(JsonPrimitive("serial"), json["format"])
+        assertTrue("no format since 2026-11-30", "format" !in json)
         assertTrue("oneLiner" !in json && "ext" !in json && "defaultTravelModeKey" !in json)
         assertEquals(minimal, CivilightJson.decodeElement(Project.serializer(), json))
     }
@@ -273,10 +272,12 @@ class JsonRoundTripTest {
     }
 
     @Test
-    fun unknownEnumValueOfAProjectFormatIsKeptVerbatim() {
+    fun anOldFilesFormatStillDecodesAndIsWrittenBack() {
         val p = CivilightJson.decode(Project.serializer(), text("project.json"))
-        val changed = p.copy(format = ProjectFormat.SHORT.open())
+        val changed = p.copy(name = "바뀐 이름")
         val json = CivilightJson.encodeElement(Project.serializer(), changed).jsonObject
-        assertEquals(JsonPrimitive("short"), json["format"])
+        assertEquals(JsonPrimitive("anthology"), json["format"])
+        val fresh = CivilightJson.encodeElement(Project.serializer(), Project(key = "K", name = "새 프로젝트")).jsonObject
+        assertTrue("a new project writes no format", "format" !in fresh)
     }
 }

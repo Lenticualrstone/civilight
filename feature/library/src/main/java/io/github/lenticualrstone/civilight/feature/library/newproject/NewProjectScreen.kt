@@ -56,9 +56,10 @@ import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
 import io.github.lenticualrstone.civilight.ui.window.LocalWindowLayout
 
 /**
- * One step of 새 프로젝트 (LIB-09 … LIB-12). Each step is its own back-stack entry; the values live in
- * the shared draft, so `이전` (a pop) and `다음` (a push) keep them. Cover: full page with the 4-bar
- * progress, small `새 프로젝트 · k/4`, title, fields, glass bottom bar. Inner (`NewWide`, LIB-14):
+ * One step of 새 프로젝트 (2026-11-30: `이름` › `틀` › `시작 재료`). Each step is its own back-stack entry;
+ * the values live in the shared draft, so `이전` (a pop) and `다음` (a push) keep them. Step 1's buttons are
+ * `기본값으로 만들기` (off until a name is typed) and `다음`; `취소` sits beside the progress. Cover: full
+ * page with the 3-bar progress, small `새 프로젝트 · k/3`, title, fields, glass bottom bar. Inner (`NewWide`, LIB-14):
  * form column 380 with `취소` beside the progress and a 300-wide `미리 보기` aside.
  */
 @Composable
@@ -72,7 +73,7 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
     val settings by deps.settings.collectAsState()
     val inputs by vm.inputs.collectAsState()
     val creating by vm.creating.collectAsState()
-    val step = route.step
+    val step = NewProjectRules.shown(route.step)
     val navigator = deps.navigator
     val sheets = rememberSheetHost()
     val inner = LocalWindowLayout.current.isInner
@@ -87,27 +88,31 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
         if (step == NewProjectStep.NAME) cancel() else navigator.pop()
     }
 
+    fun create(values: NewProjectForm) {
+        vm.create(values) { stack ->
+            services.draft.reset()
+            navigator.resetTo(stack)
+        }
+    }
+
     fun next() {
         val following = NewProjectRules.next(step)
-        if (following != null) {
-            navigator.push(NewProject(following))
-        } else {
-            vm.create(form) { stack ->
-                services.draft.reset()
-                navigator.resetTo(stack)
-            }
-        }
+        if (following != null) navigator.push(NewProject(following)) else create(form)
+    }
+
+    fun left() {
+        if (step == NewProjectStep.NAME) create(NewProjectRules.withDefaults(form)) else back()
     }
 
     LaunchedEffect(Unit) { services.backups.book.ensureLoaded() }
     val enabled = NewProjectRules.canProceed(form, step) && !creating
-    val leftLabel = if (step == NewProjectStep.NAME) NewProjectCopy.CANCEL else NewProjectCopy.PREVIOUS
+    val leftEnabled = !creating && (step != NewProjectStep.NAME || NewProjectRules.canCreateWithDefaults(form))
+    val leftLabel = if (step == NewProjectStep.NAME) NewProjectCopy.CREATE_WITH_DEFAULTS else NewProjectCopy.PREVIOUS
     val rightLabel = if (step == NewProjectStep.START) NewProjectCopy.CREATE else NewProjectCopy.NEXT
+    val buttons = StepButtonState(enabled, leftEnabled, leftLabel, rightLabel, ::left, ::next)
     val body: @Composable ColumnScope.() -> Unit = {
         when (step) {
             NewProjectStep.NAME -> NameStep(form, ::update)
-            NewProjectStep.STRUCTURE -> StructureStep(form, wide = inner, showPreview = !inner, update = ::update)
-            NewProjectStep.TIME -> TimeStep(form, ::update)
             NewProjectStep.START -> StartStep(
                 form = form,
                 hideSwitch = NewProjectRules.hideSwitch(form, settings.ratingDefaults),
@@ -116,6 +121,7 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
                 onPickBundle = { sheets.open(BundlePickerSheet) },
                 onCustomizeFields = { sheets.open(CustomFieldsEditorSheet) },
             )
+            else -> StructureStep(form, wide = inner, showPreview = !inner, update = ::update)
         }
     }
 
@@ -176,9 +182,9 @@ internal fun NewProjectScreen(route: NewProject, services: LibraryServices) {
         },
     ) {
         if (inner) {
-            WideFrame(step, form, enabled, leftLabel, rightLabel, ::back, ::next, ::cancel, creating, body)
+            WideFrame(step, form, buttons, ::cancel, creating, body)
         } else {
-            CoverFrame(step, enabled, leftLabel, rightLabel, ::back, ::next, creating, body)
+            CoverFrame(step, buttons, ::cancel, creating, body)
         }
     }
 }
@@ -190,16 +196,26 @@ private fun StepHeading(step: NewProjectStep) {
     CivilightText(NewProjectRules.title(step), type.pageTitle, Modifier.padding(top = 4.dp), color = CivilightTheme.colors.ink)
 }
 
+/** The two bottom buttons of a step: left (`기본값으로 만들기` on step 1, else `이전`) and right (`다음` · `만들기`). */
+private class StepButtonState(
+    val rightEnabled: Boolean,
+    val leftEnabled: Boolean,
+    val leftLabel: String,
+    val rightLabel: String,
+    val onLeft: () -> Unit,
+    val onRight: () -> Unit,
+)
+
 @Composable
-private fun StepButtons(enabled: Boolean, leftLabel: String, rightLabel: String, onLeft: () -> Unit, onRight: () -> Unit, modifier: Modifier = Modifier, working: Boolean = false) {
+private fun StepButtons(b: StepButtonState, modifier: Modifier = Modifier, working: Boolean = false) {
     Column(modifier.fillMaxWidth()) {
         // `만들기` can take a while: after a second a small line says so (DS-47), and the buttons stay off.
         DelayedProgress(working, Modifier.padding(bottom = 6.dp)) {
             CivilightText(NewProjectCopy.WORKING, CivilightTheme.type.small, color = CivilightTheme.colors.ink3)
         }
         ButtonRow(Modifier.fillMaxWidth()) {
-            CivilightButton(leftLabel, onLeft, Modifier.weight(1f), variant = ButtonVariant.GHOST)
-            CivilightButton(rightLabel, onRight, Modifier.weight(1f), variant = ButtonVariant.PRIMARY_LARGE, enabled = enabled)
+            CivilightButton(b.leftLabel, b.onLeft, Modifier.weight(1f), variant = ButtonVariant.GHOST, enabled = b.leftEnabled)
+            CivilightButton(b.rightLabel, b.onRight, Modifier.weight(1f), variant = ButtonVariant.PRIMARY_LARGE, enabled = b.rightEnabled)
         }
     }
 }
@@ -207,23 +223,26 @@ private fun StepButtons(enabled: Boolean, leftLabel: String, rightLabel: String,
 @Composable
 private fun CoverFrame(
     step: NewProjectStep,
-    enabled: Boolean,
-    leftLabel: String,
-    rightLabel: String,
-    onLeft: () -> Unit,
-    onRight: () -> Unit,
+    buttons: StepButtonState,
+    onCancel: () -> Unit,
     working: Boolean,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CivilightTheme.colors
     GlassScaffold(
         topBar = {
-            Box(Modifier.fillMaxWidth().background(colors.bg).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp)) {
-                StepBars(NewProjectRules.STEPS, NewProjectRules.index(step), Modifier.fillMaxWidth())
+            // As `NewWide`: `취소` at the end of the progress row (step 1's left button is `기본값으로 만들기`).
+            Row(
+                Modifier.fillMaxWidth().background(colors.bg).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                StepBars(NewProjectRules.STEPS, NewProjectRules.index(step), Modifier.weight(1f))
+                TextAction(NewProjectCopy.CANCEL, onCancel)
             }
         },
         bottomBar = {
-            BottomGlassBar(barHeight = 120.dp) { StepButtons(enabled, leftLabel, rightLabel, onLeft, onRight, working = working) }
+            BottomGlassBar(barHeight = 120.dp) { StepButtons(buttons, working = working) }
         },
     ) { padding ->
         Column(
@@ -242,11 +261,7 @@ private fun CoverFrame(
 private fun WideFrame(
     step: NewProjectStep,
     form: NewProjectForm,
-    enabled: Boolean,
-    leftLabel: String,
-    rightLabel: String,
-    onLeft: () -> Unit,
-    onRight: () -> Unit,
+    buttons: StepButtonState,
     onCancel: () -> Unit,
     working: Boolean,
     body: @Composable ColumnScope.() -> Unit,
@@ -274,13 +289,13 @@ private fun WideFrame(
                 PreviewAside(form, Modifier.width(300.dp).fillMaxHeight())
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                StepButtons(enabled, leftLabel, rightLabel, onLeft, onRight, Modifier.width(380.dp), working)
+                StepButtons(buttons, Modifier.width(380.dp), working)
             }
         }
     }
 }
 
-/** `NewWide` aside (padding 22, radius 22, `raise`): `미리 보기`, the name, the format, the live tree, `실시간 미리 보기`. */
+/** `NewWide` aside (padding 22, radius 22, `raise`): `미리 보기`, the name, the live tree, `실시간 미리 보기`. */
 @Composable
 private fun PreviewAside(form: NewProjectForm, modifier: Modifier = Modifier) {
     val colors = CivilightTheme.colors
@@ -289,7 +304,6 @@ private fun PreviewAside(form: NewProjectForm, modifier: Modifier = Modifier) {
     Column(modifier.clip(shape).background(colors.raise).insetOutline(colors.line, 1.dp, shape).verticalScroll(rememberScrollState()).padding(22.dp)) {
         CivilightText(NewProjectCopy.PREVIEW, type.sec, color = colors.ink3)
         if (form.name.isNotBlank()) CivilightText(form.name.trim(), type.emptyTitle, Modifier.padding(top = 10.dp), color = colors.ink)
-        CivilightText(formatLabel(form.format), type.small, Modifier.padding(top = 4.dp), color = colors.ink3)
         PreviewTree(NewProjectRules.preview(form), Modifier.padding(top = 16.dp), swapKey = NewProjectRules.previewSwapKey(form))
         CivilightText(NewProjectCopy.PREVIEW_LIVE, type.small, Modifier.padding(top = 14.dp), color = colors.ink3)
     }

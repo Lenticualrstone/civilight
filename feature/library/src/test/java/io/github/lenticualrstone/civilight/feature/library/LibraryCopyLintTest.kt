@@ -53,7 +53,7 @@ class LibraryCopyLintTest {
 
     /** Copy built from parts, with sample values from the boards. */
     private fun formatted(): List<String> = buildList {
-        NewProjectStep.entries.forEach {
+        NewProjectRules.ORDER.forEach {
             add(NewProjectRules.smallLine(it))
             add(NewProjectRules.title(it))
         }
@@ -144,7 +144,7 @@ class LibraryCopyLintTest {
 
     @Test
     fun `formatted copy reads as the boards`() {
-        assertEquals("새 프로젝트 · 4/4", NewProjectRules.smallLine(NewProjectStep.START))
+        assertEquals("새 프로젝트 · 3/3", NewProjectRules.smallLine(NewProjectStep.START))
         assertEquals("시작 재료", NewProjectRules.title(NewProjectStep.START))
         assertEquals("이미 있는 R-18 프로젝트 2", RatingSettingsState.applyTitle(Rating.R18, 2))
         assertEquals("처음 설정 · 2/4", OnboardingCopy.setupLine(2))

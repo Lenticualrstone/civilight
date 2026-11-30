@@ -171,7 +171,7 @@ internal fun SettingsScreen(services: LibraryServices) {
         listOf(
             SettingsSearchHit(SettingsCopy.SECTION_DISPLAY, SettingsCopy.CAT_DISPLAY_SUB, SettingsCategory.DISPLAY, "테마 다크 라이트 기기 설정", { jumpToCategory(SettingsCategory.DISPLAY) }),
             SettingsSearchHit(SettingsCopy.TEXT_SIZE, ui.textSize.value, SettingsCategory.DISPLAY, "글자 크기 본문 행간", { searchQuery = ""; open(SettingsRootRow.TEXT_SIZE) }),
-            SettingsSearchHit(SettingsCopy.MANUSCRIPT_FONT, SettingsCopy.MANUSCRIPT_FONT_SUB, SettingsCategory.DISPLAY, "원고 글꼴 폰트 서체 리디바탕 마루부리 고운바탕 프리텐다드", { jumpToCategory(SettingsCategory.DISPLAY) }),
+            SettingsSearchHit(SettingsCopy.MANUSCRIPT_FONT, SettingsCopy.MANUSCRIPT_FONT_SUB, SettingsCategory.DISPLAY, "원고 글꼴 폰트 서체 리디바탕 마루부리 고운바탕", { jumpToCategory(SettingsCategory.DISPLAY) }),
             SettingsSearchHit(SettingsCopy.LIBRARY_VIEW, ui.libraryView?.value, SettingsCategory.DISPLAY, "서재 보기 책장 목록 별자리", { searchQuery = ""; navigator.push(ViewKind.LIBRARY.route) }),
             SettingsSearchHit(SettingsCopy.CARD_VIEW, ui.cardView?.value, SettingsCategory.DISPLAY, "카드 보기 덱 회전 타로", { searchQuery = ""; navigator.push(ViewKind.CARD.route) }),
             SettingsSearchHit(SettingsCopy.PROFILE_SHAPE, "${SettingsCopy.SHAPE_SQUARE} · ${SettingsCopy.SHAPE_CIRCLE}", SettingsCategory.DISPLAY, "프로필 모양 초상 원형 사각형", { jumpToCategory(SettingsCategory.DISPLAY) }),
@@ -192,12 +192,10 @@ internal fun SettingsScreen(services: LibraryServices) {
             SettingsSearchHit(SettingsCopy.HIDING, ui.hiding.sub, SettingsCategory.SECURITY, "숨기기 잠금 마스킹", { searchQuery = ""; open(SettingsRootRow.HIDING) }),
             SettingsSearchHit(SettingsCopy.HIDDEN_VIEW_TITLE, SettingsCopy.HIDDEN_VIEW_SUB, SettingsCategory.SECURITY, "숨긴 항목 보기 숨긴 프로젝트", { searchQuery = ""; navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsHiddenProjects) }),
             SettingsSearchHit("수위 등급 기본 규칙", "전체 · 15세 · R-18 기본 보호 및 내보내기 표시", SettingsCategory.SECURITY, "수위 등급 보호 R-18 15세", { searchQuery = ""; navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsRating) }),
-            SettingsSearchHit(SettingsCopy.CAT_LABS, SettingsCopy.CAT_LABS_SUB, SettingsCategory.LABS, "실험실 셰이더 사운드 백색소음 한지 종이결 스프링 타자기 화자 교대 레코더 AI", { jumpToCategory(SettingsCategory.LABS) }),
+            SettingsSearchHit(SettingsCopy.CAT_LABS, SettingsCopy.CAT_LABS_SUB, SettingsCategory.LABS, "실험실 셰이더 사운드 백색소음 한지 종이결 스프링 타자기 화자 교대 레코더 음성", { jumpToCategory(SettingsCategory.LABS) }),
             SettingsSearchHit(SettingsCopy.LAB_SOUNDSCAPE, SettingsCopy.LAB_SOUNDSCAPE_SUB, SettingsCategory.LABS, "사운드 백색소음 빗소리 모닥불 카페", { jumpToCategory(SettingsCategory.LABS) }),
             SettingsSearchHit(SettingsCopy.TYPEWRITER_SCROLL, SettingsCopy.TYPEWRITER_SCROLL_SUB, SettingsCategory.LABS, "타자기 스크롤 가운데 유지", { jumpToCategory(SettingsCategory.LABS) }),
             SettingsSearchHit(SettingsCopy.LAB_PAPER_GRAIN, SettingsCopy.LAB_PAPER_GRAIN_SUB, SettingsCategory.LABS, "한지 종이결 질감 셰이더", { jumpToCategory(SettingsCategory.LABS) }),
-            SettingsSearchHit(SettingsCopy.LAB_GEMINI_NANO, SettingsCopy.LAB_TAB_AI, SettingsCategory.LABS, "Gemini Nano AI 온디바이스 음성 TTS", { jumpToCategory(SettingsCategory.LABS) }),
-            SettingsSearchHit("AI · 음성 모델 관리", "Supertonic 다화자 TTS · 무검열 원고/일러스트 분석 팩", SettingsCategory.WRITING, "TTS 모델 음성 Supertonic 다운로드 삭제 원고 분석 일러스트 체형 쓰리사이즈", { searchQuery = ""; navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) }),
             SettingsSearchHit(SettingsCopy.TRASH, null, SettingsCategory.SUPPORT, "휴지통 삭제 복원", { searchQuery = ""; open(SettingsRootRow.TRASH) }),
             SettingsSearchHit(SettingsCopy.HELP, null, SettingsCategory.SUPPORT, "도움말 안내 다시 보기", { searchQuery = ""; open(SettingsRootRow.HELP) }),
         )
@@ -227,7 +225,6 @@ internal fun SettingsScreen(services: LibraryServices) {
             openRatingRules = { navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsRating) },
             openMiniRail = { sheets.open(MiniRailSheet) },
             openProfileTabs = { sheets.open(ProfileTabsSheet) },
-            openTtsModels = { navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsTtsModels) },
         )
     }
 
@@ -529,7 +526,6 @@ private fun CategoryDetailBody(
     openRatingRules: () -> Unit,
     openMiniRail: () -> Unit,
     openProfileTabs: () -> Unit,
-    openTtsModels: () -> Unit,
 ) {
     when (category) {
         SettingsCategory.DISPLAY -> {
@@ -609,12 +605,6 @@ private fun CategoryDetailBody(
                 )
                 LinkRow(ui.more, leadingIcon = IconId.Map) { open(SettingsRootRow.MORE) }
                 LinkRow(ui.templates, leadingIcon = IconId.File) { open(SettingsRootRow.TEMPLATES) }
-                SettingsRow(
-                    title = "AI · 음성 모델 관리",
-                    subtitle = "다화자 TTS · 무검열 원고/일러스트 분석 팩 다운로드 및 삭제",
-                    leadingIcon = IconId.Volume,
-                    onClick = openTtsModels,
-                )
             }
         }
         SettingsCategory.FOLDABLE -> {
@@ -684,7 +674,6 @@ private fun CategoryDetailBody(
                 settings = settings,
                 vm = vm,
                 onOpenRecorder = { open(SettingsRootRow.RECORDER) },
-                onOpenTtsModels = openTtsModels,
             )
         }
         SettingsCategory.SUPPORT -> {

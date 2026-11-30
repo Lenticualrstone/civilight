@@ -1,6 +1,8 @@
 package io.github.lenticualrstone.civilight.feature.map.list
 
-import io.github.lenticualrstone.civilight.designsystem.component.CreateRow
+import io.github.lenticualrstone.civilight.designsystem.component.CommandAddButton
+import io.github.lenticualrstone.civilight.designsystem.component.CommandBar
+import io.github.lenticualrstone.civilight.navigation.ProjectSearch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +48,8 @@ import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
 
 /**
- * 세계 › 지도 (WLD-36, board `MapNew`): header `<project> · 세계` / `지도` / `+`, section `지도 · N`,
+ * 세계 › 지도 (WLD-36, board `MapNew`): header `<project> · 세계` / `지도`, the command bar with the round `+`
+ * right of it (2026-11-30), section `지도 · N`,
  * a row of map cards (200 × 150 thumbnail, name, small line), and the `새 지도` sheet
  * ([rememberNewMapFlow]: system pickers and camera, WLD-38, WLD-39; `펴기` is `SketchStraighten`).
  */
@@ -76,6 +79,12 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
                 )
             }
         },
+        commandBar = { CommandBar(hint = MapCopy.LIST_SEARCH, onClick = { deps.navigator.push(ProjectSearch(route.projectKey)) }) },
+        // (2026-11-30) `새 지도` is the round add button right of the command bar, as on the world, cast and
+        // timeline lists (no first-row `＋ 새 지도`). Not drawn in a read-only project (U-15.10).
+        commandTrailing = if (readOnly) null else ({
+            CommandAddButton(onClick = { newMap.open() }, contentDescription = MapCopy.NEW_MAP)
+        }),
         sheets = sheets,
         localSheets = { key ->
             when (key) {
@@ -86,9 +95,6 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
     ) { padding ->
         val inner = LocalWindowLayout.current.isInner
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
-            // (U-15.1) The list's first row `＋ 새 지도` (class b) stands for the board's head `+`; it opens the `새 지도`
-            // sheet. Not drawn in a read-only project (U-15.10).
-            if (!readOnly) CreateRow(MapCopy.NEW_MAP, { newMap.open() }, Modifier.padding(horizontal = 8.dp))
             // Loading, empty and filled swap with a crossfade; only a change of kind animates, so adding a map does not.
             ContentSwap(ui, contentKey = { list -> if (list == null) "loading" else if (list.cards.isEmpty()) "empty" else "cards" }) { list ->
                 when {
@@ -97,6 +103,9 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
                         // The block shows the heading (`지도 · 0`) once; a second section label above it repeated it (QA 8).
                         title = list.section,
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 48.dp),
+                        // (2026-11-30) The empty state offers the same add as the command bar's `+`.
+                        primaryLabel = MapCopy.NEW_MAP.takeUnless { readOnly },
+                        onPrimary = { newMap.open() }.takeUnless { readOnly },
                     )
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         SnapCardRow(

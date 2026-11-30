@@ -3,8 +3,17 @@ package io.github.lenticualrstone.civilight.ui.window
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.asset.ImageOwnerKind
 import io.github.lenticualrstone.civilight.model.asset.ImageSlot
-import io.github.lenticualrstone.civilight.navigation.AppLock
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
+import io.github.lenticualrstone.civilight.navigation.ExampleTour
+import io.github.lenticualrstone.civilight.navigation.NewProject
+import io.github.lenticualrstone.civilight.navigation.Onboarding
+import io.github.lenticualrstone.civilight.navigation.OpenFile
+import io.github.lenticualrstone.civilight.navigation.RestoreBackup
+import io.github.lenticualrstone.civilight.navigation.Restoring
+import io.github.lenticualrstone.civilight.navigation.Script
+import io.github.lenticualrstone.civilight.navigation.ScriptAssets
+import io.github.lenticualrstone.civilight.navigation.TimelineMap
+import io.github.lenticualrstone.civilight.navigation.Walkthrough
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
 import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
@@ -42,7 +51,6 @@ class WorkspaceDrawerGesturePolicyTest {
     fun allowSwipeOpen_blocksWhenOtherLayersOpenOrFreePanningRoutes() {
         assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(ProjectHome(projectKey), otherLayersOpen = true))
         assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(null, otherLayersOpen = false))
-        assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(AppLock, otherLayersOpen = false))
         assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(HiddenProjectLock(projectKey), otherLayersOpen = false))
         assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(Recording(surface = "inbox"), otherLayersOpen = false))
         assertFalse(WorkspaceDrawerGesturePolicy.allowSwipeOpen(MapView(projectKey, itemKey), otherLayersOpen = false))
@@ -56,6 +64,27 @@ class WorkspaceDrawerGesturePolicyTest {
                 otherLayersOpen = false,
             ),
         )
+    }
+
+    @Test
+    fun allowSwipeOpen_blocksOneWayFlowsTimelineMapAndManuscriptEditor() {
+        val blocked = listOf(
+            Onboarding(),
+            Walkthrough(),
+            ExampleTour(projectKey),
+            NewProject(),
+            OpenFile("content://x/y.civilight"),
+            RestoreBackup,
+            Restoring,
+            TimelineMap(projectKey),
+            Script(projectKey),
+            Script(projectKey, sceneKey = itemKey),
+        )
+        for (route in blocked) {
+            assertFalse("$route", WorkspaceDrawerGesturePolicy.allowSwipeOpen(route, otherLayersOpen = false))
+        }
+        // Script settings pages stay open to the drawer.
+        assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(ScriptAssets(projectKey), otherLayersOpen = false))
     }
 
     @Test

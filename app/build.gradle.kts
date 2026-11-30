@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.lenticualrstone.civilight"
         minSdk = 29
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.9.2(Antigravity)"
+        versionCode = 31
+        versionName = "0.9.2(Claude)"
         ndk {
             // (0.8.4) 64-bit ARM only: drops unused 32-bit armeabi-v7a (~22 MiB saved).
             abiFilters += listOf("arm64-v8a")
@@ -22,7 +22,8 @@ android {
     }
     androidResources {
         noCompress += listOf("onnx", "db", "bin", "txt", "model", "json")
-        // (0.8.4) Voice models are downloaded on demand via TTS Model Manager; STT uses native Android SpeechRecognizer.
+        // The old sherpa-asr / sherpa-tts model folders still sit in src/main/assets; keep them out of the APK.
+        // (Voice and analysis models were removed on 2026-11-30; read-aloud uses the device TTS.)
         ignoreAssetsPattern = "!sherpa-asr:!sherpa-tts:!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
     // Release signing is read from outside the repo: $CIVILIGHT_SIGNING or ~/.civilight-signing/signing.properties
@@ -47,12 +48,6 @@ android {
         }
     }
     buildFeatures { compose = true }
-    packaging {
-        jniLibs {
-            // Share sherpa-onnx's single libonnxruntime.so (1.28.2) across both Sherpa TTS and ONNX Runtime Java API.
-            pickFirsts += "lib/*/libonnxruntime.so"
-        }
-    }
 }
 
 dependencies {
@@ -77,13 +72,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.androidx.window)
-    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
-    implementation(libs.onnxruntime.android)
-    implementation(libs.mlkit.genai.summarization)
-    implementation(libs.mlkit.genai.rewriting)
+    // ML Kit Subject Segmentation: the gallery's 1-tap cutout (the only ML Kit use left).
     implementation(libs.mlkit.subject.segmentation)
-    implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.kotlinx.coroutines.play.services)
-    implementation(libs.commons.compress)
     testImplementation(libs.junit)
 }

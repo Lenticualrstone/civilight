@@ -1,19 +1,39 @@
 package io.github.lenticualrstone.civilight.designsystem.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import io.github.lenticualrstone.civilight.designsystem.R
+
+/**
+ * The manuscript family the user picked (`원고 글꼴`, plus the Labs serif switch when `기본`), or null for the
+ * theme's own family. Read live from [LocalLabsConfig], so a change in settings redraws at once.
+ */
+@Composable
+@ReadOnlyComposable
+fun manuscriptFontFamily(): FontFamily? {
+    val labs = LocalLabsConfig.current
+    return CivilightFonts.resolveManuscript(labs.manuscriptFont, labs.serifTypography)
+}
+
+/** This style in the user's manuscript family (`원고 글꼴`); unchanged when the choice is `기본`. */
+@Composable
+@ReadOnlyComposable
+fun TextStyle.inManuscriptFont(): TextStyle =
+    manuscriptFontFamily()?.let { copy(fontFamily = it, fontSynthesis = FontSynthesis.All) } ?: this
 
 /**
  * (0.8.1) Design-system mirror of `ManuscriptFont` (keeps `core:designsystem` independent of `core:model`).
  */
 enum class ManuscriptFontStyle(val label: String) {
-    SYSTEM("시스템 기본"),
+    SYSTEM("기본"),
     RIDI_BATANG("리디바탕"),
     MARU_BURI("마루부리"),
     GOWUN_BATANG("고운바탕"),
-    PRETENDARD("Pretendard"),
 }
 
 /**
@@ -72,14 +92,15 @@ object CivilightFonts {
         ManuscriptFontStyle.RIDI_BATANG -> ridiBatang
         ManuscriptFontStyle.MARU_BURI -> maruBuri
         ManuscriptFontStyle.GOWUN_BATANG -> gowunBatang
-        ManuscriptFontStyle.PRETENDARD -> pretendard
     }
 
-    /** Resolves literary serif family for stage directions / narration (prefers chosen serif, else Ridi Batang). */
+    /**
+     * Narration (`지문`) family: the picked font when one is chosen; `기본` keeps the default literary look
+     * (Ridi Batang), so `기본` and `리디바탕` match here by design. Memo / system rows stay JetBrains Mono.
+     */
     fun resolveNarration(style: ManuscriptFontStyle): FontFamily = when (style) {
         ManuscriptFontStyle.MARU_BURI -> maruBuri
         ManuscriptFontStyle.GOWUN_BATANG -> gowunBatang
-        ManuscriptFontStyle.PRETENDARD -> pretendard
         ManuscriptFontStyle.RIDI_BATANG, ManuscriptFontStyle.SYSTEM -> ridiBatang
     }
 }

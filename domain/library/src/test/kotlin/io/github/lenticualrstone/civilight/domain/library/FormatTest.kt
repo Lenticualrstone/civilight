@@ -476,7 +476,7 @@ class FormatTest {
 
     @Test
     fun `F-19 one record linked from two restored projects merges into one with two links`() {
-        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, format = io.github.lenticualrstone.civilight.model.project.ProjectFormat.SHORT, scenes = 6, characters = 4)
+        val glass = Fixtures.projectWith("유리 정원", Rating.ALL, scenes = 6, characters = 4)
         val base = Fixtures.recorder()
         val record = base.records.first { it.key == ExampleKeys.RECORDER_R1 }
         val shared = base.copy(

@@ -63,12 +63,12 @@ class ShelfStateTest {
     }
 
     @Test
-    fun `P-09 to P-11 row meta by format`() {
+    fun `P-09 to P-11 row meta`() {
         val ui = build(access = open)
         val byTitle = ui.rows.associate { it.title to it.meta }
         // The example has 11 live characters (fixture.md conflict 7: 노아 is in the trash).
         assertEquals("1장 7/10 · 인물 11 · 오늘 08:12", byTitle["잿빛 새벽의 등불"])
-        assertEquals("단편 · 씬 1개 · 3일 전", byTitle["유리 정원"])
+        assertEquals("인물 0 · 3일 전", byTitle["유리 정원"])
         assertNull("hidden project stays off main shelf", byTitle["검은 서약 (가제)"])
     }
 

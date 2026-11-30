@@ -16,6 +16,8 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -116,11 +118,12 @@ fun ScrimDialog(
                     ),
             )
             // DS-66: a centred dialog sits in the band `[statusTop + 24, H − systemBottom − 24]`; a bottom dialog
-            // places itself ([FloatingDialog]).
+            // places itself ([FloatingDialog]). The keyboard counts once: [KeyboardLift] adds it above the
+            // navigation bar, so the bottom gap uses the system bottom without it (it was subtracted twice).
             val band = if (contentAlignment == Alignment.Center) {
                 Modifier
                     .windowInsetsPadding(KeyboardLift)
-                    .padding(top = statusTop() + OverlayGaps.dialogBand, bottom = rememberSystemBottom() + OverlayGaps.dialogBand)
+                    .padding(top = statusTop() + OverlayGaps.dialogBand, bottom = systemBottomWithoutKeyboard() + OverlayGaps.dialogBand)
             } else Modifier
             Box(
                 band.graphicsLayer {
@@ -192,6 +195,8 @@ fun DialogCard(title: String, modifier: Modifier = Modifier, content: @Composabl
             .clip(shape)
             .background(colors.raise)
             .insetOutline(colors.line, 1.dp, shape)
+            // A band shorter than the card (keyboard up on the cover screen) scrolls the content, never cuts it.
+            .verticalScroll(rememberScrollState())
             .padding(22.dp)
             .semantics { paneTitle = title },
     ) {

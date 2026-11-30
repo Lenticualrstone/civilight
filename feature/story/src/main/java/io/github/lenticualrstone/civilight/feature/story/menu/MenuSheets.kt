@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +21,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import io.github.lenticualrstone.civilight.designsystem.component.ButtonRow
+import io.github.lenticualrstone.civilight.designsystem.component.CivilightButton
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
+import io.github.lenticualrstone.civilight.designsystem.component.CivilightTextField
 import io.github.lenticualrstone.civilight.designsystem.component.SheetHeader
 import io.github.lenticualrstone.civilight.designsystem.component.SheetScrollBody
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
@@ -39,6 +46,7 @@ import io.github.lenticualrstone.civilight.navigation.UnitMenuSheet
 import io.github.lenticualrstone.civilight.ui.feature.FeatureDeps
 import io.github.lenticualrstone.civilight.ui.feature.SheetScope
 import io.github.lenticualrstone.civilight.ui.feature.entryViewModel
+import io.github.lenticualrstone.civilight.ui.picker.rememberHiddenGate
 import io.github.lenticualrstone.civilight.ui.project.currentProjectStore
 import kotlinx.serialization.Serializable
 
@@ -48,6 +56,10 @@ fun menuSurfaceFor(current: NavKey?): MenuSurface = if (current is Script) MenuS
 /** The structure ⋯ on the 스토리 head (feature-local: `UnitMenuSheet` always names a unit). */
 @Serializable
 data class StructureMenuSheet(val projectKey: Key) : SheetKey
+
+/** (2026-11-30) Episode ⋯ `이름 바꾸기`: the unit's name in a field, `저장`; blank clears it. */
+@Serializable
+data class UnitRenameSheet(val projectKey: Key, val unitKey: Key) : SheetKey
 
 /** The story sheets' view model in the hosting entry (any project screen of any lane). */
 @Composable
@@ -66,7 +78,15 @@ fun SheetScope.UnitMenuContent(sheet: UnitMenuSheet, deps: FeatureDeps) {
     val doc by store.doc.collectAsState()
     val actions = storyActions(sheet.projectKey, deps)
     val surface = menuSurfaceFor(deps.navigator.backStack.lastOrNull())
-    val model = remember(doc, sheet.unitKey, surface, store.readOnly) { UnitMenuModel.build(doc, sheet.unitKey, surface, store.readOnly) }
+    // Rule 19: while hidden items are locked a hidden scene has no menu and a hidden previous scene is not named.
+    val gate = rememberHiddenGate(sheet.projectKey)
+    val locked = !gate.open
+    val model = remember(doc, sheet.unitKey, surface, store.readOnly, locked) {
+        UnitMenuModel.build(doc, sheet.unitKey, surface, store.readOnly, locked)
+    }
+    val maskedScene = model == null && locked && doc.index.unit(sheet.unitKey)?.hidden == true
+    // A locked hidden scene's ⋯ reached from any opener asks to unlock; the rows come once it is open.
+    LaunchedEffect(maskedScene) { if (maskedScene) gate.unlock() }
     if (model == null) {
         SheetHeader(title = "", onClose = ::close)
         return
@@ -93,6 +113,7 @@ fun SheetScope.UnitMenuContent(sheet: UnitMenuSheet, deps: FeatureDeps) {
                         val parent = doc.index.unit(key)?.parentKey
                         if (parent != null) host.replaceWith(NewUnitSheet(p, parentKey = parent, beforeKey = key)) else host.close()
                     }
+                    MenuAction.RENAME -> host.replaceWith(UnitRenameSheet(p, key))
                     MenuAction.RENUMBER -> host.replaceWith(RenumberSheet(p, key))
                     MenuAction.KEEP_VERSION -> host.replaceWith(io.github.lenticualrstone.civilight.navigation.EpisodeVersionsSheet(p, key, keepOnly = true))
                     MenuAction.VERSIONS -> host.replaceWith(io.github.lenticualrstone.civilight.navigation.EpisodeVersionsSheet(p, key))
@@ -107,6 +128,32 @@ fun SheetScope.UnitMenuContent(sheet: UnitMenuSheet, deps: FeatureDeps) {
                     MenuAction.BULK, MenuAction.LEVEL_NAMES, MenuAction.NEW_TOP_UNIT -> host.close()
                 }
             }
+        }
+    }
+}
+
+/** [UnitRenameSheet] content: the name field and `저장` (one undo step named `이름 바꾸기`). */
+@Composable
+fun SheetScope.UnitRenameContent(sheet: UnitRenameSheet, deps: FeatureDeps) {
+    val host = this
+    val store = currentProjectStore
+    val doc by store.doc.collectAsState()
+    val actions = storyActions(sheet.projectKey, deps)
+    val unit = doc.index.unit(sheet.unitKey)
+    var text by rememberSaveable(sheet) { mutableStateOf(unit?.title.orEmpty()) }
+    SheetHeader(title = MenuCopy.RENAME, onClose = ::close)
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CivilightTextField(value = text, onValueChange = { text = it })
+        ButtonRow(Modifier.fillMaxWidth()) {
+            CivilightButton(
+                MenuCopy.SAVE,
+                onClick = {
+                    if (!store.readOnly && unit != null) actions.setTitle(sheet.unitKey, text, MenuCopy.RENAME)
+                    host.close()
+                },
+                modifier = Modifier.weight(1f),
+                enabled = unit != null && !store.readOnly,
+            )
         }
     }
 }

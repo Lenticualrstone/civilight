@@ -32,6 +32,8 @@ class MapTourStepsTest {
         assertEquals(listOf(0, 1, 2), TourStepFilter.shown(titles.size, emptySet()))
         // 상세 지형 · 편집 has no 경로 cell: the step is skipped there.
         assertFalse(EditTool.ROUTE in EditTool.DETAIL)
+        // The folded bar (2026-11-30) has no 경로 cell either: the screen marks the step absent while folded.
+        assertFalse(EditTool.ROUTE in EditToolSplit.shown(detail = false, open = false, tool = EditTool.MOVE))
         assertEquals(listOf(MapTourSteps.TOOLBAR, MapTourSteps.REVEAL), TourStepFilter.shown(titles.size, setOf(MapTourSteps.ROUTE)))
     }
 }

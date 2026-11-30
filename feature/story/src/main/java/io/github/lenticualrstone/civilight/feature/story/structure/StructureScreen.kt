@@ -122,7 +122,8 @@ fun StructureScreen(route: StoryStructure, deps: FeatureDeps) {
                         padding = padding,
                         onToggle = { key -> saved = StructureModel.toggle(expanded, key) },
                         onScene = { item -> if (item.masked) gate.unlock() else navigator.push(Script(p, sceneKey = item.row.key)) },
-                        onMenu = { key -> sheets.open(UnitMenuSheet(p, key)) },
+                        // Rule 19: a masked scene's ⋯ asks to unlock first, as its tap does.
+                        onMenu = { key -> if (shown.masked(key)) gate.unlock() else sheets.open(UnitMenuSheet(p, key)) },
                     )
                 }
             }

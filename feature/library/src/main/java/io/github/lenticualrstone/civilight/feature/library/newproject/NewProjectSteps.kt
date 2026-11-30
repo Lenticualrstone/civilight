@@ -43,17 +43,10 @@ import io.github.lenticualrstone.civilight.domain.recorder.hooks.RecorderHooks
 import io.github.lenticualrstone.civilight.feature.library.rating.RatingCells
 import io.github.lenticualrstone.civilight.model.app.RatingDefaults
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.StructurePreset
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
 
 internal typealias FormUpdate = ((NewProjectForm) -> NewProjectForm) -> Unit
-
-internal fun formatLabel(format: ProjectFormat): String = when (format) {
-    ProjectFormat.SERIAL -> NewProjectCopy.FORMAT_SERIAL
-    ProjectFormat.SHORT -> NewProjectCopy.FORMAT_SHORT
-    ProjectFormat.SETTING_ONLY -> NewProjectCopy.FORMAT_SETTING
-}
 
 @Composable
 private fun FieldCaption(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
@@ -65,7 +58,7 @@ private fun FieldCaption(text: String, modifier: Modifier = Modifier, trailing: 
     }
 }
 
-/** 1/4 `이름과 형식` (LIB-09; board `NewName`; 0.2.0: no rating, LIB-92). */
+/** 1/3 `이름`: name, one-liner and rating (2026-11-30: no format). */
 @Composable
 internal fun ColumnScope.NameStep(form: NewProjectForm, update: FormUpdate) {
     CivilightTextField(value = form.name, onValueChange = { v -> update { it.copy(name = v) } }, label = NewProjectCopy.NAME)
@@ -75,16 +68,6 @@ internal fun ColumnScope.NameStep(form: NewProjectForm, update: FormUpdate) {
         label = NewProjectCopy.ONE_LINER,
         placeholder = NewProjectCopy.ONE_LINER_PLACEHOLDER,
     )
-    FieldCaption(NewProjectCopy.FORMAT)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple(ProjectFormat.SERIAL, NewProjectCopy.FORMAT_SERIAL, NewProjectCopy.FORMAT_SERIAL_SUB),
-            Triple(ProjectFormat.SHORT, NewProjectCopy.FORMAT_SHORT, NewProjectCopy.FORMAT_SHORT_SUB),
-            Triple(ProjectFormat.SETTING_ONLY, NewProjectCopy.FORMAT_SETTING, NewProjectCopy.FORMAT_SETTING_SUB),
-        ).forEach { (format, title, sub) ->
-            ChoiceCard(title, selected = form.format == format, onClick = { update { NewProjectRules.withFormat(it, format) } }, subtitle = sub)
-        }
-    }
     // (0.5.1) Restored content rating tag picker (`전체 · 15세 · R-18`).
     FieldCaption(NewProjectCopy.RATING, trailing = NewProjectCopy.RATING_NOTE)
     RatingCells(form.rating, onSelect = { r -> update { it.copy(rating = r) } })
@@ -124,7 +107,7 @@ internal fun PreviewTree(lines: List<Pair<Int, String>>, modifier: Modifier = Mo
 /** The preview lines with the key that decides whether a change swaps (see [NewProjectRules.previewSwapKey]). */
 private data class PreviewLines(val key: Any?, val lines: List<Pair<Int, String>>)
 
-/** 2/4 `구조` (LIB-10; boards `NewStructure`, `NewWide`). */
+/** 2/3 `틀`: the structure (LIB-10; boards `NewStructure`, `NewWide`) and, below it, the time (LIB-11) on one screen. */
 @Composable
 internal fun ColumnScope.StructureStep(form: NewProjectForm, wide: Boolean, showPreview: Boolean, update: FormUpdate) {
     val colors = CivilightTheme.colors
@@ -161,6 +144,8 @@ internal fun ColumnScope.StructureStep(form: NewProjectForm, wide: Boolean, show
             PreviewTree(NewProjectRules.preview(form), swapKey = NewProjectRules.previewSwapKey(form))
         }
     }
+    SectionLabel(NewProjectCopy.TITLE_TIME, Modifier.padding(top = 8.dp))
+    TimeChoices(form, update)
 }
 
 /** `직접 정하기`: 1–4 level names, top first, with add and remove (layout `ED`). */
@@ -188,9 +173,9 @@ private fun LevelEditor(form: NewProjectForm, update: FormUpdate) {
     }
 }
 
-/** 3/4 `시간` (LIB-11; board `NewTime`). */
+/** The time choices of step 2 `틀` (LIB-11; board `NewTime`). */
 @Composable
-internal fun ColumnScope.TimeStep(form: NewProjectForm, update: FormUpdate) {
+private fun ColumnScope.TimeChoices(form: NewProjectForm, update: FormUpdate) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             Triple(WorldTimeMode.YEAR_ONLY, NewProjectCopy.TIME_YEAR, NewProjectCopy.TIME_YEAR_SUB),
@@ -212,7 +197,7 @@ internal fun ColumnScope.TimeStep(form: NewProjectForm, update: FormUpdate) {
     }
 }
 
-/** 4/4 `시작 재료` (LIB-12; board `NewStart`). */
+/** 3/3 `시작 재료` (LIB-12; board `NewStart`). */
 @Composable
 internal fun ColumnScope.StartStep(
     form: NewProjectForm,
@@ -225,14 +210,12 @@ internal fun ColumnScope.StartStep(
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     CivilightTextField(value = form.protagonist, onValueChange = { v -> update { it.copy(protagonist = v) } }, label = NewProjectCopy.PROTAGONIST)
-    FoldReveal(form.format != ProjectFormat.SETTING_ONLY) {
-        CivilightTextField(
-            value = form.firstSceneTitle,
-            onValueChange = { v -> update { it.copy(firstSceneTitle = v) } },
-            label = NewProjectCopy.FIRST_SCENE,
-            placeholder = NewProjectCopy.FIRST_SCENE_PLACEHOLDER,
-        )
-    }
+    CivilightTextField(
+        value = form.firstSceneTitle,
+        onValueChange = { v -> update { it.copy(firstSceneTitle = v) } },
+        label = NewProjectCopy.FIRST_SCENE,
+        placeholder = NewProjectCopy.FIRST_SCENE_PLACEHOLDER,
+    )
     FoldRevealValue(inputs.records.takeIf { it.isNotEmpty() }) { records ->
       Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val chosen = form.linkedRecordKeys.count { key -> records.any { it.recordKey == key } }

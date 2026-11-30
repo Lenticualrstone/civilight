@@ -5,23 +5,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.dp
-import io.github.lenticualrstone.civilight.designsystem.card.CardKind
-import io.github.lenticualrstone.civilight.designsystem.card.SnapCardRow
 import io.github.lenticualrstone.civilight.designsystem.component.CivilightText
+import io.github.lenticualrstone.civilight.designsystem.component.DISABLED_ALPHA
+import io.github.lenticualrstone.civilight.designsystem.component.ViewToggle
 import io.github.lenticualrstone.civilight.designsystem.foundation.PressAction
 import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.animatedColor
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
+import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.CardImageContent
 import io.github.lenticualrstone.civilight.feature.world.common.CardImageUi
 import io.github.lenticualrstone.civilight.feature.world.common.CardImages
@@ -33,7 +36,7 @@ import io.github.lenticualrstone.civilight.navigation.WorldTab
 /** One card of the card view: the list row's name and right-column label, and the item's image. */
 data class WorldCardUi(val kind: WorldKind, val key: Key, val name: String, val label: String, val image: CardImageUi)
 
-/** One horizontal row of cards: a list section (`공개됨 · 최신 · 1-7`, `아직 공개 전`, a `지역`), or none. */
+/** One section of cards (drawn as a titled run of the grid): a list section (`공개됨 · 최신 · 1-7`, `아직 공개 전`, a `지역`), or none. */
 data class WorldCardRowUi(val id: String, val title: String?, val cards: List<WorldCardUi>)
 
 /**
@@ -98,38 +101,49 @@ object WorldCardRows {
     }
 }
 
-/**
- * A row of cards that snaps to the nearest card's left edge, with a light image parallax (WLD-05, board
- * `MCarousel`): the shared [SnapCardRow] (snap on `enter`, tick, 8 % parallax and the constant 1.1 scale in
- * the draw phase, cards entering and leaving with `civilightItem`).
- */
-@Composable
-fun WorldCardRow(row: WorldCardRowUi, selectedKey: Key?, inner: Boolean, onCard: (WorldCardUi) -> Unit, modifier: Modifier = Modifier) {
-    SnapCardRow(
-        items = row.cards,
-        key = { it.key },
-        kind = CardKind.RECENT,
-        inner = inner,
-        modifier = modifier.padding(top = if (row.title != null) 18.dp else 8.dp),
-        title = row.title,
-    ) { card, imageModifier ->
-        WorldCardTile(card, selected = card.key == selectedKey, imageModifier = imageModifier, onClick = { onCard(card) })
+/** (2026-11-30) Columns of the card grid by the list's width in dp: 2 on the cover and in a narrow list pane, 3-4 inner. */
+object WorldGrid {
+    fun columns(widthDp: Float): Int = when {
+        widthDp >= 880f -> 4
+        widthDp >= 600f -> 3
+        else -> 2
     }
 }
 
+/**
+ * (2026-11-30) `목록 | 카드` in the top bar (as on 인물), on every tab so the bar does not shift; 사건 keeps the slot
+ * with the toggle shown off (it has no card view).
+ */
 @Composable
-private fun WorldCardTile(card: WorldCardUi, selected: Boolean, imageModifier: Modifier, onClick: () -> Unit) {
+fun WorldViewToggle(tab: WorldTab, showCards: Boolean, onView: (Boolean) -> Unit) {
+    val enabled = tab != WorldTab.EVENTS
+    Box(
+        if (enabled) Modifier else Modifier.alpha(DISABLED_ALPHA).clearAndSetSemantics { disabled() },
+    ) {
+        ViewToggle(
+            showCards = showCards && enabled,
+            onChange = { if (enabled) onView(it) },
+            groupLabel = WorldCopy.VIEW_GROUP,
+            listLabel = WorldCopy.VIEW_LIST,
+            cardLabel = WorldCopy.VIEW_CARDS,
+        )
+    }
+}
+
+/** One tile of the card grid: the 16:9 image (or initial), the name and the right-column label; fills its cell. */
+@Composable
+fun WorldCardTile(card: WorldCardUi, selected: Boolean, onClick: () -> Unit) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     val shape = RoundedCornerShape(18.dp)
     val fill by animatedColor(if (selected) colors.sel else colors.raise)
     Column(
         Modifier
-            .width(220.dp)
+            .fillMaxWidth()
             .pressable(PressAction.Select(selected, onClick), role = Role.Button, shape = shape),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).drawBehind { drawRect(fill) }) {
-            CardImageContent(card.image, card.name, targetWidth = 480, modifier = imageModifier)
+            CardImageContent(card.image, card.name, targetWidth = 480)
         }
         CivilightText(card.name, type.itemTitle, Modifier.padding(top = 8.dp), color = colors.ink, maxLines = 1)
         if (card.label.isNotEmpty()) CivilightText(card.label, type.small, color = colors.ink3, maxLines = 1)

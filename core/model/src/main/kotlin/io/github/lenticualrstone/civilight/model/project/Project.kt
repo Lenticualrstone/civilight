@@ -17,7 +17,9 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * The project record and its settings groups: `project.json` (§2.1, §7.4). Field definitions, tags and
- * relation kinds are stored in the same file. The app-only columns (`isExample`, `readOnly`, trash
+ * relation kinds are stored in the same file. (2026-11-30) The former `format` (연재 장편 · 단편 · 설정만) is
+ * gone: every project is just a project. An older file's `format` key is kept verbatim in `ext._unknown`
+ * like any other unknown property, so it still decodes and round-trips. The app-only columns (`isExample`, `readOnly`, trash
  * marks, last opened) live in the library index ([io.github.lenticualrstone.civilight.model.app.LibraryEntry]).
  */
 @Serializable
@@ -26,7 +28,6 @@ data class Project(
     override val key: Key,
     val name: String,
     val oneLiner: String? = null,
-    @EncodeDefault val format: OpenEnum<ProjectFormat> = ProjectFormat.SERIAL.open(),
     @EncodeDefault val rating: OpenEnum<Rating> = Rating.ALL.open(),
     @EncodeDefault val protections: Protections = Protections(),
     @EncodeDefault val structure: StoryStructure = StoryStructure(),
@@ -56,9 +57,6 @@ data class Project(
     val termCandidates: Boolean = true,
     override val ext: JsonObject? = null,
 ) : Entity
-
-/** `연재 장편 · 단편 · 설정만`. */
-enum class ProjectFormat { SERIAL, SHORT, SETTING_ONLY }
 
 /** 수위 등급. Display words (`R-15`) are never stored. */
 enum class Rating { ALL, R15, R18 }

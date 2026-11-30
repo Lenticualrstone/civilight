@@ -165,13 +165,34 @@ class LockRulesTest {
     }
 
     @Test
-    fun `an open group opens every hidden project, kept open or not`() {
+    fun `an open group opens every hidden project but never their hidden items`() {
         val c = UnlockController(now = { at("09:00") }, policy = { RelockPolicy.SCREEN_OFF_ONLY }, appLockEnabled = { false })
         c.unlockHiddenGroup()
         assertTrue(c.state.value.projectOpen("any"))
-        assertTrue(c.state.value.itemsOpen("any"))
+        assertFalse(c.state.value.itemsOpen("any"))
         c.relockNow()
         assertFalse(c.state.value.projectOpen("any"))
         assertFalse(c.state.value.itemsOpen("any"))
+    }
+
+    @Test
+    fun `a kept open project shows itself but its hidden items stay locked`() {
+        val c = UnlockController(now = { at("09:00") }, policy = { RelockPolicy.SCREEN_OFF_ONLY }, appLockEnabled = { false })
+        c.keepOpen("P")
+        assertTrue(c.state.value.projectOpen("P"))
+        assertFalse(c.state.value.itemsOpen("P"))
+        c.unlockItems("P")
+        assertTrue(c.state.value.itemsOpen("P"))
+    }
+
+    @Test
+    fun `hidden items open only in the project they were unlocked for`() {
+        val c = UnlockController(now = { at("09:00") }, policy = { RelockPolicy.SCREEN_OFF_ONLY }, appLockEnabled = { false })
+        c.unlockHiddenGroup()
+        c.unlockItems("P")
+        assertTrue(c.state.value.itemsOpen("P"))
+        assertFalse(c.state.value.itemsOpen("Q"))
+        c.relockNow()
+        assertFalse(c.state.value.itemsOpen("P"))
     }
 }

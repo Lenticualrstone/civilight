@@ -84,7 +84,6 @@ import io.github.lenticualrstone.civilight.navigation.RelationKindSettings
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.SceneNotationSettings
 import io.github.lenticualrstone.civilight.navigation.ScriptFieldSettings
-import io.github.lenticualrstone.civilight.navigation.SettingsTtsModels
 import io.github.lenticualrstone.civilight.navigation.SheetKey
 import io.github.lenticualrstone.civilight.navigation.StructureLevels
 import io.github.lenticualrstone.civilight.navigation.TagSettings
@@ -112,7 +111,7 @@ private enum class ProjectSettingsCategory(
     OVERVIEW("작품 · 표지 · 등급", "이름 · 한 줄 소개 · 표지 · 수위 등급", IconId.Book),
     STRUCTURE("구조 · 세계 시간", "단계 이름 · 달력 · 때 표기 · 이동 수단", IconId.Clock),
     ATTRIBUTES("속성 · 인물 · 세계", "인물 · 장소 · 용어 · 국가/세력 · 사건 항목", IconId.Sliders),
-    SCRIPT_AI("원고 · 게임 · AI", "게임 도구 · 보이스 ID · 전환 문구 · 모델 관리", IconId.Spark),
+    SCRIPT_AI("원고 · 게임", "게임 도구 · 보이스 ID · 전환 문구", IconId.Spark),
     SECURITY("보안 · 백업 · 관리", "숨기기 · 캡처 보호 · 내보내기 · 휴지통", IconId.Shield),
 }
 
@@ -259,7 +258,6 @@ internal fun ProjectSettingsScreen(route: ProjectSettings, services: LibraryServ
                                     enabled = enabled,
                                     onSwitch = vm::scriptSwitch,
                                     onOpen = openTarget,
-                                    onOpenAiModels = { deps.navigator.push(SettingsTtsModels) },
                                 )
                                 ProjectSettingsCategory.SECURITY -> SecurityCategoryCards(
                                     ui = shown,
@@ -320,7 +318,6 @@ internal fun ProjectSettingsScreen(route: ProjectSettings, services: LibraryServ
                             enabled = enabled,
                             onSwitch = vm::scriptSwitch,
                             onOpen = openTarget,
-                            onOpenAiModels = { deps.navigator.push(SettingsTtsModels) },
                         )
                         SecurityCategoryCards(
                             ui = shown,
@@ -407,7 +404,7 @@ private fun ProjectSummaryCard(
             ) {
                 RatingBadge(ThemeBridge.rating(ui.protection.rating))
             }
-            val meta = listOf(ui.formatLabel, ui.countsSummary).filter { it.isNotBlank() }.joinToString(" · ")
+            val meta = listOf(ui.countsSummary).filter { it.isNotBlank() }.joinToString(" · ")
             if (meta.isNotEmpty()) {
                 CivilightText(meta, type.small, color = colors.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -637,19 +634,10 @@ private fun ScriptAiCategoryCards(
     enabled: Boolean,
     onSwitch: (ScriptSwitch, Boolean) -> Unit,
     onOpen: (ProjectSettingsTarget) -> Unit,
-    onOpenAiModels: () -> Unit,
 ) {
     SettingsGroupCard(title = ProjectSettingsCopy.SECTION_SCRIPT, icon = IconId.Edit) {
         ui.script.switches.forEach { row -> ProjectSwitch(row, enabled, onSwitch) }
         ui.script.links.forEach { row -> LinkRow(row, enabled, onOpen) }
-    }
-    SettingsGroupCard(title = "온디바이스 AI · 음성 도구", icon = IconId.Spark) {
-        SettingsValueRow(
-            title = "AI · 음성 모델 관리",
-            onClick = onOpenAiModels,
-            value = "열기",
-            subtitle = "한국어 신경망 TTS · 원고 의미/텐션 분석 · 일러스트 외형/체형 분석 팩",
-        )
     }
 }
 

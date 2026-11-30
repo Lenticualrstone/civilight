@@ -5,7 +5,9 @@ import android.os.Build
 import android.provider.Settings
 import io.github.lenticualrstone.civilight.designsystem.component.Rating as DsRating
 import io.github.lenticualrstone.civilight.designsystem.glass.GlassMode
+import io.github.lenticualrstone.civilight.designsystem.theme.ManuscriptFontStyle
 import io.github.lenticualrstone.civilight.designsystem.theme.TextScale
+import io.github.lenticualrstone.civilight.model.app.ManuscriptFont
 import io.github.lenticualrstone.civilight.designsystem.theme.ThemeMode as DsThemeMode
 import io.github.lenticualrstone.civilight.model.OpenEnum
 import io.github.lenticualrstone.civilight.model.app.AnimationPref
@@ -35,6 +37,14 @@ object ThemeBridge {
 
     /** Unknown stored ratings draw as `ALL` (labels only). */
     fun rating(rating: OpenEnum<Rating>): DsRating = rating(rating.known ?: Rating.ALL)
+
+    /** `원고 글꼴`: the stored choice as the design system's preset (read by every manuscript text). */
+    fun manuscriptFont(font: ManuscriptFont): ManuscriptFontStyle = when (font) {
+        ManuscriptFont.SYSTEM -> ManuscriptFontStyle.SYSTEM
+        ManuscriptFont.RIDI_BATANG -> ManuscriptFontStyle.RIDI_BATANG
+        ManuscriptFont.MARU_BURI -> ManuscriptFontStyle.MARU_BURI
+        ManuscriptFont.GOWUN_BATANG -> ManuscriptFontStyle.GOWUN_BATANG
+    }
 
     /** `AppSettings.textSizeStep` counts from `보통` = 0; the design system's steps start at the smallest. */
     fun textScale(settings: AppSettings): TextScale = TextScale.forStep(settings.textSizeStep + DS_DEFAULT_STEP)

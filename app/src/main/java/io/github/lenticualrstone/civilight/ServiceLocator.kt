@@ -10,7 +10,6 @@ import io.github.lenticualrstone.civilight.feature.recorder.speech.SpeechEngines
 import io.github.lenticualrstone.civilight.model.recorder.TranscriptionMode
 import io.github.lenticualrstone.civilight.studio.AndroidSpeechEngine
 import io.github.lenticualrstone.civilight.studio.AndroidStudioAiBridge
-import io.github.lenticualrstone.civilight.studio.AndroidStudioAnalysisBridge
 import io.github.lenticualrstone.civilight.studio.AndroidStudioDictionaryBridge
 import io.github.lenticualrstone.civilight.studio.AndroidStudioVoiceBridge
 import io.github.lenticualrstone.civilight.store.StoreContainer
@@ -56,17 +55,14 @@ class ServiceLocator(context: Context) {
     /** Features' one-time start-up hooks (LRC-09); run once per process by the shell. */
     val startup = StartupHooks()
 
-    /** (0.8.1) Official Google ML Kit GenAI (Gemini Nano) & Subject Segmentation bridge. */
+    /** ML Kit Subject Segmentation (gallery cutout). */
     val studioAi = AndroidStudioAiBridge(context.applicationContext)
 
-    /** (0.8.1) Sherpa-ONNX v2.0.3 offline neural Korean TTS & Korean Zipformer ASR bridge. */
+    /** Platform on-device speech recognition for saved recorder audio. */
     val studioVoice = AndroidStudioVoiceBridge(context.applicationContext)
 
     /** (0.8.1) Bundled 365k-entry offline Korean dictionary & synonym SQLite bridge. */
     val studioDict = AndroidStudioDictionaryBridge(context.applicationContext)
-
-    /** (0.8.4) On-demand uncensored ONNX manuscript & illustration analysis bridge. */
-    val studioAnalysis = AndroidStudioAnalysisBridge(context.applicationContext)
 
     private val _start = MutableStateFlow<List<Route>?>(null)
 
@@ -85,10 +81,10 @@ class ServiceLocator(context: Context) {
     }
 
     init {
-        // (0.8.4) Wire native Android on-device SpeechRecognizer for Life Recorder live STT (zero bundled ASR weight).
+        // Platform SpeechRecognizer for Life Recorder live STT: `기기` mode is on-device only (no network fallback).
         val appContext = context.applicationContext
         SpeechEngines.factory = { mode ->
-            AndroidSpeechEngine(appContext, preferOffline = mode == TranscriptionMode.ON_DEVICE)
+            AndroidSpeechEngine(appContext, onDeviceOnly = mode == TranscriptionMode.ON_DEVICE)
         }
         appScope.launch {
             val result = Startup(stores).prepare()
@@ -99,5 +95,7 @@ class ServiceLocator(context: Context) {
         }
         // Start-up maintenance off the main thread: whole projects, records, rows trashed inside projects, blobs.
         appScope.launch(Dispatchers.IO) { StartupPurge(stores, projects).run() }
+        // Removed downloadable models (2026-11-30): drop installed packs and partial downloads.
+        appScope.launch(Dispatchers.IO) { AndroidStudioVoiceBridge.purgeRemovedModelFiles(appContext) }
     }
 }

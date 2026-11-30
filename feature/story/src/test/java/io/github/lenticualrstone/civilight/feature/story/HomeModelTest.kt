@@ -4,6 +4,7 @@ import io.github.lenticualrstone.civilight.feature.story.Fx.node
 import io.github.lenticualrstone.civilight.feature.story.common.StoryActions
 import io.github.lenticualrstone.civilight.feature.story.Fx.withUnit
 import io.github.lenticualrstone.civilight.feature.story.home.HomeModel
+import io.github.lenticualrstone.civilight.feature.story.home.HomeStartModel
 import io.github.lenticualrstone.civilight.feature.story.home.HomeShortcut
 import io.github.lenticualrstone.civilight.model.app.LensState
 import io.github.lenticualrstone.civilight.model.position.LensPoint
@@ -63,6 +64,22 @@ class HomeModelTest {
         assertEquals(K.BLOCK_044, home(hidden, locked = false).resume!!.blockKey)
     }
 
+    /** Rule 19: `바로 쓰기` never names a locked hidden first scene (or one under a hidden unit) by its title. */
+    @Test
+    fun quickWriteMasksALockedHiddenFirstScene() {
+        val first = HomeStartModel.firstScene(doc)!!
+        val titled = doc.withUnit(first) { it.copy(title = "비밀의 방") }
+        assertTrue(HomeModel.quickWrite(titled, locked = true)!!.line.endsWith("비밀의 방"))
+        val hidden = titled.withUnit(first) { it.copy(hidden = true) }
+        val locked = HomeModel.quickWrite(hidden, locked = true)!!
+        assertFalse(locked.line.contains("비밀의 방"))
+        assertTrue(locked.line.endsWith("숨긴 씬"))
+        assertTrue(HomeModel.quickWrite(hidden, locked = false)!!.line.endsWith("비밀의 방"))
+        val parent = titled.index.unit(first)!!.parentKey!!
+        val underHidden = titled.withUnit(parent) { it.copy(hidden = true) }
+        assertFalse(HomeModel.quickWrite(underHidden, locked = true)!!.line.contains("비밀의 방"))
+    }
+
     @Test
     fun emptyProjectHasNoResume() {
         val empty = doc.copy(episodes = doc.episodes.mapValues { (_, f) -> f.copy(blocks = emptyList()) })
@@ -87,7 +104,7 @@ class HomeModelTest {
     @Test
     fun shortcutsInBoardOrderAndTheirRoutes() {
         val ui = home()
-        assertEquals(listOf("스토리", "할 일 · 복선", "인물", "세계", "지도", "연표", "캔버스", "갤러리", "페이지", "점검 센터", "설정"), ui.shortcuts.map { it.label })
+        assertEquals(listOf("인물", "세계", "연표", "지도", "캔버스", "갤러리", "페이지", "점검 센터", "설정"), ui.shortcuts.map { it.label })
         assertTrue(HomeShortcut.SETTINGS.dim)
         val p = K.PROJECT
         assertEquals(
@@ -103,12 +120,12 @@ class HomeModelTest {
     @Test
     fun settingsKeepsItsOwnLastRow_GAL03() {
         val rows = HomeModel.shortcutRows(HomeModel.shortcuts(doc))
-        assertEquals(listOf(3, 3, 3, 1, 1), rows.map { it.size })
+        assertEquals(listOf(3, 3, 2, 1), rows.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), rows.last())
         assertTrue(rows.dropLast(1).all { HomeShortcut.SETTINGS !in it })
         val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
         val noTime = HomeModel.shortcutRows(HomeModel.shortcuts(none))
-        assertEquals(listOf(3, 3, 3, 1), noTime.map { it.size })
+        assertEquals(listOf(3, 3, 1, 1), noTime.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), noTime.last())
     }
 
@@ -141,6 +158,14 @@ class HomeModelTest {
         assertEquals("1/2" to "씬", ui.stats.first().let { it.value to it.label })
     }
 
+    /** Rule 19: a locked hidden scene row is masked (its ⋯ asks to unlock); unlocked it is not. */
+    @Test
+    fun oneLevelLockedHiddenSceneRowIsMasked() {
+        val d = Fx.mini(listOf("씬"), node("S1", "첫 장", "바람이 불었다."), node("S2", "비밀 회동", "글")).withUnit("S2") { it.copy(hidden = true) }
+        assertEquals(listOf(false, true), home(d, locked = true).rows.map { it.masked })
+        assertEquals(listOf(false, false), home(d, locked = false).rows.map { it.masked })
+    }
+
     @Test
     fun fourLevelProjectUsesTheTopLevelAsChapter() {
         val d = Fx.mini(
@@ -151,20 +176,20 @@ class HomeModelTest {
         assertEquals("Ⅰ 1부 · 첫 부", ui.listHeader)
         assertEquals(listOf("1-1-1", "1-1-2"), ui.rows.map { it.code })
         assertEquals("1/2" to "1부 화", ui.stats.first().let { it.value to it.label })
-        assertEquals("연재 장편 · 화 2개 · 최신 1-1-1 씬 1", ui.meta)
+        assertEquals("화 2개 · 최신 1-1-1 씬 1", ui.meta)
     }
 
-    /** Immersive head subtitle: format · episode count · latest scene; no rating badge (S-4). */
+    /** Immersive head subtitle: episode count · latest scene; no rating badge (S-4). */
     @Test
     fun metaLineUnderTheImmersiveTitle() {
         val meta = home().meta
-        assertTrue(meta, Regex("""연재 장편 · 에피소드 \d+개 · 최신 1-7 씬 3""").matches(meta))
+        assertTrue(meta, Regex("""에피소드 \d+개 · 최신 1-7 씬 3""").matches(meta))
         assertFalse(meta, meta.contains("R-"))
 
         val two = Fx.mini(listOf("막", "장면"), node("A1", "첫 막", null, node("S1", "들판", "바람이 불었다.")), node("A2", null, null, node("S3")))
-        assertEquals("연재 장편 · 막 2개 · 최신 1막 장면 1", home(two).meta)
+        assertEquals("막 2개 · 최신 1막 장면 1", home(two).meta)
         val one = Fx.mini(listOf("씬"), node("S1", "첫 장", "바람이 불었다."), node("S2"))
-        assertEquals("연재 장편 · 씬 2개 · 최신 씬 1", home(one).meta)
+        assertEquals("씬 2개 · 최신 씬 1", home(one).meta)
     }
 
     /** A locked hidden scene never reaches the subtitle (최신 = the 집필 선 scene, STO-01). */

@@ -55,6 +55,7 @@ object RouteSamples {
         ScriptFieldSettings(P),
         TransitionTextSettings(P),
         CastList(P),
+        CastList(P, create = true),
         CharacterProfile(P, K, ProfileTab.RELATIONS),
         RelationMap(P, K),
         FieldSettings(P, EntityKind.PLACE),

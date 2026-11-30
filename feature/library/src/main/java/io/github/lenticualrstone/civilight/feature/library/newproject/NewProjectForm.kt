@@ -17,7 +17,6 @@ import io.github.lenticualrstone.civilight.model.cast.FieldLinkTargetKind
 import io.github.lenticualrstone.civilight.model.cast.FieldType
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.project.FieldBundle
-import io.github.lenticualrstone.civilight.model.project.ProjectFormat
 import io.github.lenticualrstone.civilight.model.project.Rating
 import io.github.lenticualrstone.civilight.model.project.StoryStructure
 import io.github.lenticualrstone.civilight.model.project.StructurePreset
@@ -45,11 +44,13 @@ data class CustomFieldDraft(
     val bundleOrigin: String? = null,
     val calcSourceOrigin: String? = null,
 ) {
+    /** The origin this draft's field carries in the new project's bundle; `계산` sources point at it. */
+    val origin: String get() = originOf(id, bundleOrigin)
+
     fun toBundleField(kind: EntityKind = EntityKind.CHARACTER): BundleField {
         val cleanName = name.trim()
         val cleanUnit = unit.trim().ifEmpty { null }
         val cleanOpts = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val origin = bundleOrigin ?: "custom:$id"
         return BundleField(
             origin = origin,
             field = NewField(
@@ -69,6 +70,11 @@ data class CustomFieldDraft(
             ),
             calcSourceOrigin = calcSourceOrigin,
         )
+    }
+
+    companion object {
+        /** A bundle field's own origin, else `custom:<draft id>`. */
+        fun originOf(id: String, bundleOrigin: String?): String = bundleOrigin ?: "custom:$id"
     }
 }
 
@@ -96,7 +102,9 @@ object CustomFieldSeeds {
 
     fun fromProject(source: ProjectDoc, kind: EntityKind = EntityKind.CHARACTER): List<CustomFieldDraft> {
         val defs = source.index.fieldDefs(kind).filter { it.deletedAt == null && it.scopeCharacterKey == null }
-        val originOf = defs.associate { it.key to (it.bundleOrigin ?: "project:${it.key}") }
+        // The same origin [CustomFieldDraft.toBundleField] gives each draft (id = def key), so a `계산`
+        // field keeps its source in the new project.
+        val originOf = defs.associate { it.key to CustomFieldDraft.originOf(it.key, it.bundleOrigin) }
         return defs.map { d ->
             CustomFieldDraft(
                 id = d.key,
@@ -210,14 +218,14 @@ object CustomFieldSeeds {
 }
 
 /**
- * What the author typed and picked in the four steps (LIB-09 … LIB-12). Saved as JSON with each step
- * entry so it survives process death; nothing is created until `만들기`.
+ * What the author typed and picked in the three steps (이름 · 틀 · 시작 재료, 2026-11-30). Saved as JSON
+ * with each step entry so it survives process death; nothing is created until `만들기`. A draft saved by
+ * an older version (with `format` or `structureTouched`) still decodes: unknown keys are ignored.
  */
 @Serializable
 data class NewProjectForm(
     val name: String = "",
     val oneLiner: String = "",
-    val format: ProjectFormat = ProjectFormat.SERIAL,
     /** Step-1 default `ALL` (§6 Q11 `ED`). */
     val rating: Rating = Rating.ALL,
     val structurePreset: StructurePreset = StructurePreset.CHAPTER_EPISODE_SCENE,
@@ -239,69 +247,66 @@ data class NewProjectForm(
     val customFactionFields: List<CustomFieldDraft>? = null,
     /** (0.9.0) Non-null when the author customized Event (`사건`) attributes in the builder popup. */
     val customEventFields: List<CustomFieldDraft>? = null,
-    /** Step-4 switch as left by the author; null = untouched (follows the rating's default). */
+    /** Step-3 switch as left by the author; null = untouched (follows the rating's default). */
     val step4Hide: Boolean? = null,
-    /** True once the author changed the step-2 structure by hand; until then it follows the 형식 ([NewProjectRules.withFormat]). */
-    val structureTouched: Boolean = false,
 )
 
-/** The rules of the four steps, pure (state in, state out). */
+/** The rules of the three steps, pure (state in, state out). */
 object NewProjectRules {
-    const val STEPS = 4
+    /**
+     * The steps in order: `이름` › `틀` (structure and time on one screen) › `시작 재료`. The route enum keeps
+     * its former `TIME` value so a saved back stack still decodes; it is shown as `틀` ([shown]).
+     */
+    val ORDER: List<NewProjectStep> = listOf(NewProjectStep.NAME, NewProjectStep.STRUCTURE, NewProjectStep.START)
+    val STEPS: Int = ORDER.size
 
-    fun index(step: NewProjectStep): Int = step.ordinal
+    /** The step drawn for a route value: the former `TIME` step is part of `틀`. */
+    fun shown(step: NewProjectStep): NewProjectStep = if (step == NewProjectStep.TIME) NewProjectStep.STRUCTURE else step
 
-    /** `새 프로젝트 · k/4`. */
-    fun smallLine(step: NewProjectStep): String = "${NewProjectCopy.SMALL} · ${step.ordinal + 1}/$STEPS"
+    fun index(step: NewProjectStep): Int = ORDER.indexOf(shown(step))
 
-    fun title(step: NewProjectStep): String = when (step) {
+    /** `새 프로젝트 · k/3`. */
+    fun smallLine(step: NewProjectStep): String = "${NewProjectCopy.SMALL} · ${index(step) + 1}/$STEPS"
+
+    fun title(step: NewProjectStep): String = when (shown(step)) {
         NewProjectStep.NAME -> NewProjectCopy.TITLE_NAME
-        NewProjectStep.STRUCTURE -> NewProjectCopy.TITLE_STRUCTURE
-        NewProjectStep.TIME -> NewProjectCopy.TITLE_TIME
         NewProjectStep.START -> NewProjectCopy.TITLE_START
+        else -> NewProjectCopy.TITLE_STRUCTURE
     }
 
-    fun next(step: NewProjectStep): NewProjectStep? = NewProjectStep.entries.getOrNull(step.ordinal + 1)
+    fun next(step: NewProjectStep): NewProjectStep? = ORDER.getOrNull(index(step) + 1)
 
-    fun previous(step: NewProjectStep): NewProjectStep? = NewProjectStep.entries.getOrNull(step.ordinal - 1)
+    fun previous(step: NewProjectStep): NewProjectStep? = ORDER.getOrNull(index(step) - 1)
+
+    /**
+     * Step 1 `기본값으로 만들기`: the name, one-liner and rating as typed, every later value at its default
+     * (structure `장 › 에피소드 › 씬`, time `연도만`, no protagonist, field bundle `기본`). Off until a name is typed.
+     */
+    fun canCreateWithDefaults(form: NewProjectForm): Boolean = NewProjectFlow.canProceedFromName(form.name)
+
+    fun withDefaults(form: NewProjectForm): NewProjectForm =
+        NewProjectForm(name = form.name, oneLiner = form.oneLiner, rating = form.rating)
 
     /** Level names the form stands for now. */
     fun levels(form: NewProjectForm): List<String> = toDraft(form).levels
 
     /** `다음` / `만들기` enabled: a name (P-06); with `직접 정하기`, 1–4 named levels. */
-    fun canProceed(form: NewProjectForm, step: NewProjectStep): Boolean = when (step) {
+    fun canProceed(form: NewProjectForm, step: NewProjectStep): Boolean = when (shown(step)) {
         NewProjectStep.NAME -> NewProjectFlow.canProceedFromName(form.name)
-        NewProjectStep.STRUCTURE -> structureValid(form)
-        NewProjectStep.TIME, NewProjectStep.START ->
-            NewProjectFlow.canProceedFromName(form.name) && structureValid(form)
+        NewProjectStep.START -> NewProjectFlow.canProceedFromName(form.name) && structureValid(form)
+        else -> structureValid(form)
     }
 
     private fun structureValid(form: NewProjectForm): Boolean =
         form.structurePreset != StructurePreset.CUSTOM || NewProjectFlow.levelsValid(form.customLevels)
 
-    /**
-     * Step-1 `형식`: while the structure is untouched it moves to the new format's default
-     * ([NewProjectFlow.defaultStructure]: 단편 → one level `씬`); a structure picked by hand is kept.
-     */
-    fun withFormat(form: NewProjectForm, format: ProjectFormat): NewProjectForm {
-        if (form.structureTouched) return form.copy(format = format)
-        val (preset, levels) = NewProjectFlow.defaultStructure(format)
-        return form.copy(
-            format = format,
-            structurePreset = preset,
-            customLevels = if (preset == StructurePreset.CUSTOM) levels else emptyList(),
-        )
-    }
-
     fun withPreset(form: NewProjectForm, preset: StructurePreset): NewProjectForm = form.copy(
         structurePreset = preset,
         customLevels = if (preset == StructurePreset.CUSTOM && form.customLevels.isEmpty()) StoryStructure.DEFAULT_LEVELS else form.customLevels,
-        // Re-tapping the card already selected is not a change: the structure keeps following the 형식.
-        structureTouched = form.structureTouched || preset != form.structurePreset,
     )
 
     fun setLevel(form: NewProjectForm, index: Int, name: String): NewProjectForm =
-        form.copy(customLevels = form.customLevels.mapIndexed { i, old -> if (i == index) name else old }, structureTouched = true)
+        form.copy(customLevels = form.customLevels.mapIndexed { i, old -> if (i == index) name else old })
 
     fun canAddLevel(form: NewProjectForm): Boolean = form.customLevels.size < NewProjectFlow.MAX_LEVELS
 
@@ -309,10 +314,10 @@ object NewProjectRules {
 
     /** A new level goes below the others (`ED`), empty until named. */
     fun addLevel(form: NewProjectForm): NewProjectForm =
-        if (canAddLevel(form)) form.copy(customLevels = form.customLevels + "", structureTouched = true) else form
+        if (canAddLevel(form)) form.copy(customLevels = form.customLevels + "") else form
 
     fun removeLevel(form: NewProjectForm, index: Int): NewProjectForm =
-        if (canRemoveLevel(form)) form.copy(customLevels = form.customLevels.filterIndexed { i, _ -> i != index }, structureTouched = true) else form
+        if (canRemoveLevel(form)) form.copy(customLevels = form.customLevels.filterIndexed { i, _ -> i != index }) else form
 
     /** Digits only, at most 6 (`이야기가 시작되는 해`, an integer). */
     fun withYear(form: NewProjectForm, text: String): NewProjectForm =
@@ -384,8 +389,6 @@ object NewProjectRules {
     fun toDraft(form: NewProjectForm): NewProjectDraft = NewProjectDraft(
         name = form.name,
         oneLiner = form.oneLiner.ifBlank { null },
-        format = form.format,
-        // (0.2.0, LIB-92) The step-1 picker is gone, so the form keeps its default `all`.
         rating = form.rating,
         structurePreset = form.structurePreset,
         customLevels = form.customLevels,

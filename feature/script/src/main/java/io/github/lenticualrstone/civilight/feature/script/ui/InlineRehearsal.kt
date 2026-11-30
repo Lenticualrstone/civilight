@@ -65,6 +65,8 @@ import io.github.lenticualrstone.civilight.feature.script.state.ScriptRow
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 import io.github.lenticualrstone.civilight.model.text.plainText
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.sin
@@ -112,7 +114,7 @@ internal fun InlineRehearsalEngine(
     voiceProfiles: Boolean = false,
 ) {
     val context = LocalContext.current
-    val voiceBridge = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current.studioVoice
+    val unlock = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current.unlock
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var ttsDoneToken by remember { mutableIntStateOf(0) }
@@ -161,6 +163,21 @@ internal fun InlineRehearsalEngine(
         if (state.paused) ttsEngine?.stop()
     }
 
+    // Privacy (F-16): nothing is read aloud behind the app lock or from the background. Speech stops
+    // at once (no frame needed) and playback pauses; it never resumes by itself.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        ttsEngine?.stop()
+        if (state.active) state.paused = true
+    }
+    LaunchedEffect(unlock) {
+        unlock.state.collect { lock ->
+            if (lock.appLocked) {
+                ttsEngine?.stop()
+                if (state.active) state.paused = true
+            }
+        }
+    }
+
     LaunchedEffect(state.active, state.restartToken, rows.size) {
         if (!state.active) return@LaunchedEffect
         var idx = 0
@@ -176,13 +193,15 @@ internal fun InlineRehearsalEngine(
                 continue
             }
             val speakable = row is BlockRow && (row.kind == BlockKind.DIALOGUE || (voiceProfiles && row.kind == BlockKind.NARRATION))
-            val canSpeak = state.voiceEnabled && speakable && (ttsReady || (voiceProfiles && voiceBridge.neuralTtsReady))
+            val canSpeak = state.voiceEnabled && speakable && ttsReady
             if (canSpeak) {
                 val block = row as BlockRow
                 val text = block.runs.plainText.trim()
                 if (text.isNotEmpty()) {
                     delay((300f / state.speed).toLong().coerceAtLeast(120L))
                     if (!state.active) break
+                    // Paused (or backgrounded / locked) during the lead-in: say nothing; the row replays on resume.
+                    if (state.paused) continue
                     state.spokenChars = 0
                     state.count = idx + 1
                     onScrollToLatest(idx)
@@ -199,39 +218,23 @@ internal fun InlineRehearsalEngine(
                     } else {
                         ReadAloudNav.speakerPitch(block.speaker?.text) to 1f
                     }
-                    // (0.8.4) Prefer active downloaded neural Korean TTS (with multi-speaker ID mapping for Supertonic); seamlessly fall back to Android TTS.
-                    val neuralSpeakerId = if (block.kind == BlockKind.NARRATION) {
-                        0
-                    } else {
-                        val speakers = voiceBridge.activeSpeakerCount.coerceAtLeast(1)
-                        if (speakers <= 1) 0 else 1 + (kotlin.math.abs((speakerKey ?: "default").hashCode()) % (speakers - 1))
-                    }
-                    val neuralAudio = if (voiceProfiles && voiceBridge.neuralTtsReady) {
-                        voiceBridge.synthesizeKorean(
-                            text = text,
-                            speed = (state.speed * rateMul).coerceIn(0.65f, 1.8f),
-                            speakerId = neuralSpeakerId,
-                        )
-                    } else null
-                    if (neuralAudio != null && state.active && !state.paused && state.voiceEnabled) {
-                        playSynthesizedPcm(
-                            samples = neuralAudio.samples,
-                            sampleRate = neuralAudio.sampleRate,
-                            textLen = text.length,
-                            isActive = { state.active && !state.paused && state.voiceEnabled },
-                            onProgress = { chars -> state.spokenChars = chars },
-                        )
-                    } else {
-                        val engine = ttsEngine
-                        if (engine != null && ttsReady) {
-                            val before = ttsDoneToken
+                    // Device (Android) TTS only; the downloadable voice packs were removed (2026-11-30).
+                    val engine = ttsEngine
+                    if (engine != null && ttsReady) {
+                        val before = ttsDoneToken
+                        engine.stop()
+                        engine.setSpeechRate((state.speed * rateMul).coerceIn(0.6f, 2.2f))
+                        engine.setPitch(pitch)
+                        if (state.paused || !state.active) continue
+                        engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "rehearsal-$idx")
+                        while (ttsDoneToken == before && state.active && !state.paused && state.voiceEnabled) {
+                            delay(60L)
+                        }
+                        if (state.paused && ttsDoneToken == before) {
+                            // Cut off by a pause: silence now and replay this row on resume.
                             engine.stop()
-                            engine.setSpeechRate((state.speed * rateMul).coerceIn(0.6f, 2.2f))
-                            engine.setPitch(pitch)
-                            engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "rehearsal-$idx")
-                            while (ttsDoneToken == before && state.active && !state.paused && state.voiceEnabled) {
-                                delay(60L)
-                            }
+                            state.spokenChars = null
+                            continue
                         }
                     }
                     state.spokenChars = null
@@ -526,65 +529,6 @@ private fun SceneDividerRow(
         Column(Modifier.weight(1f)) {
             CivilightText(label, type.itemTitleCompact, color = tint, maxLines = 1)
             if (sub != null) CivilightText(sub, type.small, color = colors.ink3, maxLines = 1)
-        }
-    }
-}
-
-/** (0.8.1) Streams mono float PCM synthesized by Sherpa-ONNX VITS through AudioTrack with synced text reveal. */
-private suspend fun playSynthesizedPcm(
-    samples: FloatArray,
-    sampleRate: Int,
-    textLen: Int,
-    isActive: () -> Boolean,
-    onProgress: (Int) -> Unit,
-) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    if (samples.isEmpty() || sampleRate <= 0) return@withContext
-    val pcm = ShortArray(samples.size) { i ->
-        (samples[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-    }
-    val minBuf = android.media.AudioTrack.getMinBufferSize(
-        sampleRate,
-        android.media.AudioFormat.CHANNEL_OUT_MONO,
-        android.media.AudioFormat.ENCODING_PCM_16BIT,
-    ).coerceAtLeast(2048)
-    val track = runCatching {
-        android.media.AudioTrack.Builder()
-            .setAudioAttributes(
-                android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
-            .setAudioFormat(
-                android.media.AudioFormat.Builder()
-                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(sampleRate)
-                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(minBuf * 2)
-            .setTransferMode(android.media.AudioTrack.MODE_STREAM)
-            .build()
-    }.getOrNull() ?: return@withContext
-
-    try {
-        track.play()
-        var offset = 0
-        val chunkSize = (sampleRate / 12).coerceAtLeast(1024)
-        while (offset < pcm.size && isActive()) {
-            val count = minOf(chunkSize, pcm.size - offset)
-            val written = track.write(pcm, offset, count)
-            if (written <= 0) break
-            offset += written
-            val ratio = offset.toFloat() / pcm.size.toFloat()
-            onProgress((textLen * ratio).toInt().coerceIn(1, textLen))
-        }
-        if (isActive()) onProgress(Int.MAX_VALUE)
-    } finally {
-        runCatching {
-            track.pause()
-            track.flush()
-            track.release()
         }
     }
 }
