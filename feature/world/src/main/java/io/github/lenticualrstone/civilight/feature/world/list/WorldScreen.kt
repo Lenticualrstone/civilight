@@ -2,6 +2,7 @@ package io.github.lenticualrstone.civilight.feature.world.list
 
 import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
 import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategories
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.updateTransition
@@ -437,6 +438,12 @@ private fun WorldListScreen(
                             // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs, the same on all five tabs.
                             val tags = remember(doc) { doc?.let(TagOverview::tags).orEmpty() }
                             WorldviewTagRow(tags, projectKey, Modifier.fillMaxWidth().padding(top = 10.dp))
+                            // (0.9.3) 설정집 카테고리: `목록 · 카테고리별` and the category chips, on the 설정집 tab only.
+                            if (tab == WorldTab.TERMS) {
+                                val categories = remember(doc) { doc?.let(TermCategories::all).orEmpty() }
+                                val termView by vm.termView.collectAsState()
+                                TermCategoryBar(categories, termView, vm::setGrouped, vm::setCategoryFilter, Modifier.fillMaxWidth().padding(top = 10.dp))
+                            }
                         }
                     },
                     padding = padding,

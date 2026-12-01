@@ -6,6 +6,8 @@ import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.domain.world.item.WorldList
 import io.github.lenticualrstone.civilight.domain.world.term.CandidateIndex
 import io.github.lenticualrstone.civilight.domain.world.term.TermAccess
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategories
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy
 import io.github.lenticualrstone.civilight.domain.world.term.TermListRow
 import io.github.lenticualrstone.civilight.domain.world.term.TermQueries
 import io.github.lenticualrstone.civilight.domain.world.time.EventMasks
@@ -122,12 +124,18 @@ data class WorldListUi(
     val candidatesPending: Boolean,
 )
 
+/**
+ * (0.9.3) How the 설정집 list shows its terms: `목록` (reveal sections) or `카테고리별` ([grouped]: one section per
+ * category, then `미분류`), and the one category chip picked ([categoryKey], null = `전체`). Kept on screen only.
+ */
+data class TermView(val grouped: Boolean = false, val categoryKey: Key? = null)
+
 /** Builds the 세계 list for one tab (WLD-02, WLD-03, WLD-04; 0.7.4 adds 국가 & 사건) at the lens. */
 object WorldListState {
-    fun build(doc: ProjectDoc, tab: WorldTab, index: CandidateIndex, hiddenOpen: Boolean): WorldListUi {
+    fun build(doc: ProjectDoc, tab: WorldTab, index: CandidateIndex, hiddenOpen: Boolean, termView: TermView = TermView()): WorldListUi {
         val lens = LensRules.effective(doc, doc.app.view.lens.point)
         val items = when (tab) {
-            WorldTab.TERMS -> termItems(doc, lens, index, hiddenOpen)
+            WorldTab.TERMS -> termItems(doc, lens, index, hiddenOpen, termView)
             WorldTab.NATIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).nationList())
             WorldTab.FACTIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).factionList())
             WorldTab.PLACES -> worldItems(WorldKind.PLACE, WorldCards(doc, hiddenOpen).placeList())
@@ -180,7 +188,7 @@ object WorldListState {
         return out
     }
 
-    private fun termItems(doc: ProjectDoc, lens: LensPoint, index: CandidateIndex, hiddenOpen: Boolean): List<WorldListItem> {
+    private fun termItems(doc: ProjectDoc, lens: LensPoint, index: CandidateIndex, hiddenOpen: Boolean, view: TermView): List<WorldListItem> {
         val queries = TermQueries(doc, index, TermAccess(hiddenOpen))
         val list = queries.list(lens)
         val out = ArrayList<WorldListItem>()
@@ -189,13 +197,36 @@ object WorldListState {
             out += WorldListItem.Empty(list.emptyLine!!, WorldCopy.CREATE_TERM)
             return out
         }
-        if (list.revealed.isNotEmpty()) {
-            out += WorldListItem.Section(list.revealedTitle)
-            list.revealed.mapTo(out, ::termRow)
-        }
-        if (list.pending.isNotEmpty()) {
-            out += WorldListItem.Section(list.pendingTitle)
-            list.pending.mapTo(out, ::termRow)
+        // (0.9.3) 설정집 카테고리: a picked chip keeps only its terms; `카테고리별` groups by category.
+        val categories = TermCategories.all(doc)
+        val filter = view.categoryKey?.takeIf { k -> categories.any { it.key == k } }
+        fun held(row: TermListRow): List<Key> = doc.index.term(row.termKey)?.categoryKeys.orEmpty()
+        val revealed = if (filter == null) list.revealed else list.revealed.filter { filter in held(it) }
+        val pending = if (filter == null) list.pending else list.pending.filter { filter in held(it) }
+        if (view.grouped && categories.isNotEmpty()) {
+            val rows = revealed + pending
+            for (category in categories) {
+                if (filter != null && category.key != filter) continue
+                val inCategory = rows.filter { category.key in held(it) }
+                if (inCategory.isEmpty()) continue
+                out += WorldListItem.Section(category.name)
+                inCategory.mapTo(out, ::termRow)
+            }
+            val known = categories.mapTo(HashSet()) { it.key }
+            val loose = if (filter != null) emptyList() else rows.filter { r -> held(r).none { it in known } }
+            if (loose.isNotEmpty()) {
+                out += WorldListItem.Section(TermCategoryCopy.UNCATEGORIZED)
+                loose.mapTo(out, ::termRow)
+            }
+        } else {
+            if (revealed.isNotEmpty()) {
+                out += WorldListItem.Section(list.revealedTitle)
+                revealed.mapTo(out, ::termRow)
+            }
+            if (pending.isNotEmpty()) {
+                out += WorldListItem.Section(list.pendingTitle)
+                pending.mapTo(out, ::termRow)
+            }
         }
         // (0.2.0, WLD-73) The candidate list is the last section while the project's `용어 후보` is on.
         queries.candidateSection(lens)?.let { section ->
