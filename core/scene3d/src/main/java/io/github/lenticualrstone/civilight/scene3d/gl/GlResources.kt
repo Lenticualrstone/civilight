@@ -185,6 +185,8 @@ internal class DataTextures {
         var t = m[key]
         if (t != null && (t.w != w || t.h != h || t.channels != channels)) { GLES30.glDeleteTextures(1, intArrayOf(t.id), 0); m.remove(key); t = null }
         val fresh = t == null
+        // work on a scene unit: unit 0 holds shadow map A while a hook runs
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.FIRST_SCENE_UNIT)
         if (t == null) {
             val id = gen(GLES30::glGenTextures)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
@@ -200,7 +202,8 @@ internal class DataTextures {
             GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, w, h, format, GLES30.GL_FLOAT,
                 t.buf.also { it.position(0); it.put(src, 0, w * h * channels); it.position(0) })
         }
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t.id)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         return t.id
     }
 

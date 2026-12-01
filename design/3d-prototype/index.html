@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D 시안</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Bold'), local('Pretendard-Bold'); font-weight: 700; }
+:root {
+  --bg: #0B0C0E; --raise: #16181C; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --pri: #8FB8E6; --onpri: #031C35; --sel: rgba(143,184,230,.12); --tint: rgba(255,255,255,.09);
+  --line: rgba(255,255,255,.09); --chip: #2A2D33; --glass: rgba(16,17,20,.58); --warn: #F2B66B; --navy: #031C35;
+  --sans: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --serif: 'Nanum Myeongjo', 'AppleMyungjo', 'Noto Serif KR', serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --glassfx: blur(36px) saturate(1.4);
+  --topH: 52px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ── page chrome: board tabs + size toggle ── */
+.top { position: relative; z-index: 20; height: var(--topH); display: flex; align-items: center; gap: 8px; padding: 0 8px; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
+.btabs { flex: 1; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
+.btabs::-webkit-scrollbar { display: none; }
+.btab { flex: none; height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; font: 500 13px/44px var(--sans); color: var(--ink3); white-space: nowrap; }
+.btab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--acc); }
+.btab:focus-visible, .sz button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.sz { flex: none; display: flex; padding: 2px; border-radius: 12px; background: var(--tint); }
+.sz button { height: 40px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; cursor: pointer; font: 500 12px/16px var(--sans); color: var(--ink2); }
+.sz button[aria-checked="true"] { background: var(--pri); color: var(--onpri); font-weight: 600; }
+
+/* ── device frame ── */
+.stage { position: relative; height: calc(100% - var(--topH)); display: flex; justify-content: center; align-items: flex-start; }
+.frame { position: relative; overflow: hidden; background: var(--bg); }
+.frame.ring { box-shadow: 0 0 0 1px var(--line); }
+#gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
+.board { position: absolute; inset: 0; z-index: 1; }
+.gpu-fallback { z-index: 30; }
+
+/* ── immersive frame (ported from immersive-detail-header / Immersive.dc.html) ── */
+.hero, .hero > .hv { position: absolute; inset: 0; }
+.tone, .shade { position: absolute; inset: 0; pointer-events: none; }
+.shade { background: linear-gradient(to top, rgba(0,0,0,.68) 0%, rgba(0,0,0,.30) 34%, rgba(0,0,0,0) 64%); }
+.scroller { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; z-index: 1; overscroll-behavior: contain; }
+.scroller::-webkit-scrollbar { display: none; }
+.spacer { cursor: grab; }
+.spacer:active { cursor: grabbing; }
+.panel { position: relative; border-radius: 24px 24px 0 0; -webkit-backdrop-filter: var(--glassfx); backdrop-filter: var(--glassfx); box-shadow: inset 0 1px 0 var(--line); }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; z-index: 3; -webkit-backdrop-filter: var(--glassfx); backdrop-filter: var(--glassfx); background: var(--glass); box-shadow: inset 0 1px 0 var(--line); }
+.bar .tabs { position: absolute; bottom: 6px; display: flex; gap: 18px; align-items: center; overflow: hidden; }
+.bar .tabs span { font: 500 13px/44px var(--sans); white-space: nowrap; color: var(--ink3); }
+.bar .tabs span.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--acc); }
+.header { position: absolute; left: 0; right: 0; top: 0; height: 84px; z-index: 4; pointer-events: none; }
+.header .hbg { position: absolute; inset: 0; -webkit-backdrop-filter: var(--glassfx); backdrop-filter: var(--glassfx); background: var(--glass); box-shadow: inset 0 -1px 0 var(--line); }
+.header .hb { position: absolute; top: 34px; width: 44px; height: 44px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; }
+.header .hb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ititle { position: absolute; left: 0; top: 0; z-index: 5; white-space: nowrap; transform-origin: 0 0; font-weight: 700; letter-spacing: -0.01em; pointer-events: none; }
+.isub { position: absolute; z-index: 5; white-space: nowrap; font: 400 14px/20px var(--sans); color: rgba(255,255,255,.84); text-shadow: 0 1px 10px rgba(0,0,0,.35); pointer-events: none; }
+/* character hero = a portrait image (no 3D); scales and blurs with scroll like Immersive.dc.html */
+.hero .art { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 30%; will-change: transform, filter; }
+.hero .art svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.chips + .chips { margin-top: 22px; }
+
+/* ── panel content (ported from ImmContent.dc.html) ── */
+.ct { padding: 28px var(--pad, 24px) 0; }
+.sec0 { font: 500 11px/14px var(--mono); color: var(--ink3); letter-spacing: .08em; margin: 0 0 10px; }
+.sec { font: 500 11px/14px var(--mono); color: var(--ink3); letter-spacing: .08em; margin: 30px 0 10px; }
+.para { margin: 0; font: 400 16px/28px var(--serif); color: var(--ink); }
+.lead { margin: 0; font: 400 19px/33px var(--serif); color: var(--ink); }
+.p2 { margin: 12px 0 0; font: 400 16px/28px var(--serif); color: var(--ink2); }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); font: 400 14px/20px var(--sans); }
+.row .l { color: var(--ink3); } .row .r { color: var(--ink); text-align: right; }
+.row .ep { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); }
+.dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--tint); display: inline-block; } .dot.on { background: var(--acc); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--chip); display: inline-flex; align-items: center; font: 500 12px/16px var(--sans); color: var(--ink2); }
+.chipAv { height: 36px; padding: 0 14px 0 4px; border-radius: 18px; background: var(--chip); display: inline-flex; align-items: center; gap: 8px; font: 500 12px/16px var(--sans); color: var(--ink2); }
+.avSm { width: 28px; height: 28px; border-radius: 9999px; background: var(--tint); display: inline-flex; align-items: center; justify-content: center; font: 700 12px/1 var(--serif); color: var(--ink); flex: none; }
+.av { width: 36px; height: 36px; border-radius: 9999px; background: var(--chip); display: inline-flex; align-items: center; justify-content: center; font: 700 13px/1 var(--serif); color: var(--ink); flex: none; }
+.rel { display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid var(--line); }
+.rel .m { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rel .n { font: 500 14px/20px var(--sans); color: var(--ink); } .rel .s { font: 400 12px/16px var(--sans); color: var(--ink3); }
+.rel .h { font: 400 12px/16px var(--sans); color: var(--ink2); }
+.trace { display: flex; gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.trace .c { font: 400 12px/16px var(--mono); color: var(--ink3); flex: none; width: 64px; }
+.trace .x { font: 400 14px/24px var(--serif); color: var(--ink2); }
+.cells { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.cells span { height: 28px; border-radius: 6px; background: var(--tint); }
+.cells span.done { background: var(--acc); opacity: .9; } .cells span.now { background: var(--acc); opacity: .4; }
+.note { margin-top: 10px; font: 400 12px/16px var(--sans); color: var(--ink3); }
+.addChip { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font: 500 12px/16px var(--sans); }
+.addField { margin-top: 12px; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font: 500 13px/16px var(--sans); }
+.yhd { display: flex; align-items: baseline; justify-content: space-between; margin: 34px 0 4px; }
+.yhd .t { font: 700 18px/26px var(--sans); color: var(--ink); } .yhd .n { font: 400 12px/16px var(--sans); color: var(--ink3); }
+.yctl { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.yctl .g { display: flex; align-items: center; gap: 6px; font: 500 13px/20px var(--sans); color: var(--ink2); }
+.yctl .swc { width: 48px; height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; }
+.yctl .knob { width: 44px; height: 26px; border-radius: 13px; background: var(--acc); display: inline-block; box-shadow: inset -18px 0 0 -6px var(--navy); }
+.yctl .ro { height: 44px; padding: 0 4px; display: inline-flex; align-items: center; color: var(--acc); font: 600 13px/20px var(--sans); }
+.org { border-top: 1px solid var(--line); }
+.org .hd { display: flex; align-items: center; gap: 4px; min-height: 60px; }
+.org .chev { width: 44px; height: 44px; margin-left: -12px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); }
+.org .chev svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.org .chev.open svg { transform: rotate(90deg); }
+.org .m { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.org .on { font: 600 16px/22px var(--sans); color: var(--ink); } .org .os { font: 400 12px/16px var(--sans); color: var(--ink3); }
+.org .oc { font: 500 13px/20px var(--sans); color: var(--ink2); }
+.mem { display: flex; align-items: center; gap: 12px; min-height: 52px; padding-left: 36px; border-top: 1px solid var(--line); }
+.mem.loose { padding-left: 0; border-top: 0; }
+.mem .m { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mem .n { font: 500 14px/20px var(--sans); color: var(--ink); } .mem .r { font: 400 12px/16px var(--sans); color: var(--ink3); }
+.mem .multi { font: 500 11px/16px var(--sans); color: var(--ink2); padding: 0 8px; border-radius: 10px; background: var(--tint); }
+.mem .w { font: 400 12px/16px var(--sans); color: var(--ink2); }
+.looseHd { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.looseHd .t { font: 600 15px/22px var(--sans); color: var(--ink); flex: none; } .looseHd .n { font: 400 12px/16px var(--sans); color: var(--ink3); text-align: right; }
+.lock { margin-top: 10px; min-height: 44px; display: flex; align-items: center; padding: 0 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); font: 500 13px/20px var(--sans); color: var(--ink2); }
+
+/* ── pickers ── */
+.pick:focus-visible, .sw:focus-visible, .sw:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+.pick { position: relative; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--chip); color: var(--ink2); font: 500 13px/16px var(--sans); cursor: pointer; }
+.pick::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+.pick[aria-pressed="true"] { background: var(--sel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--acc); }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -6px; }
+.sw { position: relative; width: 44px; height: 44px; border: 0; padding: 0; background: transparent; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.sw i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .16s ease-out; }
+.sw[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--acc); }
+.sw:active i { transform: scale(.92); }
+.sw.cus i { background: conic-gradient(from 0deg, #E06C6C, #E0C06C, #7CC46C, #6CC4C4, #6C84E0, #B46CE0, #E06C6C); }
+.sw.cus input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.swl { margin-top: 6px; font: 400 12px/16px var(--sans); color: var(--ink3); }
+
+/* ── library: one shared room (sky + floor, drawn by the GPU behind and inside every diorama), dioramas
+   stand on it with no card of their own; text and chrome are frosted plates with crisp 1px edges ── */
+.lib { --frost: rgba(13,16,21,.46); --frostLine: inset 0 0 0 1px rgba(255,255,255,.12); --frostfx: blur(22px) saturate(1.45); }
+.lib .room { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.lib .lhead { position: absolute; left: 0; right: 0; top: 0; height: 60px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--pad, 20px); -webkit-backdrop-filter: var(--frostfx); backdrop-filter: var(--frostfx); background: var(--frost); box-shadow: inset 0 -1px 0 rgba(255,255,255,.12); }
+.lib .lhead h1 { margin: 0; font: 700 20px/28px var(--sans); color: var(--ink); }
+.vchip { flex: none; height: 44px; padding: 0 12px 0 10px; border: 0; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; background: rgba(255,255,255,.08); box-shadow: var(--frostLine); color: var(--ink); font: 600 13px/18px var(--sans); }
+.vchip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.vchip .dn { width: 14px; height: 14px; color: var(--ink3); }
+.vchip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.lib .lscroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; z-index: 1; padding: 76px var(--pad, 20px) 32px; scrollbar-width: none; }
+.lib .lscroll::-webkit-scrollbar { display: none; }
+.grid { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 20px 16px; }
+.card { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 14px; }
+.card:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; }
+.card .v { position: relative; aspect-ratio: 1 / 1; }
+.card.cov .v { display: flex; justify-content: center; align-items: center; }
+.card .cv { width: 75%; aspect-ratio: 3 / 4; padding: 7px; border-radius: 16px; -webkit-backdrop-filter: var(--frostfx); backdrop-filter: var(--frostfx); background: var(--frost); box-shadow: var(--frostLine); }
+.card .cv svg { display: block; width: 100%; height: 100%; border-radius: 10px; }
+.card .plate { padding: 9px 12px 10px; border-radius: 12px; -webkit-backdrop-filter: var(--frostfx); backdrop-filter: var(--frostfx); background: var(--frost); box-shadow: var(--frostLine); }
+.card .t { font: 700 16px/22px var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .s { margin-top: 2px; font: 400 12px/16px var(--sans); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boot { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; pointer-events: none; font: 500 12px/16px var(--sans); color: var(--ink3); transition: opacity .3s; }
+@media (prefers-reduced-motion: reduce) { .sw i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="btabs" role="tablist" aria-label="시안">
+    <button class="btab" role="tab" data-b="lib">서재</button>
+    <button class="btab" role="tab" data-b="proj">작품 상세</button>
+    <button class="btab" role="tab" data-b="char">인물 카드</button>
+    <button class="btab" role="tab" data-b="place">장소 카드</button>
+  </div>
+  <div class="sz" role="radiogroup" aria-label="화면">
+    <button role="radio" data-s="inner" title="704×933">펼침</button>
+    <button role="radio" data-s="cover" title="475×751">접힘</button>
+  </div>
+</div>
+<div class="stage" id="stageWrap">
+  <div class="frame" id="frame">
+    <canvas id="gl"></canvas>
+    <section class="board lib" data-board="lib" hidden>
+      <div class="room" id="room"></div>
+      <div class="lhead"><h1>서재</h1>
+        <button type="button" class="vchip" aria-label="보기 · 모자이크"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5"></rect><rect x="13" y="4" width="7" height="5" rx="1.5"></rect><rect x="13" y="11" width="7" height="9" rx="1.5"></rect><rect x="4" y="15" width="7" height="5" rx="1.5"></rect></svg>모자이크<svg class="dn" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></button>
+      </div>
+      <div class="lscroll"><div class="grid" id="grid"></div></div>
+    </section>
+    <section class="board" data-board="proj" hidden></section>
+    <section class="board" data-board="char" hidden></section>
+    <section class="board" data-board="place" hidden></section>
+    <div class="boot" id="boot">불러오는 중</div>
+  </div>
+</div>
+
+<script type="module">
+import * as E from './engine.js';
+const BUST = '?v=' + Date.now();   // the python server lets the browser keep stale scene modules
+// biome registry: chip label, module, factory, DIMS export and the camera numbers from each scene's test page
+const BIOMES = {
+  coast:    { label: '해안',        file: 'coast',        fn: 'createCoast',       dims: 'COAST_DIMS',        lift: 0.22 },
+  cave:     { label: '크리스탈 동굴', file: 'crystal-cave', fn: 'createCrystalCave', dims: 'CAVE_DIMS',         lift: 1.12, pitch: 0.18, h: 2.9 },
+  island:   { label: '섬',          file: 'island',       fn: 'createIsland',      dims: 'ISLAND_DIMS',       lift: 0.30 },
+  mountains:{ label: '산맥',        file: 'mountains',    fn: 'createMountains',   dims: 'MOUNTAIN_DIMS',     lift: 0.50, h: 2.5 },
+  river:    { label: '강',          file: 'river',        fn: 'createRiver',       dims: 'RIVER_DIMS',        lift: 0.22 },
+  resort:   { label: '휴양지',       file: 'resort',       fn: 'createResort',      dims: 'RESORT_DIMS',       lift: 0.34 },
+  glacier:  { label: '빙하',        file: 'glacier',      fn: 'createGlacier',     dims: 'GLACIER_DIMS',      lift: 0.30 },
+  snowfield:{ label: '빙원',        file: 'snowfield',    fn: 'createSnowfield',   dims: 'SNOWFIELD_DIMS',    lift: 0.30, h: 2.3 },
+  aquarium: { label: '아쿠아리움',    file: 'aquarium',     fn: 'createAquarium',    dims: 'AQUARIUM_DIMS',     lift: 1.15, pitch: 0.42, h: 3.4 },
+  deep:     { label: '심해',        file: 'deep-sea',     fn: 'createDeepSea',     dims: 'DEEP_SEA_DIMS',     lift: 1.15, pitch: 0.42, h: 3.4 },
+  gold:     { label: '황금사막',     file: 'desert-gold',  fn: 'createDesertGold',  dims: 'DESERT_GOLD_DIMS',  lift: 0.26 },
+  black:    { label: '검은사막',     file: 'desert-black', fn: 'createBlackDesert', dims: 'BLACK_DESERT_DIMS', lift: 0.30 },
+};
+const BIOME_KEYS = Object.keys(BIOMES);
+const modCache = {};
+const loadBiome = (id) => (modCache[id] ||= import(`./scenes/${BIOMES[id].file}.js${BUST}`).then((m) => {
+  const b = BIOMES[id]; b.create = m[b.fn]; b.D = m[b.dims]; return b;
+}));
+
+const q = new URLSearchParams(location.search);
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+
+// ───────────── frame size (Fold 8: inner 704×933, cover 475×751) ─────────────
+const SIZES = { inner: [704, 933], cover: [475, 751] };
+const frame = $('#frame');
+let size = q.get('s') || store.get('p3d-size') || (innerWidth >= 704 ? 'inner' : 'cover');
+if (!SIZES[size]) size = 'inner';
+function sizeFrame() {
+  const [pw, ph] = SIZES[size];
+  const aw = innerWidth, ah = innerHeight - 52;
+  const w = Math.min(pw, aw), h = Math.min(ph, ah);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  frame.classList.toggle('ring', aw > w + 1);
+  document.querySelectorAll('.sz button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === size)));
+}
+sizeFrame();
+addEventListener('resize', sizeFrame);
+document.querySelectorAll('.sz button').forEach((b) => b.onclick = () => { size = b.dataset.s; store.set('p3d-size', size); sizeFrame(); });
+
+// ───────────── engine ─────────────
+const engine = await E.createEngine($('#gl'), { forceFallback: q.has('nogpu'), fallbackParent: frame, background: '#0B0C0E' });
+window.__engine = engine;
+const boot = $('#boot');
+
+// ───────────── camera framing helpers ─────────────
+const aspectOf = (el) => { const r = el.getBoundingClientRect(); return r.width / Math.max(1, r.height); };
+/** distance so an object of world width w and height h takes fw / fh of the view. */
+function fitDistance(cam, aspect, w, h, fw, fh) {
+  const tv = Math.tan(cam.fov / 2), tvY = aspect < 1 ? tv / aspect : tv, thX = aspect < 1 ? tv : tv * aspect;
+  return Math.max(w / fw / (2 * thX), h / fh / (2 * tvY));
+}
+/** move the camera target up/down so `world` lands at screen fraction sy (0 = top). */
+function aim(cam, aspect, world, sy) {
+  for (let i = 0; i < 24; i++) {
+    const m = cam.matrices(aspect);
+    const c = E.mat4.transformPoint(m.viewProj, world);
+    const err = (1 - c[1]) / 2 - sy;
+    if (Math.abs(err) < 1e-4) break;
+    const tvY = Math.tan(cam.fov / 2) / Math.min(1, aspect);
+    cam.target = [cam.target[0], cam.target[1] - err * 2 * cam._d * tvY * 0.9, cam.target[2]];
+  }
+}
+
+// ───────────── scenes (each owner — a library card or a board hero — has its own instance) ─────────────
+const live = new Set();   // every biome scene currently alive
+// six coasts that differ by palette and time of day (the env is laid over COAST_ENV after the coast is built)
+const COASTS = {
+  a: { seed: 7, env: { skyTop: '#0A1E36', skyHorizon: '#5A7894', sunDir: [0.5, 0.62, 0.55], sunColor: '#EAF2FF', sunIntensity: 3.0, fogColor: '#2A4560' },
+       palette: { sand: '#DCD3C2', water: '#2C8AC0' } },                                        // 겨울 아침
+  b: { seed: 11, env: { skyTop: '#06182C', skyHorizon: '#2C4762', sunDir: [0.55, 0.85, 0.45], sunColor: '#FFF4E6', sunIntensity: 3.3 },
+       palette: { sand: '#CDBF9F', water: '#2A86B0' } },                                        // 한낮
+  c: { seed: 3, env: { skyTop: '#101A30', skyHorizon: '#4E4A5C', ground: '#0E0E16', sunDir: [-0.62, 0.52, 0.45], sunColor: '#FFC08A', sunIntensity: 3.0, fogColor: '#2A2C40' },
+       palette: { sand: '#D2B080', water: '#2B7FA8' } },                                        // 해질녘
+  d: { seed: 19, env: { skyTop: '#020814', skyHorizon: '#14253C', ground: '#040A12', sunDir: [-0.3, 0.7, -0.5], sunColor: '#A9C2E8', sunIntensity: 1.6, ambient: 0.7, fogColor: '#0E1C2E' },
+       palette: { sand: '#A9A08E', water: '#1E6A9A' } },                                        // 달밤
+  e: { seed: 23, env: { skyTop: '#16263A', skyHorizon: '#7E8C98', sunDir: [0.2, 0.9, 0.3], sunColor: '#E8ECF0', sunIntensity: 2.2, fogColor: '#3C4A58' },
+       palette: { sand: '#BDB6A6', water: '#3A8AA0' } },                                        // 흐린 날
+  f: { seed: 31, env: { skyTop: '#0C2240', skyHorizon: '#5A6478', sunDir: [0.68, 0.5, -0.4], sunColor: '#FFD2B0', sunIntensity: 2.9, fogColor: '#2E3A50' },
+       palette: { sand: '#E2C9A0', water: '#2E96B8' } },                                        // 새벽
+};
+/** Build a fresh biome in its own Scene. `id` is a BIOMES key; `variant` picks a COASTS look for 해안. */
+async function createBiome(id, variant) {
+  const b = await loadBiome(id);
+  const scene = engine.createScene();
+  const cv = id === 'coast' ? COASTS[variant || 'a'] : null;
+  uploadScene = scene;
+  let obj; try { obj = b.create(engine, scene, cv || {}); } finally { uploadScene = null; }
+  if (cv?.env) scene.setEnvironment(cv.env);
+  const sc = { id, scene, obj, b };
+  live.add(sc);
+  return sc;
+}
+// The engine caches mesh uploads forever (items and the meshes the water / sand hooks upload themselves).
+// Record which scene uploaded each mesh so a swapped-out biome can give its vertex/index buffers back.
+const meshUsers = new Map();   // mesh -> Set<Scene>
+let uploadScene = null;
+if (engine) {
+  const up = engine._upload, rv = engine._renderViewport;
+  engine._upload = function (mesh) {
+    if (uploadScene) { let s = meshUsers.get(mesh); if (!s) meshUsers.set(mesh, s = new Set()); s.add(uploadScene); }
+    return up.call(this, mesh);
+  };
+  engine._renderViewport = function (enc, vp, dt) { uploadScene = vp.scene; try { return rv.call(this, enc, vp, dt); } finally { uploadScene = null; } };
+}
+/** Dispose a biome and free the GPU buffers of its meshes (unless another live scene still uses the same mesh). */
+function freeBiome(sc) {
+  if (!sc || !live.has(sc)) return;
+  live.delete(sc);
+  const meshes = new Set(sc.scene.items.map((it) => it.mesh));
+  for (const [m, users] of meshUsers) if (users.delete(sc.scene)) { meshes.add(m); if (!users.size) meshUsers.delete(m); }
+  try { sc.obj.dispose(); } catch (err) { console.warn('dispose', sc.id, err); }
+  for (const o of live) for (const it of o.scene.items) meshes.delete(it.mesh);
+  for (const m of meshes) {
+    if (meshUsers.get(m)?.size) continue;   // another live scene (e.g. a library card of the same biome) still draws it
+    meshUsers.delete(m);
+    const g = engine._meshes.get(m);
+    if (g) { engine._meshes.delete(m); g.vb.destroy(); g.ib.destroy(); }
+  }
+  sc.scene._buf?.destroy(); sc.scene._buf = null; sc.scene._cap = 0; sc.scene.items.length = 0; sc.scene.lights.length = 0;
+}
+try { await document.fonts.load("700 64px 'PretendardLocal'", '가'); } catch { }
+
+// ───────────── immersive frame ─────────────
+const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>';
+const ICON_MORE = '<svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:2.6"></path></svg>';
+const TABS = { proj: ['개요', '구조', '인물', '세계'], char: ['개요', '외형', '장비 및 능력', '작중 행적', '여담', '기획 의도'], place: ['개요', '소속', '등장'] };
+// placeholder portrait (stands in for the character's image), ported from Immersive.dc.html kind="char", dark art colours
+const PORTRAIT_ART = `<svg viewBox="0 0 475 751" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="chSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3242"/><stop offset="0.62" stop-color="#A0674C"/><stop offset="1" stop-color="#3B4A66"/></linearGradient></defs>
+<rect x="0" y="0" width="475" height="751" fill="url(#chSky)"/>
+<circle cx="338" cy="196" r="118" fill="#D9A27F" opacity="0.55"/><circle cx="338" cy="196" r="78" fill="#D9A27F" opacity="0.7"/>
+<path d="M20 751 C34 612 130 548 237 548 C344 548 440 612 455 751 Z" fill="#2B3242" opacity="0.92"/>
+<rect x="209" y="470" width="56" height="86" rx="22" fill="#C98A62"/><ellipse cx="237" cy="404" rx="66" ry="82" fill="#C98A62"/>
+<path d="M168 410 C160 322 206 282 244 282 C290 282 318 330 306 410 C298 366 280 340 244 336 C206 340 182 364 168 410 Z" fill="#2B3242"/>
+<path d="M20 751 C34 612 130 548 237 548" fill="none" stroke="#D9A27F" stroke-width="3" opacity="0.5"/></svg>`;
+
+function makeImm(section, o) {
+  section.innerHTML = `
+    <div class="hero"></div><div class="tone"></div><div class="shade"></div>
+    <div class="scroller"><div class="spacer"></div><div class="panel"><div class="ct">${o.content}</div></div></div>
+    <div class="bar"><div class="tabs">${TABS[o.kind].map((l, i) => `<span class="${i ? '' : 'on'}">${l}</span>`).join('')}</div></div>
+    <div class="header"><div class="hbg"></div><span class="hb l" aria-label="뒤로" role="button">${ICON_BACK}</span><span class="hb r" aria-label="더보기" role="button">${ICON_MORE}</span></div>
+    <div class="isub">${o.subtitle}</div><div class="ititle">${o.title}</div>`;
+  if (o.art) { const a = document.createElement('div'); a.className = 'art'; a.setAttribute('aria-hidden', 'true'); a.innerHTML = o.art; $('.hero', section).appendChild(a); }
+  const el = {
+    hero: $('.hero', section), tone: $('.tone', section), shade: $('.shade', section), scroller: $('.scroller', section),
+    spacer: $('.spacer', section), panel: $('.panel', section), ct: $('.ct', section), tabs: $('.bar .tabs', section),
+    hbg: $('.hbg', section), hbs: section.querySelectorAll('.hb'), title: $('.ititle', section), sub: $('.isub', section), art: $('.art', section),
+  };
+  const imm = { section, el, e: 0, onLayout: null };
+  imm.layout = () => {
+    const W = section.clientWidth, H = section.clientHeight;
+    if (!W || !H) return;
+    const y = el.scroller.scrollTop;
+    const D = H * 0.5, p = clamp(y / D, 0, 1), e = p * p * (3 - 2 * p), hp = clamp((p - 0.5) / 0.4, 0, 1);
+    const big = W > 600, pad = big ? 32 : 24, barH = 64, insetTop = 28, rowH = 56;
+    const T0 = big ? 40 : 34, T1 = 17, LH = Math.round(T0 * 1.24), s = 1 + (T1 / T0 - 1) * e;
+    const x0 = pad, x1 = 64, y0 = H - barH - 20 - 20 - 4 - LH, y1 = insetTop + rowH / 2 - (LH * (T1 / T0)) / 2;
+    const tx = x0 + (x1 - x0) * e, ty = y0 + (y1 - y0) * e;
+    const mix = (a, b) => Math.round(a + (b - a) * hp);
+    const col = `rgb(${mix(255, 236)},${mix(255, 236)},${mix(255, 239)})`;
+    el.spacer.style.height = H + 'px';
+    el.panel.style.minHeight = H + 'px'; el.panel.style.paddingBottom = (barH + 32) + 'px';
+    el.panel.style.background = `rgba(16,17,20,${(0.58 + (0.30 - 0.58) * e).toFixed(3)})`;
+    el.ct.style.setProperty('--pad', pad + 'px');
+    el.tone.style.background = `rgba(11,12,14,${(0.30 * e).toFixed(3)})`;
+    el.shade.style.opacity = (1 - 0.6 * p).toFixed(3);
+    el.tabs.style.left = pad + 'px'; el.tabs.style.right = pad + 'px';
+    el.hbg.style.opacity = hp.toFixed(3);
+    el.hbs.forEach((b, i) => {
+      b.style.color = col; b.style.background = `rgba(0,0,0,${(0.34 * (1 - hp)).toFixed(3)})`;
+      if (i === 0) b.style.left = (pad - 12) + 'px'; else b.style.right = (pad - 12) + 'px';
+    });
+    el.title.style.font = `700 ${T0}px/${LH}px var(--sans)`;
+    el.title.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${s.toFixed(4)})`;
+    el.title.style.color = col;
+    el.title.style.textShadow = `0 1px 14px rgba(0,0,0,${(0.38 * (1 - hp)).toFixed(3)})`;
+    const so = clamp(1 - p / 0.32, 0, 1);
+    el.sub.style.left = pad + 'px'; el.sub.style.top = (y0 + LH + 4) + 'px';
+    el.sub.style.opacity = so.toFixed(3); el.sub.style.transform = `translateY(${(-12 * p).toFixed(2)}px)`;
+    if (el.art) {   // same as Immersive.dc.html: grows 8 % and blurs as the panel rises, more blur past the first screen
+      const q2 = clamp((y - D) / (D * 0.6), 0, 1);
+      el.art.style.transform = `scale(${(1 + 0.08 * e).toFixed(4)})`;
+      el.art.style.filter = `blur(${(22 * e + 26 * q2).toFixed(2)}px)`;
+    }
+    imm.e = e;
+    imm.onLayout?.(e);
+  };
+  let raf = 0;
+  el.scroller.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; imm.layout(); }); }, { passive: true });
+  new ResizeObserver(() => imm.layout()).observe(section);
+  return imm;
+}
+
+/** One 3D hero inside an immersive board. The scroller sits on top of the hero, so the camera
+ *  listens on the spacer (the transparent first screen of the scroller) while the viewport tracks
+ *  the fixed hero element. Vertical swipes and the wheel still scroll the panel. */
+function makeHero(imm) {
+  const hv = document.createElement('div'); hv.className = 'hv'; imm.el.hero.appendChild(hv);
+  const cam = new E.OrbitCamera({ mode: 'orbit', target: [0, 0.3, 0], yaw: 0.62, pitch: 0.5, distance: 7.2, fov: 30, minPitch: 0.3, maxPitch: 0.95, deviceTilt: false });
+  const spacer = imm.el.spacer;
+  const h = { hv, cam, vp: null, sc: null, cfg: null, fitD: cam.distance, detach: null, active: false, token: 0 };
+  const own = new Set();
+  const press = () => h.sc && typeof h.sc.obj.onPointer === 'function';   // 해안 · 섬 · 빙하: a press on water ripples it
+  const onDown = (e) => {
+    if (!h.active || !press() || own.size) return;
+    if (h.sc.obj.onPointer(e, h.vp)) { own.add(e.pointerId); e.stopImmediatePropagation(); try { spacer.setPointerCapture(e.pointerId); } catch { } }
+  };
+  const onMove = (e) => { if (own.has(e.pointerId)) { if (press()) h.sc.obj.onPointer(e, h.vp); e.stopImmediatePropagation(); } };
+  const onEnd = (e) => { if (own.delete(e.pointerId)) { if (press()) h.sc.obj.onPointer(e, h.vp); e.stopImmediatePropagation(); } };
+  const onWheel = (e) => { if (h.active) e.stopImmediatePropagation(); };   // wheel scrolls the panel, never zooms the hero
+  spacer.addEventListener('pointerdown', onDown, { capture: true });
+  spacer.addEventListener('pointermove', onMove, { capture: true });
+  spacer.addEventListener('pointerup', onEnd, { capture: true });
+  spacer.addEventListener('pointercancel', onEnd, { capture: true });
+  spacer.addEventListener('wheel', onWheel, { capture: true });
+  h.refit = () => {
+    const cfg = h.cfg, a = aspectOf(hv); if (!cfg || !h.vp || !isFinite(a) || a <= 0) return;
+    cam.set({ distance: fitDistance(cam, a, cfg.w, cfg.h, cfg.fw, cfg.fh), immediate: true });
+    h.fitD = cam.distance;
+    cam.set({ distance: h.fitD / (1 + 0.08 * imm.e), immediate: true });
+    cam.target = [...cfg.cam.target];
+    aim(cam, a, cfg.center, cfg.sy);
+    cam.minDistance = h.fitD * 0.7; cam.maxDistance = h.fitD * 1.5;
+    h.vp.invalidate();
+  };
+  /** Swap the hero to another biome: build the new scene first, then point the viewport at it and free the old one.
+   *  Rapid taps: only the last request wins; earlier ones are disposed as soon as they finish building. */
+  h.setBiome = async (id, variant) => {
+    const tok = ++h.token;
+    const sc = await createBiome(id, variant);
+    try { await sc.obj.ready; } catch { }
+    await nextFrame();
+    if (tok !== h.token) { freeBiome(sc); return false; }
+    const old = h.sc;
+    const cfg = heroCfg(sc.b);
+    h.sc = sc; h.cfg = cfg;
+    cam.set({ yaw: cfg.cam.yaw, pitch: cfg.cam.pitch, immediate: true });
+    cam.minPitch = cfg.cam.minPitch; cam.maxPitch = cfg.cam.maxPitch;
+    if (!h.vp) h.vp = engine.addViewport({ element: hv, scene: sc.scene, camera: cam, radius: 0, interactive: false });
+    else { h.vp.scene = sc.scene; h.vp.invalidate(); }
+    h.refit();
+    if (h.active) engine.focus(h.vp);
+    freeBiome(old);
+    return true;
+  };
+  h.setActive = (on) => {
+    h.active = on; hv.hidden = !on;
+    if (on && !h.detach) { h.detach = cam.attach(spacer); spacer.style.touchAction = 'pan-y'; }
+    if (!on && h.detach) { h.detach(); h.detach = null; }
+    if (on) h.refit();
+  };
+  new ResizeObserver(() => { if (h.active) h.refit(); }).observe(hv);
+  return h;
+}
+
+// hero framing per biome (world sizes are what must fit; center is aimed at screen fraction sy)
+function heroCfg(b) {
+  const base = b.D.base, ty = base + b.lift;
+  return { cam: { target: [0, ty, 0], yaw: 0.62, pitch: b.pitch ?? 0.5, minPitch: Math.min(0.3, (b.pitch ?? 0.5) - 0.1), maxPitch: 0.95 },
+    w: 3.3, h: b.h ?? 2.0, fw: 0.9, fh: 0.5, center: [0, ty + 0.03, 0], sy: 0.40 };
+}
+
+// ───────────── panel content (from ImmContent) ─────────────
+const BIOME_PICKS = () => `<div class="chips" role="group" aria-label="풍경">${BIOME_KEYS.map((k) => `<button class="pick" type="button" data-biome="${k}" aria-pressed="false">${BIOMES[k].label}</button>`).join('')}</div>`;
+const rows = (a) => a.map(([k, v]) => `<div class="row"><span class="l">${k}</span><span class="r">${v}</span></div>`).join('');
+const PROJ_CONTENT = `
+  <div class="sec0">풍경</div>
+  ${BIOME_PICKS()}
+  <div class="sec">줄거리</div>
+  <p class="para">눈이 그치지 않는 마을, 아무도 찾지 않는 우체국에 해마다 한 통씩 같은 주소의 편지가 도착한다.</p>
+  <div class="sec">진행</div>
+  <div class="cells">${Array.from({ length: 12 }, (_, i) => `<span class="${i < 6 ? 'done' : i === 6 ? 'now' : ''}"></span>`).join('')}</div>
+  <div class="note">12화 중 7화 · 최신 7-3</div>
+  <div class="sec">작품 정보</div>
+  ${rows([['최신', '7-3 씬 4'], ['마지막 수정', '오늘 21:40'], ['글자 수', '84,210']])}
+  <div class="sec">인물</div>
+  <div class="chips">${[['리', '리엔'], ['하', '하윤'], ['도', '도현'], ['서', '서린']].map(([i, t]) => `<span class="chipAv"><span class="avSm">${i}</span>${t}</span>`).join('')}</div>
+  <div class="sec">회차</div>
+  ${[['1 · 눈 오는 날의 접수', '완료', 1], ['2 · 닫히지 않은 서랍', '완료', 1], ['7 · 열쇠의 주인', '작성 중', 0], ['8 · 겨울의 끝', '비어 있음', 0]]
+    .map(([n, v, on]) => `<div class="row"><span class="ep"><span class="dot${on ? ' on' : ''}"></span>${n}</span><span class="r">${v}</span></div>`).join('')}`;
+
+const CHAR_CONTENT = `
+  <div class="sec0">소개</div>
+  <p class="para">해가 지면 서고의 불을 켜는 사람. 말수가 적고, 책 가장자리를 손끝으로 훑는 버릇이 있다.</p>
+  <div class="sec">기본 정보</div>
+  ${rows([['나이', '28'], ['소속', '시립 도서관 · 서고'], ['생일', '11월 3일'], ['키', '171 cm'], ['첫 등장', '1-2 씬 1']])}
+  <div class="sec">관계</div>
+  ${[['하', '하윤', '오랜 동료', '믿음'], ['도', '도현', '관장', '경계'], ['서', '서린', '단골 이용자', '호기심']]
+    .map(([i, n, s, h]) => `<div class="rel"><span class="av">${i}</span><span class="m"><span class="n">${n}</span><span class="s">${s}</span></span><span class="h">${h}</span></div>`).join('')}
+  <div class="sec">작중 행적</div>
+  ${[['1-2 씬 1', '불을 켜기 전에 먼저 창문을 열어 두는 사람이었다.'], ['1-4 씬 2', '“그 책은 아직 돌려받지 못했어요.”'], ['2-1 씬 1', '@하윤이 건넨 열쇠를 한참 바라보았다.']]
+    .map(([c, x]) => `<div class="trace"><span class="c">${c}</span><span class="x">${x}</span></div>`).join('')}`;
+
+const CHEV = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg>';
+const PLACE_CONTENT = `
+  <div class="sec0">풍경</div>
+  ${BIOME_PICKS()}
+  <div class="chips"><span class="chip">국가</span><span class="chip">1장 무대</span><button type="button" class="addChip">+ 태그</button></div>
+  <div class="sec">설명</div>
+  <p class="lead">대정전 이후 두 구역으로 갈라진 연방. 상층은 전력을 쥐고, 하층은 돌의 빛으로 버틴다.</p>
+  <p class="p2">국경은 없지만 구역 사이의 관문은 닫혀 있다. 사람들은 어느 구역에 사는지로 서로를 구분한다.</p>
+  <div class="sec">세부 항목 · 3</div>
+  ${rows([['수도', '상층 중앙구'], ['정체', '연방'], ['인구', '약 140만']])}
+  <button type="button" class="addField">+ 항목</button>
+  <div class="yhd"><span class="t">소속 세력 및 인물</span><span class="n">세력 2 · 인물 4</span></div>
+  <div class="yctl"><span class="g">하위 지역 포함<span class="swc" role="switch" aria-checked="true" aria-label="하위 지역 포함"><span class="knob"></span></span></span><span class="ro">순서 바꾸기</span></div>
+  <div class="note">시점 1-5 · 소속 기준 ‘소속’</div>
+  <div class="org"><div class="hd"><span class="chev open">${CHEV}</span><span class="m"><span class="on">등불 결사</span><span class="os">거점 하층 거리</span></span><span class="oc">3명</span></div>
+    ${[['리', '리엔', '주연 · 서고 관리인', ''], ['세', '세라', '조력', '2곳'], ['노', '노아', '조력', '']]
+      .map(([i, n, r, m]) => `<div class="mem"><span class="avSm">${i}</span><span class="m"><span class="n">${n}</span><span class="r">${r}</span></span>${m ? `<span class="multi">${m}</span>` : ''}</div>`).join('')}
+  </div>
+  <div class="org"><div class="hd"><span class="chev">${CHEV}</span><span class="m"><span class="on">상층 경비대</span><span class="os">거점 상층</span></span><span class="oc">2명</span></div></div>
+  <div class="looseHd"><span class="t">무소속 · 2</span><span class="n">이곳 거주 · 거주 정보 없는 국적자 · 세력 없음</span></div>
+  ${[['하', '하윤', '서고 사서', '국적 오리지아 · 거주 하층 거리'], ['도', '도현', '관장', '국적 오리지아']]
+    .map(([i, n, r, w]) => `<div class="mem loose"><span class="avSm">${i}</span><span class="m"><span class="n">${n}</span><span class="r">${r}</span></span><span class="w">${w}</span></div>`).join('')}
+  <div class="lock">숨긴 인물 1 · 지문으로 보기</div>
+  <div class="sec">하위 지역 · 3</div>
+  <div class="chips"><span class="chip">하층 구역</span><span class="chip">상층</span><span class="chip">외곽</span></div>`;
+
+// ───────────── boards ─────────────
+const boards = {};
+const sectionOf = (b) => $(`.board[data-board="${b}"]`);
+
+/** Wire a board's 풍경 chips to its hero: tapping one swaps the hero scene live. */
+function wireBiomePicks(imm, hero, initial) {
+  const btns = [...imm.el.ct.querySelectorAll('.pick[data-biome]')];
+  const mark = (id) => btns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.biome === id)));
+  btns.forEach((x) => x.onclick = () => { mark(x.dataset.biome); hero.setBiome(x.dataset.biome, x.dataset.biome === 'coast' ? initial.variant : undefined); });
+  mark(initial.id);
+}
+async function buildHeroBoard(kind, o, initial) {
+  const imm = makeImm(sectionOf(kind), { kind, ...o });
+  const hero = makeHero(imm);
+  await hero.setBiome(initial.id, initial.variant);
+  wireBiomePicks(imm, hero, initial);
+  const B = { imm, hero };
+  B.focus = () => engine.focus(hero.vp);
+  imm.onLayout = (e) => { if (!hero.vp) return; hero.cam.set({ distance: hero.fitD / (1 + 0.08 * e) }); hero.vp.invalidate(); };
+  B.show = () => { hero.setActive(true); imm.layout(); B.focus(); };
+  return B;
+}
+const buildProj = () => buildHeroBoard('proj', { title: '겨울 우체국', subtitle: '12화 · 최신 7-3', content: PROJ_CONTENT }, { id: 'coast', variant: 'a' });
+const buildPlace = () => buildHeroBoard('place', { title: '오리지아 연방', subtitle: '국가 · 하위 지역 3', content: PLACE_CONTENT }, { id: 'coast', variant: 'b' });
+/** 인물 카드: a portrait image hero only — 3D is for project and place cards. */
+async function buildChar() {
+  const imm = makeImm(sectionOf('char'), { kind: 'char', title: '리엔', subtitle: '서고 관리인 · 28세', content: CHAR_CONTENT, art: PORTRAIT_ART });
+  const B = { imm };
+  B.focus = () => engine.focus(null);
+  B.show = () => { imm.layout(); B.focus(); };
+  return B;
+}
+
+// ───────────── 서재 room: one sky + floor for the whole home screen ─────────────
+// A full-frame viewport draws it behind everything, and every diorama draws the same pixels (keyed on the
+// frame position, not the card) into its own empty background, so no card edge exists anywhere.
+// Each diorama also darkens a soft contact patch under its block so it stands on the floor.
+const ROOM_WGSL = /* wgsl */`
+struct Room { off: vec4f, sh: vec4f, k: vec4f };   // off: viewport px origin, frame px size; sh: shadow centre + radii (viewport px); k.x: shadow strength
+@group(0) @binding(0) var<uniform> R: Room;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  return vec4f(p[i], 1.0, 1.0);
+}
+fn lin(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
+@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let p = fc.xy + R.off.xy; let S = R.off.zw;
+  let u = p.x / S.x; let v = p.y / S.y; let asp = S.x / S.y;
+  let hz = 0.165;
+  let aa = 1.2 / S.y;
+  // sky: night blue to a pale dusk band at the horizon, a low moon-pale sun
+  let ts = clamp(v / hz, 0.0, 1.0);
+  var sky = mix(lin(vec3f(0.050, 0.078, 0.125)), lin(vec3f(0.330, 0.365, 0.430)), pow(ts, 1.8));
+  let sd = length(vec2f((u - 0.76) * asp, v - hz * 0.62));
+  sky += lin(vec3f(0.80, 0.60, 0.48)) * 0.22 * exp(-sd * 10.0);
+  sky = mix(sky, lin(vec3f(0.93, 0.86, 0.76)), 1.0 - smoothstep(0.016 - aa, 0.016 + aa, sd));
+  // two far ridges with crisp silhouettes
+  let x = u * asp;
+  let r1 = hz - 0.030 - 0.020 * (0.5 + 0.5 * sin(x * 3.7 + 1.3)) * (0.7 + 0.3 * sin(x * 9.1)) - 0.004 * sin(x * 23.0);
+  let r2 = hz - 0.012 - 0.008 * (0.5 + 0.5 * sin(x * 6.3 + 0.4)) - 0.003 * sin(x * 31.0);
+  sky = mix(sky, lin(vec3f(0.200, 0.230, 0.290)), smoothstep(r1 - aa, r1 + aa, v));
+  sky = mix(sky, lin(vec3f(0.150, 0.175, 0.220)), smoothstep(r2 - aa, r2 + aa, v));
+  // floor: a matte plain seen in perspective, with a faint survey grid that fades into the haze
+  let t = clamp((v - hz) / (1.0 - hz), 0.0, 1.0);
+  var fl = mix(lin(vec3f(0.235, 0.260, 0.300)), lin(vec3f(0.085, 0.098, 0.120)), pow(t, 0.5));
+  let z = 0.9 / max(v - hz, 2e-3);
+  let wx = (u - 0.5) * asp * z; let wz = z;
+  let dx = abs(fract(wx + 0.5) - 0.5) / max(fwidth(wx), 1e-5);
+  let dz = abs(fract(wz + 0.5) - 0.5) / max(fwidth(wz), 1e-5);
+  let ln = 1.0 - clamp(min(dx, dz) - 0.25, 0.0, 1.0);
+  let gridOk = clamp(1.0 - fwidth(wz) * 2.0, 0.0, 1.0) * smoothstep(0.0, 0.18, t);
+  fl += lin(vec3f(0.55, 0.62, 0.72)) * 0.045 * ln * gridOk;
+  var c = mix(sky, fl, smoothstep(hz - aa, hz + aa, v));
+  c += lin(vec3f(0.60, 0.62, 0.66)) * 0.10 * (1.0 - smoothstep(0.0, aa * 2.5, abs(v - hz)));
+  // contact patch under this diorama
+  let q = (fc.xy - R.sh.xy) / max(R.sh.zw, vec2f(1.0));
+  c *= 1.0 - R.k.x * (1.0 - smoothstep(0.30, 1.0, length(q)));
+  return vec4f(c, 1.0);
+}`;
+let roomPipe = null, roomBGL = null;
+function roomInit() {
+  if (roomPipe) return;
+  const d = engine.device;
+  roomBGL = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }] });
+  const m = d.createShaderModule({ code: ROOM_WGSL });
+  roomPipe = d.createRenderPipeline({
+    layout: d.createPipelineLayout({ bindGroupLayouts: [roomBGL] }),
+    vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint: 'fs', targets: [{ format: engine.formats.color }] },
+    depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    multisample: { count: engine.formats.sampleCount },
+  });
+}
+/** Paint the room into every empty (far-depth) sample of this scene's opaque pass. `foot` = {base, half} adds a contact patch. */
+function addRoom(scene, foot) {
+  roomInit();
+  const d = engine.device, data = new Float32Array(12);
+  const buf = d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bg = d.createBindGroup({ layout: roomBGL, entries: [{ binding: 0, resource: { buffer: buf } }] });
+  const prev = scene.onOpaque;
+  scene.onOpaque = (ctx) => {
+    prev?.(ctx);
+    const px = ctx.viewport.px, S = engine._size;
+    data.fill(0); data.set([px.x, px.y, S.w, S.h], 0);
+    if (foot) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const n = E.mat4.transformPoint(ctx.camera.viewProj, [sx * foot.half, foot.base, sz * foot.half]);
+        const X = (n[0] * 0.5 + 0.5) * ctx.width, Y = (0.5 - n[1] * 0.5) * ctx.height;
+        x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      }
+      data.set([(x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * 0.06, (x1 - x0) * 0.56, (y1 - y0) * 0.62], 4);
+      data[8] = 0.62;
+    }
+    d.queue.writeBuffer(buf, 0, data);
+    ctx.pass.setPipeline(roomPipe); ctx.pass.setBindGroup(0, bg); ctx.pass.draw(3);
+  };
+}
+
+// generated cover illustrations for the projects that keep a plain cover (3:4)
+const COVER_ART = {
+  moon: `<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="cvA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141A33"/><stop offset=".55" stop-color="#3E3A5E"/><stop offset="1" stop-color="#8C6A78"/></linearGradient>
+<linearGradient id="cvAs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2D3B5E"/><stop offset="1" stop-color="#0E1426"/></linearGradient></defs>
+<rect width="300" height="400" fill="url(#cvA)"/>
+<g fill="#E8E1F0" opacity=".7"><circle cx="38" cy="46" r="1.2"/><circle cx="92" cy="28" r="1"/><circle cx="152" cy="62" r="1.4"/><circle cx="246" cy="40" r="1"/><circle cx="268" cy="98" r="1.2"/><circle cx="60" cy="118" r="1"/><circle cx="206" cy="128" r="1"/></g>
+<circle cx="196" cy="214" r="54" fill="#F1E4CF"/><circle cx="214" cy="204" r="50" fill="#3E3A5E" opacity=".28"/>
+<rect x="0" y="246" width="300" height="154" fill="url(#cvAs)"/>
+<rect x="0" y="246" width="300" height="1.5" fill="#F1E4CF" opacity=".55"/>
+<g fill="#F1E4CF"><rect x="168" y="258" width="56" height="3" rx="1.5" opacity=".75"/><rect x="178" y="272" width="36" height="3" rx="1.5" opacity=".55"/><rect x="186" y="288" width="22" height="3" rx="1.5" opacity=".4"/><rect x="190" y="306" width="14" height="2.5" rx="1.25" opacity=".28"/></g>
+<path d="M40 330 l26 0 l-6 10 l-16 0 Z" fill="#0A0F1E"/><rect x="51" y="306" width="2" height="24" fill="#0A0F1E"/><path d="M53 308 l14 18 l-14 0 Z" fill="#0A0F1E"/></svg>`,
+  light: `<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="cvB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F3A4A"/><stop offset=".6" stop-color="#6E8C8A"/><stop offset="1" stop-color="#D9B98A"/></linearGradient></defs>
+<rect width="300" height="400" fill="url(#cvB)"/>
+<path d="M150 120 L-40 60 L-40 150 Z" fill="#F4E2B8" opacity=".16"/><path d="M150 120 L340 70 L340 160 Z" fill="#F4E2B8" opacity=".12"/>
+<path d="M0 300 C60 280 110 288 150 270 C200 250 250 262 300 250 L300 400 L0 400 Z" fill="#2B3A3A"/>
+<path d="M0 336 C80 320 170 330 300 312 L300 400 L0 400 Z" fill="#17201F"/>
+<path d="M140 270 L144 150 L156 150 L160 270 Z" fill="#E9E1D2"/>
+<g fill="#B5483E"><path d="M142.3 226 L157.7 226 L158.3 240 L141.7 240 Z"/><path d="M143.5 186 L156.5 186 L157 199 L143 199 Z"/></g>
+<rect x="141" y="140" width="18" height="12" rx="2" fill="#24302F"/><rect x="144.5" y="129" width="11" height="12" rx="1.5" fill="#F8E7B0"/>
+<path d="M141 129 L150 116 L159 129 Z" fill="#24302F"/>
+<circle cx="150" cy="135" r="20" fill="#F8E7B0" opacity=".22"/>
+<g fill="#E9E1D2" opacity=".75"><path d="M60 92 q6 -5 12 0 q6 -5 12 0" fill="none" stroke="#E9E1D2" stroke-width="1.8"/><path d="M214 70 q5 -4 10 0 q5 -4 10 0" fill="none" stroke="#E9E1D2" stroke-width="1.6"/></g></svg>`,
+};
+
+// six projects: four stand as 3D dioramas, two keep a plain cover (each project picks one)
+const LIB = [
+  { id: 'coast', variant: 'a', t: '겨울 우체국', s: '12화 · 최신 7-3' },
+  { cover: 'moon', t: '달이 지는 바다', s: '6화 · 최신 4-2' },
+  { id: 'cave', t: '등불 결사', s: '20화 · 최신 11-1' },
+  { id: 'mountains', t: '서고의 밤', s: '8화 · 최신 1-3' },
+  { cover: 'light', t: '남쪽 등대지기', s: '3화 · 최신 2-5' },
+  { id: 'gold', t: '소금 바람', s: '4화 · 비어 있음' },
+];
+async function buildLib() {
+  const sec = sectionOf('lib'), grid = $('#grid');
+  const B = { cards: [], focused: null };
+  const cols = () => { const w = sec.clientWidth; const pad = w > 600 ? 24 : 20; sec.style.setProperty('--pad', pad + 'px'); grid.style.setProperty('--cols', w > 600 ? 3 : 2); };
+  new ResizeObserver(cols).observe(sec); cols();
+  // the room viewport goes first: later viewports copy over it, and it owns the bloom rect so glow crosses no card edge
+  const roomScene = engine.createScene(); roomScene.shadow.enabled = false; addRoom(roomScene, null);
+  B.room = engine.addViewport({ element: $('#room'), scene: roomScene, camera: new E.OrbitCamera({ mode: 'static' }), radius: 0, interactive: false });
+  for (const p of LIB) {
+    const card = document.createElement('button'); card.type = 'button'; card.className = p.cover ? 'card cov' : 'card';
+    card.innerHTML = `<div class="v">${p.cover ? `<div class="cv" aria-hidden="true">${COVER_ART[p.cover]}</div>` : ''}</div><div class="plate"><div class="t">${p.t}</div><div class="s">${p.s}</div></div>`;
+    grid.appendChild(card);
+    B.cards.push({ p, card, v: $('.v', card) });
+  }
+  for (const c of B.cards) {
+    if (c.p.cover) continue;
+    const sc = await createBiome(c.p.id, c.p.variant);
+    const D = sc.b.D, ty = D.base + sc.b.lift, fh = sc.b.h ? 2.0 * sc.b.h / 2.0 : 2.0;
+    // the biome's own wide floor plane would hide the shared room: the diorama stands on the room instead
+    for (const it of sc.scene.items) { const b = it.mesh.bounds; if (b && b.max[0] - b.min[0] > 20 && b.max[1] - b.min[1] < 0.01) it.set({ visible: false }); }
+    addRoom(sc.scene, { base: D.base, half: (D.slab?.width ?? 2.3) / 2 });
+    const cam = new E.OrbitCamera({ mode: 'tilt', tiltDeg: 7, target: [0, ty, 0], yaw: c.p.yaw ?? 0.62, pitch: sc.b.pitch ?? 0.55, distance: 8, fov: 30 });
+    c.sc = sc;
+    c.cam = cam; c.baseYaw = cam.yaw;
+    c.vp = engine.addViewport({ element: c.v, scene: sc.scene, camera: cam, radius: 0 });
+    const fit = () => {
+      const a = aspectOf(c.v); if (!isFinite(a) || a <= 0) return;
+      cam.set({ distance: fitDistance(cam, a, 3.3, fh, 0.97, 0.8), immediate: true }); cam.target = [0, ty, 0]; aim(cam, a, [0, ty + 0.03, 0], 0.55);
+      c.vp.invalidate();
+    };
+    new ResizeObserver(fit).observe(c.v); fit();
+    const f = () => B.setFocus(c);
+    c.card.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') f(); });
+    c.card.addEventListener('pointerdown', f);
+    c.card.addEventListener('focus', f);
+  }
+  B.setFocus = (c) => {
+    if (!c?.vp) return;   // a cover card has no scene: the last diorama stays live
+    if (B.focused && B.focused !== c) B.focused.cam.set({ yaw: B.focused.baseYaw });
+    B.focused = c; engine.focus(c.vp);
+  };
+  // the focused card sways slowly (and its sea keeps moving); the others hold still and render only on change
+  const sway = (now) => {
+    requestAnimationFrame(sway);
+    const c = B.focused; if (!c || current !== 'lib') return;
+    c.cam.set({ yaw: c.baseYaw + 0.14 * Math.sin(now / 1000 * 0.55) });
+  };
+  requestAnimationFrame(sway);
+  B.focus = () => B.setFocus(B.focused || B.cards.find((c) => c.vp));
+  B.show = () => { cols(); B.focus(); };
+  return B;
+}
+const BUILD = { lib: buildLib, proj: buildProj, char: buildChar, place: buildPlace };
+
+// ───────────── board switching ─────────────
+let current = null;
+const building = {};
+async function show(b) {
+  if (!BUILD[b]) b = 'lib';
+  current = b; store.set('p3d-board', b);
+  document.querySelectorAll('.btab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.b === b)));
+  document.querySelectorAll('.board').forEach((s) => s.hidden = s.dataset.board !== b);
+  if (!engine) return;
+  if (!boards[b]) { boot.style.opacity = 1; boards[b] = await (building[b] ||= BUILD[b]()); }
+  if (current !== b) return;
+  boards[b].show();
+  boot.style.opacity = 0;
+}
+document.querySelectorAll('.btab').forEach((t) => t.onclick = () => show(t.dataset.b));
+window.__p3d = { boards, live, show, engine, BIOMES, get current() { return current; } };
+
+if (!engine) { boot.hidden = true; show(q.get('b') || store.get('p3d-board') || 'lib'); }
+else {
+  await show(q.get('b') || store.get('p3d-board') || 'lib');
+  // warm the other boards in the background so switching is instant
+  for (const b of ['lib', 'proj', 'char', 'place']) if (!boards[b]) { boards[b] = await (building[b] ||= BUILD[b]()); await nextFrame(); }
+  window.__p3dReady = true;
+}
+</script>
+</body>
+</html>

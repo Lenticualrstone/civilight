@@ -54,7 +54,14 @@ internal class ViewHandle(val kind: SurfaceKind, val transparent: Boolean) {
     var first = true; var sizeChanged = false
     var seenVersion = -1L
     var lastLiveNs = 0L
-    var lastScene: Scene? = null
+
+    /** (R) Applies a config change; redraws only when something differs. */
+    fun configure(camera: OrbitCamera, live: Boolean, exposure: Float, bloom: Float, backdrop: BackdropColors?, tilt: (() -> FloatArray?)?) {
+        val changed = camera !== this.camera || exposure != this.exposure || bloom != this.bloom || backdrop != this.backdrop
+        this.camera = camera; this.live = live; this.exposure = exposure; this.bloom = bloom
+        this.backdrop = backdrop; this.tilt = tilt
+        if (changed) seenVersion = -1
+    }
 }
 
 /**
@@ -265,7 +272,10 @@ object Scene3dEngine {
         if (again) requestFrame()
     }
 
-    private fun maxMsaa(r: Renderer): Int = RenderTier.choose(r.features).maxMsaa
+    private fun maxMsaa(r: Renderer): Int = r.maxMsaa
+
+    /** A view came back to the foreground: memory pressure is re-evaluated from scratch. */
+    internal fun resumed() { lowMemory = false }
 
     /** EGL_CONTEXT_LOST: forget every GL name, make a new context, re-attach surfaces, redraw. */
     private fun lost(): Boolean {

@@ -80,8 +80,8 @@ fun Scene3dView(
 @Composable
 fun Scene3dBackdrop(colors: BackdropColors, modifier: Modifier = Modifier, onStatus: (Scene3dStatus) -> Unit = {}) {
     val scene = remember { Scene() }
-    SideEffect {
-        Scene3dEngine.post { scene.setEnvironment(Environment(skyTop = colors.skyTop, skyHorizon = colors.skyHorizon, ground = colors.ground)) }
+    LaunchedEffect(scene, colors) {
+        Scene3dEngine.runOnRenderThread { scene.setEnvironment(Environment(skyTop = colors.skyTop, skyHorizon = colors.skyHorizon, ground = colors.ground)) }
     }
     // level camera looking at the horizon; only the gradient is drawn
     val camera = remember { OrbitCamera(target = doubleArrayOf(0.0, 0.0, 0.0), yaw = 0.0, pitch = 0.08, distance = 1.0, mode = CameraMode.STATIC, deviceTilt = false) }
@@ -118,8 +118,7 @@ private fun Scene3dHost(
     LaunchedEffect(handle, scene) { Scene3dEngine.setScene(handle, scene) }
     SideEffect {
         Scene3dEngine.post {
-            handle.camera = camera; handle.live = live; handle.exposure = exposure; handle.bloom = bloom
-            handle.backdrop = backdrop; handle.tilt = tilt
+            handle.configure(camera, live, exposure, bloom, backdrop, tilt)
             Scene3dEngine.requestFrame()
         }
     }
@@ -128,7 +127,7 @@ private fun Scene3dHost(
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
                 Lifecycle.Event.ON_PAUSE -> Scene3dEngine.post { handle.paused = true }
-                Lifecycle.Event.ON_RESUME -> Scene3dEngine.post { handle.paused = false; Scene3dEngine.requestFrame() }
+                Lifecycle.Event.ON_RESUME -> Scene3dEngine.post { handle.paused = false; Scene3dEngine.resumed(); Scene3dEngine.requestFrame() }
                 else -> Unit
             }
         }

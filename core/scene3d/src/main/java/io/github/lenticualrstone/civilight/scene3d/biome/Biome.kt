@@ -3,6 +3,7 @@ package io.github.lenticualrstone.civilight.scene3d.biome
 import io.github.lenticualrstone.civilight.scene3d.camera.CameraMatrices
 import io.github.lenticualrstone.civilight.scene3d.camera.OrbitCamera
 import io.github.lenticualrstone.civilight.scene3d.math.ColorValue
+import io.github.lenticualrstone.civilight.scene3d.scene.PointerSample
 import io.github.lenticualrstone.civilight.scene3d.scene.Scene
 import io.github.lenticualrstone.civilight.scene3d.shader.ProgramSpec
 import io.github.lenticualrstone.civilight.scene3d.view.Scene3dSurface
@@ -33,11 +34,19 @@ enum class BiomeKey(val key: String, val label: String, val web: String?, val st
 }
 
 /**
+ * Which model to build (user, 2026-12-01): library and home cards show the [BLOCK] diorama; the work-detail and
+ * place-detail heroes show a dedicated wide [ENVIRONMENT] (sea to the horizon, a cave interior, …) built per
+ * landscape.
+ */
+enum class BiomeVariant { BLOCK, ENVIRONMENT }
+
+/**
  * Options for [BiomeFactory.create] (the web `opts`). [seed] comes from the project / place key
  * ([BiomeSeeds.of]); it is never stored. [palette] overrides named palette entries (`*_PALETTE` keys of the web scene).
  */
 data class BiomeOptions(
     val seed: Int = 7,
+    val variant: BiomeVariant = BiomeVariant.BLOCK,
     val surface: Scene3dSurface = Scene3dSurface.HERO,
     val palette: Map<String, ColorValue> = emptyMap(),
     /** false = keep the scene's environment (library cards set the one library environment instead). */
@@ -56,14 +65,21 @@ interface Biome {
     val key: BiomeKey
     val scene: Scene
 
-    /** The default camera (hero: ORBIT, horizontal drag only). Cards copy it and switch to TILT. */
+    /**
+     * The default camera. ENVIRONMENT (hero): ORBIT, horizontal drag rotates, `pinchZoom = true` (user: every
+     * interaction ports — rotate, zoom, tilt, ripples, wakes). BLOCK on a card: TILT.
+     */
     fun camera(): OrbitCamera
 
     /** Per-frame work (sim step, lights, particles). The factory installs it as `scene.update`. */
     fun update(t: Double, dt: Double)
 
-    /** A tap at [ndcX], [ndcY] (−1..1, y up). Returns true when it did something (ripple). Render thread. */
-    fun tap(ndcX: Double, ndcY: Double, camera: CameraMatrices): Boolean = false
+    /**
+     * Pointer input, the web `onPointer(event, viewport)`: return true on DOWN to own that pointer (it hit the water:
+     * ripple, then drag = wake); its MOVE/UP then come here and the camera ignores it. Return false to let the camera
+     * have it. Render thread; [camera] is this frame's matrices for the view (see [PointerSample.ray]).
+     */
+    fun onPointer(p: PointerSample, camera: CameraMatrices): Boolean = false
 
     /** Palette change at runtime (colour chips); marks the scene changed. */
     fun setPalette(overrides: Map<String, ColorValue>) {}

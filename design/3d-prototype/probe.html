@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>GPU probe</title></head>
+<body style="background:#111;color:#eee;font:14px sans-serif">
+<canvas id="c" width="256" height="256"></canvas><pre id="o">…</pre>
+<script type="module">
+const o=document.getElementById('o');const log=s=>{o.textContent+= '\n'+s};
+try{
+  log('gpu: '+!!navigator.gpu);
+  const a=await navigator.gpu?.requestAdapter();log('adapter: '+!!a);
+  const d=await a.requestDevice();const ctx=document.getElementById('c').getContext('webgpu');
+  const f=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:d,format:f});
+  const m=d.createShaderModule({code:`@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{var p=array(vec2f(0,.8),vec2f(-.8,-.8),vec2f(.8,-.8));return vec4f(p[i],0,1);}
+@fragment fn fs()->@location(0) vec4f{return vec4f(.2,.7,1,1);}`});
+  const info=await m.getCompilationInfo();log('wgsl msgs: '+info.messages.length);
+  const p=d.createRenderPipeline({layout:'auto',vertex:{module:m},fragment:{module:m,targets:[{format:f}]}});
+  const e=d.createCommandEncoder();const r=e.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',clearValue:[0,0,0,1],storeOp:'store'}]});
+  r.setPipeline(p);r.draw(3);r.end();d.queue.submit([e.finish()]);log('WEBGPU OK');
+}catch(err){log('ERR '+err)}
+const gl=document.createElement('canvas').getContext('webgl2');log('webgl2: '+!!gl);
+</script></body></html>

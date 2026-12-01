@@ -19,9 +19,12 @@ class BiomesTest {
 
     @Test
     fun pickerShowsOnlyFinishedPorts() {
-        // 7b: nothing is ported yet, so the picker list is empty
-        assertTrue(Biomes.ported.isEmpty())
-        assertTrue(Biomes.all.filter { !it.ported }.all { it.shaders.isEmpty() || it.shaders.all { s -> s.key.isNotBlank() } })
+        assertEquals(Biomes.all.filter { it.ported }, Biomes.ported)
+        // a finished port draws something of its own and namespaces its program keys
+        for (f in Biomes.ported) {
+            assertTrue("${f.key}: ported without shaders", f.shaders.isNotEmpty())
+            for (s in f.shaders) assertTrue("${s.key} must start with ${f.key.key}.", s.key.startsWith(f.key.key + "."))
+        }
     }
 
     @Test

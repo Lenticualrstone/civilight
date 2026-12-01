@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>엔진 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Bold'), local('Pretendard-Bold'); font-weight: 700; }
+:root {
+  --bg: #0B0C0E; --raise: #16181C; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --chip: #2A2D33; --line: rgba(255,255,255,.09); --glass: rgba(16,17,20,.58); --navy: #031C35;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; justify-content: space-between; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+.seg { display: inline-flex; background: rgba(255,255,255,.07); border-radius: 12px; padding: 2px; }
+.seg button { min-width: 64px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--ink2);
+  font: 500 13px/18px var(--font); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--chip); color: var(--ink); }
+.seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+main { flex: 1; min-height: 0; position: relative; }
+.stage { position: absolute; inset: 0; border-radius: 20px; }
+.grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); gap: 12px; }
+.cell { position: relative; border-radius: 16px; min-height: 44px; cursor: pointer; outline: none; }
+.cell:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+.cell .lab { position: absolute; left: 12px; bottom: 10px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .04em; color: var(--ink2); pointer-events: none; }
+.cell[data-live="true"] .lab { color: var(--acc); }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+@media (min-aspect-ratio: 5/4) { .grid { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app" id="app">
+  <header>
+    <h1>엔진 시험</h1>
+    <div class="seg" role="group" aria-label="보기">
+      <button id="bOne" aria-pressed="true">하나</button>
+      <button id="bGrid" aria-pressed="false">여섯</button>
+    </div>
+  </header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">끌어서 돌리기 · 집어서 확대</span></div>
+    <div class="grid" id="grid" hidden></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+const { createEngine, roundedBox, lathe, loft, tube, extrude, heightfield, icosphere, plane, noise, OrbitCamera } = E;
+
+const q = new URLSearchParams(location.search);
+const engine = await createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (engine) build(); else { document.getElementById('stage').hidden = true; document.querySelector('.seg').hidden = true; }
+
+function build() {
+  // ── shared meshes ──
+  const plinthBig = roundedBox({ width: 3.4, height: 1.1, depth: 3.4, radius: 0.32, segments: 14, inner: 6 });
+  const plinth = roundedBox({ width: 2.6, height: 0.9, depth: 2.6, radius: 0.28, segments: 12, inner: 4 });
+  const floor = plane({ width: 240, depth: 240 });
+  const jelly = (bands, extra = {}) => ({
+    transmission: 1, ior: 1.38, roughness: 0.14, clearcoat: 0.6, clearcoatRoughness: 0.05, thickness: 2.4, refraction: 1,
+    attenuationDistance: 0.9, scatter: 1.0, dispersion: 0.015, bandSoftness: 0.035, innerFaces: true, bands, ...extra,
+  });
+  const ICE = [{ color: '#0B3552', at: 0 }, { color: '#1F6E93', at: 0.34 }, { color: '#6FC3D6', at: 0.64 }, { color: '#A6DCE8', at: 0.86 }];
+  const floorMat = { color: '#0C1A2A', roughness: 0.92, castShadow: false };
+  const env = { skyTop: '#06182C', skyHorizon: '#2C4762', ground: '#08131F', fog: 0.05, fogColor: '#13283F' };
+
+  // lighthouse profile (bottom→top), repeated points = hard edges
+  const towerProf = [[0, 0], [0.3, 0], [0.3, 0], [0.3, 0.08], [0.3, 0.08], [0.26, 0.1], [0.19, 1.05], [0.19, 1.05], [0.26, 1.07], [0.26, 1.12], [0.26, 1.12], [0, 1.12]];
+  const tower = lathe(towerProf, { segments: 48 });
+  const lampRoom = lathe([[0, 0], [0.15, 0], [0.15, 0.22], [0.15, 0.22], [0, 0.22]], { segments: 32 });
+  const cap = lathe([[0, 0], [0.22, 0], [0.22, 0], [0.2, 0.04], [0.06, 0.2], [0.03, 0.26], [0, 0.3]], { segments: 40 });
+  const islandH = (x, z) => {
+    const r = Math.max(Math.abs(x), Math.abs(z)) / 1.25, k = Math.max(0, 1 - r * r);
+    return 0.015 + k * k * (0.28 + 0.18 * noise.fbm2(x * 0.9 + 3, z * 0.9, { octaves: 4 })) ;
+  };
+  const island = heightfield({ width: 2.6, depth: 2.6, nx: 90, nz: 90, height: islandH,
+    color: (p, n) => { const k = Math.min(1, Math.max(0, (n[1] - 0.72) / 0.2)); return [0.36 + 0.52 * k, 0.4 + 0.5 * k, 0.45 + 0.47 * k]; } });
+  const rock = icosphere({ radius: 0.16, detail: 2, flat: true, displace: (v) => 0.22 * noise.simplex3(v[0] * 2.2, v[1] * 2.2, v[2] * 2.2) });
+  const arch = loft([[-0.95, 0.05, 0.55], [-0.75, 0.55, 0.62], [-0.35, 0.78, 0.66], [0.05, 0.5, 0.7], [0.2, 0.02, 0.72]],
+    { radius: (u) => 0.05 + 0.09 * Math.sin(Math.PI * u) ** 0.8 * (1 - 0.35 * u), radialSegments: 24, segments: 80 });
+  const crystalShape = [[0, 0.5], [-0.18, 0.18], [-0.12, -0.42], [0.14, -0.4], [0.2, 0.12]];
+  const crystal = extrude(crystalShape, { depth: 0.22, bevel: 0.05, bevelSegments: 4 });
+
+  // ── hero scene ──
+  const hero = engine.createScene();
+  hero.setEnvironment(env);
+  hero.add(floor, floorMat);
+  hero.add(plinthBig, jelly(ICE, { thickness: 3.2 }), { position: [0, 0.56, 0] });
+  const top = 1.1;
+  hero.add(island, { color: '#FFFFFF', roughness: 0.62, clearcoat: 0.2 }, { position: [0, top, 0] });
+  const lhX = 0.45, lhZ = -0.35, lhY = top + islandH(lhX, lhZ) - 0.02;
+  hero.add(tower, { color: '#F4F1EA', roughness: 0.35, clearcoat: 0.6,
+    bands: [{ color: '#F4F1EA', at: 0 }, { color: '#B4473A', at: 0.3 }, { color: '#F4F1EA', at: 0.52 }, { color: '#B4473A', at: 0.74 }], bandSoftness: 0.004 },
+    { position: [lhX, lhY, lhZ] });
+  const lamp = hero.add(lampRoom, { color: '#FFE2B0', emissive: '#FFC978', emissiveStrength: 6, roughness: 0.2 }, { position: [lhX, lhY + 1.12, lhZ] });
+  hero.add(cap, { color: '#2B3A4A', roughness: 0.3, metal: 0.6, clearcoat: 0.4 }, { position: [lhX, lhY + 1.33, lhZ] });
+  hero.add(arch, { color: '#D7EDF4', roughness: 0.18, clearcoat: 1, transmission: 0 }, { position: [0, top + 0.02, -0.1] });
+  [[-0.7, -0.6, 1], [0.95, 0.65, 0.8], [-0.3, 0.9, 0.7], [1.0, -0.9, 0.9]].forEach(([x, z, s], i) =>
+    hero.add(rock, { color: '#5E6873', roughness: 0.75 }, { position: [x, top + islandH(x, z) + 0.03, z], scale: s, rotation: [i, i * 2, 0] }));
+  hero.add(crystal, { color: '#BFE6F0', transmission: 1, ior: 1.5, roughness: 0.05, thickness: 0.25, attenuationColor: '#7CC5DD', attenuationDistance: 0.4, dispersion: 0.03, scatter: 0.3 },
+    { position: [-0.55, top + 0.32, 0.25], rotation: [0.15, 0.6, -0.12] });
+  hero.update = (t) => { lamp.material.emissiveStrength = 5 + 1.2 * Math.sin(t * 3.1) ; };
+
+  if (q.has('hook')) addWaterHook(hero);
+  const heroCam = new OrbitCamera({ target: [0, 1.05, 0], yaw: 0.62, pitch: 0.36, distance: 9.5, fov: 30, minDistance: 4, maxDistance: 22 });
+  const stage = document.getElementById('stage');
+  const vHero = engine.addViewport({ element: stage, scene: hero, camera: heroCam, radius: 20, live: true });
+
+  // ── grid scenes ──
+  const PAL = [
+    ICE,
+    [{ color: '#3A1F4A', at: 0 }, { color: '#8B4A7A', at: 0.4 }, { color: '#E59AAE', at: 0.7 }, { color: '#F2B9C6', at: 0.88 }],
+    [{ color: '#103B34', at: 0 }, { color: '#2F8A6E', at: 0.4 }, { color: '#9FDCB8', at: 0.72 }, { color: '#B9E8C9', at: 0.88 }],
+    [{ color: '#3B2412', at: 0 }, { color: '#A0674C', at: 0.38 }, { color: '#D9A27F', at: 0.68 }, { color: '#EFC9A6', at: 0.88 }],
+    [{ color: '#1A2340', at: 0 }, { color: '#3B4A66', at: 0.4 }, { color: '#9DB0CC', at: 0.7 }, { color: '#C3D0E3', at: 0.88 }],
+    [{ color: '#06243F', at: 0 }, { color: '#1F5590', at: 0.4 }, { color: '#8FB8E6', at: 0.72 }, { color: '#B9D3F0', at: 0.88 }],
+  ];
+  const vase = lathe((() => { const p = [[0, 0], [0.32, 0], [0.32, 0]]; for (let i = 0; i <= 24; i++) { const t = i / 24; p.push([0.32 + 0.18 * Math.sin(t * Math.PI * 1.1) - 0.2 * t * t, 0.02 + t * 1.1]); } p.push([0.14, 1.12], [0.14, 1.12], [0.11, 1.1], [0.11, 0.3]); return p; })(), { segments: 64 });
+  const spiral = loft(Array.from({ length: 9 }, (_, i) => { const a = i * 0.9; return [Math.cos(a) * (0.55 - i * 0.04), 0.05 + i * 0.14, Math.sin(a) * (0.55 - i * 0.04)]; }),
+    { radius: (u) => 0.13 * (1 - u) + 0.015, radialSegments: 24, segments: 120 });
+  const star = extrude(Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.26 : 0.6; return [Math.cos(a) * r, Math.sin(a) * r]; }), { depth: 0.24, bevel: 0.06, bevelSegments: 5 });
+  const mountain = heightfield({ width: 2.1, depth: 2.1, nx: 110, nz: 110,
+    height: (x, z) => { const r = Math.hypot(x, z) / 1.05, k = Math.max(0, 1 - r); const e = Math.max(Math.abs(x), Math.abs(z)) / 1.05; const edge = Math.max(0, 1 - Math.pow(e, 8)); return edge * (0.02 + k * k * (0.9 + 0.35 * noise.fbm2(x * 1.6, z * 1.6, { octaves: 5 }))); },
+    color: (p, n) => p[1] > 0.45 && n[1] > 0.6 ? '#F4F7F9' : n[1] > 0.8 ? '#8E9A6A' : '#857E73' });
+  const ball = icosphere({ radius: 0.48, detail: 4 });
+  const stripes = lathe([[0, 0], [0.5, 0], [0.5, 0], [0.5, 0.7], [0.5, 0.7], [0, 0.7]], { segments: 64 });
+
+  const cards = [
+    { label: '받침', setup: (s) => { s.add(plinth, jelly(PAL[0], { thickness: 2.6 }), { position: [0, 0.46, 0] }); return null; } },
+    { label: '회전체', setup: (s) => s.add(vase, { color: '#E9E2D4', roughness: 0.28, clearcoat: 0.8 }, { position: [0, 0.9, 0] }) },
+    { label: '로프트', setup: (s) => s.add(spiral, { color: '#E6A04A', roughness: 0.3, metal: 0.0, clearcoat: 1 }, { position: [0, 0.9, 0] }) },
+    { label: '압출', setup: (s) => s.add(star, { color: '#E0B870', roughness: 0.34, metal: 1 }, { position: [0, 1.6, 0], rotation: [0, 0.4, 0] }) },
+    { label: '지형', setup: (s) => s.add(mountain, { roughness: 0.75 }, { position: [0, 0.9, 0] }) },
+    { label: '유리', setup: (s) => { s.add(stripes, { color: '#F2F2F0', bands: [{ color: '#F2F2F0', at: 0 }, { color: '#1F5590', at: 0.33 }, { color: '#F2F2F0', at: 0.5 }, { color: '#B4473A', at: 0.75 }], bandSoftness: 0.003, roughness: 0.4 }, { position: [-0.35, 0.9, -0.5], scale: [0.9, 1.4, 0.9] });
+      return s.add(ball, { color: '#FFFFFF', transmission: 1, ior: 1.5, roughness: 0.03, thickness: 0.96, refraction: 1.6, attenuationColor: '#CFE9F2', attenuationDistance: 1.5, dispersion: 0.03, scatter: 0.1, clearcoat: 0 }, { position: [0.25, 1.38, 0.35] }); } },
+  ];
+  const grid = document.getElementById('grid');
+  const gridVps = cards.map((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'cell'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', c.label);
+    el.innerHTML = `<span class="lab">${c.label}</span>`;
+    grid.appendChild(el);
+    const s = engine.createScene();
+    s.setEnvironment(env);
+    s.add(floor, floorMat);
+    if (i !== 0) s.add(plinth, jelly(PAL[i], { thickness: 2.6 }), { position: [0, 0.46, 0] });
+    const spin = c.setup(s);
+    s.update = (t) => { if (spin) spin.rotation = [spin.rotation[0], t * 0.6 + i, spin.rotation[2]]; };
+    const cam = new OrbitCamera({ mode: 'tilt', target: [0, 0.95, 0], yaw: 0.55, pitch: 0.42, distance: 7.6, fov: 30, tiltDeg: 6 });
+    const vp = engine.addViewport({ element: el, scene: s, camera: cam, radius: 16, onTap: () => focusCell(i) });
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') focusCell(i); });
+    el.addEventListener('focus', () => focusCell(i));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') focusCell(i); });
+    return { vp, el };
+  });
+  function focusCell(i) {
+    engine.focus(gridVps[i].vp);
+    gridVps.forEach((g, k) => g.el.dataset.live = String(k === i));
+  }
+
+  // ── mode switch ──
+  const bOne = document.getElementById('bOne'), bGrid = document.getElementById('bGrid');
+  function setMode(m) {
+    const one = m === 'one';
+    stage.hidden = !one; grid.hidden = one;
+    bOne.setAttribute('aria-pressed', String(one)); bGrid.setAttribute('aria-pressed', String(!one));
+    if (one) engine.focus(vHero); else focusCell(0);
+    try { localStorage.setItem('engine-test-mode', m); } catch { }
+  }
+  bOne.onclick = () => setMode('one'); bGrid.onclick = () => setMode('grid');
+  let start = q.get('mode');
+  if (!start) { try { start = localStorage.getItem('engine-test-mode'); } catch { } }
+  setMode(start === 'grid' ? 'grid' : 'one');
+
+  // Smoke test for the custom transparent hook: a water ring that refracts the opaque pass and uses scene depth.
+  async function addWaterHook(scene) {
+    const d = engine.device;
+    const code = E.WGSL.frame + E.WGSL.trans + `
+struct HV { @builtin(position) pos: vec4f, @location(0) wp: vec3f };
+@vertex fn vs(@location(0) p: vec3f) -> HV { var o: HV; let w = vec3f(p.x, 0.22, p.z); o.wp = w; o.pos = F.viewProj * vec4f(w, 1.0); return o; }
+@fragment fn fs(v: HV) -> @location(0) vec4f {
+  let q = abs(v.wp.xz) - vec2f(1.42);
+  if (length(max(q, vec2f(0.0))) < 0.3) { discard; }
+  let uv = v.pos.xy * F.viewport.zw;
+  let dep = linDepth(opaqueDepthAt(v.pos.xy)) - linDepth(v.pos.z);
+  let t = F.camPos.w;
+  let wob = vec2f(sin(v.wp.x * 5.0 + t * 1.5 + v.wp.z * 2.0), cos(v.wp.z * 5.0 + t * 1.3 - v.wp.x)) * 0.006;
+  let bg = sampleOpaque(uv + wob);
+  let deep = 1.0 - exp(-dep * 2.0);
+  let water = mix(bg, vec3f(0.01, 0.06, 0.1), deep * 0.85);
+  let foam = smoothstep(0.08, 0.0, dep);
+  let N = normalize(vec3f(wob.x * 25.0, 1.0, wob.y * 25.0));
+  let Vd = normalize(F.camPos.xyz - v.wp);
+  let fr = 0.02 + 0.98 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0);
+  let c = mix(water, envColor(reflect(-Vd, N), 0.04, 1.0) * F.ambient.w, fr) + vec3f(foam * 0.7);
+  return vec4f(fogMix(c, v.wp), 1.0);
+}`;
+    const mod = d.createShaderModule({ code });
+    const info = await mod.getCompilationInfo();
+    info.messages.forEach((m) => (m.type === 'error' ? console.error : console.warn)('water', m.lineNum, m.message));
+    d.pushErrorScope('validation');
+    const pipe = await d.createRenderPipelineAsync({
+      layout: d.createPipelineLayout({ bindGroupLayouts: [engine.layouts.frame, engine.layouts.empty, engine.layouts.trans] }),
+      vertex: { module: mod, entryPoint: 'vs', buffers: [E.VERTEX_LAYOUT] },
+      fragment: { module: mod, entryPoint: 'fs', targets: [{ format: engine.formats.color }] },
+      depthStencil: { format: engine.formats.depth, depthWriteEnabled: false, depthCompare: 'less' },
+      multisample: { count: engine.formats.sampleCount },
+    });
+    const err = await d.popErrorScope(); if (err) console.error('water pipeline', err.message);
+    const mesh = plane({ width: 9, depth: 9 });
+    scene.onTransparent = (ctx) => {
+      const p = ctx.pass, g = engine.upload(mesh);
+      p.setPipeline(pipe);
+      p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, ctx.bindGroups.empty); p.setBindGroup(2, ctx.bindGroups.trans);
+      p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
+    };
+    scene.changed();
+  }
+
+  window.__vpRenders = () => engine.viewports.map((v) => v.renders);
+}
+</script>
+</body>
+</html>

@@ -92,6 +92,9 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
 
     val hdr: Boolean get() = tier.hdr
 
+    /** Highest MSAA that produced a complete FBO (starts at the probe's value, only goes down). */
+    val maxMsaa: Int get() = tier.maxMsaa
+
     /** Frees size-dependent targets (memory trim). They are rebuilt on the next frame. */
     fun dropTargets(kinds: Collection<SurfaceKind> = SurfaceKind.entries) {
         for (k in kinds) { targets.remove(k)?.delete(); shadows.remove(k)?.delete() }
@@ -115,7 +118,8 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
     fun beginFrame() { frameId++ }
 
     // ── targets with tier step-down ──
-    private fun ensureTargets(kind: SurfaceKind, w: Int, h: Int, samples: Int): FrameTargets? {
+    private fun ensureTargets(kind: SurfaceKind, w: Int, h: Int, wanted: Int): FrameTargets? {
+        val samples = minOf(wanted, tier.maxMsaa)
         val cur = targets[kind]
         if (cur != null && cur.w >= w && cur.h >= h && cur.samples == samples && cur.hdr == tier.hdr) return cur
         cur?.delete(); targets.remove(kind)
@@ -127,6 +131,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
                 val t = FrameTargets.create(sw, sh, s, hdr, 6)
                 if (t != null) {
                     if (hdr != tier.hdr) tier = tier.copy(hdr = false, reason = "RGBA16F FBO incomplete")
+                    if (s < samples) tier = tier.copy(maxMsaa = s)
                     targets[kind] = t
                     return t
                 }
@@ -150,7 +155,8 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         viewW = w; viewH = h
         val tg = ensureTargets(job.kind, w, h, job.samples) ?: return false
         val backdropOnly = job.kind == SurfaceKind.BACKDROP
-        val sm = shadowMaps(if (backdropOnly) SurfaceKind.CARD else job.kind) ?: return false
+        val sm = if (backdropOnly) null else (shadowMaps(job.kind) ?: return false)
+        val shadowSize = sm?.size ?: RenderBudget.shadowSize(SurfaceKind.CARD)
         val scene = job.scene
         if (updatedAt[scene] != frameId) { updatedAt[scene] = frameId; scene.update?.invoke(time, dt) }
         val ldr = !tg.hdr
@@ -162,7 +168,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         val sun = Vec3.norm(scene.env.sunDir)
         val light = Packing.fitLightFrustum(sun, Packing.casters(scene, worlds).let { c -> if (backdropOnly) emptyList() else c })
         val anyHaze = Packing.packFrame(
-            frameData, scene, cam, light, time, w, h, tg.w, tg.h, sm.size,
+            frameData, scene, cam, light, time, w, h, tg.w, tg.h, shadowSize,
             transparentSurface = job.transparent, ldr = ldr, backdrop = job.backdrop,
         ) && !backdropOnly
         frameBuf.position(0); frameBuf.put(frameData).position(0)
@@ -198,11 +204,11 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST); GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LESS); GLES30.glDepthMask(true)
         GLES30.glColorMask(true, true, true, true)
-        for ((map, wantT) in listOf(sm.a to false, sm.b to true)) {
+        if (sm != null) for ((map, wantT) in listOf(sm.a to false, sm.b to true)) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, map.fbo)
             GLES30.glViewport(0, 0, sm.size, sm.size)
             GLES30.glClearDepthf(1f); GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
-            if (!scene.shadow.enabled || backdropOnly) continue
+            if (!scene.shadow.enabled) continue
             use(EngineShaders.SHADOW)
             GLES30.glDisable(GLES30.GL_CULL_FACE)
             GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL); GLES30.glPolygonOffset(2f, 2f)
@@ -233,6 +239,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         }
         val gl = HookGl(scene, sm, tg)
         scene.onOpaque?.let { hook ->
+            cull(GLES30.GL_BACK); GLES30.glUseProgram(0)
             hook(PassContext(PassContext.Pass.OPAQUE, time, dt, cam, w, h, job.transparent, ldr, tg.samples, gl))
             restore(tg, sm, null, depthWrite = true)
         }
@@ -257,6 +264,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
             val sorted = trans.sortedByDescending { val m = worlds[it]!!; Vec3.len(Vec3.sub(doubleArrayOf(m[12].toDouble(), m[13].toDouble(), m[14].toDouble()), eye)) }
             for (it in sorted) { use(EngineShaders.TRANS); cull(if (it.material.doubleSided) 0 else GLES30.GL_BACK); draw(it) }
             scene.onTransparent?.let { hook ->
+                cull(GLES30.GL_BACK); GLES30.glUseProgram(0)
                 hook(PassContext(PassContext.Pass.TRANSPARENT, time, dt, cam, w, h, job.transparent, ldr, tg.samples, gl))
                 restore(tg, sm, tg, depthWrite = false)
             }
@@ -316,7 +324,10 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         GLES30.glUniform1f(comp.loc("uExposure"), job.exposure)
         fullscreen()
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        return GLES30.glGetError() == GLES30.GL_NO_ERROR
+        val ok = GLES30.glGetError() == GLES30.GL_NO_ERROR
+        // the backdrop redraws only on size / colour change: do not keep a third full-screen target set around
+        if (backdropOnly) dropTargets(listOf(SurfaceKind.BACKDROP))
+        return ok
     }
 
     private fun bloomUniforms(p: GlProgram, dw: Int, dh: Int, sw: Int, sh: Int, src: TexTarget, prefilter: Float) {
@@ -341,20 +352,21 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
 
     private fun use(spec: ProgramSpec): GlProgram = programs.get(spec).also { GLES30.glUseProgram(it.id) }
 
-    private fun bindEngineTextures(sm: ShadowMaps, tg: FrameTargets?) {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_SHADOW_A); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm.a.tex)
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_SHADOW_B); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm.b.tex)
+    private fun bindEngineTextures(sm: ShadowMaps?, tg: FrameTargets?) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_SHADOW_A); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm?.a?.tex ?: 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_SHADOW_B); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm?.b?.tex ?: 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_OPAQUE); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tg?.resolve?.tex ?: 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UboBindings.UNIT_DEPTH); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tg?.depthTex ?: 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
     /** Engine state for a pass, re-established after a scene hook. [resolved] binds opaqueTex / sceneDepth. */
-    private fun restore(tg: FrameTargets, sm: ShadowMaps, resolved: FrameTargets?, depthWrite: Boolean) {
+    private fun restore(tg: FrameTargets, sm: ShadowMaps?, resolved: FrameTargets?, depthWrite: Boolean) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, tg.msFbo)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST); GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LESS); GLES30.glDepthMask(depthWrite)
         GLES30.glColorMask(true, true, true, true)
+        cull(GLES30.GL_BACK)
         GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, UboBindings.FRAME, frameUbo)
         GLES30.glBindVertexArray(0)
         bindEngineTextures(sm, resolved)
@@ -378,7 +390,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
     }
 
     /** [SceneGl] for hooks of one view. */
-    private inner class HookGl(val scene: Scene, val sm: ShadowMaps, val tg: FrameTargets) : SceneGl {
+    private inner class HookGl(val scene: Scene, val sm: ShadowMaps?, val tg: FrameTargets) : SceneGl {
         override fun program(spec: ProgramSpec): Int = programs.get(spec).id
         override fun use(program: Int) { GLES30.glUseProgram(program) }
         override fun setObject(model: FloatArray, material: Material, mesh: Mesh) {
