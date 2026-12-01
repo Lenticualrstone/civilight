@@ -70,7 +70,6 @@ class Rule20CastTest {
         assertEquals("제자리에 남음 · 지운 인물로 보임", sheet.staysTitle)
         assertEquals(listOf("대사 화자 14", "씬 등장 2", "@연결 3", "레코더 칩 1"), sheet.stays.map { it.text })
         assertEquals("1-6 씬 2 · 씬 4", sheet.stays.first().sub)
-        assertEquals("점검 센터" to "◇ 1줄로 모임 · 한꺼번에 바꾸기", sheet.checkRow)
         assertEquals(Triple("중복이면", "지우지 않고 합치기", "다른 인물과 합치기 ›"), sheet.mergeRow)
         assertEquals("휴지통 · 30일 · 되살리면 다시 이어짐", sheet.footnote)
         assertEquals("취소" to "휴지통으로", sheet.cancelLabel to sheet.confirmLabel)
@@ -82,7 +81,7 @@ class Rule20CastTest {
 
     @Test
     fun `TC-20-02 after delete`() {
-        assertEquals("인물 노아 지움 · 참조 20 · 점검 센터 · 되돌리기", DeleteImpact.of(live, EntityKind.CHARACTER, K.NOAH, links).deletedToast)
+        assertEquals("인물 노아 지움 · 참조 20 · 되돌리기", DeleteImpact.of(live, EntityKind.CHARACTER, K.NOAH, links).deletedToast)
         // The fixture holds the state after the delete.
         val list = CastList.build(doc, Fx.LATEST)
         assertEquals("전체 11", list.chips.first().label)

@@ -3,10 +3,8 @@ package io.github.lenticualrstone.civilight.feature.world.list
 import io.github.lenticualrstone.civilight.domain.library.onboarding.ModuleTours
 import io.github.lenticualrstone.civilight.domain.library.onboarding.TourModule
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
-import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** LIB-19 world tour holes (emulator QA 2026-11-23: its cards floated with nothing marked). */
@@ -15,17 +13,16 @@ class WorldTourStepsTest {
         WorldListItem.Row(WorldKind.TERM, key, key, "", "첫 공개 1-7", candidates)
 
     @Test
-    fun `step ids follow the tour's copy, and the hint line is what 공개 시점 explains`() {
+    fun `step ids follow the tour's copy`() {
         val steps = ModuleTours.steps(TourModule.WORLD_TIMELINE)
         assertEquals(WorldTourSteps.COUNT, steps.size)
         assertEquals("공개 시점", steps[WorldTourSteps.REVEAL].title)
         assertEquals("용어 잇기", steps[WorldTourSteps.LINK].title)
-        assertTrue(WorldCopy.TERM_HINT.startsWith("공개 시점"))
     }
 
     @Test
-    fun `every step has the always-shown segments as fallback`() {
-        assertEquals((0 until WorldTourSteps.COUNT).toList(), WorldTourSteps.TABS_FALLBACK.sorted())
+    fun `용어 잇기 has the always-shown segments as fallback`() {
+        assertEquals(listOf(WorldTourSteps.LINK), WorldTourSteps.TABS_FALLBACK)
     }
 
     @Test

@@ -104,7 +104,7 @@ class OnboardingTest {
         assertTrue(ui.oneLiner!!.isNotBlank())
         assertEquals(listOf("스크립트 · 1-7 씬 3", "인물 · 리엔", "세계 · 오리지늄 등불"), ui.explore.map { it.title })
         assertEquals(
-            listOf("대사 · 나레이션 · 연출 지시 · 변화 표식", "시점에 따라 바뀌는 필드와 관계", "용어 공개 시점과 점검"),
+            listOf("대사 · 나레이션 · 연출 지시 · 변화 표식", "시점에 따라 바뀌는 필드와 관계", "용어 공개 시점"),
             ui.explore.map { it.sub },
         )
         assertEquals(

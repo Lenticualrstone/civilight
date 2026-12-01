@@ -130,7 +130,7 @@ class SettingsBatch6Test {
         assertEquals("이동 시간 부족 · 같은 때 · 동시에 두 장소", ui.checkTravel.sub)
         // (0.2.0, S-2) The travel check is off by default.
         assertFalse(ui.checkTravel.on)
-        assertEquals("점검 센터 ◇", ui.checkNoPlace.sub)
+        assertNull(ui.checkNoPlace.sub)
         assertTrue(ui.checkNoPlace.on)
     }
 

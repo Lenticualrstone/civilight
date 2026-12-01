@@ -83,13 +83,12 @@ class GallerySearchTest {
 
     @Test
     fun commandChipWithAnEmptyQueryListsTheCommands() {
-        val search = ProjectSearch(g0, SearchContext(openCheckCount = 3))
+        val search = ProjectSearch(g0, SearchContext())
         val commands = search.search("", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)
         assertNotNull(commands)
         val labels = commands!!.items.map { (it as SearchItem.CommandItem).label.text }
-        assertEquals(listOf("시점 바꾸기", "점검 센터 열기"), labels)
+        assertEquals(listOf("시점 바꾸기"), labels)
         assertTrue(commands.items.all { (it as SearchItem.CommandItem).label.hits.isEmpty() })
-        assertEquals("› 점검 센터 열기 | 확인할 항목 3", (commands.items[1] as SearchItem.CommandItem).line)
         assertTrue(search.search("", SearchFilter.ALL).sections.isEmpty())
         assertNull(search.search("  ", SearchFilter.COMMAND).empty)
     }

@@ -61,7 +61,7 @@ class ScriptCopyLintTest {
     fun `no TODO_COPY string is left where it can reach the screen, and no sentence ends in 요`() {
         val every = ScriptCopy.all + ChangeCopy.all + MoveCopy.all + TransitionCopy.all + batch5 + AssetsCopy.all + AssetsCopy.buttons +
             ScriptCopy.LINK_PICKER_TITLE + ScriptCopy.UNDO_TYPING + ScriptCopy.NO_ASSETS + ScriptCopy.REF_NOT_DIALOGUE +
-            ScriptCopy.MODS_NO_CHECKS + ScriptCopy.MODS_SCENE_EMPTY + MoveCopy.PASTE + AssetsCopy.NO_ASSETS +
+            ScriptCopy.MODS_SCENE_EMPTY + MoveCopy.PASTE + AssetsCopy.NO_ASSETS +
             WriteCopy.all + WriteCopy.buttons
         assertTrue(every.none { it.startsWith(TODO) })
         assertTrue(every.none { it.endsWith("요") || it.endsWith("요.") })

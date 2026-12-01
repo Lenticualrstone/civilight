@@ -76,7 +76,7 @@ class TravelChecksTest {
         assertEquals(1, noPlaceOff.ofType(CheckType.TRAVEL_SHORTAGE).size)
     }
 
-    /** STO TRV-12: places on a map without scale cannot be measured (`◇ 축척 없음 · 점검 못 함`), no ▲. */
+    /** STO TRV-12: places on a map without scale cannot be measured (`◇ 축척 없음 · 이동 시간 계산 못 함`), no ▲. */
     @Test
     fun trv12_noScaleCannotCheck() {
         val noScale = doc.copy(maps = doc.maps.mapValues { (k, m) -> if (k == K.MAP_LOWER_DISTRICT) m.copy(scale = null) else m })
@@ -84,7 +84,7 @@ class TravelChecksTest {
         assertTrue(report.ofType(CheckType.TRAVEL_SHORTAGE).isEmpty())
         val rows = report.ofType(CheckType.TRAVEL_NO_SCALE)
         assertTrue(rows.isNotEmpty())
-        assertTrue(rows.all { it.cannotCheck && it.title == "◇ 축척 없음 · 점검 못 함" && it.marker == Marker.NOTICE })
+        assertTrue(rows.all { it.cannotCheck && it.title == "◇ 축척 없음 · 이동 시간 계산 못 함" && it.marker == Marker.NOTICE })
         assertTrue(rows.all { it.actions.single().label == "축척 맞추기" })
         // One row per scene pair.
         assertEquals(rows.size, rows.map { it.subjectKeys }.distinct().size)

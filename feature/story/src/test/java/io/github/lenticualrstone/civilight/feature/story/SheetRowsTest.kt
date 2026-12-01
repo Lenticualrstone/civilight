@@ -122,7 +122,7 @@ class SheetRowsTest {
     @Test
     fun sto16_insideTheScriptTheLensCommandIsLensToScene() {
         val p = doc.project.key
-        val script = SearchModel.context(doc, Script(p, sceneKey = s9), locked = true, openChecks = 0)
+        val script = SearchModel.context(doc, Script(p, sceneKey = s9), locked = true)
         val items = ProjectSearch(doc, script).search("렌즈", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)!!.items
         val taps = items.map { SearchModel.tap(p, it, script) }
         assertTrue(SearchTap.LensToScene(s9) in taps)

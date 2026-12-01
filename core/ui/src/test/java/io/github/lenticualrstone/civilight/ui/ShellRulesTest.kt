@@ -6,7 +6,6 @@ import io.github.lenticualrstone.civilight.model.app.AppSettings
 import io.github.lenticualrstone.civilight.model.project.Protections
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.FeatureModule
 import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
@@ -52,7 +51,6 @@ class ShellRulesTest {
         assertFalse(ListDetailPairs.isPair(ProjectHome("P"), StoryStructure("P")))
         assertTrue(ListDetailPairs.isPair(CastList("P"), CharacterProfile("P", "C")))
         assertTrue(ListDetailPairs.isPair(World("P"), TermCard("P", "T")))
-        assertTrue(ListDetailPairs.isPair(CheckCenter("P"), Script("P")))
         assertFalse(ListDetailPairs.isPair(CastList("P"), CharacterProfile("Q", "C")))
         assertFalse(ListDetailPairs.isPair(World("P"), CharacterProfile("P", "C")))
         assertFalse(ListDetailPairs.isPair(Settings, Script("P")))

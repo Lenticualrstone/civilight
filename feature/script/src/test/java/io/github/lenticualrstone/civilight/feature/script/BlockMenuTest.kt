@@ -13,8 +13,6 @@ import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.DISPL
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.EDIT
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.INSERT_AFTER
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.KIND
-import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.MENTION_OR_PAYOFF
-import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.PLANT
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.PROPS
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.REF
 import io.github.lenticualrstone.civilight.feature.script.ui.BlockMenuItem.SCENE_CUT
@@ -30,23 +28,20 @@ class BlockMenuTest {
     @Test
     fun `a dialogue block lists every action in order, 지우기 last and apart`() {
         val items = BlockMenu.items(edit = true, editLocked = false, kind = BlockKind.DIALOGUE)
-        assertEquals(listOf(EDIT, INSERT_AFTER, KIND, SCENE_CUT, BRANCH, PLANT, MENTION_OR_PAYOFF, DISPLAY_NAME, TIME, REF, PROPS, DELETE), items)
+        assertEquals(listOf(EDIT, INSERT_AFTER, KIND, SCENE_CUT, BRANCH, DISPLAY_NAME, TIME, REF, PROPS, DELETE), items)
         assertTrue(BlockMenu.dividerBefore(items, items.indexOf(DELETE)))
         assertTrue(DELETE.warning)
         assertTrue(items.filter { it != DELETE }.none { it.warning })
         // Lines between the four groups only.
         assertEquals(3, items.indices.count { BlockMenu.dividerBefore(items, it) })
-        assertEquals(6f * 2 + 48f * 12 + 9f * 3, BlockMenu.heightDp(items), 0f)
+        assertEquals(6f * 2 + 48f * 10 + 9f * 3, BlockMenu.heightDp(items), 0f)
     }
 
     @Test
-    fun `kind rules - no 복선 심기 on a memo, 표시 이름 only on dialogue`() {
+    fun `kind rules - 표시 이름 only on dialogue`() {
         val memo = BlockMenu.items(edit = true, editLocked = false, kind = BlockKind.MEMO)
-        assertFalse(PLANT in memo)
-        assertTrue(MENTION_OR_PAYOFF in memo)
         assertFalse(DISPLAY_NAME in memo)
         val narration = BlockMenu.items(edit = true, editLocked = false, kind = BlockKind.NARRATION)
-        assertTrue(PLANT in narration)
         assertFalse(DISPLAY_NAME in narration)
     }
 

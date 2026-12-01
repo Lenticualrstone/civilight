@@ -141,10 +141,8 @@ class SearchTest {
 
     @Test
     fun srch07_commands() {
-        val ctx = SearchContext(openCheckCount = 3)
-        val check = search("점검", ctx = ctx).section(SearchSectionKind.COMMAND)!!.items.single() as SearchItem.CommandItem
-        assertEquals("› 점검 센터 열기 | 확인할 항목 3", check.line)
-        assertEquals(SearchCommand.OPEN_CHECKS, check.command)
+        val ctx = SearchContext()
+        assertNull(search("점검", ctx = ctx).section(SearchSectionKind.COMMAND))
         val lens = search("시점", ctx = ctx).section(SearchSectionKind.COMMAND)!!.items.single() as SearchItem.CommandItem
         assertEquals("› 시점 바꾸기 | 지금: 최신 · 1-7", lens.line)
         val inScript = SearchContext(inScript = true, currentSceneKey = K.SCENE_1_7_3, currentEpisodeKey = K.EPISODE_1_7)

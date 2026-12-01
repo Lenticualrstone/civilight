@@ -3,7 +3,7 @@ package io.github.lenticualrstone.civilight.feature.story
 import io.github.lenticualrstone.civilight.designsystem.text.CopyLint
 import io.github.lenticualrstone.civilight.designsystem.theme.MotionLint
 import io.github.lenticualrstone.civilight.feature.story.bulk.BulkCopy
-import io.github.lenticualrstone.civilight.feature.story.check.TravelCopy
+import io.github.lenticualrstone.civilight.feature.story.where.TravelCopy
 import io.github.lenticualrstone.civilight.feature.story.common.StoryCopy
 import io.github.lenticualrstone.civilight.feature.story.search.SearchCopy
 import io.github.lenticualrstone.civilight.feature.story.home.HomeCopy

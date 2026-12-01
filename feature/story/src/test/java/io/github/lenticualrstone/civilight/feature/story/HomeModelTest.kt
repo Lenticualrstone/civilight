@@ -10,7 +10,6 @@ import io.github.lenticualrstone.civilight.model.app.LensState
 import io.github.lenticualrstone.civilight.model.position.LensPoint
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.PageList
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
@@ -104,14 +103,14 @@ class HomeModelTest {
     @Test
     fun shortcutsInBoardOrderAndTheirRoutes() {
         val ui = home()
-        assertEquals(listOf("인물", "세계", "연표", "지도", "캔버스", "갤러리", "페이지", "점검 센터", "설정"), ui.shortcuts.map { it.label })
+        assertEquals(listOf("인물", "세계", "연표", "지도", "캔버스", "갤러리", "페이지", "설정"), ui.shortcuts.map { it.label })
         assertTrue(HomeShortcut.SETTINGS.dim)
         val p = K.PROJECT
         assertEquals(
             listOf(
-                StoryStructure(p), io.github.lenticualrstone.civilight.navigation.MarksList(p), CastList(p), World(p),
+                StoryStructure(p), CastList(p), World(p),
                 io.github.lenticualrstone.civilight.navigation.MapList(p), Timeline(p), CanvasBoard(p),
-                Gallery.ofProject(p), PageList(p), CheckCenter(p), ProjectSettings(p),
+                Gallery.ofProject(p), PageList(p), ProjectSettings(p),
             ),
             HomeShortcut.entries.map { it.route(p) },
         )
@@ -120,12 +119,12 @@ class HomeModelTest {
     @Test
     fun settingsKeepsItsOwnLastRow_GAL03() {
         val rows = HomeModel.shortcutRows(HomeModel.shortcuts(doc))
-        assertEquals(listOf(3, 3, 2, 1), rows.map { it.size })
+        assertEquals(listOf(3, 3, 1, 1), rows.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), rows.last())
         assertTrue(rows.dropLast(1).all { HomeShortcut.SETTINGS !in it })
         val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
         val noTime = HomeModel.shortcutRows(HomeModel.shortcuts(none))
-        assertEquals(listOf(3, 3, 1, 1), noTime.map { it.size })
+        assertEquals(listOf(3, 3, 1), noTime.map { it.size })
         assertEquals(listOf(HomeShortcut.SETTINGS), noTime.last())
     }
 
@@ -198,24 +197,6 @@ class HomeModelTest {
         val hidden = doc.withUnit(K.SCENE_1_7_3) { it.copy(hidden = true) }
         assertFalse(home(hidden, locked = true).meta.endsWith("1-7 씬 3"))
         assertTrue(home(hidden, locked = false).meta.endsWith("최신 1-7 씬 3"))
-    }
-}
-
-/** (0.2.0, N-41) The `할 일 · 복선` route's filter. */
-class MarksListRouteTest {
-    @org.junit.Test
-    fun `the route filter is a mark state name, 열림 otherwise`() {
-        val p = io.github.lenticualrstone.civilight.model.sample.ExampleKeys.PROJECT
-        org.junit.Assert.assertEquals(
-            io.github.lenticualrstone.civilight.model.marks.MarkState.OPEN,
-            io.github.lenticualrstone.civilight.feature.story.home.MarksListRoute.filterOf(io.github.lenticualrstone.civilight.navigation.MarksList(p)),
-        )
-        val done = io.github.lenticualrstone.civilight.model.marks.MarkState.entries.last()
-        org.junit.Assert.assertEquals(done, io.github.lenticualrstone.civilight.feature.story.home.MarksListRoute.filterOf(io.github.lenticualrstone.civilight.navigation.MarksList(p, done.name)))
-        org.junit.Assert.assertEquals(
-            io.github.lenticualrstone.civilight.model.marks.MarkState.OPEN,
-            io.github.lenticualrstone.civilight.feature.story.home.MarksListRoute.filterOf(io.github.lenticualrstone.civilight.navigation.MarksList(p, "NOPE")),
-        )
     }
 }
 
