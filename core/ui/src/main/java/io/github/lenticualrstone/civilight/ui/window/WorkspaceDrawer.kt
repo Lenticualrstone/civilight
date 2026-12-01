@@ -44,6 +44,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -258,7 +259,7 @@ fun ProjectWorkspaceDrawerHost(
     val latestFlingThresholdPx by rememberUpdatedState(flingThresholdPx)
 
     val glassSource = rememberGlassSource()
-    val recordBackdrop = !pushSwipeMode && composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
+    val recordBackdrop = !pushSwipeMode && !inner && composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
 
     fun go(item: NavItemId) {
         val d = deps ?: return
@@ -372,6 +373,8 @@ fun ProjectWorkspaceDrawerHost(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        // Scene transitions slide inside the content and never over the rail.
+                        .then(if (showRail) Modifier.clipToBounds() else Modifier)
                         .graphicsLayer {
                             if (pushSwipeMode && !motion.reduced) {
                                 translationX = progress.value * drawerWidth.toPx()
