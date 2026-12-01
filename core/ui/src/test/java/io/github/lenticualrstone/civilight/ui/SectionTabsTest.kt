@@ -1,6 +1,7 @@
 package io.github.lenticualrstone.civilight.ui
 
 import androidx.navigation3.runtime.NavKey
+import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.model.app.PaneSplit
 import io.github.lenticualrstone.civilight.navigation.BackStackNavigator
 import io.github.lenticualrstone.civilight.navigation.CastList
@@ -83,5 +84,12 @@ class SectionTabsTest {
         assertFalse(ListDetailPairs.isPair(PlaceList("Q"), PlaceCard(p, "K")))
         assertTrue(ListDetailPairs.isList(PlaceList(p)))
         assertEquals(PaneSplit.Modules.PLACES, ListDetailPairs.moduleOf(PlaceList(p)))
+    }
+
+    @Test
+    fun `the drawer, rail and picker leave out 인물 · 연표 · 점검 but stored lists keep them`() {
+        val stored = MiniRailProjectItem.DEFAULT
+        assertEquals(listOf(MiniRailProjectItem.SCRIPT, MiniRailProjectItem.WORLD, MiniRailProjectItem.MAP), MiniRailProjectItem.shown(stored))
+        assertTrue(MiniRailProjectItem.CAST in stored && MiniRailProjectItem.TIMELINE in stored)
     }
 }

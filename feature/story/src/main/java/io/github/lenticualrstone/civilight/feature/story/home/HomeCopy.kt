@@ -15,7 +15,7 @@ object HomeCopy {
 
     const val SHORTCUT_STORY = "스토리"
     const val SHORTCUT_CAST = "인물"
-    const val SHORTCUT_WORLD = "세계"
+    const val SHORTCUT_WORLD = "세계관"
     const val SHORTCUT_MAP = "지도"
     const val SHORTCUT_TIMELINE = "연표"
     const val SHORTCUT_CANVAS = "캔버스"

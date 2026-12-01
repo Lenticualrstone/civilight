@@ -27,6 +27,7 @@ import io.github.lenticualrstone.civilight.navigation.EventDetail
 import io.github.lenticualrstone.civilight.navigation.FactionCard
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.PlaceCard
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Script
 import io.github.lenticualrstone.civilight.navigation.TermCard
@@ -113,8 +114,8 @@ object SearchModel {
 
     private val LENS_COMMANDS = setOf(SearchCommand.CHANGE_LENS, SearchCommand.LENS_TO_SCENE)
 
-    /** S-1: the screens whose head draws the lens chip (the cast and world heads). */
-    fun keepsLensCommand(below: NavKey?): Boolean = below is CastList || below is World
+    /** S-1: the screens whose head draws the lens chip (the cast and world heads; 0.9.3 also 지도 › 장소). */
+    fun keepsLensCommand(below: NavKey?): Boolean = below is CastList || below is World || below is PlaceList
 
     /** Where a `그 밖 ▾` row goes: place and faction → card, event → detail, page → page. */
     fun tap(projectKey: Key, item: MoreItem): SearchTap = SearchTap.Open(

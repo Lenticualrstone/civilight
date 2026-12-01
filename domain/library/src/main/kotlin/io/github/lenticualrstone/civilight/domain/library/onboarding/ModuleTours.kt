@@ -12,7 +12,7 @@ import io.github.lenticualrstone.civilight.model.app.OnboardingState
 enum class TourModule(val id: String, val rowTitle: String, val label: String?) {
     SCRIPT("SCRIPT", "스크립트", "스크립트 안내"),
     CAST("CAST", "인물", "인물 안내"),
-    WORLD_TIMELINE("WORLD_TIMELINE", "세계 · 연표", "세계 안내"),
+    WORLD_TIMELINE("WORLD_TIMELINE", "세계관", "세계관 안내"),
     RECORDER("RECORDER", "라이프 레코더", "레코더 안내"),
     LIBRARY_HIDING("LIBRARY_HIDING", "서재 · 숨기기", "서재 안내"),
     MAP("MAP", "지도 만들기", "지도 안내"),

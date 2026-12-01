@@ -67,7 +67,7 @@ class HomeStartModelTest {
     @Test
     fun shortcutsAreTheDashboardRows() {
         assertEquals(
-            listOf(HomeShortcut.CAST, HomeShortcut.WORLD, HomeShortcut.TIMELINE, HomeShortcut.MAP, HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.SETTINGS),
+            listOf(HomeShortcut.WORLD, HomeShortcut.MAP, HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.SETTINGS),
             ui(Fx.doc()).shortcuts,
         )
     }

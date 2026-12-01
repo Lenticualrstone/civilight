@@ -150,10 +150,15 @@ class SheetRowsTest {
     }
 
     @Test
-    fun theTimelineShortcutIsLeftOutWithoutTime_WLD29() {
-        assertTrue(HomeShortcut.TIMELINE in HomeModel.shortcuts(doc))
+    fun castAndTimelineAreOneWorldviewShortcut_093() {
+        // 인물 and 연표 are tabs of 세계관 (0.9.3): one shortcut, whatever the time mode.
         val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
-        assertFalse(HomeShortcut.TIMELINE in HomeModel.shortcuts(none))
-        assertEquals(HomeModel.shortcuts(doc).size - 1, HomeModel.shortcuts(none).size)
+        for (d in listOf(doc, none)) {
+            val shortcuts = HomeModel.shortcuts(d)
+            assertTrue(HomeShortcut.WORLD in shortcuts)
+            assertFalse(HomeShortcut.CAST in shortcuts)
+            assertFalse(HomeShortcut.TIMELINE in shortcuts)
+        }
+        assertEquals("세계관", HomeShortcut.WORLD.label)
     }
 }

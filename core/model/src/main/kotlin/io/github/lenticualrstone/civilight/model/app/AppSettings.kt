@@ -478,6 +478,15 @@ enum class MiniRailProjectItem {
 
     companion object {
         val DEFAULT: List<MiniRailProjectItem> = listOf(SCRIPT, CAST, WORLD, MAP, TIMELINE, CHECKS)
+
+        /**
+         * (0.9.3) Items kept only so stored lists decode: 점검 is gone, and 인물 · 연표 are tabs of 세계관. The
+         * drawer, the rail and the settings picker leave them out.
+         */
+        val RETIRED: Set<MiniRailProjectItem> = setOf(CAST, TIMELINE, CHECKS)
+
+        /** [items] without the [RETIRED] ones, in their order. */
+        fun shown(items: List<MiniRailProjectItem>): List<MiniRailProjectItem> = items.filterNot { it in RETIRED }
     }
 
     object Codec : LowerCamelEnumSerializer<MiniRailProjectItem>("MiniRailProjectItem", entries, SCRIPT)

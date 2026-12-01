@@ -86,6 +86,7 @@ import io.github.lenticualrstone.civilight.navigation.StructureLevels
 import io.github.lenticualrstone.civilight.navigation.TextMemoSheet
 import io.github.lenticualrstone.civilight.navigation.Trash
 import io.github.lenticualrstone.civilight.navigation.UnitMenuSheet
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.WorldCalendar
 import io.github.lenticualrstone.civilight.navigation.WorldTab
@@ -186,7 +187,7 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
             HomeAddAction.CHARACTER -> navigator.push(CastList(p, create = true))
             HomeAddAction.TERM -> navigator.push(World(p, WorldTab.TERMS, createTerm = true))
             HomeAddAction.MEMO -> sheets.open(TextMemoSheet(projectKey = p))
-            HomeAddAction.PLACE -> navigator.push(World(p, WorldTab.PLACES, createTerm = true))
+            HomeAddAction.PLACE -> navigator.push(PlaceList(p, createPlace = true))
             HomeAddAction.FACTION -> navigator.push(World(p, WorldTab.NATIONS, createTerm = true))
             HomeAddAction.EVENT -> sheets.open(EventCreateSheet(p))
         }

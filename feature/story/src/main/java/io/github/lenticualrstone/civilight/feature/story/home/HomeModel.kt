@@ -257,15 +257,15 @@ object HomeModel {
     }
 
     /**
-     * The `바로 가기` rows (2026-11-30): 인물 · 세계 · 연표 · 지도 · 캔버스 · 갤러리 · 페이지 · 설정.
-     * `스토리` has its own section; `연표` is left out in `시간 없이` (WLD-29). `페이지` is not in
-     * the 11-30 list but stays: home is the only way into the page list (CNV-14).
+     * The `바로 가기` rows (2026-11-30; 0.9.3): 세계관 · 지도 · 캔버스 · 갤러리 · 페이지 · 설정. `스토리` has its own
+     * section; 인물 and 연표 are tabs of 세계관 now (one shortcut). `페이지` is not in the 11-30 list but stays:
+     * home is the only way into the page list (CNV-14).
      */
-    fun shortcuts(doc: ProjectDoc): List<HomeShortcut> =
-        DASHBOARD_SHORTCUTS.filterNot { it == HomeShortcut.TIMELINE && doc.project.worldTime.mode.known == WorldTimeMode.NONE }
+    @Suppress("UNUSED_PARAMETER")
+    fun shortcuts(doc: ProjectDoc): List<HomeShortcut> = DASHBOARD_SHORTCUTS
 
     private val DASHBOARD_SHORTCUTS = listOf(
-        HomeShortcut.CAST, HomeShortcut.WORLD, HomeShortcut.TIMELINE, HomeShortcut.MAP,
+        HomeShortcut.WORLD, HomeShortcut.MAP,
         HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.SETTINGS,
     )
 
