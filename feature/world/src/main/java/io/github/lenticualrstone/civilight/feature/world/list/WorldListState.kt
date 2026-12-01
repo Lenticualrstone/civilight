@@ -21,31 +21,35 @@ import io.github.lenticualrstone.civilight.navigation.WorldTab
 import io.github.lenticualrstone.civilight.ui.labels.UnitLabels
 import io.github.lenticualrstone.civilight.ui.lens.LensRules
 
-/** (0.7.4) The five segments `용어 · 국가 · 세력 · 장소 · 사건` (`지도` lives at top-level Home and inside Nation/Place cards). */
-enum class WorldSegment(val label: String, val tab: WorldTab) {
-    TERMS(WorldCopy.TAB_TERMS, WorldTab.TERMS),
-    NATIONS(WorldCopy.TAB_NATIONS, WorldTab.NATIONS),
-    FACTIONS(WorldCopy.TAB_FACTIONS, WorldTab.FACTIONS),
-    PLACES(WorldCopy.TAB_PLACES, WorldTab.PLACES),
-    EVENTS(WorldCopy.TAB_EVENTS, WorldTab.EVENTS),
+/**
+ * The 세계관 tabs the `World` screen shows itself: `설정집 · 국가 · 세력` (0.9.3). 인물 and 연표 are other routes
+ * behind the same tab row; 장소 moved to 지도 › 장소 and 사건 into 연표.
+ */
+enum class WorldSegment(val tab: WorldTab) {
+    TERMS(WorldTab.TERMS),
+    NATIONS(WorldTab.NATIONS),
+    FACTIONS(WorldTab.FACTIONS),
     ;
 
     companion object {
-        val labels: List<String> = entries.map { it.label }
-
-        fun of(tab: WorldTab): WorldSegment = entries.first { it.tab == tab }
+        /** The segment of [tab]; the retired `PLACES` / `EVENTS` read as `TERMS`. */
+        fun of(tab: WorldTab): WorldSegment = entries.firstOrNull { it.tab == tab } ?: TERMS
     }
 }
 
 /** Which tab opens (WLD-01: remembered per project `[PROPOSED]`, in `_app/view.json › worldTab`). */
 object WorldTabs {
+    /** The tabs the `World` screen shows (and remembers). */
+    val shown: Set<WorldTab> = WorldSegment.entries.mapTo(LinkedHashSet()) { it.tab }
+
     /**
-     * A route naming another tab than the default wins (a link into `장소`); the default route
-     * opens the tab remembered for the project, else `용어`.
+     * A route naming another tab than the default wins (a link into `국가`), and so does a tab picked on the tab
+     * row ([explicit]); the default route opens the tab remembered for the project, else `설정집`. (0.9.3) The
+     * retired `PLACES` / `EVENTS`, remembered or routed, read as `TERMS`.
      */
-    fun initial(routeTab: WorldTab, remembered: String?): WorldTab {
-        if (routeTab != WorldTab.TERMS) return routeTab
-        return WorldTab.entries.firstOrNull { it.name == remembered } ?: WorldTab.TERMS
+    fun initial(routeTab: WorldTab, remembered: String?, explicit: Boolean = false): WorldTab {
+        if (explicit || routeTab != WorldTab.TERMS) return routeTab.takeIf { it in shown } ?: WorldTab.TERMS
+        return WorldTab.entries.firstOrNull { it.name == remembered }?.takeIf { it in shown } ?: WorldTab.TERMS
     }
 
     fun kindOf(tab: WorldTab): WorldKind = when (tab) {
@@ -103,7 +107,7 @@ sealed interface WorldListItem {
         override val id: String get() = "cand:$key"
     }
 
-    /** (0.7.4) A row of the `사건` tab: world/historical or story event opening `EventDetail`. */
+    /** (0.7.4) An event row (0.9.3: of the 연표 `목록` view): world/historical or story event opening `EventDetail`. */
     data class EventRow(val key: Key, val title: String, val fragment: String, val right: String) : WorldListItem {
         override val id: String get() = "event:$key"
     }
@@ -127,12 +131,16 @@ object WorldListState {
             WorldTab.NATIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).nationList())
             WorldTab.FACTIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).factionList())
             WorldTab.PLACES -> worldItems(WorldKind.PLACE, WorldCards(doc, hiddenOpen).placeList())
-            WorldTab.EVENTS -> eventItems(doc, hiddenOpen)
+            WorldTab.EVENTS -> events(doc, hiddenOpen)
         }
         return WorldListUi(doc.project.name, tab, items, candidatesPending = tab == WorldTab.TERMS && doc.project.termCandidates && !index.complete)
     }
 
-    private fun eventItems(doc: ProjectDoc, hiddenOpen: Boolean): List<WorldListItem> {
+    /**
+     * The events as a list (0.9.3: the 연표 `목록` view, was the 세계 `사건` tab): `세계 사건` then `이야기 사건`, with
+     * the `숨긴 씬` lock row. It does not depend on the world-time mode, so a `시간 없이` project lists its events.
+     */
+    fun events(doc: ProjectDoc, hiddenOpen: Boolean): List<WorldListItem> {
         val live = doc.world.events
             .filter { it.deletedAt == null }
             .sortedWith(compareBy<TimelineEvent>({ it.worldDate?.year ?: Int.MAX_VALUE }, { it.order }, { it.key }))

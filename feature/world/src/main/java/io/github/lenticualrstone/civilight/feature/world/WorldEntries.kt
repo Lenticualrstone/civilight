@@ -5,6 +5,7 @@ package io.github.lenticualrstone.civilight.feature.world
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import io.github.lenticualrstone.civilight.feature.world.faction.FactionCardScreen
+import io.github.lenticualrstone.civilight.feature.world.list.PlaceListScreen
 import io.github.lenticualrstone.civilight.feature.world.list.WorldScreen
 import io.github.lenticualrstone.civilight.feature.world.place.PlaceCardScreen
 import io.github.lenticualrstone.civilight.feature.world.term.LinkCandidatesSheetContent
@@ -25,6 +26,7 @@ import io.github.lenticualrstone.civilight.navigation.TravelModes
 import io.github.lenticualrstone.civilight.navigation.WorldCalendar
 import io.github.lenticualrstone.civilight.navigation.FactionCard
 import io.github.lenticualrstone.civilight.navigation.PlaceCard
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.TermCard
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.ui.feature.FeatureDeps
@@ -38,6 +40,8 @@ import io.github.lenticualrstone.civilight.ui.feature.FeatureDeps
  */
 fun EntryProviderScope<NavKey>.worldEntries(deps: FeatureDeps) {
     entry<World> { route -> WorldScreen(route, deps) }
+    // (0.9.3) 지도 › 장소 (was the 세계 `장소` tab).
+    entry<PlaceList> { route -> PlaceListScreen(route, deps) }
     entry<TermCard> { route -> TermCardScreen(route, deps) }
     entry<PlaceCard> { route -> PlaceCardScreen(route, deps) }
     entry<FactionCard> { route -> FactionCardScreen(route, deps) }

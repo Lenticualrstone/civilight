@@ -11,14 +11,14 @@ object WorldCopy {
     const val SEP = " · "
 
     // --- 세계 화면 틀 (WLD-01; updated 0.7.4: 용어 · 국가 · 세력 · 장소 · 사건) ---
-    const val WORLD_TITLE = "세계"
+    const val WORLD_TITLE = "세계관"
     const val TAB_PLACES = "장소"
     const val TAB_TERMS = "용어"
     const val TAB_NATIONS = "국가"
     const val TAB_FACTIONS = "세력"
     const val TAB_EVENTS = "사건"
     const val TAB_MAPS = "지도"
-    const val EVENT_HINT = "시간 흐름으로 보기 → 연표"
+    const val VIEW_TIMELINE = "타임라인"
     const val SEARCH_WORLD = "용어 · 국가 · 세력 · 장소 · 사건 찾기"
     const val SEARCH_CARD = "명령 또는 검색"
     const val BACK = "뒤로"
@@ -220,7 +220,7 @@ object WorldCopy {
     const val TIMELINE_OFF = "시간 없이 · 연표 끔"
 
     // --- 연표 + 지도 (WLD-64, board `TimelineMap`) ---
-    const val TIMELINE_MAP = "연표 + 지도"
+    const val TIMELINE_MAP = "지도에서 보기"
     const val SMALL_TIMELINE_MAP = "세계 · 연표 + 지도"
     const val COMPARE = "비교"
     const val LATEST = "최신"

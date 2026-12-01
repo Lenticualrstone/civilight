@@ -6,6 +6,11 @@ import io.github.lenticualrstone.civilight.domain.world.term.TermListRow
 import io.github.lenticualrstone.civilight.feature.world.WorldTestFixture
 import io.github.lenticualrstone.civilight.feature.world.WorldTestFixture.K
 import io.github.lenticualrstone.civilight.feature.world.WorldTestFixture.T1
+import io.github.lenticualrstone.civilight.model.open
+import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
+import io.github.lenticualrstone.civilight.navigation.PlaceList
+import io.github.lenticualrstone.civilight.navigation.Timeline
+import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.WorldTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -132,12 +137,12 @@ class WorldListStateTest {
     }
 
     @Test
-    fun `WLD-01 tabs - a route tab wins, else the remembered one, else 용어`() {
-        assertEquals(WorldTab.PLACES, WorldTabs.initial(WorldTab.PLACES, "FACTIONS"))
+    fun `WLD-01 tabs - a route tab wins, else the remembered one, else 설정집`() {
+        assertEquals(WorldTab.NATIONS, WorldTabs.initial(WorldTab.NATIONS, "FACTIONS"))
         assertEquals(WorldTab.FACTIONS, WorldTabs.initial(WorldTab.TERMS, "FACTIONS"))
         assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, null))
         assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, "SOMETHING_ELSE"))
-        assertEquals(listOf("용어", "국가", "세력", "장소", "사건"), WorldSegment.labels)
+        assertEquals(listOf(WorldTab.TERMS, WorldTab.NATIONS, WorldTab.FACTIONS), WorldSegment.entries.map { it.tab })
         assertEquals(WorldTab.NATIONS, WorldSegment.NATIONS.tab)
         assertEquals(WorldKind.FACTION, WorldTabs.kindOf(WorldTab.FACTIONS))
     }
@@ -162,5 +167,35 @@ class WorldListStateTest {
         assertFalse("nation should not leak into factions tab", rows(factionsUi).any { it.title == "아르카디아 제국" })
         val eventsUi = WorldListState.build(created.doc, WorldTab.EVENTS, CandidateIndex.pending(), hiddenOpen = false)
         assertTrue(eventsUi.items.any { it is WorldListItem.EventRow || it is WorldListItem.Empty })
+    }
+
+    @Test
+    fun `0_9_3 retired 장소 and 사건 tabs read as 설정집, an explicit tab beats the remembered one`() {
+        assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, "PLACES"))
+        assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, "EVENTS"))
+        assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.PLACES, null))
+        assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.EVENTS, "FACTIONS"))
+        // 인물 → 설정집: the tab row's route is explicit, so the remembered 세력 does not open.
+        assertEquals(WorldTab.TERMS, WorldTabs.initial(WorldTab.TERMS, "FACTIONS", explicit = true))
+        assertEquals(WorldSegment.TERMS, WorldSegment.of(WorldTab.PLACES))
+        assertEquals(WorldSegment.TERMS, WorldSegment.of(WorldTab.EVENTS))
+    }
+
+    @Test
+    fun `0_9_3 old 장소 and 사건 world routes go to 지도 장소 and 연표`() {
+        assertEquals(PlaceList("P"), WorldRedirect.target(World("P", WorldTab.PLACES)))
+        assertEquals(PlaceList("P", createPlace = true), WorldRedirect.target(World("P", WorldTab.PLACES, createTerm = true)))
+        assertEquals(Timeline("P"), WorldRedirect.target(World("P", WorldTab.EVENTS)))
+        assertNull(WorldRedirect.target(World("P", WorldTab.NATIONS)))
+        assertNull(WorldRedirect.target(World("P")))
+    }
+
+    @Test
+    fun `0_9_3 the 연표 list lists events in 시간 없이 too`() {
+        val doc = WorldTestFixture.stateB()
+        val none = doc.copy(project = doc.project.copy(worldTime = doc.project.worldTime.copy(mode = WorldTimeMode.NONE.open())))
+        val live = doc.world.events.count { it.deletedAt == null }
+        assertTrue(live > 0)
+        assertEquals(live, WorldListState.events(none, hiddenOpen = true).count { it is WorldListItem.EventRow })
     }
 }
