@@ -1,21 +1,30 @@
-// Civilight 3D prototype — diorama "폐허" (ruins), three variants on one shared old stone town.
-// The same shallow rounded-square block as the coast (2.3 x 2.3, corner 0.24, no plinth, clean cut sides): a small walled
-// temple precinct. A ruined round tower on a low hill (back-left), broken town walls of coursed ashlar with a gate arch,
-// an arcade of three arches (one collapsed), a peristyle temple on a stepped platform (fluted columns, some standing with
-// their architrave, others broken, drums fallen), two collapsed houses (rubble masonry with plaster patches and a tiled
-// roof caved in; a low brick house), a paved plaza with a round fountain basin, stairs, rubble piles and fallen drums.
-// Every wall is built block by block (rounded, chipped, weathered stones with missing blocks and stepped broken tops).
+// Civilight 3D prototype — diorama "폐허" (ruins): a modern concrete city block in ruins, in three variants.
+// The same shallow rounded-square block as the coast (2.3 x 2.3, corner 0.24, no plinth, clean cut sides). An asphalt street
+// crosses the block (cracked, lane markings, a crosswalk, kerbs, tiled sidewalks, manholes). Behind it: a six-storey
+// reinforced-concrete apartment tower with balconies whose top corner has been torn off (snapped slabs hanging on bent
+// rebar), a two-storey shop building (roll-up shutters, faded sign panels, roof caved in) and an open parking structure with
+// a collapsed corner. In front: a three-storey frame building that has partly pancaked, and a lot with a toppled billboard.
+// Window grids with mostly broken glass, rooftop stair cores, water tanks and AC units; rusted cars and a bus, bent street
+// lamps, a traffic light, road signs, utility poles with sagging wires, a guard rail, concrete rubble with rebar.
+// All concrete is built piece by piece (slab panels, columns, spandrels, headers) from chipped, stained, rain-streaked,
+// spalled blocks.
 //
-//   kind 'overgrown'    자연잠식 — nature has eaten the town: dense grass, moss and lichen on the stones, ivy curtains on
-//                       the walls, trees growing out of the house, the tower top and the town wall with roots over stones,
-//                       shrubs and flowers. Leaves sway in the wind (custom vertex shader); falling leaves and pollen.
-//   kind 'flooded'      침수 — the town stands half under clear, green-grey water (coast CoastSim + WATER_WGSL): algae on
-//                       submerged stones, a dark wet band at the waterline, waterweeds and reeds, floating planks and leaf
-//                       rafts bobbing on the live surface, low mist. Tap the water for ripples.
-//   kind 'supernatural' 초자연 — a glowing rift splits the plaza and the town is frozen mid-explosion: tower blocks, column
-//                       drums, the architrave, roof tiles, voussoirs and paving stones hover and turn slowly in the air;
-//                       glowing veins in cracked ash ground, rift lights, rising motes. Tap: the rift pulses and the
-//                       floating pieces jolt upward.
+//   kind 'overgrown'    자연잠식 — grass through the asphalt cracks and the sidewalk joints, ivy curtains down the facades,
+//                       trees growing out of a balcony, the torn floors, the roofs and the rubble, moss on the concrete, a car
+//                       swallowed by plants. Leaves sway in the wind (custom vertex shader); falling leaves and pollen.
+//                       Tap: a gust of wind.
+//   kind 'flooded'      침수 — the city sunk 2–3 storeys deep in clear water (coast CoastSim + WATER_WGSL, darker and bluer
+//                       with depth, caustics on the drowned concrete): only the tower's upper floors and the parking roof
+//                       rise above it. Schools of fish (instanced CPU boids) swim along the drowned street, through the
+//                       open parking decks and broken windows, avoiding walls and cars. Silt on the street, algae and
+//                       weeds on the concrete, submerged cars and bus; floating planks, trash and leaf rafts, low mist.
+//                       Tap the water for ripples (fish nearby dart away).
+//   kind 'supernatural' 초자연 — the entropy of matter has gone wrong: one instant of a violent storm, frozen. Torn debris
+//                       (slabs, chunks, rebar, cars, the billboard, signs, sheet metal, glass, an uprooted tree) hangs in the
+//                       air streaming along one wind direction with stretched trails of fragments and paper, drifting
+//                       extremely slowly; rain rises from the ground into the sky; splashes and water sheets hang
+//                       suspended; slate storm light on wet dark ground with puddles; one frozen lightning bolt.
+//                       Tap: time lurches — the pieces shudder and nudge along the wind, then settle.
 //
 //   import { createRuins, RUINS_DIMS } from './scenes/ruins.js';
 //   const ruins = createRuins(engine, scene, { kind: 'flooded' });
@@ -36,9 +45,9 @@ const { WATER_WGSL } = _coastInternal;
 export const RUINS_DIMS = {
   slab: { width: 2.3, depth: 2.3, radius: 0.24 },   // footprint (square, rounded corners)
   base: 0.012,      // world y of the block bottom
-  ground: 0.42,     // plaza level above the block bottom (the tower hill rises to ~0.55)
-  level: 0.525,     // flooded: still-water level above the block bottom (≈ 0.1 over the plaza)
-  n: 200,           // terrain grid cells per side
+  ground: 0.42,     // street level above the block bottom (the tower roof is at ~1.4)
+  level: 0.76,      // flooded: still-water level above the block bottom (≈ 2–3 storeys over the street)
+  n: 220,           // terrain grid cells per side
   nx: 112, nz: 112, // water sim cells (flooded)
 };
 export const RUINS_KINDS = ['overgrown', 'flooded', 'supernatural'];
@@ -48,40 +57,40 @@ const ENVS = {
   overgrown: { skyTop: '#1E3A56', skyHorizon: '#93A196', ground: '#161A13', sunDir: [-0.55, 0.6, 0.58], sunColor: '#FFE2B6',
     sunIntensity: 3.2, ambient: 1.3, softbox: 0.75, fog: 0.02, fogColor: '#55665F' },
   // overcast and misty: a weak high sun, bright grey sky, thick fog
-  flooded: { skyTop: '#24323E', skyHorizon: '#8E9EA6', ground: '#141A20', sunDir: [-0.35, 0.86, 0.38], sunColor: '#E6EDF0',
-    sunIntensity: 2.1, ambient: 1.7, softbox: 0.95, fog: 0.05, fogColor: '#5E6E78' },
-  // dusk: dark violet zenith, teal horizon, a cold back light
-  supernatural: { skyTop: '#1C1538', skyHorizon: '#3A6A7E', ground: '#0C0C14', sunDir: [0.3, 0.55, -0.62], sunColor: '#C8C0FF',
-    sunIntensity: 2.4, ambient: 1.7, softbox: 0.6, fog: 0.03, fogColor: '#2A2A4A' },
+  flooded: { skyTop: '#24323E', skyHorizon: '#8E9EA6', ground: '#141A20', sunDir: [-0.4, 0.82, 0.42], sunColor: '#EAF0F2',
+    sunIntensity: 2.6, ambient: 1.55, softbox: 0.95, fog: 0.04, fogColor: '#5E6E78' },
+  // heavy storm light: slate grey-blue overcast, dim cold key, dense haze
+  supernatural: { skyTop: '#2C3640', skyHorizon: '#64707A', ground: '#161A1E', sunDir: [-0.3, 0.82, 0.42], sunColor: '#C6D0DA',
+    sunIntensity: 2.1, ambient: 1.6, softbox: 0.85, fog: 0.045, fogColor: '#46515B' },
 };
 export const RUINS_ENV = ENVS;
 
 const PALETTES = {
-  overgrown: { ashlar: '#B2A486', temple: '#CBC2AC', brick: '#8C6250', rubble: '#A29276', plaster: '#BDB197', wood: '#5E4A38',
-    tile: '#A65A3E', soil: '#4C3F2F', grass: '#4E6C2B', grass2: '#6E8A38', moss: '#4F6B28', moss2: '#71883A', lichen: '#B8B37C',
+  overgrown: { concrete: '#A8A59D', tower: '#BAB3A7', shop: '#C2B293', park: '#A0A19E', wreck: '#AFA99D', kerb: '#B6B3AA', walk: '#A9A59C',
+    metal: '#7E8183', rust: '#7A4A2E', asphalt: '#46474B', paint: '#D6D3C6', line: '#C9A23E', glass: '#2A353E', wood: '#5E4A38',
+    soil: '#4C3F2F', grass: '#4E6C2B', grass2: '#6E8A38', moss: '#4F6B28', moss2: '#71883A', lichen: '#B8B37C',
     cut: '#57473A', floor: '#101310', bark: '#5F5143', barkDark: '#3D332A' },
-  flooded: { ashlar: '#A59E8E', temple: '#BEB9AC', brick: '#8F5B47', rubble: '#968B78', plaster: '#C6BDAA', wood: '#5A4A3A',
-    tile: '#94553E', soil: '#4C4535', grass: '#5A6B39', grass2: '#73804A', moss: '#55683A', moss2: '#6A7A44', lichen: '#AFAB86',
+  flooded: { concrete: '#A4A39E', tower: '#B3AEA5', shop: '#B8AA8E', park: '#9C9E9D', wreck: '#A9A49A', kerb: '#AEACA5', walk: '#A2A09A',
+    metal: '#7A7E80', rust: '#6E4430', asphalt: '#44464A', paint: '#C8C6BA', line: '#B8973E', glass: '#24303A', wood: '#5A4A3A',
+    soil: '#4C4535', grass: '#5A6B39', grass2: '#73804A', moss: '#55683A', moss2: '#6A7A44', lichen: '#AFAB86',
     silt: '#5E5A47', algae: '#45502D', slime: '#5D6C36', cut: '#4B463D', floor: '#0F151A',
-    water: '#4AA096', shallow: '#5FA294' },
-  supernatural: { ashlar: '#9E98A2', temple: '#B6B1BA', brick: '#7E5A54', rubble: '#8C8590', plaster: '#A6A1AA', wood: '#4E433C',
-    tile: '#7E5048', soil: '#45414C', ash: '#5A5662', burnt: '#1B1820', cut: '#36323C', floor: '#0A0912',
-    rift: '#5CF0E0', vein: '#B07CFF' },
+    water: '#2E88B2', shallow: '#4594B6' },
+  supernatural: { concrete: '#8F8E8A', tower: '#9D978E', shop: '#A39579', park: '#888A89', wreck: '#948F86', kerb: '#9C9A92', walk: '#8F8C85',
+    metal: '#6C6F72', rust: '#5E3A26', asphalt: '#2E3034', paint: '#B6B4AA', line: '#A88A38', glass: '#1E272E', wood: '#4A3C30',
+    soil: '#302C28', cut: '#302E2C', floor: '#0E1114', puddle: '#141A20', bark: '#4A4038', barkDark: '#2E2822' },
 };
 export const RUINS_PALETTE = PALETTES;
 
-// tower, temple, houses (slab-local x, z)
-const TOWER = { x: -0.84, z: -0.84, R: 0.168, thick: 0.058, h: 0.62 };
-const TEMPLE = { x: 0.6, z: -0.5, hx: 0.36, hz: 0.3, tier: 0.03, inset: 0.042 };
-const HOUSE_A = { x0: -0.84, x1: -0.46, z0: 0.18, z1: 0.58, thick: 0.045, eave: 0.24, ridge: 0.1 };
-const HOUSE_B = { x0: -0.36, x1: -0.06, z0: 0.62, z1: 0.94, thick: 0.042 };
-const FOUNTAIN = { x: 0.18, z: 0.32, R: 0.13, r: 0.1, h: 0.06 };
-const ARCADE = { z: -0.6, piers: [-0.52, -0.31, -0.1, 0.11], pw: 0.056, ph: 0.17 };
-const CAM_A = Math.atan2(Math.cos(0.62), Math.sin(0.62));   // xz angle (atan2(z, x)) towards the default camera
-
-// rift (supernatural): main crack from the front-right corner into the plaza, plus a branch
-const RIFT_MAIN = [[1.02, 0.92], [0.8, 0.7], [0.6, 0.55], [0.44, 0.22], [0.3, 0.04], [0.06, -0.12], [-0.18, -0.16], [-0.36, -0.34]];
-const RIFT_BRANCH = [[0.47, 0.3], [0.26, 0.56], [0.02, 0.66], [-0.16, 0.6]];
+// city layout (slab-local x, z). The street runs along x; three buildings stand behind it, a wreck and a lot in front.
+const STREET = { z0: 0.1, z1: 0.56, zc: 0.33 };
+const WALKS = [[-0.47, 0.088], [0.572, 0.705]];          // sidewalk bands (z), tiled where no building stands
+const TOWER = { x0: -1.02, x1: -0.5, z0: -1.0, z1: -0.46, nx: 4, nz: 4, floors: 6, fh: 0.16, mat: 'tower' };
+const SHOP = { x0: -0.4, x1: 0.22, z0: -0.76, z1: -0.3, nx: 4, nz: 3, floors: 2, fh: 0.15, mat: 'shop' };
+const PARK = { x0: 0.34, x1: 1.0, z0: -0.98, z1: -0.3, nx: 4, nz: 4, floors: 3, fh: 0.115, mat: 'park' };
+const WRECK = { x0: -1.0, x1: -0.38, z0: 0.76, z1: 1.04, nx: 4, nz: 2, floors: 3, fh: 0.14, mat: 'wreck' };
+const FLOOR0 = 0.008;                                        // ground-floor slab top above the street level
+const lvlOf = (S, f) => RUINS_DIMS.ground + FLOOR0 + f * S.fh;
+const WIND = V.norm([1, 0, -0.22]);                          // supernatural: the one storm direction
 
 // ───────────────────────────── helpers ─────────────────────────────
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -276,123 +285,20 @@ function warp(m, fn) {
  * A fluted column drum, y from 0 to h, radius R, `flutes` concave flutes with sharp arrises, worn ends.
  * brk > 0 breaks the top: a jagged fracture up to brk deep.
  */
-function drumMesh(R, h, o = {}) {
-  const flutes = o.flutes ?? 20, ns = o.ns ?? flutes * 5, sd = (o.seed ?? 0) * 7.1, brk = o.brk ?? 0;
-  const rings = Math.max(3, Math.round(h / 0.012));
-  const P = [], I = [];
-  const rad = (th, y) => {
-    const fr = ((th * flutes) / (Math.PI * 2)) % 1;
-    let r = R * (1 - 0.06 * Math.sin(Math.PI * fr));
-    r *= 1 + 0.012 * NZ.simplex3(Math.cos(th) * 3 + sd, y * 30, Math.sin(th) * 3);
-    r -= 0.004 * Math.max(0, NZ.simplex3(Math.cos(th) * 6 - sd, y * 22 + sd, Math.sin(th) * 6) - 0.3);
-    return r;
-  };
-  const topY = (th, rr = 1) => h - (brk > 0 ? brk * (0.55 + 0.45 * NZ.simplex3(Math.cos(th) * rr * 2.2 + sd, 7, Math.sin(th) * rr * 2.2)) : 0);
-  // body rings: worn bevel at both ends
-  for (let j = 0; j <= rings; j++) {
-    const t = j / rings;
-    for (let i = 0; i < ns; i++) {
-      const th = (i / ns) * Math.PI * 2, yt = topY(th), y = t * yt;
-      let r = rad(th, y);
-      if (j === 0) r *= 0.955; else if (j === rings && !brk) r *= 0.955;
-      P.push(Math.cos(th) * r, y, Math.sin(th) * r);
-    }
-  }
-  for (let j = 0; j < rings; j++) for (let i = 0; i < ns; i++) {
-    const a = j * ns + i, b = j * ns + ((i + 1) % ns), c = a + ns, d = b + ns;
-    I.push(a, b, d, a, d, c);
-  }
-  orient(P, I, (a) => [P[a * 3], 0, P[a * 3 + 2]]);
-  const body = { positions: new Float32Array(P), normals: new Float32Array(P.length), uvs: new Float32Array((P.length / 3) * 2), colors: new Float32Array(P.length).fill(1), indices: new Uint32Array(I) };
-  E.computeNormals(body);
-  // caps: bottom flat, top flat or broken (two inner rings with their own jag)
-  const caps = [];
-  for (const top of [false, true]) {
-    const CP = [], CI = [];
-    const y0 = top ? 0 : 0;
-    const ringR = [1, 0.66, 0.33];
-    for (let k = 0; k < 3; k++) for (let i = 0; i < ns; i++) {
-      const th = (i / ns) * Math.PI * 2, rf = ringR[k];
-      const rr = rad(th, top ? h : 0) * (k === 0 ? (top && brk ? 1 : 0.955) : rf * 0.955);
-      const y = top ? (brk ? topY(th, rf) - (k ? 0.004 * k : 0) : h) : y0;
-      CP.push(Math.cos(th) * rr, y, Math.sin(th) * rr);
-    }
-    const c = CP.length / 3;
-    CP.push(0, top ? (brk ? h - brk * 0.6 : h) : 0, 0);
-    for (let k = 0; k < 2; k++) for (let i = 0; i < ns; i++) {
-      const a = k * ns + i, b = k * ns + ((i + 1) % ns);
-      CI.push(a, b, b + ns, a, b + ns, a + ns);
-    }
-    for (let i = 0; i < ns; i++) CI.push(2 * ns + i, 2 * ns + ((i + 1) % ns), c);
-    orient(CP, CI, () => [0, top ? 1 : -1, 0]);
-    const m = { positions: new Float32Array(CP), normals: new Float32Array(CP.length), uvs: new Float32Array((CP.length / 3) * 2), colors: new Float32Array(CP.length).fill(1), indices: new Uint32Array(CI) };
-    E.computeNormals(m);
-    caps.push(m);
-  }
-  const m = E.mergeMeshes([body, ...caps]);
-  return m;
-}
-
 // ───────────────────────────── ground ─────────────────────────────
-function riftPolys(seed) {
-  // jag the rift polylines with small zigzags
-  const R = rng(seed + 77);
-  const jag = (pts, amp) => {
-    const out = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L;
-      const k = Math.max(2, Math.round(L / 0.035));
-      for (let j = 0; j < k; j++) { const t = j / k, o = j ? R.s() * amp : 0; out.push([ax + dx * t + nx * o, az + dz * t + nz * o]); }
-    }
-    out.push(pts[pts.length - 1]);
-    return out;
-  };
-  return { main: jag(RIFT_MAIN, 0.014), branch: jag(RIFT_BRANCH, 0.01) };
-}
-
 function makeGround(kind, seed) {
   const n = E.makeNoise(seed);
   const G = RUINS_DIMS.ground;
-  const rift = kind === 'supernatural' ? riftPolys(seed) : null;
   const o3 = { octaves: 3 }, o2 = { octaves: 2 };
+  // 1 inside the street (asphalt), 0 on the lots
+  const inStreet = (z) => sm(STREET.z0 - 0.025, STREET.z0 + 0.005, z) * sm(STREET.z1 + 0.025, STREET.z1 - 0.005, z);
   const raw = (x, z) => {
-    const dm = Math.hypot(x - TOWER.x, z - TOWER.z);
-    const hill = 0.135 * sm(0.66, 0.1, dm);                                       // tower hill
-    const dip = -0.03 * sm(0.95, 0.15, Math.hypot(x - 0.8, z - 0.85));             // front-right hollow
-    const roll = 0.011 * n.fbm2(x * 2.2 + 3, z * 2.2, o3) + 0.0028 * n.fbm2(x * 13, z * 13, o2);
-    return G + hill + dip + roll;
+    const lot = 0.008 * n.fbm2(x * 2.2 + 3, z * 2.2, o3) + 0.0025 * n.fbm2(x * 13, z * 13, o2);
+    const camber = 0.004 * Math.cos(((z - STREET.zc) / (STREET.z1 - STREET.z0)) * Math.PI);
+    const road = 0.0015 * n.fbm2(x * 6, z * 6, o2) + camber - 0.004;
+    return G + mix(lot, road, inStreet(z));
   };
-  // rift half width along the polyline (u 0..1), tapering at the ends
-  const riftW = (u, main) => (main ? 0.05 : 0.028) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u * 0.98 + 0.01))), 0.6) * (0.8 + 0.4 * n.value2(u * 30, main ? 1 : 5) * 0.5 + 0.2);
-  const riftInfo = (x, z) => {
-    if (!rift) return { d: 9, w: 0, k: 0 };
-    const [d1, u1] = polyDist(rift.main, x, z), [d2, u2] = polyDist(rift.branch, x, z);
-    const w1 = riftW(u1, true), w2 = riftW(u2, false);
-    const k1 = w1 > 0 ? d1 / w1 : 9, k2 = w2 > 0 ? d2 / w2 : 9;
-    return k1 < k2 ? { d: d1, w: w1, k: k1 } : { d: d2, w: w2, k: k2 };
-  };
-  const height = (x, z) => {
-    let y = raw(x, z);
-    if (rift) {
-      const r = riftInfo(x, z);
-      if (r.k < 1.6) {
-        const rim = 0.008 * sm(1.6, 1.0, r.k) * sm(0.6, 1.0, r.k);              // slightly heaved lips
-        const depth = 0.085 * Math.pow(cl(1 - r.k), 0.6) * (0.85 + 0.15 * n.value2(x * 60, z * 60));
-        y += rim - depth;
-      }
-    }
-    return y;
-  };
-  // quantised cache for colouring (thousands of stone vertices ask for the rift distance)
-  const cache = new Map();
-  const riftInfoQ = (x, z) => {
-    if (!rift) return { d: 9, w: 0, k: 9 };
-    const key = Math.round(x * 250) * 4096 + Math.round(z * 250);
-    let v = cache.get(key);
-    if (!v) { v = riftInfo(Math.round(x * 250) / 250, Math.round(z * 250) / 250); cache.set(key, v); }
-    return v;
-  };
-  return { height, raw, noise: n, rift, riftInfo, riftInfoQ };
+  return { height: raw, raw, noise: n, inStreet };
 }
 
 function buildGrid() {
@@ -409,29 +315,31 @@ function buildGrid() {
   return { n, hw, hd, r, dx, dz, gx, gz, ring };
 }
 
-/** Ground colour per variant (slab-local position, normal). */
+/** Ground colour per variant (slab-local position, normal): asphalt in the street, soil / grass / silt / mud on the lots. */
 function groundPainter(kind, ground, pal) {
   const n = ground.noise, L = RUINS_DIMS.level;
   const c = {}; for (const k in pal) if (typeof pal[k] === 'string' && pal[k][0] === '#') c[k] = col(pal[k]);
   return (x, y, z, ny) => {
     const v1 = n.value2(x * 18, z * 18), v2 = n.fbm2(x * 5 + 9, z * 5, { octaves: 3 });
-    let out;
+    const st = ground.inStreet(z);
+    // asphalt: patched repairs (lighter / darker rectangles), worn wheel tracks, fine grain
+    const patch = n.value2(Math.floor(x * 9) + 0.5, Math.floor(z * 14) + 0.5) > 0.72 ? 0.82 : 1;
+    const track = 1 + 0.07 * (sm(0.035, 0.0, Math.abs(z - 0.215)) + sm(0.035, 0.0, Math.abs(z - 0.445)));
+    let road = mul3(c.asphalt, (0.92 + 0.16 * cl(0.5 + v2)) * patch * track * (1 + 0.1 * n.value2(x * 70, z * 70)));
+    let lot;
     if (kind === 'overgrown') {
-      out = mix3(mix3(c.grass, c.grass2, cl(0.5 + 0.9 * v2)), c.moss, cl(0.4 - 0.6 * v1) * 0.5);
-      out = mix3(out, c.soil, cl((0.8 - ny) / 0.2) * 0.8 + cl(-0.3 - v2) * 0.35);
+      lot = mix3(mix3(c.grass, c.grass2, cl(0.5 + 0.9 * v2)), c.moss, cl(0.4 - 0.6 * v1) * 0.5);
+      lot = mix3(lot, c.soil, cl((0.8 - ny) / 0.2) * 0.8 + cl(-0.3 - v2) * 0.4);
+      road = mix3(road, c.moss, cl(0.25 + 0.7 * v2) * 0.3);
     } else if (kind === 'flooded') {
       const below = L - y;
-      if (below > 0.004) out = mix3(mix3(c.silt, c.algae, cl(0.45 + 0.8 * v2) * 0.75), mul3(c.silt, 0.7), cl((below - 0.06) / 0.1));
-      else if (below > -0.03) out = mix3(mul3(c.soil, 0.62), c.soil, cl(-below / 0.03));
-      else out = mix3(mix3(c.grass, c.grass2, cl(0.5 + v2)), c.soil, cl((0.8 - ny) / 0.2) * 0.8);
+      lot = mix3(mix3(c.silt, c.algae, cl(0.45 + 0.8 * v2) * 0.75), mul3(c.silt, 0.7), cl((below - 0.06) / 0.1));
+      road = mix3(road, c.silt, 0.5 + 0.2 * cl(0.5 + v2));
     } else {
-      const crack = sm(0.05, 0.0, Math.abs(n.simplex2(x * 7 + 3, z * 7))) * 0.6 + sm(0.04, 0.0, Math.abs(n.simplex2(x * 17, z * 17 + 5))) * 0.4;
-      out = mix3(c.ash, c.soil, cl(0.5 + 0.8 * v2));
-      out = mul3(out, 1 - 0.55 * crack);
-      const r = ground.riftInfoQ(x, z);
-      out = mix3(out, c.burnt, sm(2.6, 1.0, r.k) * 0.85);
+      lot = mix3(mul3(c.soil, 0.8), c.soil, cl(0.5 + 0.8 * v2));
+      road = mul3(road, 0.85);                                   // rain-soaked
     }
-    const v = 1 + 0.07 * v1;
+    const out = mix3(lot, road, st), v = 1 + 0.06 * v1;
     return [out[0] * v, out[1] * v, out[2] * v];
   };
 }
@@ -475,28 +383,35 @@ function buildTerrain(ground, grid, kind, pal) {
   return { terrain, skirt: rawMesh(SP, SN, SU, SC, SI) };
 }
 
-// ───────────────────────────── stone painter (weathering per variant) ─────────────────────────────
+// ───────────────────────────── concrete painter (weathering per variant) ─────────────────────────────
+// paint(p, n, tint, opt): stains, rain streaks, spalling, grime at the foot, plus moss / algae / wet storm darkening.
 function makePainter(kind, ground, pal, seed) {
   const n = E.makeNoise(seed + 101), L = RUINS_DIMS.level;
   const c = {}; for (const k in pal) if (typeof pal[k] === 'string' && pal[k][0] === '#') c[k] = col(pal[k]);
+  const spallC = col('#6E665C'), rustStain = col('#7A5A40');
   return (p, nn, tint, opt = {}) => {
     const [x, y, z] = p;
     let out = tint;
     const g = ground.raw(x, z), above = y - g;
-    // common: speckle, grime near the ground, vertical rain streaks, dark undersides and crevices
-    const speck = 1 + 0.07 * n.value3(x * 90, y * 90, z * 90) + 0.05 * n.value3(x * 23 + 4, y * 23, z * 23);
+    const vert = 1 - Math.abs(nn[1]);
+    const speck = 1 + 0.06 * n.value3(x * 90, y * 90, z * 90) + 0.05 * n.value3(x * 23 + 4, y * 23, z * 23);
     const grime = 1 - 0.3 * sm(0.06, 0.0, above);
-    const streak = 1 - 0.13 * sm(0.15, 0.75, n.value2((x + z) * 38, y * 3.2)) * (1 - Math.abs(nn[1]));
-    const under = nn[1] < -0.4 ? 0.78 : 1;
+    // rain streaks: long vertical dark runs on the walls (stronger under windows and slab edges)
+    const sk = opt.streak ?? 0.6;
+    const streak = 1 - (0.1 + 0.16 * sk) * sm(0.2, 0.8, n.value2((x + z) * 46, y * 2.6)) * vert;
+    const under = nn[1] < -0.4 ? 0.74 : 1;
     out = mul3(out, speck * grime * streak * under);
+    // blotchy water stains and spalled patches (darker, a little rusty where the rebar bled)
+    out = mix3(out, mul3(out, 0.78), sm(0.1, 0.55, n.fbm3(x * 6, y * 6, z * 6, { octaves: 2 })) * 0.5);
+    const sp = sm(0.6, 0.67, n.value3(x * 21, y * 21, z * 21));
+    out = mix3(out, mix3(spallC, rustStain, sm(0.7, 0.8, n.value3(x * 60, y * 60, z * 60))), sp * 0.55 * (opt.spall ?? 1));
     if (kind === 'overgrown') {
       const nm = n.fbm3(x * 12, y * 12, z * 12, { octaves: 3 });
-      let m = sm(0.2, 0.75, nn[1]) * sm(-0.25, 0.3, nm) + 0.7 * sm(0.07, 0.0, above) * sm(-0.1, 0.4, n.value3(x * 30, y * 30, z * 30));
-      m += 0.35 * sm(0.3, 0.7, n.value3(x * 9 + 3, y * 9, z * 9)) * (1 - Math.abs(nn[1]));   // green weathering on faces
+      let m = sm(0.25, 0.8, nn[1]) * sm(-0.25, 0.3, nm) + 0.7 * sm(0.07, 0.0, above) * sm(-0.1, 0.4, n.value3(x * 30, y * 30, z * 30));
+      m += 0.3 * sm(0.35, 0.75, n.value3(x * 9 + 3, y * 9, z * 9)) * vert;
       m *= opt.moss ?? 1;
-      out = mix3(out, mix3(c.moss, c.moss2, cl(0.5 + nm)), cl(m) * 0.9);
-      const li = sm(0.56, 0.64, n.value3(x * 55, y * 55, z * 55));
-      out = mix3(out, c.lichen, li * 0.55);
+      out = mix3(out, mix3(c.moss, c.moss2, cl(0.5 + nm)), cl(m) * 0.85);
+      out = mix3(out, c.lichen, sm(0.58, 0.65, n.value3(x * 55, y * 55, z * 55)) * 0.45 * (opt.moss ?? 1));
     } else if (kind === 'flooded') {
       const d = L - y;
       if (d > 0) {
@@ -504,616 +419,653 @@ function makePainter(kind, ground, pal, seed) {
         out = mul3(mix3(out, c.algae, a * 0.75), 0.62 - 0.12 * sm(0.0, 0.08, d));
         out = mix3(out, c.slime, sm(0.012, 0.0, d) * 0.55);
       } else {
-        const wet = sm(0.04 + 0.01 * n.value2((x + z) * 30, 2), 0.0, -d);
+        const wet = sm(0.045 + 0.012 * n.value2((x + z) * 30, 2), 0.0, -d);
         out = mul3(out, 1 - 0.42 * wet);
-        const m = sm(0.3, 0.8, nn[1]) * sm(0.0, 0.4, n.fbm3(x * 12, y * 12, z * 12, { octaves: 2 })) * sm(0.05, 0.1, -d);
-        out = mix3(out, c.moss, m * 0.6);
+        // old high-water lines
+        out = mul3(out, 1 - 0.12 * sm(0.006, 0.0, Math.abs(-d - 0.07 - 0.004 * n.value2(x * 20 + z * 20, 3))));
       }
     } else {
-      out = [out[0] * 0.9, out[1] * 0.92, out[2] * 1.02];
-      const r = ground.riftInfoQ(x, z);
-      out = mul3(out, 1 - 0.45 * sm(3.5, 1.0, r.k) * sm(0.15, 0.0, above));
+      // storm: everything soaked, darker and colder
+      out = [out[0] * 0.8, out[1] * 0.82, out[2] * 0.86];
+      out = mul3(out, 1 - 0.18 * sm(0.3, 0.8, nn[1]));
     }
     return out;
   };
 }
 
-// ───────────────────────────── the town ─────────────────────────────
-function buildTown(kind, ground, pal, seed) {
-  const R = rng(seed * 7 + 1);
-  const H = ground.raw, Hc = ground.height;
-  const SUPER = kind === 'supernatural';
-  const stone = new Batch(), wood = new Batch(), tile = new Batch();
-  const solids = [], walls = [], floaters = [], piles = [], columns = [], paved = [];
-  const paint = makePainter(kind, ground, pal, seed);
-  const tints = {};
-  for (const k of ['ashlar', 'temple', 'brick', 'rubble', 'plaster', 'wood', 'tile']) tints[k] = col(pal[k]);
-  const tintOf = (k) => {
-    const b = tints[k], v = 0.84 + 0.3 * R(), h = R.s() * 0.05;
-    return [b[0] * v * (1 + h), b[1] * v, b[2] * v * (1 - h)];
-  };
-  const riftNear = (x, z, m = 0.02) => ground.rift && ground.riftInfo(x, z).d < ground.riftInfo(x, z).w + m;
-  const solid = (x, z, hx, hz, yaw, bot, top) => solids.push({ x, z, hx, hz, yaw, bot, top });
+// ───────────────────────────── the city ─────────────────────────────
+/** Square-section bar along a polyline (rebar, railings, antennas): 4 verts per point. */
+function bar(Bt, pts, r, tint) {
+  const n = pts.length;
+  if (n < 2) return;
+  const b0 = Bt.n;
+  for (let i = 0; i < n; i++) {
+    const t = V.norm(V.sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]));
+    const s = V.norm(V.cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), u = V.cross(s, t);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4, d = V.add(V.scale(s, Math.cos(a)), V.scale(u, Math.sin(a)));
+      Bt.vert(V.add(pts[i], V.scale(d, r)), d, [0, 0], tint);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < 4; k++) {
+    const a = b0 + i * 4 + k, b = b0 + i * 4 + ((k + 1) % 4), c = a + 4, d = b + 4;
+    Bt.tri(a, c, d); Bt.tri(a, d, b);
+  }
+}
+function recentre(mesh) {
+  const b = mesh.bounds || E.computeBounds(mesh.positions), c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+  const P = mesh.positions;
+  for (let i = 0; i < P.length; i += 3) { P[i] -= c[0]; P[i + 1] -= c[1]; P[i + 2] -= c[2]; }
+  mesh.bounds = E.computeBounds(P);
+  return c;
+}
 
-  // place a stone: either fixed into the stone batch, or (supernatural) as a floating piece
-  const put = (m, M, tint, opt = {}) => stone.add(m, M, (p, n) => paint(p, n, tint, opt));
-  const block = (w, h, d, pos, rot = [0, 0, 0], o = {}) => {
-    const m = stoneMesh(w, h, d, { seed: R() * 1000, ...o });
-    const tint = o.tint || tintOf(o.mat || 'ashlar');
-    if (o.float) { floatPiece(m, pos, rot, tint, o.float, o); return; }
-    put(m, M4.trs(pos, rot), tint, o);
-    if (!o.noSolid) solid(pos[0], pos[2], w / 2, d / 2, rot[1], pos[1] - h / 2, pos[1] + h / 2);
+/** A rusted car (or a bus), origin at the middle of its footprint on the ground, length along x. Vertex colours only. */
+function vehicleMesh(R, bodyHex, rustHex, bus = false) {
+  const B = new Batch();
+  const body = col(bodyHex), rust = col(rustHex), dark = col('#151A1E'), tyre = col('#161616'), trim = col('#6E7072');
+  const sd = R() * 100;
+  const rusty = (p, base, k = 1) => {
+    const r = cl(sm(-0.1, 0.6, NZ.simplex3(p[0] * 38 + sd, p[1] * 38, p[2] * 38)) * 0.75 * k + 0.35 * sm(0.03, 0.0, p[1]));
+    return mul3(mix3(base, rust, r), 0.86 + 0.2 * NZ.simplex3(p[0] * 140, p[1] * 140, p[2] * 140 + sd));
   };
-  // a floating piece keeps its own local mesh (centred), painted at its rest place in the town
+  const wheel = (x, z, r, w) => {
+    const m = E.lathe([[0, -w / 2], [r * 0.6, -w / 2], [r, -w / 2 + 0.002], [r, w / 2 - 0.002], [r * 0.6, w / 2], [0, w / 2]], { segments: 18 });
+    B.add(m, M4.multiply(M4.trs([x, r * 0.92, z], [0, 0, 0], [1, 1, 1]), M4.rotX(Math.PI / 2)), (p) => (Math.abs(p[2] - z) < w * 0.3 ? mul3(trim, 0.6) : tyre));
+  };
+  if (!bus) {
+    const L = 0.2, W = 0.088;
+    B.add(stoneMesh(L, 0.034, W, { r: 0.012, seg: 0.025, amp: 0.0004, chip: 0.0015, seed: sd }), M4.trs([0, 0.031, 0]), (p) => rusty(p, body));
+    const cab = stoneMesh(0.112, 0.03, W * 0.86, { r: 0.009, seg: 0.025, amp: 0.0003, chip: 0.001, seed: sd + 1 });
+    // windows: a dark band on the cabin sides (roof keeps the paint)
+    B.add(cab, M4.trs([-0.012, 0.061, 0]), (p, n) => (n[1] < 0.75 && p[1] > 0.052 ? (R() < 0.5 ? dark : mul3(dark, 1.6)) : rusty(p, body)));
+    for (const sx of [-1, 1]) {
+      B.add(stoneMesh(0.006, 0.01, W * 0.9, { r: 0.002, seg: 0.05, seed: sd + 2 }), M4.trs([sx * (L / 2 + 0.001), 0.024, 0]), (p) => rusty(p, trim, 1.5));
+      for (const sz of [-1, 1]) wheel(sx * 0.064, sz * (W / 2 - 0.007), 0.0165, 0.013);
+    }
+  } else {
+    const L = 0.42, W = 0.1, Hb = 0.1;
+    const m = stoneMesh(L, Hb, W, { r: 0.012, seg: 0.03, amp: 0.0004, chip: 0.0015, seed: sd });
+    B.add(m, M4.trs([0, 0.016 + Hb / 2, 0]), (p, n) => {
+      const win = p[1] > 0.064 && p[1] < 0.1 && Math.abs(n[1]) < 0.6 && (Math.abs(p[0]) < 0.2 || Math.abs(n[0]) > 0.6);
+      return win ? (((p[0] * 30) | 0) % 3 === 0 ? mul3(dark, 1.7) : dark) : p[1] < 0.034 ? rusty(p, mul3(body, 0.6)) : rusty(p, body, 0.8);
+    });
+    B.add(stoneMesh(0.12, 0.014, 0.06, { r: 0.004, seg: 0.04, seed: sd + 3 }), M4.trs([0.05, 0.123, 0]), (p) => rusty(p, trim));
+    for (const x of [-0.14, -0.1, 0.13]) for (const sz of [-1, 1]) wheel(x, sz * (W / 2 - 0.008), 0.019, 0.015);
+  }
+  return B.mesh();
+}
+
+function buildCity(kind, ground, pal, seed) {
+  const R = rng(seed * 7 + 1);
+  const H = ground.raw, G = RUINS_DIMS.ground, L = RUINS_DIMS.level;
+  const STORM = kind === 'supernatural', OVER = kind === 'overgrown', FLOOD = kind === 'flooded';
+  const B = { stone: new Batch(), metal: new Batch(), glass: new Batch(), car: new Batch(), wood: new Batch(), paint: new Batch() };
+  const solids = [], faces = [], floaters = [], piles = [], paved = [], cracks = [], anchors = {}, pits = [];
+  const painter = makePainter(kind, ground, pal, seed);
+  const tintOf = (k, v = 0.1) => { const b = col(pal[k]), s = 1 - v + 2 * v * R(); return [b[0] * s, b[1] * s, b[2] * s]; };
+  const solid = (x, z, hx, hz, yaw, bot, top) => solids.push({ x, z, hx, hz, yaw, bot, top });
+  const inFoot = (x, z, m = 0.03) => rrSdf(x, z, 1.15, 1.15, 0.24) < -m;
+  const rustC = col(pal.rust);
+  const rustTint = () => mul3(rustC, R.r(0.7, 1.15));
+  // storm: a piece torn loose and carried k units down the wind (and lifted), turned at random
+  const gust = (k, up = 0.06) => ({ lift: [WIND[0] * k + R.s() * 0.04, up + k * R.r(0.12, 0.4), WIND[2] * k + R.s() * 0.05], turn: [R.s() * 2.2, R.s() * 2.2, R.s() * 2.2] });
+  const motion = () => ({ bob: R.r(0.0015, 0.005), freq: R.r(0.08, 0.2), phase: R() * 6.28, spin: [R.s() * 0.02, R.s() * 0.025, R.s() * 0.02] });
+  const recolor = (c, p) => {
+    if (FLOOD && p[1] < L) return mix3(mul3(c, 0.55), col(pal.algae), 0.3);
+    if (STORM) return mul3(c, 0.78);
+    return c;
+  };
+
+  // a floating piece keeps its own local mesh (centred), painted at its rest place in the city
   function floatPiece(m, pos, rot, tint, fl, o = {}) {
     const M = M4.trs(pos, rot), nm = M4.transpose(M4.invert(M)), P = m.positions, N = m.normals, C = m.colors;
     for (let i = 0; i < P.length; i += 3) {
       const p = M4.transformPoint(M, [P[i], P[i + 1], P[i + 2]]);
       const n = V.norm([nm[0] * N[i] + nm[4] * N[i + 1] + nm[8] * N[i + 2], nm[1] * N[i] + nm[5] * N[i + 1] + nm[9] * N[i + 2], nm[2] * N[i] + nm[6] * N[i + 1] + nm[10] * N[i + 2]]);
-      const c = o.paintFn ? o.paintFn(p, n) : paint(p, n, tint, o);
+      const c = o.keepColors ? recolor([C[i], C[i + 1], C[i + 2]], p) : painter(p, n, tint, o);
       C[i] = c[0]; C[i + 1] = c[1]; C[i + 2] = c[2];
     }
-    floaters.push({ mesh: m, mat: o.fmat || 'stone', pos: V.add(pos, fl.lift || [0, 0, 0]), rot: V.add(rot, fl.turn || [0, 0, 0]),
-      bob: fl.bob ?? R.r(0.006, 0.018), freq: R.r(0.25, 0.6), phase: R() * 6.28, spin: fl.spin || [R.s() * 0.06, R.s() * 0.08, R.s() * 0.06] });
+    floaters.push({ mesh: m, mat: o.fmat || 'stone', pos: V.add(pos, fl.lift), rot: V.add(rot, fl.turn), ...motion() });
   }
-  // random lift/turn for a piece blown up from its place (supernatural)
-  const blast = (k, out = [0, 0]) => ({ lift: [out[0] * k * 0.35 + R.s() * 0.012, 0.035 + k * R.r(0.55, 0.9), out[1] * k * 0.35 + R.s() * 0.012],
-    turn: [R.s() * 0.6 * Math.min(1, k * 4), R.s() * 0.8, R.s() * 0.6 * Math.min(1, k * 4)] });
-
-  // ── coursed wall between two points ──
-  // w: { p0, p1, thick, ch (course height), len [min, max], top(s) -> local y of the broken top, openings [{s0, s1, y0, y1}],
-  //      mat, rough (irregular courses), skip(s, yc) -> true to leave a block out (arches) }
-  function wall(w) {
-    const [x0, z0] = w.p0, [x1, z1] = w.p1, dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
-    const nx = -uz, nz = ux, yaw = Math.atan2(-uz, ux);
-    let gmin = 9; for (let s = 0; s <= L; s += 0.02) gmin = Math.min(gmin, H(x0 + ux * s, z0 + uz * s));
-    const y0 = gmin - 0.03, thick = w.thick;
-    let maxTop = 0; for (let s = 0; s <= L; s += 0.01) maxTop = Math.max(maxTop, w.top(s));
-    const rec = { ...w, L, ux, uz, nx, nz, yaw, y0, courses: [] };
-    walls.push(rec);
-    let yb = y0, c = 0;
-    while (yb < maxTop) {
-      const ch = w.rough ? R.r(w.ch * 0.75, w.ch * 1.2) : w.ch;
-      let s = c % 2 ? -R.r(0.25, 0.6) * w.len[0] : 0;
-      while (s < L - 0.005) {
-        let len = R.r(w.len[0], w.len[1]);
-        const s0 = Math.max(0, s), s1 = Math.min(L, s + len);
-        s += len; len = s1 - s0;
-        if (len < 0.012) continue;
-        const sc = (s0 + s1) / 2, x = x0 + ux * sc, z = z0 + uz * sc, g = H(x, z), yc = yb + ch / 2;
-        if (yb + ch < g - 0.012) continue;                      // buried footing
-        const top = w.top(sc);
-        if (yb + ch > top + 1e-4) {
-          // supernatural: stones of the missing top hang in the air above their wall
-          if (SUPER && w.blastK && yb < top + 0.14 && R() < w.blastK) {
-            const k = yb + ch - top;
-            block(len - 0.003, ch - 0.003, thick * R.r(0.9, 1), [x, yc, z], [R.s() * 0.02, yaw, R.s() * 0.02],
-              { mat: w.mat, float: blast(k * 1.1 + 0.03, [nx * R.s(), nz * R.s()]), seg: 0.03 });
-          }
-          continue;
-        }
-        if (w.openings && w.openings.some((o) => s1 > o.s0 && s0 < o.s1 && yb + ch > o.y0 && yb < o.y1)) continue;
-        if (w.skip && w.skip(sc, yc, s0, s1)) continue;
-        const nearTop = top - (yb + ch) < ch * 1.3;
-        if (yb > g + ch * 0.5 && R() < (nearTop ? (w.missTop ?? 0.22) : (w.miss ?? 0.02))) continue;
-        const j = R.s() * 0.0025, bw = len - R.r(0.0022, 0.004), bh = ch - R.r(0.0022, 0.0045), bd = thick * R.r(0.9, 1.0);
-        block(bw, bh, bd, [x + nx * j, yc, z + nz * j], [R.s() * 0.015, yaw + R.s() * 0.025, R.s() * 0.015],
-          { mat: w.mat, seg: w.seg ?? 0.03, chip: w.chip, r: w.r, cut: nearTop && R() < 0.3 ? [R.s() * 0.5, 1, R.s() * 0.5, bh * R.r(0.05, 0.4)] : null });
-      }
-      rec.courses.push(yb);
-      yb += ch; c++;
-    }
-    return rec;
-  }
-  const profile = (p0, p1, hMin, hMax, breaches = [], fseed = 0) => {
-    const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ux = (p1[0] - p0[0]) / L, uz = (p1[1] - p0[1]) / L;
-    return (s) => {
-      const x = p0[0] + ux * s, z = p0[1] + uz * s;
-      let h = mix(hMin, hMax, cl(0.5 + 0.9 * ground.noise.fbm2(s * 2.4 + fseed, fseed * 3, { octaves: 3 })));
-      h += 0.025 * ground.noise.value2(s * 14 + fseed, 1);
-      for (const [a, b, hb] of breaches) h = mix(h, hb, sm(a - 0.06, a, s) * (1 - sm(b, b + 0.06, s)));
-      return H(x, z) + h;
-    };
+  const block = (w, h, d, pos, rot = [0, 0, 0], o = {}) => {
+    const m = stoneMesh(w, h, d, { seed: R() * 1000, ...o });
+    const tint = o.tint || tintOf(o.mat || 'concrete');
+    if (o.float) { floatPiece(m, pos, rot, tint, o.float, { ...o, fmat: o.fmat || (o.b === 'metal' ? 'metal' : 'stone') }); return null; }
+    B[o.b || 'stone'].add(m, M4.trs(pos, rot), (p, n) => painter(p, n, tint, o));
+    if (!o.noSolid) solid(pos[0], pos[2], w / 2, d / 2, rot[1], pos[1] - h / 2, pos[1] + h / 2);
+    return m;
   };
+  // bent rebar sticking out of a broken concrete edge at p, pointing along `out`
+  const rebar = (Bt, p, out, n, len, spread = 0.03) => {
+    let side = V.cross(out, [0, 1, 0]);
+    if (V.len(side) < 1e-3) side = [1, 0, 0];
+    side = V.norm(side);
+    const side2 = V.norm(V.cross(out, side));
+    for (let k = 0; k < n; k++) {
+      const q = V.add(V.add(p, V.scale(side, R.s() * spread)), V.scale(side2, R.s() * 0.003));
+      const Lr = len * R.r(0.45, 1.2), bend = R.r(0.1, 0.9), sw = R.s() * 0.4;
+      const droop = Math.abs(out[1]) > 0.5 ? V.scale(side, bend) : [0, -bend, 0];
+      const pts = [V.sub(q, V.scale(out, 0.006)), V.add(q, V.scale(out, Lr * 0.4))];
+      pts.push(V.add(V.add(q, V.scale(out, Lr * 0.75)), V.add(V.scale(droop, Lr * 0.3), V.scale(side, sw * Lr * 0.3))));
+      pts.push(V.add(V.add(q, V.scale(out, Lr)), V.add(V.scale(droop, Lr * 0.8), V.scale(side, sw * Lr * 0.6))));
+      bar(Bt, pts, 0.0011, rustTint());
+    }
+  };
+  const glassC = col(pal.glass);
+  const glassTint = () => mul3(glassC, R.r(0.8, 1.35));
+  const pane = (at, a0, a1, b0, b1, c, nrm) => {
+    const t = glassTint(), crack = R() < 0.4;
+    const q = [at(a0, b0, c), at(a1, b0, c), at(a1, b1, c), at(a0, b1, c)];
+    const ids = q.map((p) => B.glass.vert(p, nrm, [0, 0], crack ? mul3(t, R.r(1, 1.6)) : t));
+    B.glass.tri(ids[0], ids[1], ids[2]); B.glass.tri(ids[0], ids[2], ids[3]);
+  };
+  const shards = (at, a0, a1, b0, b1, c, nrm, k) => {
+    for (let s = 0; s < k; s++) {
+      const ca = R() < 0.5 ? a0 : a1, cb = R() < 0.6 ? b1 : b0, da = (ca === a0 ? 1 : -1) * (a1 - a0), db = (cb === b0 ? 1 : -1) * (b1 - b0);
+      const t = glassTint();
+      const p0 = at(ca, cb, c), p1 = at(ca + da * R.r(0.25, 0.8), cb + db * R.r(0, 0.12), c), p2 = at(ca + da * R.r(0, 0.15), cb + db * R.r(0.25, 0.85), c);
+      const i0 = B.glass.vert(p0, nrm, [0, 0], t), i1 = B.glass.vert(p1, nrm, [0, 0], t), i2 = B.glass.vert(p2, nrm, [0, 0], mul3(t, 1.3));
+      B.glass.tri(i0, i1, i2);
+    }
+  };
+  const signCols = ['#8E3B32', '#2E5A78', '#B08A2E', '#3E6E4E', '#6A4A7A', '#C2B49A'].map(col);
 
-  // ── tower: round, coursed, broken open towards the camera, door and slits ──
-  {
-    const T = TOWER, ch = 0.034, Rm = T.R - T.thick / 2;
-    let gmin = 9; for (let a = 0; a < 6.3; a += 0.2) gmin = Math.min(gmin, H(T.x + Math.cos(a) * T.R, T.z + Math.sin(a) * T.R));
-    const y0 = gmin - 0.03, gtop = H(T.x, T.z);
-    const adiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    const top = (th) => gtop + T.h * (0.42 + 0.58 * sm(0.5, 1.9, adiff(th, CAM_A + 0.25))) + 0.05 * ground.noise.value2(th * 3, 4) - 0.02;
-    const doorA = CAM_A - 0.75, slits = [[CAM_A + 1.9, 0.3], [CAM_A - 2.1, 0.42], [CAM_A + 3.0, 0.2]];
-    const nB = Math.round((2 * Math.PI * Rm) / 0.075);
-    for (let c = 0, yb = y0; yb < gtop + T.h + 0.06; c++, yb += ch) {
-      const off = (c % 2) * Math.PI / nB;
-      for (let i = 0; i < nB; i++) {
-        const th = off + (i / nB) * Math.PI * 2, tp = top(th), yc = yb + ch / 2;
-        const gx = T.x + Math.cos(th) * T.R, gz = T.z + Math.sin(th) * T.R;
-        if (yb + ch < H(gx, gz) - 0.012) continue;
-        const arcL = (2 * Math.PI * Rm) / nB - 0.0035;
-        const mk = (o = {}) => {
-          const m = stoneMesh(arcL, ch - 0.003, T.thick * R.r(0.92, 1), { seed: R() * 1000, seg: 0.03, ...o });
-          return warp(m, ([lx, ly, lz]) => { const a = th + lx / Rm, rr = Rm + lz; return [Math.cos(a) * rr, ly, Math.sin(a) * rr]; });
-        };
-        if (yb + ch > tp) {
-          if (SUPER && yb < tp + 0.24 && R() < 0.5) {
-            const k = yb + ch - tp, m = mk(), P = m.positions, ox = Math.cos(th) * Rm, oz = Math.sin(th) * Rm;
-            for (let q = 0; q < P.length; q += 3) { P[q] -= ox; P[q + 2] -= oz; }   // pivot at the stone's own centre
-            m.bounds = E.computeBounds(P);
-            floatPiece(m, [T.x + ox, yc, T.z + oz], [0, 0, 0], tintOf('ashlar'), { lift: [Math.cos(th) * (0.015 + k * 0.22), 0.04 + k * 0.75, Math.sin(th) * (0.015 + k * 0.22)], turn: [R.s() * 0.25, R.s() * 0.3, R.s() * 0.25] });
+  // ── one facade bay between two columns: spandrel, window band (frame, glass), header; or shop / open / blank ──
+  function facadeBay(o) {
+    const { px, pz, u, n, yaw, w, y0, Hh, type } = o, t = 0.016, c0 = -t / 2 + 0.003;
+    const at = (a, b, c) => [px + u[0] * a + n[0] * c, y0 + b, pz + u[2] * a + n[2] * c];
+    const wall = (wd, hd, a, b, c = c0, th = t, extra = {}) => block(wd, hd, th, at(a, b, c), [R.s() * 0.004, yaw + R.s() * 0.004, R.s() * 0.004], { mat: o.mat, tint: o.tint, seg: 0.035, chip: 0.004, streak: 1, ...extra });
+    if (type === 'blank') { wall(w, Hh, 0, Hh / 2, c0, t, { seg: 0.03 }); return; }
+    if (type === 'open') { wall(w, 0.034, 0, 0.017, -0.006, 0.012); return; }
+    const hs = type === 'window' ? 0.042 : 0, hh = type === 'shop' ? 0.036 : 0.022, hw = Hh - hs - hh;
+    if (hs) wall(w, hs, 0, hs / 2);
+    wall(w, hh, 0, Hh - hh / 2);
+    const frameT = tintOf('metal', 0.08);
+    const fr = (fw, fh2, a, b) => block(fw, fh2, 0.006, at(a, b, -0.004), [0, yaw, 0], { b: 'metal', tint: frameT, seg: 0.3, r: 0.0012, amp: 0.0002, chip: 0.0008, noSolid: true, moss: 0.3 });
+    if (type === 'shop') {
+      // roll-up shutter: corrugated sheet, closed / half open / rolled up / torn and bent outward
+      const r = R(), sh = r < 0.35 ? hw : r < 0.65 ? hw * R.r(0.35, 0.65) : r < 0.85 ? hw * 0.12 : hw * R.r(0.5, 0.9);
+      const m = stoneMesh(w - 0.004, sh, 0.0025, { r: 0.0008, seg: 0.006, amp: 0.0002, chip: 0.0006, seed: R() * 99 });
+      warp(m, ([lx, ly, lz]) => [lx, ly, lz + 0.0011 * Math.sin(ly * 560) + (r >= 0.85 ? 0.01 * Math.sin((lx / w) * 3.1 + 1) * (0.5 - ly / sh) : 0)]);
+      const tilt = r >= 0.85 ? R.r(0.25, 0.6) : 0;
+      const sp = at(0, hw - sh / 2, -0.006);
+      const st = tintOf('metal', 0.12);
+      B.metal.add(m, M4.multiply(M4.trs(sp, [0, yaw, 0]), M4.rotX(-tilt)), (p, nn) => painter(p, nn, st, { moss: 0.4, spall: 0, streak: 1.4 }));
+      block(w, 0.012, 0.014, at(0, hw - 0.006, -0.002), [0, yaw, 0], { b: 'metal', tint: st, seg: 0.05, r: 0.002, noSolid: true });
+      // faded sign panel with abstract lettering on the header
+      const sc = mul3(signCols[Math.floor(R() * signCols.length)], R.r(0.7, 0.95)), lean = R() < 0.25 ? R.s() * 0.25 : 0;
+      const sx = R.s() * 0.01, sy = Hh - hh / 2;
+      block(w * 0.9, hh * 0.78, 0.005, at(sx, sy, 0.004), [0, yaw, lean], { b: 'metal', tint: sc, seg: 0.04, r: 0.0015, chip: 0.002, noSolid: true, moss: 0.5, streak: 1.4 });
+      const lt = mix3(sc, col('#E8E2D2'), 0.65), nL = 2 + Math.floor(R() * 4);
+      for (let k = 0; k < nL; k++) {
+        const lw = R.r(0.008, 0.016), a = sx + (k - (nL - 1) / 2) * 0.02;
+        if (Math.abs(a) > w * 0.4 || R() < 0.15) continue;
+        block(lw, hh * R.r(0.3, 0.5), 0.002, at(a, sy + Math.sin(lean) * a * 0, 0.0075), [0, yaw, lean], { b: 'metal', tint: lt, seg: 0.05, r: 0.0006, chip: 0, amp: 0.0001, noSolid: true, moss: 0.3 });
+      }
+      return;
+    }
+    // window (or lobby glazing): frame, mullion, glass mostly broken
+    if (R() > 0.12) {
+      fr(0.004, hw, -w / 2 + 0.002, hs + hw / 2); fr(0.004, hw, w / 2 - 0.002, hs + hw / 2);
+      fr(w, 0.004, 0, hs + 0.002); fr(w, 0.004, 0, hs + hw - 0.002);
+      fr(0.003, hw, 0, hs + hw / 2);
+    }
+    const nrm = n;
+    for (const side of [-1, 1]) {
+      const a0 = side < 0 ? -w / 2 + 0.004 : 0.0015, a1 = side < 0 ? -0.0015 : w / 2 - 0.004, b0 = hs + 0.004, b1 = hs + hw - 0.004;
+      const r = R();
+      if (r < (FLOOD ? 0.3 : 0.18)) pane(at, a0, a1, b0, b1, -0.004, nrm);
+      else if (r < 0.8) shards(at, a0, a1, b0, b1, -0.004, nrm, 1 + Math.floor(R() * 3));
+    }
+  }
+
+  // ── balcony: thin slab on the facade with a railing (some bent, some gone) and the odd AC unit ──
+  function balcony(o) {
+    const { px, pz, u, n, yaw, w, y0 } = o;
+    const at = (a, b, c) => [px + u[0] * a + n[0] * c, y0 + b, pz + u[2] * a + n[2] * c];
+    block(w + 0.01, 0.01, 0.042, at(0, -0.006, 0.021), [R.s() * 0.01, yaw, R.s() * 0.01], { mat: o.mat, tint: o.tint, seg: 0.03, chip: 0.005, streak: 1.3 });
+    const r = R();
+    if (r < 0.15) return;
+    const rt = mix3(tintOf('metal', 0.1), rustC, R.r(0.2, 0.7)), bent = r > 0.8 ? R.r(0.01, 0.025) : 0;
+    const railY = (a) => 0.036 - bent * Math.sin(((a / w) + 0.5) * Math.PI);
+    const railC = (a) => 0.039 + bent * 0.8 * Math.sin(((a / w) + 0.5) * Math.PI);
+    const top = [];
+    for (let a = -w / 2; a <= w / 2 + 1e-6; a += w / 8) top.push(at(a, railY(a), railC(a)));
+    bar(B.metal, top, 0.0018, rt);
+    for (let a = -w / 2 + 0.006; a < w / 2; a += 0.014) bar(B.metal, [at(a, 0, 0.039), at(a, railY(a), railC(a))], 0.0011, rt);
+    if (R() < 0.3) block(0.03, 0.022, 0.016, at(R.s() * w * 0.25, 0.011, 0.018), [0, yaw, 0], { b: 'metal', tint: tintOf('paint', 0.1), seg: 0.05, r: 0.002, noSolid: true, moss: 0.4 });
+  }
+
+  // ── reinforced-concrete frame building: slab panels per bay, columns, facades, roof gear, damage ──
+  function frame(S) {
+    const bx = (S.x1 - S.x0) / S.nx, bz = (S.z1 - S.z0) / S.nz, st = 0.014, cs = S.cs ?? 0.024;
+    const gone = (x, y, z) => !!(S.removed && S.removed(x, y, z));
+    const lvl = (f) => lvlOf(S, f);
+    const bay = (i, j) => [S.x0 + (i + 0.5) * bx, S.z0 + (j + 0.5) * bz];
+    const bt = tintOf(S.mat, 0.03), pt = () => mul3(bt, R.r(0.93, 1.07));
+    block(S.x1 - S.x0, 0.03, S.z1 - S.z0, [(S.x0 + S.x1) / 2, lvl(0) - 0.015, (S.z0 + S.z1) / 2], [0, 0, 0], { mat: S.mat, tint: pt(), seg: 0.1, chip: 0.003 });
+    // slabs
+    for (let f = 1; f <= S.floors; f++) {
+      const y = lvl(f);
+      for (let i = 0; i < S.nx; i++) for (let j = 0; j < S.nz; j++) {
+        const [cx, cz] = bay(i, j);
+        const torn = [];
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + di, jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= S.nx || jj >= S.nz) continue;
+          const [qx, qz] = bay(ii, jj);
+          if (gone(qx, y - 0.005, qz) !== gone(cx, y - 0.005, cz)) torn.push([di, dj]);
+        }
+        const w = bx - 0.003, d = bz - 0.003;
+        if (gone(cx, y - 0.005, cz)) {
+          // this bay broke away: it hangs from an intact neighbour, pancakes, flies off (storm) or lies as rubble
+          if (STORM) {
+            if (R() < 0.85) block(w, st, d, [cx, y - st / 2, cz], [0, 0, 0], { mat: S.mat, tint: pt(), seg: 0.04, chip: 0.008, float: gust(R.r(0.12, 0.85), R.r(0.04, 0.2)), cut: R() < 0.6 ? [R.s(), 0.2, R.s(), w * R.r(0.1, 0.4)] : null });
+            continue;
           }
+          if (S.pancake) {
+            const yp = lvl(0) + 0.012 + (f - 1) * 0.02 + R() * 0.008;
+            block(w * R.r(0.9, 1), st, d * R.r(0.9, 1), [cx + R.s() * 0.012, yp, cz + R.s() * 0.012], [R.s() * 0.08, R.s() * 0.08, R.s() * 0.08], { mat: S.mat, tint: pt(), seg: 0.04, chip: 0.009 });
+            continue;
+          }
+          if (torn.length && R() < 0.7) {
+            const [di, dj] = torn[Math.floor(R() * torn.length)], bb = di ? bx : bz, a = R.r(0.55, 1.25);
+            const P = [cx + di * bb / 2, y - st / 2, cz + dj * bb / 2];
+            const c = [P[0] - di * (bb / 2) * Math.cos(a), P[1] - (bb / 2) * Math.sin(a), P[2] - dj * (bb / 2) * Math.cos(a)];
+            const rot = di ? [0, 0, di * a] : [-dj * a, 0, 0];
+            block(w, st, d, c, rot, { mat: S.mat, tint: pt(), seg: 0.04, chip: 0.008, cut: [-di, 0.3 * R.s(), -dj, bb / 2 - R.r(0.005, 0.03)] });
+            rebar(B.metal, P, [di * 0.2, -1, dj * 0.2], 4, 0.02, (di ? bz : bx) * 0.4);
+          } else piles.push({ x: cx, z: cz, r: 0.055, h: 0.03, n: 5, mat: S.mat });
           continue;
         }
-        const doorH = H(T.x + Math.cos(doorA) * T.R, T.z + Math.sin(doorA) * T.R) + 0.17;
-        if (adiff(th, doorA) < 0.3 && yb < doorH) continue;
-        if (slits.some(([a, y]) => adiff(th, a) < 0.14 && yb > gtop + y - 0.001 && yb < gtop + y + 0.09)) continue;
-        if (tp - (yb + ch) < ch * 1.2 && R() < 0.25) continue;
-        const m = mk({ cut: tp - (yb + ch) < ch * 1.5 && R() < 0.35 ? [R.s() * 0.4, 1, R.s() * 0.4, ch * R.r(0.05, 0.35)] : null });
-        put(m, M4.trs([T.x, yc + R.s() * 0.001, T.z], [0, 0, 0]), tintOf('ashlar'));
-        solid(T.x + Math.cos(th) * Rm, T.z + Math.sin(th) * Rm, arcL / 2, T.thick / 2, Math.atan2(-Math.cos(th), -Math.sin(th)), yb, yb + ch);
+        const o = { mat: S.mat, tint: pt(), seg: 0.035, chip: 0.004, streak: 0.4 };
+        if (torn.length) { const [di, dj] = torn[0]; o.cut = [di, 0.25 * R.s(), dj, (di ? w : d) / 2 - R.r(0.004, 0.016)]; o.chip = 0.008; }
+        block(w, st, d, [cx, y - st / 2, cz], [R.s() * 0.002, 0, R.s() * 0.002], o);
+        for (const [di, dj] of torn) rebar(B.metal, [cx + di * bx / 2 * 0.9, y - st / 2, cz + dj * bz / 2 * 0.9], [di, 0, dj], 5, 0.04, (di ? bz : bx) * 0.42);
       }
     }
-    // lintel over the door, rubble inside, fallen blocks at the broken side
-    const dl = H(T.x + Math.cos(doorA) * T.R, T.z + Math.sin(doorA) * T.R) + 0.17;
-    const lm = warp(stoneMesh(0.16, 0.034, T.thick + 0.006, { seed: 3, seg: 0.03 }), ([lx, ly, lz]) => { const a = doorA + lx / Rm, rr = Rm + lz; return [Math.cos(a) * rr, ly, Math.sin(a) * rr]; });
-    put(lm, M4.trs([T.x, dl + 0.019, T.z], [0, 0, 0]), tintOf('ashlar'));
-    piles.push({ x: T.x, z: T.z, r: Rm - 0.02, h: 0.06, n: 26, mat: 'ashlar' });
-    const ra = CAM_A + 0.55;
-    piles.push({ x: T.x + Math.cos(ra) * (T.R + 0.1), z: T.z + Math.sin(ra) * (T.R + 0.1), r: 0.12, h: 0.06, n: SUPER ? 14 : 34, mat: 'ashlar', big: true });
-    walls.push({ tower: true, ...T, y0, top });
-  }
-
-  // ── town walls ──
-  const backP0 = [-0.675, -0.975], backP1 = [0.9, -0.985];
-  const backTop = profile(backP0, backP1, 0.1, 0.3, [[0.6, 0.78, 0.035], [1.2, 1.32, 0.06]], 1.3);
-  wall({ p0: backP0, p1: backP1, thick: 0.075, ch: 0.034, len: [0.055, 0.1], top: backTop, mat: 'ashlar', blastK: 0.35, ivy: [[0.08, 0.5, 1], [0.85, 1.15, 1], [1.35, 1.5, 1]] });
-  piles.push({ x: backP0[0] + 0.69, z: -0.9, r: 0.1, h: 0.05, n: 30, mat: 'ashlar', big: true });
-  const leftP0 = [-0.975, -0.675], leftP1 = [-0.985, 0.92];
-  const gate = { s0: 0.43, s1: 0.61 }, gateMid = (gate.s0 + gate.s1) / 2, gateR = (gate.s1 - gate.s0) / 2;
-  const gateImpost = H(-0.98, leftP0[1] + gateMid) + 0.17;
-  const leftTop0 = profile(leftP0, leftP1, 0.12, 0.28, [[1.12, 1.28, 0.04]], 4.1);
-  const leftTop = (s) => Math.max(leftTop0(s), Math.abs(s - gateMid) < gateR + 0.12 ? gateImpost + gateR + 0.07 : 0);
-  wall({ p0: leftP0, p1: leftP1, thick: 0.075, ch: 0.034, len: [0.055, 0.1], top: leftTop, mat: 'ashlar', blastK: 0.3,
-    skip: (s, yc) => Math.abs(s - gateMid) < gateR + 0.004 && (yc < gateImpost || Math.hypot(s - gateMid, yc - gateImpost) < gateR + 0.042),
-    ivy: [[0.1, 0.35, -1], [0.75, 1.1, -1], [1.3, 1.55, -1]] });
-  piles.push({ x: -0.88, z: 0.53, r: 0.09, h: 0.045, n: 24, mat: 'ashlar', big: true });
-  // gate arch voussoirs (plane x = const, spanning along z)
-  arch([-0.98, gateImpost, leftP0[1] + gateMid], [0, 0, 1], [1, 0, 0], gateR, gateR + 0.04, 9, 0.075, 'ashlar', null);
-  const frontP0 = [-0.92, 0.985], frontP1 = [-0.5, 0.99];
-  wall({ p0: frontP0, p1: frontP1, thick: 0.06, ch: 0.034, len: [0.05, 0.09], top: profile(frontP0, frontP1, 0.03, 0.1, [], 7.7), mat: 'ashlar', blastK: 0.2 });
-
-  // ── arch helper: voussoirs on a half circle. c: [x, yImpost, z], u: span direction, dn: depth direction ──
-  function arch(c, u, dn, Ri, Ro, n, depth, mat, keepFn, floatFn) {
-    const Rm = (Ri + Ro) / 2;
-    for (let k = 0; k < n; k++) {
-      if (keepFn && !keepFn(k)) continue;
-      const a0 = Math.PI - (k / n) * Math.PI, a1 = Math.PI - ((k + 1) / n) * Math.PI, am = (a0 + a1) / 2;
-      const arcL = Rm * (a0 - a1) - 0.003;
-      const m = stoneMesh(arcL, Ro - Ri - 0.002, depth * R.r(0.94, 1), { seed: R() * 1000, seg: 0.03 });
-      warp(m, ([lx, ly, lz]) => {
-        const a = am - lx / Rm, rr = Rm + ly;
-        const h = Math.cos(a) * rr, v = Math.sin(a) * rr;
-        return [u[0] * h + dn[0] * lz, v, u[2] * h + dn[2] * lz];
-      });
-      const tint = tintOf(mat);
-      if (floatFn && floatFn(k)) {
-        // recentre the bent stone so it turns about its own middle
-        const cx = Math.cos(am) * Rm, cy = Math.sin(am) * Rm, P = m.positions;
-        const ctr = [u[0] * cx, cy, u[2] * cx];
-        for (let i = 0; i < P.length; i += 3) { P[i] -= ctr[0]; P[i + 1] -= ctr[1]; P[i + 2] -= ctr[2]; }
-        m.bounds = E.computeBounds(P);
-        floatPiece(m, [c[0] + ctr[0], c[1] + ctr[1], c[2] + ctr[2]], [0, 0, 0], tint, floatFn(k));
+    // columns
+    for (let f = 0; f < S.floors; f++) for (let i = 0; i <= S.nx; i++) for (let j = 0; j <= S.nz; j++) {
+      const x = Math.max(S.x0 + cs / 2, Math.min(S.x1 - cs / 2, S.x0 + i * bx)), z = Math.max(S.z0 + cs / 2, Math.min(S.z1 - cs / 2, S.z0 + j * bz));
+      const y0 = lvl(f), y1 = lvl(f + 1) - st;
+      if (f > 0 && gone(x, y0 + 0.004, z)) continue;
+      if (gone(x, y1 - 0.004, z)) {
+        const h = (y1 - y0) * R.r(0.25, 0.7);
+        block(cs, h, cs, [x, y0 + h / 2, z], [0, R.s() * 0.03, 0], { mat: S.mat, tint: pt(), seg: 0.03, cut: [R.s() * 0.6, 1, R.s() * 0.6, h / 2 - 0.006], chip: 0.006 });
+        rebar(B.metal, [x, y0 + h - 0.006, z], [0, 1, 0], 4, 0.035, cs * 0.35);
+        if (STORM && R() < 0.6) block(cs, y1 - y0 - h - 0.006, cs, [x, (y0 + h + y1) / 2, z], [0, 0, 0], { mat: S.mat, tint: pt(), seg: 0.03, chip: 0.007, float: gust(R.r(0.1, 0.6), 0.05) });
         continue;
       }
-      put(m, M4.trs(c, [0, 0, 0]), tint);
-      const cx = Math.cos(am) * Rm;
-      solid(c[0] + u[0] * cx, c[2] + u[2] * cx, arcL / 2 + 0.01, depth / 2, Math.abs(u[0]) > 0.5 ? 0 : Math.PI / 2, c[1] + Math.sin(am) * Rm - 0.02, c[1] + Math.sin(am) * Ro);
+      block(cs, y1 - y0, cs, [x, (y0 + y1) / 2, z], [0, R.s() * 0.01, 0], { mat: S.mat, tint: pt(), seg: 0.03, chip: 0.003, streak: 0.8 });
     }
+    // facades
+    const FACE = {
+      S: { p0: [S.x0, S.z1], u: [1, 0, 0], n: [0, 0, 1], nb: S.nx, b: bx },
+      E: { p0: [S.x1, S.z1], u: [0, 0, -1], n: [1, 0, 0], nb: S.nz, b: bz },
+      N: { p0: [S.x1, S.z0], u: [-1, 0, 0], n: [0, 0, -1], nb: S.nx, b: bx },
+      W: { p0: [S.x0, S.z0], u: [0, 0, 1], n: [-1, 0, 0], nb: S.nz, b: bz },
+    };
+    for (const fc of S.faces) {
+      const F = FACE[fc.side], yaw = Math.atan2(-F.u[2], F.u[0]), u = F.u, n = F.n;
+      const inner = (s, y) => gone(F.p0[0] + u[0] * s - n[0] * 0.03, y, F.p0[1] + u[2] * s - n[2] * 0.03);
+      const topAt = (s) => {
+        for (let f = S.floors; f >= 1; f--) if (!inner(s, lvl(f) - 0.03)) return lvl(f) + (f === S.floors ? 0.03 : 0);
+        return lvl(0);
+      };
+      faces.push({ p0: F.p0, u, n, L: F.nb * F.b, top: topAt, g: G, ivy: fc.ivy, building: S });
+      for (let k = 0; k < F.nb; k++) {
+        const s = (k + 0.5) * F.b, px = F.p0[0] + u[0] * s, pz = F.p0[1] + u[2] * s;
+        for (let f = 0; f < S.floors; f++) {
+          const y0 = lvl(f), Hh = S.fh - st;
+          if (inner(s, y0 + Hh * 0.5)) {
+            if (STORM && R() < 0.5) block(F.b - cs, Hh * R.r(0.3, 0.6), 0.016, [px, y0 + Hh * 0.4, pz], [0, yaw, 0], { mat: S.mat, tint: pt(), seg: 0.035, chip: 0.008, float: gust(R.r(0.15, 0.9), 0.08) });
+            continue;
+          }
+          facadeBay({ px, pz, u, n, yaw, w: F.b - cs, y0, Hh, type: fc.type(f, k), mat: S.mat, tint: pt() });
+          if (fc.balcony && f >= 1 && (k + f) % 2 === 0 && !inner(s, y0 + 0.01)) balcony({ px, pz, u, n, yaw, w: F.b - cs - 0.01, y0, mat: S.mat, tint: pt() });
+        }
+        if (!inner(s, lvl(S.floors) + 0.01) && !inner(s, lvl(S.floors) - 0.03)) block(F.b, 0.03, 0.012, [px - n[0] * 0.006, lvl(S.floors) + 0.015, pz - n[2] * 0.006], [0, yaw, 0], { mat: S.mat, tint: pt(), seg: 0.04, chip: 0.005, streak: 1 });
+      }
+    }
+    // roof gear (only where the roof still stands)
+    const top = lvl(S.floors);
+    for (const it of S.roof || []) {
+      const [x, z] = it.at;
+      if (gone(x, top - 0.005, z)) continue;
+      const fl = STORM && it.fly ? gust(R.r(0.2, 0.7), 0.1) : null;
+      if (it.type === 'stair') {
+        block(0.11, 0.1, 0.09, [x, top + 0.05, z], [0, 0, 0], { mat: S.mat, tint: pt(), seg: 0.035, streak: 1.2 });
+        block(0.03, 0.06, 0.004, [x + 0.02, top + 0.03, z + 0.046], [0, 0, 0], { b: 'metal', tint: rustTint(), seg: 0.05, r: 0.001, noSolid: true });
+      } else if (it.type === 'tank') {
+        const tb = new Batch(), tt = mix3(tintOf('metal'), rustC, R.r(0.2, 0.6));
+        tb.add(E.lathe([[0, 0], [0.032, 0], [0.032, 0], [0.032, 0.055], [0.032, 0.055], [0.024, 0.062], [0, 0.064]], { segments: 28 }), M4.trs([0, 0.03, 0]), (p) => mul3(tt, 0.85 + 0.25 * NZ.simplex3(p[0] * 90, p[1] * 40, p[2] * 90)));
+        for (const [lx, lz] of [[-0.022, -0.022], [0.022, -0.022], [0.022, 0.022], [-0.022, 0.022]]) bar(tb, [[lx, 0, lz], [lx, 0.031, lz]], 0.0018, mul3(tt, 0.7));
+        const m = tb.mesh();
+        if (fl) { recentre(m); floaters.push({ mesh: m, mat: 'metal', pos: V.add([x, top + 0.05, z], fl.lift), rot: fl.turn, ...motion() }); }
+        else { B.metal.add(m, M4.trs([x, top, z], [0, R() * 6, 0]), (p, nn, i) => recolor([m.colors[i * 3], m.colors[i * 3 + 1], m.colors[i * 3 + 2]], p)); solid(x, z, 0.033, 0.033, 0, top, top + 0.095); }
+      } else if (it.type === 'ac') {
+        const o = { b: 'metal', tint: tintOf('paint', 0.08), seg: 0.04, r: 0.003, moss: 0.5, streak: 1.2 };
+        if (fl) o.float = fl;
+        block(0.036, 0.024, 0.028, [x, top + 0.012, z], [0, R() * 0.4, 0], o);
+        if (!fl) B.metal.add(E.lathe([[0, 0], [0.011, 0], [0.011, 0.002], [0, 0.002]], { segments: 16 }), M4.trs([x, top + 0.0245, z]), () => col('#1E2124'));
+      } else if (it.type === 'antenna') {
+        const at = mix3(tintOf('metal'), rustC, 0.4), bend = R.r(0.1, 0.5);
+        bar(B.metal, [[x, top, z], [x, top + 0.08, z], [x + bend * 0.03, top + 0.15, z + bend * 0.01]], 0.0022, at);
+        bar(B.metal, [[x - 0.025, top + 0.11, z], [x + 0.025, top + 0.115, z]], 0.0012, at);
+        anchors.antenna = [x + bend * 0.03, top + 0.15, z + bend * 0.01];
+      }
+    }
+    return { S, bx, bz, lvl, gone };
   }
 
-  // ── arcade: four piers and three arches (the right-hand one collapsed) ──
+  // ── the buildings ──
+  const tower = frame({ ...TOWER,
+    removed: (x, y, z) => (x > -0.76 && z > -0.73 && y > lvlOf(TOWER, 4)) || (x > -0.63 && z > -0.6 && y > lvlOf(TOWER, 3)) || (x > -0.89 && x < -0.76 && z > -0.47 && y > lvlOf(TOWER, 2) + 0.01 && y < lvlOf(TOWER, 3) - 0.01),
+    faces: [
+      { side: 'S', type: (f) => (f === 0 ? 'lobby' : 'window'), balcony: true, ivy: [[0.0, 0.3]] },
+      { side: 'E', type: (f) => (f === 0 ? 'blank' : 'window'), balcony: true, ivy: [[0.05, 0.25]] },
+      { side: 'N', type: () => 'window' }, { side: 'W', type: () => 'window' }],
+    roof: [{ type: 'stair', at: [-0.9, -0.85] }, { type: 'tank', at: [-0.95, -0.62], fly: true }, { type: 'tank', at: [-0.8, -0.93] }, { type: 'ac', at: [-0.7, -0.92], fly: true },
+      { type: 'ac', at: [-0.62, -0.86], fly: true }, { type: 'ac', at: [-0.97, -0.72] }, { type: 'antenna', at: [-0.99, -0.98] }],
+  });
+  anchors.towerBalcony = [TOWER.x0 + 1.5 * tower.bx, lvlOf(TOWER, 3), TOWER.z1 + 0.012];
+  anchors.towerCorner = [TOWER.x0 + 2.5 * tower.bx, lvlOf(TOWER, 4), TOWER.z0 + 2.5 * tower.bz];
+  anchors.towerRoof = [-0.97, lvlOf(TOWER, 6), -0.66];
+  frame({ ...SHOP,
+    removed: (x, y, z) => y > lvlOf(SHOP, 2) - 0.02 && x > -0.25 && x < 0.07 && z > -0.62 && z < -0.45,
+    faces: [{ side: 'S', type: (f) => (f === 0 ? 'shop' : 'window') }, { side: 'E', type: () => 'blank', ivy: [[0.05, 0.4]] }, { side: 'N', type: () => 'blank' }, { side: 'W', type: (f) => (f === 0 ? 'shop' : 'blank') }],
+    roof: [{ type: 'ac', at: [-0.33, -0.7], fly: true }, { type: 'ac', at: [0.13, -0.7] }, { type: 'ac', at: [0.15, -0.38], fly: true }, { type: 'tank', at: [-0.32, -0.38] }],
+  });
+  const park = frame({ ...PARK, cs: 0.026,
+    removed: (x, y, z) => y > lvlOf(PARK, 1) + 0.01 && x > 0.66 && z > -0.47,
+    faces: [{ side: 'S', type: () => 'open', ivy: [[0.05, 0.3]] }, { side: 'E', type: () => 'open' }, { side: 'N', type: () => 'open' }, { side: 'W', type: () => 'open' }],
+    roof: [],
+  });
+  anchors.parkDeck = [0.48, lvlOf(PARK, 3), -0.86];
+  frame({ ...WRECK, pancake: true,
+    removed: (x, y, z) => (x > -0.7 && y > lvlOf(WRECK, 1) + 0.004) || (x > -0.55 && y > lvlOf(WRECK, 0) + 0.05),
+    faces: [{ side: 'N', type: (f) => (f === 0 ? 'shop' : 'window'), ivy: [[0.0, 0.3]] }, { side: 'E', type: () => 'window' }, { side: 'S', type: () => 'window' }, { side: 'W', type: () => 'blank' }],
+    roof: [{ type: 'tank', at: [-0.92, 0.85] }],
+  });
+  piles.push({ x: -0.5, z: 0.9, r: 0.14, h: 0.07, n: STORM ? 14 : 40, mat: 'wreck', rebar: true });
+  piles.push({ x: -0.6, z: -0.42, r: 0.11, h: 0.05, n: STORM ? 10 : 30, mat: 'tower', rebar: true });
+  piles.push({ x: 0.82, z: -0.24, r: 0.1, h: 0.04, n: STORM ? 8 : 24, mat: 'park', rebar: true });
+  anchors.wreckPile = [-0.52, 0, 0.92];
+
+  // ── street: kerbs, sidewalk tiles, markings, cracks, manholes ──
+  for (const zk of [STREET.z0 - 0.011, STREET.z1 + 0.011]) for (let x = -1.15 + R() * 0.05; x < 1.15; x += 0.1) {
+    const cx = x + 0.05;
+    if (!inFoot(cx, zk, 0.06)) continue;
+    const knock = R() < 0.06;
+    block(0.097, 0.03, 0.022, [cx, G + 0.001 + (knock ? 0.008 : 0), zk + (knock ? R.s() * 0.01 : 0)], [knock ? R.s() * 0.2 : R.s() * 0.01, R.s() * (knock ? 0.3 : 0.01), 0], { mat: 'kerb', seg: 0.05, chip: 0.005, streak: 0.2, spall: 0.5 });
+  }
+  const inBuilding = (x, z, m = 0.012) => [TOWER, SHOP, PARK, WRECK].some((b) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m);
+  pits.push([0.28, -0.12]);
+  const tileS = 0.048;
+  for (const [z0, z1] of WALKS) for (let z = z0; z < z1 - 0.01; z += tileS) {
+    for (let x = -1.15 + ((z / tileS) % 2 ? tileS / 2 : 0); x < 1.15; x += tileS) {
+      const cx = x + tileS / 2, cz = Math.min(z + tileS / 2, z1 - 0.012);
+      if (!inFoot(cx, cz, 0.04) || inBuilding(cx, cz) || pits.some(([px, pz]) => Math.hypot(cx - px, cz - pz) < 0.05)) continue;
+      if (R() < (OVER ? 0.08 : 0.04)) continue;
+      const g = H(cx, cz), heave = R() < (OVER ? 0.1 : 0.04) ? R.r(0.05, 0.16) : 0;
+      if (STORM && R() < 0.035) { block(tileS - 0.004, 0.012, tileS - 0.004, [cx, g + 0.006, cz], [0, 0, 0], { mat: 'walk', seg: 0.05, float: gust(R.r(0.1, 0.7), 0.05) }); continue; }
+      block(tileS - R.r(0.003, 0.005), 0.012, tileS - R.r(0.003, 0.005), [cx, g + 0.006 + heave * 0.06, cz], [R.s() * (0.008 + heave), R.s() * 0.02, R.s() * (0.008 + heave)], { mat: 'walk', seg: 0.05, chip: 0.003, amp: 0.0005, moss: R.r(0.2, 0.6), streak: 0.1 });
+      paved.push([cx, cz, tileS / 2, tileS / 2]);
+    }
+  }
+  // road paint: decals laid on the asphalt in short worn pieces
+  const paintC = col(pal.paint), lineC = col(pal.line), asphC = col(pal.asphalt);
+  const decal = (x0, z0, x1, z1, c, wear = 0.4) => {
+    const along = Math.abs(x1 - x0) >= Math.abs(z1 - z0), Ln = along ? x1 - x0 : z1 - z0, k = Math.max(1, Math.round(Math.abs(Ln) / 0.02));
+    for (let i = 0; i < k; i++) {
+      if (R() < wear * 0.25) continue;
+      const a = i / k, b = (i + 1) / k;
+      const q = along ? [[x0 + Ln * a, z0], [x0 + Ln * b, z0], [x0 + Ln * b, z1], [x0 + Ln * a, z1]] : [[x0, z0 + Ln * a], [x1, z0 + Ln * a], [x1, z0 + Ln * b], [x0, z0 + Ln * b]];
+      if (q.some(([x, z]) => !inFoot(x, z, 0.02))) continue;
+      const cc = mix3(c, asphC, wear * R() * 0.8);
+      const ids = q.map(([x, z]) => B.paint.vert([x, H(x, z) + 0.0016, z], [0, 1, 0], [0, 0], cc));
+      B.paint.tri(ids[0], ids[2], ids[1]); B.paint.tri(ids[0], ids[3], ids[2]);
+    }
+  };
+  for (const zc of [STREET.zc - 0.008, STREET.zc + 0.008]) { decal(-1.15, zc - 0.003, 0.2, zc + 0.003, lineC, 0.5); decal(0.42, zc - 0.003, 1.15, zc + 0.003, lineC, 0.5); }
+  for (const ze of [STREET.z0 + 0.025, STREET.z1 - 0.025]) decal(-1.15, ze - 0.004, 1.15, ze + 0.004, paintC, 0.6);
+  for (let z = STREET.z0 + 0.045; z < STREET.z1 - 0.05; z += 0.052) decal(0.25, z, 0.37, z + 0.026, paintC, 0.45);   // crosswalk
+  decal(0.205, STREET.zc + 0.015, 0.215, STREET.z1 - 0.03, paintC, 0.4);
+  decal(0.405, STREET.z0 + 0.03, 0.415, STREET.zc - 0.015, paintC, 0.4);
+  // cracks: dark ribbons wandering over the asphalt (overgrown: grass grows along them)
+  const crackC = mul3(asphC, 0.32);
+  for (let k = 0; k < 34; k++) {
+    let x = R.r(-1.05, 1.05), z = R.r(STREET.z0 + 0.02, STREET.z1 - 0.02), a = R() < 0.6 ? R.s() * 0.6 : Math.PI / 2 + R.s() * 0.5;
+    const Lc = R.r(0.08, 0.4), w0 = R.r(0.0015, 0.0035), pts = [];
+    for (let d = 0; d < Lc; d += 0.008) {
+      a += R.s() * 0.7; x += Math.cos(a) * 0.008; z += Math.sin(a) * 0.008;
+      if (z < STREET.z0 + 0.005 || z > STREET.z1 - 0.005 || !inFoot(x, z, 0.03)) break;
+      pts.push([x, z, d / Lc]);
+    }
+    if (pts.length < 3) continue;
+    cracks.push(pts);
+    const b0 = B.paint.n;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+      const dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, w = w0 * (1 - 0.7 * Math.abs(p[2] - 0.4));
+      for (const sgn of [-1, 1]) { const x2 = p[0] + nx * w * sgn, z2 = p[1] + nz * w * sgn; B.paint.vert([x2, H(x2, z2) + 0.0019, z2], [0, 1, 0], [0, 0], crackC); }
+    }
+    for (let i = 0; i < pts.length - 1; i++) { const a2 = b0 + i * 2; B.paint.tri(a2, a2 + 3, a2 + 1); B.paint.tri(a2, a2 + 2, a2 + 3); }
+  }
+  const lidM = () => E.lathe([[0, 0], [0.027, 0], [0.027, 0.003], [0.024, 0.0036], [0, 0.0036]], { segments: 32 });
+  for (const [x, z, fly] of [[-0.42, 0.42, false], [0.62, 0.22, true]]) {
+    const lt = mul3(col('#2E2C2A'), R.r(0.9, 1.2));
+    if (STORM && fly) {
+      const m = lidM(); m.colors.fill(0); for (let i = 0; i < m.colors.length; i += 3) { m.colors[i] = lt[0] * 0.8; m.colors[i + 1] = lt[1] * 0.8; m.colors[i + 2] = lt[2] * 0.8; }
+      recentre(m); floaters.push({ mesh: m, mat: 'metal', pos: V.add([x, H(x, z), z], gust(0.35, 0.12).lift), rot: [1.2, 0.3, 0.4], ...motion() });
+      const hole = E.lathe([[0, 0], [0.026, 0], [0, 0.0001]], { segments: 24 });
+      B.paint.add(hole, M4.trs([x, H(x, z) + 0.0017, z]), () => col('#08090A'));
+      continue;
+    }
+    B.metal.add(lidM(), M4.trs([x, H(x, z) - 0.0016, z], [0, R() * 6, 0]), (p) => mul3(lt, 0.9 + 0.2 * NZ.simplex3(p[0] * 300, 0, p[2] * 300)));
+  }
+
+  // ── street furniture (local meshes: placed in the street, or flying in the storm) ──
+  const metalT = () => tintOf('metal', 0.1);
+  const rustify = (p, tint, k = 0.5) => mul3(mix3(tint, rustC, sm(0.1, 0.75, NZ.simplex3(p[0] * 45, p[1] * 45, p[2] * 45)) * k), 0.88 + 0.16 * NZ.simplex3(p[0] * 160, p[1] * 160, p[2] * 160));
+  const tubeInto = (Bt, pts, r, tint, k = 0.5, rs = 7) => Bt.add(E.loft(pts, { radius: r, radialSegments: rs, segments: Math.max(6, pts.length * 5) }), null, (p) => rustify(p, tint, k));
+  const boxInto = (Bt, w, h, d, pos, rot, tint, k = 0.5) => Bt.add(stoneMesh(w, h, d, { r: 0.0015, seg: 0.05, amp: 0.0002, chip: 0.001, seed: R() * 99 }), M4.trs(pos, rot), (p) => rustify(p, tint, k));
+  function place(mesh, pos, rot, b, fl, solidHalf = null) {
+    if (STORM && fl) {
+      const c = recentre(mesh);
+      floaters.push({ mesh, mat: b, pos: V.add(V.add(pos, c), fl.lift), rot: V.add(rot, fl.turn), ...motion() });
+      return;
+    }
+    const C = mesh.colors;
+    B[b].add(mesh, M4.trs(pos, rot), (p, n, i) => recolor([C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], p));
+    if (solidHalf) solid(pos[0], pos[2], solidHalf[0], solidHalf[1], rot[1], pos[1], pos[1] + solidHalf[2]);
+  }
+  // bend a polyline about the z axis through (0, hb) by angle a (points above hb only)
+  const bendPts = (pts, hb, a) => pts.map(([x, y, z]) => (y <= hb ? [x, y, z] : [x * Math.cos(a) + (y - hb) * Math.sin(a), hb - x * Math.sin(a) + (y - hb) * Math.cos(a), z]));
+  const lamp = (bend = 0, hb = 0.1) => {
+    const Bt = new Batch(), t = metalT();
+    const pts = bendPts([[0, 0, 0], [0, 0.12, 0], [0, 0.24, 0], [0.012, 0.272, 0], [0.04, 0.282, 0], [0.072, 0.282, 0]], hb, bend);
+    tubeInto(Bt, pts, 0.0032, t, 0.6);
+    const head = pts[pts.length - 1], dir = V.norm(V.sub(pts[pts.length - 1], pts[pts.length - 2]));
+    const ang = Math.atan2(dir[1], dir[0]);
+    boxInto(Bt, 0.034, 0.008, 0.015, [head[0] + Math.cos(ang) * 0.012, head[1] - 0.003, head[2]], [0, 0, ang], t, 0.4);
+    Bt.add(E.lathe([[0, 0], [0.008, 0], [0.006, 0.012], [0, 0.012]], { segments: 10 }), null, (p) => rustify(p, mul3(t, 0.8), 0.7));
+    return Bt.mesh();
+  };
+  const signM = (shape, hex, bend = 0) => {
+    const Bt = new Batch(), t = metalT(), pc = mul3(col(hex), R.r(0.6, 0.85));
+    const pts = bendPts([[0, 0, 0], [0, 0.08, 0], [0, 0.155, 0]], 0.05, bend);
+    tubeInto(Bt, pts, 0.0022, t, 0.5);
+    const tp = pts[2], ang = -bend;
+    const pl = shape === 'round' ? E.transformMesh(E.lathe([[0, -0.0015], [0.022, -0.0015], [0.022, 0.0015], [0, 0.0015]], { segments: 24 }), M4.rotX(Math.PI / 2))
+      : stoneMesh(shape === 'diamond' ? 0.034 : 0.05, shape === 'diamond' ? 0.034 : 0.034, 0.003, { r: 0.002, seg: 0.05, seed: R() * 9 });
+    const rot = shape === 'diamond' ? [0, 0, Math.PI / 4 + ang] : [0, 0, ang];
+    const white = col('#D9D6CC');
+    Bt.add(pl, M4.trs([tp[0], tp[1], 0.004], rot), (p) => rustify(p, Math.hypot(p[0] - tp[0], p[1] - tp[1]) > 0.018 && shape === 'round' ? white : pc, 0.35));
+    return Bt.mesh();
+  };
+  const trafficLight = () => {
+    const Bt = new Batch(), t = metalT();
+    tubeInto(Bt, [[0, 0, 0], [0, 0.15, 0], [0, 0.24, 0]], 0.0036, t, 0.5);
+    tubeInto(Bt, [[0, 0.232, 0], [0.1, 0.232, 0], [0.19, 0.228, 0]], 0.0024, t, 0.5);
+    const hx = 0.17, swing = R.s() * 0.25;
+    Bt.add(stoneMesh(0.017, 0.05, 0.017, { r: 0.003, seg: 0.05, seed: 7 }), M4.trs([hx, 0.202, 0], [swing, 0, 0]), (p) => rustify(p, col('#2A2C2A'), 0.3));
+    ['#5A2420', '#5A4A1E', '#1E4A2E'].forEach((h, k) => Bt.add(E.transformMesh(E.lathe([[0, 0], [0.0055, 0], [0.0055, 0.002], [0, 0.002]], { segments: 12 }), M4.rotZ(Math.PI / 2)),
+      M4.trs([hx + 0.0085, 0.218 - k * 0.016, 0], [swing, 0, 0]), () => col(h)));
+    return Bt.mesh();
+  };
+  const billboard = () => {
+    // printed face toward -x, width along z: legs, a frame panel with faded abstract print, lattice behind
+    const Bt = new Batch(), t = metalT();
+    for (const z of [-0.1, 0.1]) boxInto(Bt, 0.012, 0.22, 0.012, [0, 0.11, z], [0, 0, 0], t, 0.6);
+    boxInto(Bt, 0.01, 0.18, 0.36, [0, 0.3, 0], [0, 0, 0], mul3(t, 0.8), 0.4);
+    const print = (h, w, y, z, c) => Bt.add(stoneMesh(0.002, h, w, { r: 0.0006, seg: 0.05, amp: 0.0001, chip: 0.0005, seed: R() * 9 }), M4.trs([-0.0062, y, z]), (p) => mul3(c, 0.85 + 0.2 * NZ.simplex3(p[1] * 80, p[2] * 80, 3)));
+    print(0.17, 0.35, 0.3, 0, mul3(col('#5C8AA0'), 0.8));
+    print(0.1, 0.1, 0.31, -0.1, mul3(col('#D8C26A'), 0.8));
+    for (let k = 0; k < 3; k++) print(0.014, 0.16 - k * 0.04, 0.35 - k * 0.028, 0.06, mul3(col('#E8E4DA'), 0.8));
+    print(0.026, 0.35, 0.226, 0, mul3(col('#9A3A30'), 0.8));
+    for (const y of [0.24, 0.36]) bar(Bt, [[0.008, y, -0.17], [0.008, y, 0.17]], 0.002, rustTint());
+    for (let z = -0.16; z <= 0.17; z += 0.08) bar(Bt, [[0.008, 0.21, z], [0.008, 0.39, z + 0.04]], 0.0016, rustTint());
+    return Bt.mesh();
+  };
+  // vehicles
+  const vehicles = [
+    { at: [-0.56, 0.215], yaw: 0.08, hex: '#7E2E26', fly: 0.35 },
+    { at: [0.12, 0.44], yaw: 0.5, hex: '#2E4A6A', fly: 0.6 },
+    { at: [0.8, 0.88], yaw: 1.15, hex: '#4E6A4A', fly: 0, swallowed: true },
+    { at: [0.62, -0.56], yaw: 0.1, hex: '#8C8A80', deck: true },
+  ];
+  for (const v of vehicles) {
+    const [x, z] = v.at, y = v.deck ? lvlOf(PARK, 3) : H(x, z);
+    const m = vehicleMesh(R, v.hex, pal.rust);
+    if (v.swallowed) anchors.car = { x, z, yaw: v.yaw };
+    place(m, [x, y - 0.002, z], [R.s() * 0.02, v.yaw, R.s() * 0.03], 'car', v.fly ? gust(v.fly, 0.12) : null, [0.1, 0.044, 0.08]);
+  }
   {
-    const A = ARCADE, z = A.z;
-    const gp = A.piers.map((x) => H(x, z));
-    const imp = Math.max(...gp) + A.ph;
-    A.piers.forEach((x, i) => {
-      const g = H(x, z), broken = i === 3;
-      const topY = broken ? g + 0.1 : imp;
-      let y = g - 0.025, c = 0;
-      while (y < topY - 0.005) {
-        const h = Math.min(0.034, topY - y);
-        block(A.pw * R.r(0.96, 1.02), h - 0.003, A.pw * R.r(0.96, 1.02), [x + R.s() * 0.002, y + h / 2, z + R.s() * 0.002], [0, (c % 2) * 0.03 + R.s() * 0.02, 0], { mat: 'ashlar', seg: 0.03 });
-        y += h; c++;
-      }
-      if (!broken) block(A.pw + 0.022, 0.022, A.pw + 0.02, [x, imp + 0.011, z], [0, R.s() * 0.02, 0], { mat: 'ashlar', seg: 0.03 });
-      if (broken && SUPER) for (let k = 0; k < 3; k++) block(A.pw, 0.031, A.pw, [x, topY + 0.017 + k * 0.034, z], [0, 0, 0], { mat: 'ashlar', float: blast(0.05 + k * 0.07, [0.3, 0.3]) });
-      walls.push({ pier: true, x, z, w: A.pw, top: topY, g });
+    const x = -0.13, z = 0.215, m = vehicleMesh(R, '#B08A3A', pal.rust, true);
+    // the bus: on its wheels in the street, (storm) torn up and tipping
+    place(m, [x, H(x, z) - 0.003, z], STORM ? [0.25, 0.05, 0.1] : [0, -0.04, 0.012], 'car', STORM ? { lift: [0.02, 0.05, -0.01], turn: [0, 0, 0] } : null, [0.21, 0.05, 0.12]);
+  }
+  // lamps: arm over the street
+  for (const [x, z, yaw, bend, hb, fly] of [[-0.3, 0.07, -Math.PI / 2, 0.35, 0.09, 0], [0.6, 0.07, -Math.PI / 2, 0.06, 0.1, 0.4], [-0.75, 0.59, Math.PI / 2, 1.42, 0.004, 0.5], [0.15, 0.59, Math.PI / 2, 0, 0.1, 0], [0.85, 0.59, Math.PI / 2, 0.22, 0.12, 0.7]])
+    place(lamp(bend, hb), [x, H(x, z) + 0.012, z], [0, yaw, 0], 'metal', fly ? gust(fly, 0.1) : null);
+  place(trafficLight(), [0.3, H(0.3, 0.64) + 0.012, 0.64], [0, Math.PI / 2, 0], 'metal', null);
+  for (const [x, z, shape, hex, bend, fly] of [[-0.12, 0.645, 'round', '#A2443A', 0.3, 0.45], [0.95, 0.06, 'rect', '#2F5E8E', 0, 0.55], [-0.94, 0.06, 'diamond', '#C8A23A', 0.12, 0]])
+    place(signM(shape, hex, bend), [x, H(x, z) + 0.012, z], [0, R() * 0.6 - 0.3, 0], 'metal', fly ? gust(fly, 0.15) : null);
+  {
+    const m = billboard(), x = 0.02, z = 0.885;
+    if (STORM) { recentre(m); floaters.push({ mesh: m, mat: 'metal', pos: [0.32, 0.86, 0.5], rot: [0.5, 1.0, -0.7], ...motion() }); }
+    else place(m, [x, H(x, z), z], [0, 0.12, -1.3], 'metal', null);
+    anchors.billboard = [x, z];
+  }
+  // utility poles (wood) with sagging wires; one leaning; one wire snapped
+  {
+    const poles = [[-0.82, -0.2, 0], [-0.12, -0.2, 0.2], [0.62, -0.2, 0]].map(([x, z, lean]) => {
+      const g = H(x, z), h = 0.4;
+      const top = [x, g + h * Math.cos(lean), z + h * Math.sin(lean)];
+      const woodT = mul3(col(pal.wood), R.r(0.8, 1.1));
+      const pb = new Batch();
+      tubeInto(pb, [[0, 0, 0], [0, h * 0.5, 0], [0, h, 0]], 0.0075, woodT, 0.1, 8);
+      boxInto(pb, 0.008, 0.008, 0.1, [0, h - 0.02, 0], [0, 0, 0], woodT, 0.1);
+      for (const s of [-0.04, 0.04]) pb.add(E.lathe([[0, 0], [0.003, 0], [0.003, 0.009], [0, 0.009]], { segments: 8 }), M4.trs([0, h - 0.016, s]), () => col('#8C8C86'));
+      const m = pb.mesh();
+      if (STORM && lean) { recentre(m); floaters.push({ mesh: m, mat: 'wood', pos: V.add([x, g + 0.2, z], gust(0.25, 0.05).lift), rot: [1.1, 0, 0.3], ...motion() }); return null; }
+      B.wood.add(m, M4.trs([x, g, z], [lean, 0, 0]), (p, n, i) => recolor([m.colors[i * 3], m.colors[i * 3 + 1], m.colors[i * 3 + 2]], p));
+      solid(x, z, 0.008, 0.008, 0, g, g + h);
+      const arm = (s) => [top[0], top[1] - 0.02 * Math.cos(lean) - s * Math.sin(lean) + 0.009, top[2] + s * Math.cos(lean) - 0.02 * Math.sin(lean)];
+      return { arm };
     });
-    const yI = imp + 0.022;
-    for (let a = 0; a < 3; a++) {
-      const xc = (A.piers[a] + A.piers[a + 1]) / 2, Ri = (A.piers[a + 1] - A.piers[a]) / 2 - A.pw / 2 + 0.006;
-      const collapsed = a === 2;
-      arch([xc, yI, z], [1, 0, 0], [0, 0, 1], Ri, Ri + 0.034, 9, A.pw, 'ashlar',
-        collapsed && !SUPER ? (k) => k < 3 : null,
-        collapsed && SUPER ? (k) => (k >= 3 ? { lift: [R.s() * 0.03, 0.06 + 0.02 * k, R.s() * 0.04], turn: [R.s() * 0.4, R.s() * 0.3, R.s() * 0.5] } : null) : null);
-      // a course over the intact arches
-      if (!collapsed) for (let k = 0; k < 3; k++) {
-        if (R() < 0.3) continue;
-        block(0.06, 0.03, A.pw - 0.004, [xc + (k - 1) * 0.065, yI + Ri + 0.034 + 0.017, z], [0, R.s() * 0.03, 0], { mat: 'ashlar', seg: 0.03 });
-      }
-    }
-    piles.push({ x: (A.piers[2] + A.piers[3]) / 2 + 0.02, z: z + 0.05, r: 0.1, h: 0.04, n: SUPER ? 8 : 22, mat: 'ashlar', big: true });
-  }
-
-  // ── temple: three-step platform, peristyle, cella walls ──
-  const T = TEMPLE;
-  let tGround = 9; for (let x = T.x - T.hx; x <= T.x + T.hx; x += 0.03) for (let z = T.z - T.hz; z <= T.z + T.hz; z += 0.03) tGround = Math.min(tGround, H(x, z));
-  const stylo = tGround + 3 * T.tier;
-  {
-    // hidden core
-    block(2 * (T.hx - 2 * T.inset) - 0.02, 3 * T.tier + 0.03, 2 * (T.hz - 2 * T.inset) - 0.02, [T.x, tGround + (3 * T.tier - 0.03) / 2 - 0.004, T.z], [0, 0, 0], { mat: 'temple', seg: 0.2, chip: 0, amp: 0.0004 });
-    for (let t = 0; t < 3; t++) {
-      const hx = T.hx - t * T.inset, hz = T.hz - t * T.inset, y = tGround + t * T.tier, dep = T.inset + 0.012;
-      const sides = [[[T.x - hx, T.z + hz], [T.x + hx, T.z + hz]], [[T.x + hx, T.z + hz], [T.x + hx, T.z - hz]], [[T.x + hx, T.z - hz], [T.x - hx, T.z - hz]], [[T.x - hx, T.z - hz], [T.x - hx, T.z + hz]]];
-      for (const [p0, p1] of sides) {
-        const dx = p1[0] - p0[0], dz = p1[1] - p0[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = uz, nz = -ux;   // nx, nz: outward
-        let s = R.r(0, 0.02);
-        while (s < L) {
-          const len = Math.min(R.r(0.08, 0.14), L - s);
-          if (len < 0.02) break;
-          const sc = s + len / 2; s += len;
-          const x = p0[0] + ux * sc - nx * dep / 2, z = p0[1] + uz * sc - nz * dep / 2;
-          // damaged front-right corner: steps missing or displaced
-          const dmg = sm(0.3, 0.0, Math.hypot(x - (T.x + T.hx), z - (T.z + T.hz)));
-          if (R() < dmg * 0.55) {
-            if (!SUPER && R() < 0.5) piles.push({ x: x + nx * 0.06, z: z + nz * 0.06, r: 0.04, h: 0.02, n: 4, mat: 'temple' });
-            else if (SUPER) block(len - 0.004, T.tier - 0.003, dep, [x, y + T.tier / 2, z], [0, Math.atan2(-uz, ux), 0], { mat: 'temple', float: blast(R.r(0.05, 0.25), [nx, nz]) });
-            continue;
-          }
-          const tilt = dmg * 0.12;
-          block(len - 0.004, T.tier - 0.003, dep, [x + nx * dmg * 0.02, y + T.tier / 2 - dmg * 0.006, z + nz * dmg * 0.02], [R.s() * tilt, Math.atan2(-uz, ux) + R.s() * (0.01 + tilt), R.s() * tilt], { mat: 'temple', seg: 0.035 });
-        }
-      }
-    }
-    // stylobate slabs
-    const sx = T.hx - 2 * T.inset - 0.005, sz = T.hz - 2 * T.inset - 0.005, sl = 0.075;
-    for (let x = T.x - sx; x < T.x + sx - 0.01; x += sl) for (let z = T.z - sz; z < T.z + sz - 0.01; z += sl) {
-      const w = Math.min(sl, T.x + sx - x), d = Math.min(sl, T.z + sz - z);
-      const cx = x + w / 2, cz = z + d / 2;
-      if (R() < 0.08) continue;
-      block(w - 0.003, 0.012, d - 0.003, [cx, stylo - 0.006 + R.s() * 0.001, cz], [R.s() * 0.01, R.s() * 0.02, R.s() * 0.01], { mat: 'temple', seg: 0.04, chip: 0.003 });
-    }
-    // peristyle: 5 x 4 perimeter columns. state: f = full (capital), number = drums kept (top one broken), s = stump
-    const cxs = [-0.27, -0.135, 0, 0.135, 0.27].map((v) => T.x + v), czs = [0.21, 0.07, -0.07, -0.21].map((v) => T.z + v);
-    const state = {
-      '0,0': 'f', '1,0': 'f', '2,0': 'f', '3,0': 2, '4,0': 's',
-      '4,1': 1, '4,2': 'f', '4,3': 'f',
-      '3,3': 2, '2,3': 'f', '1,3': 's', '0,3': 1,
-      '0,1': 'f', '0,2': 2,
-    };
-    const CR = 0.03, drumH = 0.1, nD = 3, capH = 0.034;
-    for (const key in state) {
-      const [i, j] = key.split(',').map(Number), x = cxs[i], z = czs[j], st = state[key];
-      // attic base (torus-ish lathe) on a square plinth
-      const baseM = E.lathe([[0, 0], [CR * 1.42, 0], [CR * 1.42, 0.004], [CR * 1.36, 0.008], [CR * 1.2, 0.011], [CR * 1.05, 0.013], [0, 0.013]], { segments: 40 });
-      put(baseM, M4.trs([x, stylo, z], [0, 0, 0]), tintOf('temple'));
-      let y = stylo + 0.013;
-      const keep = st === 'f' ? nD : st === 's' ? 1 : st;
-      const tint = tintOf('temple');
-      for (let d = 0; d < nD; d++) {
-        const last = d === keep - 1, brk = st !== 'f' && last ? (st === 's' ? R.r(0.03, 0.05) : R.r(0.02, 0.04)) : 0;
-        const hD = drumH - (st === 's' && last ? 0.045 : 0);
-        if (d < keep) {
-          const m = drumMesh(CR, hD, { seed: R() * 100, brk, ns: 90 });
-          put(m, M4.trs([x, y, z], [0, R() * 6, 0]), tint);
-        } else if (SUPER) {
-          const m = drumMesh(CR, drumH - 0.003, { seed: R() * 100, brk: d === nD - 1 ? 0 : 0.0, ns: 90 });
-          const P = m.positions; for (let k = 1; k < P.length; k += 3) P[k] -= drumH / 2;
-          m.bounds = E.computeBounds(P);
-          floatPiece(m, [x, y + drumH / 2, z], [0, R() * 6, 0], tint, { lift: [R.s() * 0.02, 0.05 + (d - keep + 1) * 0.06, R.s() * 0.02], turn: [R.s() * 0.35, 0, R.s() * 0.35] }, { fmat: 'temple' });
-        }
-        y += drumH;
-      }
-      solid(x, z, CR * 1.3, CR * 1.3, 0, stylo, st === 'f' ? stylo + 0.013 + nD * drumH + capH : stylo + 0.013 + keep * drumH - 0.03);
-      columns.push({ x, z, r: CR, y0: stylo, top: stylo + 0.013 + keep * drumH, full: st === 'f' });
-      if (st === 'f') {
-        const ech = E.lathe([[0, 0], [CR * 0.95, 0], [CR * 1.02, 0.004], [CR * 1.25, 0.011], [CR * 1.42, 0.016], [CR * 1.45, 0.018], [0, 0.018]], { segments: 40 });
-        put(ech, M4.trs([x, y, z], [0, 0, 0]), tint);
-        block(CR * 3.1, 0.016, CR * 3.1, [x, y + 0.018 + 0.008, z], [0, R.s() * 0.03, 0], { mat: 'temple', seg: 0.03, chip: 0.003, tint });
-      } else if (!SUPER && st !== 's') {
-        // its fallen drums lie by the column
-      } else if (SUPER && st !== 's') {
-        const cm = E.lathe([[0, -0.009], [CR * 0.95, -0.009], [CR * 1.42, 0.007], [CR * 1.45, 0.009], [0, 0.009]], { segments: 40 });
-        floatPiece(cm, [x, stylo + 0.013 + nD * drumH + 0.09, z], [R.s() * 0.4, 0, R.s() * 0.4], tint, { lift: [0, 0.03, 0] }, { fmat: 'temple' });
-      }
-    }
-    // architrave over the front-left bays and over the right side pair
-    const capTop = stylo + 0.013 + nD * drumH + capH;
-    const beam = (xa, za, xb, zb, lift = null) => {
-      const L = Math.hypot(xb - xa, zb - za) + CR * 3, yaw = Math.atan2(-(zb - za), xb - xa);
-      const o = { mat: 'temple', seg: 0.035, chip: 0.006 };
-      if (lift) o.float = lift;
-      block(L - 0.006, 0.04, CR * 2.6, [(xa + xb) / 2, capTop + 0.02, (za + zb) / 2], [0, yaw, 0], o);
-      return L;
-    };
-    beam(cxs[0], czs[0], cxs[1], czs[0]);
-    beam(cxs[1] + 0.003, czs[0], cxs[2], czs[0]);
-    block(0.3, 0.032, CR * 2.4, [(cxs[0] + cxs[2]) / 2 - 0.02, capTop + 0.056, czs[0]], [0, 0, 0], { mat: 'temple', seg: 0.035, chip: 0.008, cut: [1, 0.4, 0, 0.1] });   // frieze, broken end
-    beam(cxs[4], czs[2], cxs[4], czs[3]);
-    beam(cxs[0], czs[0], cxs[0], czs[1]);
-    if (SUPER) {
-      beam(cxs[2], czs[0], cxs[3], czs[0], { lift: [0.02, 0.12, 0.03], turn: [0.12, 0.25, -0.18] });
-      beam(cxs[1], czs[3], cxs[2], czs[3], { lift: [-0.01, 0.16, -0.02], turn: [-0.2, 0.1, 0.15] });
-    }
-    // cella: low ruined walls with a doorway
-    const cx0 = T.x - 0.13, cx1 = T.x + 0.13, cz0 = T.z - 0.1, cz1 = T.z + 0.1;
-    const cw = (p0, p1, hMin, hMax, fs, openings) => wall({ p0, p1, thick: 0.04, ch: 0.03, len: [0.05, 0.08], top: (s) => stylo + mix(hMin, hMax, cl(0.5 + ground.noise.fbm2(s * 4 + fs, fs, { octaves: 2 }))), mat: 'temple', openings, blastK: 0.4, y0g: stylo });
-    cw([cx0, cz1], [cx1, cz1], 0.04, 0.16, 1, [{ s0: 0.09, s1: 0.17, y0: 0, y1: 9 }]);
-    cw([cx1, cz1], [cx1, cz0], 0.05, 0.12, 2);
-    cw([cx1, cz0], [cx0, cz0], 0.12, 0.22, 3);
-    cw([cx0, cz0], [cx0, cz1], 0.06, 0.2, 4);
-    piles.push({ x: T.x + 0.02, z: T.z - 0.02, r: 0.07, h: 0.03, n: SUPER ? 6 : 16, mat: 'temple', base: stylo });
-    // fallen column: drums lying in a row towards the front-right, with its capital
-    if (!SUPER) {
-      const fx = T.x + T.hx + 0.1, fz = T.z + T.hz - 0.05, dir = V.norm([0.25, 0, 1]);
-      for (let k = 0; k < 3; k++) {
-        const px = fx + dir[0] * (0.05 + k * 0.105), pz = fz + dir[2] * (0.05 + k * 0.105);
-        const m = drumMesh(CR, drumH - 0.004, { seed: 40 + k, brk: k === 2 ? 0.025 : 0, ns: 90 });
-        const P = m.positions; for (let q = 1; q < P.length; q += 3) P[q] -= drumH / 2;
-        const yaw = Math.atan2(-dir[2], dir[0]);
-        const M = M4.multiply(M4.trs([px, H(px, pz) + CR * 0.92, pz], [0, yaw + R.s() * 0.12, 0]), M4.rotZ(Math.PI / 2 + R.s() * 0.06));
-        stone.add(m, M, (p, n) => paint(p, n, tintOf('temple')));
-        solid(px, pz, 0.05, CR, yaw, H(px, pz), H(px, pz) + 2 * CR);
-      }
-      const cpx = fx + 0.06, cpz = fz + 0.39;
-      block(CR * 3.1, 0.016, CR * 3.1, [cpx, H(cpx, cpz) + 0.006, cpz], [0.08, 0.5, -0.05], { mat: 'temple', seg: 0.03 });
-      // fallen drums of the broken columns lie by the platform
-      const fd = [[T.x - 0.2, T.z + T.hz + 0.08, 0.3], [T.x + 0.12, T.z + T.hz + 0.1, 1.9], [T.x - T.hx - 0.07, T.z - 0.05, 1.2]];
-      for (const [px, pz, yaw] of fd) {
-        const m = drumMesh(CR, drumH - 0.004, { seed: px * 99, ns: 90, brk: 0.02 });
-        const P = m.positions; for (let q = 1; q < P.length; q += 3) P[q] -= drumH / 2;
-        stone.add(m, M4.multiply(M4.trs([px, H(px, pz) + CR * 0.9, pz], [0, yaw, 0]), M4.rotZ(Math.PI / 2)), (p, n) => paint(p, n, tintOf('temple')));
-        solid(px, pz, 0.05, CR, yaw, H(px, pz), H(px, pz) + 2 * CR);
-      }
-    } else {
-      // the fallen column stands up again in the air: drums stacked with gaps, drifting
-      const fx = T.x + T.hx + 0.12, fz = T.z + T.hz + 0.05;
-      for (let k = 0; k < 3; k++) {
-        const m = drumMesh(CR, drumH - 0.004, { seed: 40 + k, ns: 90 });
-        const P = m.positions; for (let q = 1; q < P.length; q += 3) P[q] -= drumH / 2;
-        m.bounds = E.computeBounds(P);
-        floatPiece(m, [fx, H(fx, fz) + 0.12 + k * 0.135, fz], [R.s() * 0.3, R() * 6, R.s() * 0.3], tintOf('temple'), { lift: [0, 0, 0] }, { fmat: 'temple' });
-      }
-    }
-  }
-
-  // ── house A: rubble masonry, plaster patches, gabled roof caved in ──
-  const HA = HOUSE_A;
-  {
-    const eaveY = H((HA.x0 + HA.x1) / 2, (HA.z0 + HA.z1) / 2) + HA.eave, zc = (HA.z0 + HA.z1) / 2, half = (HA.z1 - HA.z0) / 2;
-    const rough = (fs, hMin, hMax) => (s) => eaveY - (hMax - hMin) * cl(0.5 - 0.9 * ground.noise.fbm2(s * 5 + fs, fs, { octaves: 2 })) * 0.6 - hMin * 0;
-    const t = HA.thick, ch = 0.026;
-    const common = { thick: t, ch, len: [0.03, 0.065], rough: true, mat: 'rubble', seg: 0.03, chip: 0.004, r: 0.005, missTop: 0.3 };
-    // south wall (front, window), north wall (back), gables on the east (door) and west
-    wall({ ...common, p0: [HA.x0, HA.z1], p1: [HA.x1, HA.z1], top: (s) => Math.min(rough(1, 0, 0.1)(s), eaveY - 0.07 * sm(0.18, 0.36, s)), openings: [{ s0: 0.1, s1: 0.18, y0: eaveY - 0.15, y1: eaveY - 0.07 }], blastK: 0.4, ivy: [[0.02, 0.12, 1]], plaster: 1 });
-    wall({ ...common, p0: [HA.x1, HA.z0], p1: [HA.x0, HA.z0], top: rough(2, 0, 0.06), blastK: 0.4 });
-    wall({ ...common, p0: [HA.x1, HA.z1], p1: [HA.x1, HA.z0], top: (s) => Math.min(eaveY + HA.ridge * (1 - Math.abs(s - half) / half) - 0.02, eaveY + 0.04 - 0.12 * sm(0.22, 0.32, s) + 0.06 * sm(0.3, 0.4, s)), openings: [{ s0: 0.14, s1: 0.23, y0: 0, y1: eaveY - 0.08 }], blastK: 0.4, plaster: -1 });
-    wall({ ...common, p0: [HA.x0, HA.z0], p1: [HA.x0, HA.z1], top: (s) => eaveY + HA.ridge * (1 - Math.abs(s - half) / half) - 0.01, blastK: 0.3 });
-    // lintels
-    block(0.13, 0.024, t + 0.004, [HA.x1, eaveY - 0.08 + 0.012, HA.z1 - 0.185], [0, Math.PI / 2, 0], { mat: 'ashlar', seg: 0.03 });
-    block(0.11, 0.02, t + 0.004, [HA.x0 + 0.14, eaveY - 0.07 + 0.01, HA.z1], [0, 0, 0], { mat: 'ashlar', seg: 0.03 });
-    // plaster patches (irregular flat sheets with broken edges) on the outer faces of the south and east walls
-    const patch = (px, py, pz, nrm, w, h, sd) => {
-      const pts = [];
-      const nP = 22;
-      for (let i = 0; i < nP; i++) {
-        const a = (i / nP) * Math.PI * 2, rr = 1 + 0.28 * NZ.simplex2(Math.cos(a) * 1.7 + sd, Math.sin(a) * 1.7) + 0.08 * NZ.simplex2(Math.cos(a) * 6, Math.sin(a) * 6 + sd);
-        pts.push([Math.cos(a) * w * rr, Math.sin(a) * h * rr]);
-      }
-      const m = E.extrude(pts, { depth: 0.004, bevel: 0.0012, bevelSegments: 1 });
-      const yaw = Math.atan2(nrm[0], nrm[2]);
-      const tint = tintOf('plaster');
-      stone.add(m, M4.trs([px, py, pz], [0, yaw, 0]), (p, n) => paint(p, n, tint, { moss: 0.9 }));
-    };
-    patch(HA.x0 + 0.07, eaveY - 0.09, HA.z1 + t / 2 + 0.002, [0, 0, 1], 0.042, 0.032, 1);
-    patch(HA.x0 + 0.28, eaveY - 0.14, HA.z1 + t / 2 + 0.002, [0, 0, 1], 0.036, 0.034, 2);
-    patch(HA.x1 + t / 2 + 0.002, eaveY - 0.06, HA.z0 + 0.08, [1, 0, 0], 0.036, 0.042, 3);
-    patch(HA.x1 + t / 2 + 0.002, eaveY - 0.17, HA.z1 - 0.05, [1, 0, 0], 0.026, 0.03, 4);
-    // roof: ridge beam (broken), rafters, tiles on the north slope and the west part of the south slope
-    const ridgeY = eaveY + HA.ridge, woodTint = col(pal.wood);
-    const beamM = (L, w, h) => stoneMesh(L, h, w, { r: 0.002, seg: 0.02, amp: 0.0006, chip: 0.002, seed: R() * 100 });
-    const rafterM = (L) => stoneMesh(0.012, 0.014, L, { r: 0.002, seg: 0.02, amp: 0.0006, chip: 0.002, seed: R() * 100 });
-    const addWood = (m, pos, rot, fl) => {
-      const tint = mul3(woodTint, R.r(0.75, 1.15));
-      if (SUPER && fl) { floatPiece(m, pos, rot, tint, fl, { fmat: 'wood', paintFn: (p, n) => paint(p, n, tint, { moss: 0.2 }) }); return; }
-      wood.add(m, M4.trs(pos, rot), (p, n) => paint(p, n, tint, { moss: 0.35 }));
-    };
-    const rx0 = HA.x0 + 0.01, rx1 = HA.x1 - 0.01;
-    // ridge: west half in place, east half fallen into the house (tilted)
-    addWood(beamM(0.2, 0.018, 0.018), [rx0 + 0.1, ridgeY - 0.008, zc], [0, 0, 0]);
-    addWood(beamM(0.19, 0.018, 0.018), SUPER ? [rx1 - 0.1, ridgeY + 0.08, zc] : [rx1 - 0.1, ridgeY - 0.09, zc + 0.03], SUPER ? [0.1, 0.1, 0.1] : [0.15, 0.2, -0.65], SUPER ? { lift: [0, 0.04, 0], turn: [0.2, 0.1, 0.3] } : null);
-    const slope = Math.atan2(HA.ridge, half);
-    const rafterL = Math.hypot(HA.ridge, half) + 0.03;
-    for (let x = rx0 + 0.02; x < rx1; x += 0.062) {
-      for (const sgn of [-1, 1]) {
-        const intact = sgn < 0 ? x < rx1 - 0.1 : x < rx0 + 0.16;
-        const zM = zc + sgn * half / 2, yM = (eaveY + ridgeY) / 2 - 0.006;
-        // rafter meshes run along local z; a tilt about x (a) sends local +z to (0, -sin a, cos a)
-        if (intact) addWood(rafterM(rafterL), [x, yM, zM], [sgn * slope, 0, 0]);
-        else if (R() < 0.6) {
-          // broken rafter drooping from the wall top into the house
-          const L2 = rafterL * R.r(0.35, 0.6), th = R.r(0.6, 1.1);
-          if (SUPER) addWood(rafterM(L2), [x, yM + 0.08, zM], [sgn * slope + R.s() * 0.3, R.s() * 0.3, 0], { lift: [0, 0.05, 0], turn: [R.s() * 0.6, R.s() * 0.4, R.s() * 0.6] });
-          else addWood(rafterM(L2), [x, eaveY - Math.sin(th) * L2 / 2, zc + sgn * half - sgn * Math.cos(th) * L2 / 2], [-sgn * th, R.s() * 0.2, 0]);
-        }
-      }
-    }
-    // tiles: pan (concave) and cover (convex) rows, down the slope
-    const tileMesh = (convex) => {
-      const m = stoneMesh(0.044, 0.004, convex ? 0.016 : 0.024, { r: 0.0015, seg: 0.012, amp: 0.0003, chip: 0.0015, seed: R() * 100 });
-      const wHalf = convex ? 0.008 : 0.012;
-      return warp(m, ([lx, ly, lz]) => [lx, ly + (convex ? 1 : -1) * 0.006 * Math.cos((Math.PI / 2) * cl(Math.abs(lz) / wHalf)) * (convex ? 1 : 0.6), lz]);
-    };
-    const tileTint = col(pal.tile);
-    const roofTiles = [];
-    for (const sgn of [-1, 1]) {
-      for (let x = rx0 - 0.005; x < rx1 + 0.01; x += 0.02) {
-        const convex = Math.round((x - rx0) / 0.02) % 2 === 1;
-        for (let k = 0; k < 7; k++) {
-          const u = (k + 0.5) / 7, zz = zc + sgn * half * (1.08 - u * 1.04), yy = eaveY + HA.ridge * u + 0.016 + (convex ? 0.004 : 0);
-          const intact = sgn < 0 ? x < rx1 - 0.12 + 0.05 * NZ.simplex2(k * 0.7, 3) : x < rx0 + 0.14 + 0.05 * NZ.simplex2(k * 0.9, 1);
-          if (!intact || R() < 0.05) continue;
-          roofTiles.push({ convex, pos: [x, yy, zz], rot: [sgn * slope, Math.PI / 2, 0] });
-        }
-      }
-    }
-    const tileT = (pt) => { const v = R.r(0.8, 1.15); return [tileTint[0] * v, tileTint[1] * v * R.r(0.9, 1.05), tileTint[2] * v]; };
-    for (const tl of roofTiles) {
-      const m = tileMesh(tl.convex), tint = tileT();
-      // tiles lie along the slope: local x along the slope direction
-      tile.add(m, M4.multiply(M4.trs(tl.pos, [0, tl.rot[1], 0]), M4.rotZ(tl.rot[0])), (p, n) => paint(p, n, tint, { moss: 0.6 }));
-    }
-    // broken tiles: fallen inside (or, supernatural, a hovering cloud of tiles over the house)
-    const nT = SUPER ? 36 : 70;
-    for (let k = 0; k < nT; k++) {
-      const px = R.r(HA.x0 + 0.05, HA.x1 - 0.03), pz = R.r(zc - 0.02, HA.z1 - 0.04);
-      const m = tileMesh(R() < 0.5), tint = tileT();
-      if (SUPER) {
-        floatPiece(m, [px, ridgeY + R.r(0.03, 0.2), pz], [R.s() * 1.2, R() * 6, R.s() * 1.2], tint, { lift: [0, 0, 0], bob: R.r(0.01, 0.02) }, { fmat: 'tile', paintFn: () => tint });
-      } else {
-        const y = H(px, pz) + R.r(0.005, 0.03);
-        tile.add(m, M4.trs([px, y, pz], [R.s() * 0.8, R() * 6, R.s() * 0.8]), (p, n) => paint(p, n, tint, { moss: 0.8 }));
-      }
-    }
-    piles.push({ x: (HA.x0 + HA.x1) / 2 + 0.05, z: zc + 0.05, r: 0.13, h: 0.05, n: SUPER ? 10 : 30, mat: 'rubble' });
-  }
-
-  // ── house B: low brick ruin ──
-  {
-    const HB = HOUSE_B, t = HB.thick, ch = 0.0165;
-    const common = { thick: t, ch, len: [0.036, 0.046], mat: 'brick', seg: 0.03, r: 0.0025, chip: 0.0022, missTop: 0.18, blastK: 0.3 };
-    const pr = (fs, hMin, hMax) => (s) => H(HB.x0, HB.z0) + mix(hMin, hMax, cl(0.5 + ground.noise.fbm2(s * 5 + fs, fs * 2, { octaves: 2 })));
-    wall({ ...common, p0: [HB.x0, HB.z0], p1: [HB.x1, HB.z0], top: pr(11, 0.05, 0.17), openings: [{ s0: 0.18, s1: 0.26, y0: 0, y1: 9 }], ivy: [[0.0, 0.12, -1]] });
-    wall({ ...common, p0: [HB.x1, HB.z0], p1: [HB.x1, HB.z1], top: pr(12, 0.03, 0.14) });
-    wall({ ...common, p0: [HB.x1, HB.z1], p1: [HB.x0, HB.z1], top: pr(13, 0.02, 0.08) });
-    wall({ ...common, p0: [HB.x0, HB.z1], p1: [HB.x0, HB.z0], top: pr(14, 0.06, 0.16), ivy: [[0.05, 0.25, -1]] });
-    piles.push({ x: (HB.x0 + HB.x1) / 2, z: (HB.z0 + HB.z1) / 2, r: 0.1, h: 0.04, n: SUPER ? 10 : 34, mat: 'brick', small: true });
-  }
-
-  // ── fountain: round basin of curved blocks, a central pedestal ──
-  {
-    const F = FOUNTAIN, g = H(F.x, F.z), n = 14, Rm = (F.R + F.r) / 2, th = F.R - F.r;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, broken = i === 3 || i === 4 || i === 9;
-      if (broken && !SUPER && i !== 3) continue;
-      const arcL = (2 * Math.PI * Rm) / n - 0.004;
-      const m = stoneMesh(arcL, F.h, th, { seed: R() * 100, seg: 0.03, cut: i === 3 ? [0.4, 1, 0, -0.01] : null });
-      warp(m, ([lx, ly, lz]) => { const aa = a + lx / Rm, rr = Rm + lz; return [Math.cos(aa) * rr, ly, Math.sin(aa) * rr]; });
-      const tint = tintOf('temple');
-      if (SUPER && broken && i !== 3) {
-        const P = m.positions, cx = Math.cos(a) * Rm, cz = Math.sin(a) * Rm;
-        for (let k = 0; k < P.length; k += 3) { P[k] -= cx; P[k + 2] -= cz; }
-        m.bounds = E.computeBounds(P);
-        floatPiece(m, [F.x + cx, g + F.h / 2 - 0.01, F.z + cz], [0, 0, 0], tint, { lift: [cx * 0.4, 0.1 + 0.05 * (i % 2), cz * 0.4], turn: [R.s() * 0.4, R.s() * 0.3, R.s() * 0.4] }, { fmat: 'temple' });
+    const wireT = col('#1C1C1C');
+    for (let k = 0; k < poles.length - 1; k++) for (const s of [-0.04, 0.04]) {
+      const a = poles[k], b = poles[k + 1];
+      if (!a || !b) {
+        // storm: the wire from a vanished pole whips up along the wind, frozen
+        const p = (a || b).arm(s), dir = a ? 1 : -1, pts = [];
+        for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([p[0] + dir * u * 0.35 + WIND[0] * u * u * 0.1, p[1] + 0.06 * Math.sin(u * 5 + s * 40) * u + u * 0.1, p[2] + 0.05 * Math.sin(u * 4) * u]); }
+        tubeInto(B.metal, pts, 0.0011, wireT, 0, 4);
         continue;
       }
-      put(m, M4.trs([F.x, g + F.h / 2 - 0.012, F.z], [0, 0, 0]), tint);
-      solid(F.x + Math.cos(a) * Rm, F.z + Math.sin(a) * Rm, arcL / 2, th / 2, Math.atan2(-Math.cos(a), -Math.sin(a)), g - 0.01, g + F.h - 0.012);
-    }
-    // basin floor slabs
-    const fl = E.lathe([[0, 0], [F.r + 0.004, 0], [F.r + 0.004, 0.008], [0, 0.008]], { segments: 40 });
-    put(fl, M4.trs([F.x, g - 0.002, F.z], [0, 0, 0]), tintOf('temple'));
-    solid(F.x, F.z, F.r, F.r, 0, g, g + 0.006);
-    // pedestal: a short broken fluted shaft on a square base
-    block(0.06, 0.03, 0.06, [F.x, g + 0.02, F.z], [0, 0.3, 0], { mat: 'temple', seg: 0.03 });
-    put(drumMesh(0.018, 0.09, { seed: 5, brk: 0.03, ns: 60, flutes: 12 }), M4.trs([F.x, g + 0.035, F.z], [0, 0, 0]), tintOf('temple'));
-  }
-
-  // ── stair up the hill to the tower door ──
-  {
-    const T = TOWER, doorA = CAM_A - 0.75;
-    const dx = T.x + Math.cos(doorA) * (T.R + 0.03), dz = T.z + Math.sin(doorA) * (T.R + 0.03);
-    const sx = dx + Math.cos(doorA) * 0.3, sz = dz + Math.sin(doorA) * 0.3;
-    const yaw = Math.atan2(-Math.sin(doorA), Math.cos(doorA)), n = 7;
-    for (let k = 0; k < n; k++) {
-      const u = (k + 0.5) / n, x = mix(sx, dx, u), z = mix(sz, dz, u);
-      const yTop = mix(H(sx, sz) + 0.012, H(dx, dz) + 0.01, (k + 1) / n);
-      const bot = H(x, z) - 0.03, hh = Math.max(0.02, yTop - bot);
-      if (k === 2 && !SUPER) continue;
-      for (const side of [-1, 1]) {
-        const ox = -Math.sin(doorA) * side * 0.032, oz = Math.cos(doorA) * side * 0.032;
-        block(0.3 / n - 0.004, hh, 0.062, [x + ox, bot + hh / 2, z + oz], [R.s() * 0.02, yaw + Math.PI / 2 * 0 + R.s() * 0.03, R.s() * 0.02], { mat: 'ashlar', seg: 0.03 });
+      const p0 = a.arm(s), p1 = b.arm(s), pts = [];
+      const snapped = k === 1 && s > 0 && !STORM;
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16;
+        if (snapped) { if (u > 0.55) break; pts.push([mix(p0[0], p1[0], u * 0.6), p0[1] - u * u * 0.9 * (p0[1] - G), p0[2] + u * 0.12]); continue; }
+        pts.push([mix(p0[0], p1[0], u), mix(p0[1], p1[1], u) - 0.045 * 4 * u * (1 - u), mix(p0[2], p1[2], u)]);
       }
+      tubeInto(B.metal, pts, 0.0011, wireT, 0, 4);
     }
   }
+  // guard rail along the front sidewalk: posts and a W-beam strip, one section knocked flat
+  for (let x = 0.14; x < 0.98; x += 0.07) {
+    const z = 0.7, g = H(x, z), knocked = x > 0.55 && x < 0.63, t = mul3(col('#8E9294'), R.r(0.85, 1.05));
+    if (!inFoot(x + 0.035, z, 0.04)) continue;
+    block(0.007, 0.04, 0.007, [x, g + 0.02, z], [knocked ? 0.9 : R.s() * 0.05, 0, 0], { b: 'metal', tint: t, seg: 0.05, r: 0.001, moss: 0.3, spall: 0 });
+    const o = { b: 'metal', tint: t, seg: 0.012, r: 0.001, chip: 0.0008, moss: 0.3, spall: 0, noSolid: true };
+    if (STORM && knocked) o.float = gust(0.4, 0.1);
+    block(0.07, 0.016, 0.003, knocked ? [x + 0.035, g + 0.01, z + 0.02] : [x + 0.035, g + 0.033, z - 0.005], [knocked ? 1.2 : R.s() * 0.03, R.s() * 0.03, R.s() * 0.02], o);
+  }
 
-  // ── paving: plaza and the street to the gate ──
-  {
-    const inPlaza = (x, z) => {
-      const a = Math.min(x + 0.44, 0.97 - x, z + 0.2, 1.0 - z);
-      const b = Math.min(x + 0.93, -0.4 - x, z + 0.29, -0.03 - z);
-      return Math.max(a, b);
-    };
-    const excluded = (x, z) => {
-      if (Math.abs(x - TEMPLE.x) < TEMPLE.hx + 0.02 && Math.abs(z - TEMPLE.z) < TEMPLE.hz + 0.02) return true;
-      if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.R + 0.012) return true;
-      if (x > HOUSE_B.x0 - 0.03 && x < HOUSE_B.x1 + 0.03 && z > HOUSE_B.z0 - 0.03 && z < HOUSE_B.z1 + 0.03) return true;
-      if (x > HOUSE_A.x0 - 0.03 && x < HOUSE_A.x1 + 0.03 && z > HOUSE_A.z0 - 0.03 && z < HOUSE_A.z1 + 0.03) return true;
-      if (rrSdf(x, z, 1.15, 1.15, 0.24) > -0.04) return true;
-      return false;
-    };
-    const rowD = 0.052;
-    for (let z = -0.3; z < 1.05; z += rowD) {
-      let x = -0.95 + R() * 0.04;
-      while (x < 1.0) {
-        const w = R.r(0.045, 0.085), cx = x + w / 2, cz = z + rowD / 2;
-        x += w;
-        const inside = inPlaza(cx, cz);
-        if (inside < -0.01 || excluded(cx, cz)) continue;
-        if (R() > sm(-0.01, 0.07, inside) * 0.93 + 0.02) continue;
-        if (ground.rift) {
-          const ri = ground.riftInfo(cx, cz);
-          if (ri.d < ri.w + 0.012) continue;
-          if (ri.d < ri.w + 0.09 && R() < 0.75) {
-            // stones torn off along the rift float above it
-            const g = H(cx, cz);
-            block(w - 0.004, 0.014, rowD - 0.004, [cx, g + 0.003, cz], [0, R.s() * 0.04, 0], { mat: 'temple', float: { lift: [R.s() * 0.03, R.r(0.06, 0.4), R.s() * 0.03], turn: [R.s() * 1.0, R.s() * 0.8, R.s() * 1.0] }, seg: 0.04 });
-            continue;
-          }
-        }
-        const g = H(cx, cz), gx = (H(cx + 0.02, cz) - H(cx - 0.02, cz)) / 0.04, gz = (H(cx, cz + 0.02) - H(cx, cz - 0.02)) / 0.04;
-        const heave = R() < 0.06 ? R.r(0.03, 0.09) : 0;
-        block(w - R.r(0.003, 0.006), 0.014, rowD - R.r(0.003, 0.006), [cx + R.s() * 0.001, g - 0.001 + heave * 0.1, cz], [Math.atan(gz) + R.s() * (0.012 + heave), R.s() * 0.025, -Math.atan(gx) + R.s() * (0.012 + heave)],
-          { mat: R() < 0.7 ? 'temple' : 'ashlar', seg: 0.04, chip: 0.0035, amp: 0.0006, moss: R.r(0.2, 0.7) });
-        paved.push([cx, cz, w / 2, rowD / 2]);
+  // ── storm extras: sheet metal, glass clusters and an uprooted tree in the wind ──
+  if (STORM) {
+    for (let k = 0; k < 16; k++) {
+      const m = stoneMesh(R.r(0.04, 0.09), 0.0018, R.r(0.03, 0.06), { r: 0.0006, seg: 0.01, amp: 0.0002, chip: 0.001, seed: k });
+      const bendA = R.s() * 30, t = mix3(tintOf('metal'), rustC, R.r(0.1, 0.8));
+      warp(m, ([x, y, z]) => [x, y + 0.012 * Math.sin(x * bendA) + 0.008 * Math.sin(z * 40 + k), z]);
+      const src = [[-0.6, 1.1, -0.6], [0.0, 0.75, -0.5], [0.7, 0.6, -0.4], [-0.5, 0.65, 0.85]][k % 4];
+      const C = m.colors; for (let i = 0; i < C.length; i += 3) { const c = rustify([m.positions[i], m.positions[i + 1], m.positions[i + 2]], t, 0.6); C[i] = c[0]; C[i + 1] = c[1]; C[i + 2] = c[2]; }
+      floaters.push({ mesh: m, mat: 'metal', pos: V.add(src, gust(R.r(0.1, 0.9), 0.0).lift), rot: [R.s() * 3, R.s() * 3, R.s() * 3], ...motion() });
+    }
+    for (let k = 0; k < 7; k++) {
+      const Bt = new Batch();
+      for (let s = 0; s < 12; s++) {
+        const c = [R.s() * 0.05, R.s() * 0.03, R.s() * 0.05], d1 = V.norm([R.s(), R.s(), R.s()]), d2 = V.norm(V.cross(d1, [R.s(), R.s(), R.s()])), sz = R.r(0.008, 0.022);
+        const nrm = V.norm(V.cross(d1, d2)), t = glassTint();
+        const ids = [c, V.add(c, V.scale(d1, sz)), V.add(c, V.scale(V.add(d1, V.scale(d2, R.r(0.6, 1.4))), sz * 0.6))].map((p) => Bt.vert(p, nrm, [0, 0], t));
+        Bt.tri(ids[0], ids[1], ids[2]);
       }
+      const src = [[-0.55, 1.1, -0.5], [-0.5, 0.95, -0.46], [-0.6, 0.6, 0.78], [0.1, 0.7, -0.3]][k % 4];
+      floaters.push({ mesh: Bt.mesh(), mat: 'glass', pos: V.add(src, gust(R.r(0.1, 0.8), 0.0).lift), rot: [0, 0, 0], ...motion() });
     }
+    const srcs = [[-0.62, 1.15, -0.6], [-0.6, 0.62, 0.9], [0.82, 0.75, -0.4], [-0.1, 0.78, -0.5], [-0.62, 0.95, -0.55]];
+    for (let k = 0; k < 56; k++) {
+      const o = srcs[k % srcs.length], dist = Math.pow(R(), 0.8) * 1.0, side = [-WIND[2], 0, WIND[0]], spread = 0.05 + 0.25 * dist;
+      const pos = V.add(V.add(o, V.scale(WIND, dist)), V.add(V.scale(side, R.s() * spread), [0, R.s() * spread * 0.6 + dist * 0.05, 0]));
+      if (rrSdf(pos[0], pos[2], 1.15, 1.15, 0.24) > 0.25 || pos[1] < RUINS_DIMS.ground + 0.08) continue;
+      const slabby = R() < 0.25, s = slabby ? R.r(0.05, 0.11) : R.r(0.012, 0.045);
+      const mat = ['tower', 'wreck', 'park', 'shop', 'tower'][k % 5];
+      const m = stoneMesh(s * R.r(0.9, 1.5), slabby ? 0.013 : s * R.r(0.5, 0.9), s * R.r(0.7, 1.2), { seed: R() * 999, seg: 0.04, chip: 0.008, r: 0.003, cut: R() < 0.7 ? [R.s(), R.s(), R.s(), s * 0.15] : null });
+      if (slabby || R() < 0.4) {
+        // rebar torn out of the chunk
+        const Bt = new Batch(), tint = tintOf(mat);
+        Bt.add(m, null, (p, n) => painter(V.add(p, pos), n, tint));
+        rebar(Bt, [s * 0.4, 0, 0], V.norm([1, R.s() * 0.4, R.s() * 0.4]), 2 + Math.floor(R() * 3), 0.04, s * 0.3);
+        floaters.push({ mesh: Bt.mesh(), mat: 'stone', pos, rot: [R.s() * 3, R.s() * 3, R.s() * 3], ...motion() });
+      } else floatPiece(m, pos, [R.s() * 3, R.s() * 3, R.s() * 3], tintOf(mat), { lift: [0, 0, 0], turn: [0, 0, 0] });
+    }
+    anchors.uproot = [-0.3, 0.75, 0.62];
   }
 
-  // ── rubble piles ──
+  // ── rubble: concrete chunks with rebar, gravel ──
   for (const p of piles) {
-    const g0 = p.base ?? null;
     for (let k = 0; k < p.n; k++) {
       const a = R() * Math.PI * 2, d = p.r * Math.sqrt(R());
       const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-      const g = g0 ?? H(x, z), y = g + p.h * (1 - (d / p.r) ** 2) * R.r(0.2, 1);
-      const s = p.small ? R.r(0.014, 0.03) : p.big ? R.r(0.02, 0.055) : R.r(0.015, 0.04);
-      const w = s * R.r(0.8, 1.6), h = s * R.r(0.5, 0.9), dd = s * R.r(0.7, 1.2);
-      const fl = SUPER && R() < 0.35 && !p.base ? { lift: [R.s() * 0.03, R.r(0.05, 0.3), R.s() * 0.03], turn: [R.s() * 1.4, R.s(), R.s() * 1.4] } : null;
-      block(w, h, dd, [x, y + h * 0.3, z], [R.s() * 0.6, R() * 6, R.s() * 0.6], { mat: p.mat, seg: 0.05, chip: 0.006, r: Math.min(0.005, h * 0.3), float: fl,
-        cut: R() < 0.5 ? [R.s(), R.s(), R.s(), s * 0.15] : null, noSolid: h < 0.02 });
+      const g = H(x, z), y = g + p.h * (1 - (d / p.r) ** 2) * R.r(0.2, 1);
+      const s = R.r(0.016, 0.05), w = s * R.r(0.8, 1.7), h = s * R.r(0.4, 0.9), dd = s * R.r(0.7, 1.2);
+      const fl = STORM && R() < 0.4 ? gust(R.r(0.08, 0.6), R.r(0.04, 0.25)) : null;
+      const rot = [R.s() * 0.6, R() * 6, R.s() * 0.6];
+      block(w, h, dd, [x, y + h * 0.3, z], rot, { mat: p.mat, seg: 0.05, chip: 0.008, r: Math.min(0.004, h * 0.3), float: fl, cut: R() < 0.6 ? [R.s(), R.s(), R.s(), s * 0.12] : null, noSolid: h < 0.02 });
+      if (!fl && p.rebar && R() < 0.3) rebar(B.metal, [x, y + h * 0.5, z], V.norm([R.s(), R.r(0.2, 1), R.s()]), 2 + Math.floor(R() * 3), 0.04, w * 0.3);
     }
-    // pebbles
     for (let k = 0; k < p.n * 0.8; k++) {
-      const a = R() * Math.PI * 2, d = p.r * 1.25 * Math.sqrt(R()), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-      const s = R.r(0.005, 0.012), sd = R() * 100;
+      const a = R() * Math.PI * 2, d = p.r * 1.3 * Math.sqrt(R()), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const s = R.r(0.004, 0.011), sd = R() * 100, tint = tintOf(p.mat);
       const m = E.icosphere({ radius: s, detail: 1, displace: (v) => 0.3 * NZ.simplex3(v[0] * 2 + sd, v[1] * 2, v[2] * 2) });
-      const tint = tintOf(p.mat);
-      stone.add(m, M4.trs([x, (p.base ?? H(x, z)) + s * 0.4, z], [0, R() * 6, 0], [1, 0.7, 1]), (q, n) => paint(q, n, tint));
+      B.stone.add(m, M4.trs([x, H(x, z) + s * 0.4, z], [0, R() * 6, 0], [1, 0.7, 1]), (q, n) => painter(q, n, tint));
     }
   }
-  return { stone, wood, tile, solids, walls, floaters, columns, paved, stylo };
+  return { B, solids, faces, floaters, paved, cracks, anchors, pits };
 }
 
 // ───────────────────────────── 2D maps from the town (occupancy, top heights) ─────────────────────────────
@@ -1239,164 +1191,147 @@ function growRoots(bark, R, base, count, len, r0, surf, barkPaint, dirBias = nul
   }
 }
 
-function buildOvergrowth(ground, town, pal, seed) {
+function buildOvergrowth(ground, city, pal, seed) {
   const R = rng(seed + 900);
   const base = RUINS_DIMS.base, H = ground.raw;
   const F = new Batch(), Fs = new Batch(), bark = new Batch();   // F: casts no shadow (grass), Fs: casts shadow
-  const map = rasterSolids(town.solids, 400);
+  const map = rasterSolids(city.solids, 460);
   const surf = (x, z) => Math.max(H(x, z), map.at(x, z));
   const c = {}; for (const k in pal) if (typeof pal[k] === 'string' && pal[k][0] === '#') c[k] = col(pal[k]);
   const leafCols = [col('#3F6526'), col('#56782D'), col('#6C8A34'), col('#4A6E2A'), col('#7E963E')];
   const ivyCols = [col('#2F5222'), col('#3E6128'), col('#4D7030'), col('#355A26')];
   const barkPaint = (p, n) => {
     const v = 0.8 + 0.25 * NZ.simplex3(p[0] * 60, p[1] * 200, p[2] * 60);
-    const m = sm(0.2, 0.9, n[1]) * 0.6;
-    return mix3(mul3(mix3(c.bark, c.barkDark, cl(0.5 - NZ.simplex3(p[0] * 30, p[1] * 30, p[2] * 30))), v), c.moss, m);
+    return mix3(mul3(mix3(c.bark, c.barkDark, cl(0.5 - NZ.simplex3(p[0] * 30, p[1] * 30, p[2] * 30))), v), c.moss, sm(0.2, 0.9, n[1]) * 0.6);
   };
   const W = (p) => [p[0], p[1] + base, p[2]];   // foliage is in world space (base baked in)
+  const A = city.anchors;
+  const hw = 1.15;
 
-  // ── trees ──
-  const HA = HOUSE_A;
+  // ── trees: out of a balcony, the torn tower floor, the tower roof, the wreck, the lot, a sidewalk pit, the parking deck ──
   const trees = [
-    // through the caved-in roof of house A
-    { root: [(HA.x0 + HA.x1) / 2 + 0.04, H(-0.6, 0.4) + 0.02, 0.42], dir: [0.25, 1, 0.15], len: 0.3, radius: 0.026, depth: 4, split: 3, crown: 1.0, roots: 9, rootLen: 0.28 },
-    // out of the tower's broken top (back side)
-    { root: [TOWER.x - 0.07, 0, TOWER.z - 0.09], dir: [0.5, 1, 0.45], len: 0.1, radius: 0.015, depth: 3, split: 3, crown: 0.75, roots: 6, rootLen: 0.3, onWall: true, up: 0.02, spread: 1.3 },
-    // leaning out of the left wall into the street
-    { root: [-0.965, 0, 0.22], dir: [0.9, 1, 0.1], len: 0.15, radius: 0.016, depth: 3, split: 2, crown: 0.75, roots: 5, rootLen: 0.22, onWall: true, up: 0.05 },
-    // big tree at the right edge, roots over the paving and the fallen drums
-    { root: [0.99, H(0.99, 0.24), 0.24], dir: [0.25, 1, 0.12], len: 0.32, radius: 0.03, depth: 4, split: 3, crown: 0.95, roots: 11, rootLen: 0.34 },
-    // young tree on the temple platform
-    { root: [TEMPLE.x + 0.2, town.stylo, TEMPLE.z - 0.16], dir: [0.1, 1, -0.1], len: 0.14, radius: 0.01, depth: 3, split: 2, crown: 0.55, roots: 4, rootLen: 0.14 },
+    { root: A.towerBalcony.slice(), dir: [0.15, 0.75, 1], len: 0.12, radius: 0.012, depth: 3, split: 2, crown: 0.65, roots: 4, rootLen: 0.12, up: 0.1 },
+    { root: A.towerCorner.slice(), dir: [0.35, 1, 0.3], len: 0.15, radius: 0.016, depth: 3, split: 3, crown: 0.8, roots: 6, rootLen: 0.2 },
+    { root: A.towerRoof.slice(), dir: [0.1, 1, 0.2], len: 0.1, radius: 0.012, depth: 3, split: 2, crown: 0.6, roots: 5, rootLen: 0.16 },
+    { root: [A.wreckPile[0], 0, A.wreckPile[2]], dir: [0.2, 1, 0.1], len: 0.3, radius: 0.028, depth: 4, split: 3, crown: 1.0, roots: 10, rootLen: 0.32, onSurf: true },
+    { root: [0.62, 0, 0.97], dir: [0.1, 1, -0.1], len: 0.3, radius: 0.028, depth: 4, split: 3, crown: 1.0, roots: 10, rootLen: 0.3, onSurf: true },
+    { root: [city.pits[0][0], 0, city.pits[0][1]], dir: [0, 1, 0.1], len: 0.26, radius: 0.022, depth: 4, split: 3, crown: 0.85, roots: 8, rootLen: 0.24, onSurf: true },
+    { root: A.parkDeck.slice(), dir: [0.1, 1, 0.3], len: 0.1, radius: 0.01, depth: 3, split: 2, crown: 0.55, roots: 4, rootLen: 0.14 },
   ];
   for (const t of trees) {
-    if (t.onWall) t.root[1] = surf(t.root[0], t.root[2]) - 0.01;
+    if (t.onSurf) t.root[1] = surf(t.root[0], t.root[2]) - 0.006;
     const tips = growTree(bark, null, R, { up: 0.15, spread: 1.05, ...t }, barkPaint);
     growRoots(bark, R, t.root, t.roots, t.rootLen, t.radius * 0.55, surf, barkPaint);
     const phase = R() * 6;
     for (const tp of tips) {
-      const cc = V.add(tp.p, V.scale(tp.d, 0.03 * t.crown));
-      const rr = 0.085 * t.crown;
+      const cc = V.add(tp.p, V.scale(tp.d, 0.03 * t.crown)), rr = 0.085 * t.crown;
       leafCluster(Fs, R, W(cc), rr * R.r(1.0, 1.4), rr * R.r(0.65, 0.85), rr * R.r(1.0, 1.4), Math.round(340 * t.crown * t.crown), leafCols, 0.024, 0.006, phase + R() * 0.5);
     }
   }
-  // ── ivy: hanging curtains on wall faces ──
+  // ── ivy curtains hanging down the facades ──
   const ivyStrand = (pTop, down, out, len, density) => {
     let p = pTop.slice();
-    const phase = R() * 6;
+    const phase = R() * 6, side = V.norm(V.cross(out, down));
     for (let s = 0; s < len; s += 0.0075) {
-      p = V.add(p, V.add(V.scale(down, 0.0075), V.scale(V.norm(V.cross(out, down)), R.s() * 0.004)));
+      p = V.add(p, V.add(V.scale(down, 0.0075), V.scale(side, R.s() * 0.004)));
       if (R() > density) continue;
-      const o = V.add(p, V.scale(out, R.r(0.002, 0.009)));
+      const o = V.add(p, V.scale(out, R.r(0.003, 0.01)));
       const nrm = V.norm(V.add(out, [R.s() * 0.5, R.s() * 0.4 + 0.2, R.s() * 0.5]));
-      const tip = V.norm(V.add(down, V.scale(V.norm(V.cross(out, down)), R.s() * 1.2)));
+      const tip = V.norm(V.add(down, V.scale(side, R.s() * 1.2)));
       const cc = ivyCols[Math.floor(R() * ivyCols.length)], k = 0.8 + 0.35 * R();
       leaf(Fs, W(o), nrm, tip, R.r(0.011, 0.018), mul3(cc, 0.7 * k), mul3(cc, k), 0.0018, phase + s * 3, 0.62);
     }
   };
-  for (const w of town.walls) {
-    if (w.tower) {
-      // curtain on the outer face of the tower towards the camera (left of the breach)
-      for (let a = CAM_A + 0.9; a < CAM_A + 2.1; a += 0.035) {
-        const tp = w.top(a) - 0.01, rr = w.R + 0.004;
-        const g = H(w.x + Math.cos(a) * rr, w.z + Math.sin(a) * rr);
-        const len = (tp - g) * R.r(0.4, 1.0) * sm(CAM_A + 0.85, CAM_A + 1.2, a) * sm(CAM_A + 2.15, CAM_A + 1.8, a);
-        if (len < 0.02) continue;
-        ivyStrand([w.x + Math.cos(a) * rr, tp, w.z + Math.sin(a) * rr], [0, -1, 0], [Math.cos(a), 0, Math.sin(a)], len, 0.8);
-      }
-      continue;
-    }
-    if (w.pier) {
-      // a vine climbing one pier
-      if (Math.abs(w.x + 0.31) < 0.01) for (let k = 0; k < 6; k++) ivyStrand([w.x + R.s() * 0.025, w.top, w.z + w.w / 2 + 0.003], [0, -1, 0], [0, 0, 1], (w.top - w.g) * R.r(0.5, 1), 0.85);
-      continue;
-    }
-    if (!w.ivy) continue;
-    for (const [s0, s1, side] of w.ivy) {
-      const out = [w.nx * side, 0, w.nz * side];
-      for (let s = s0; s < s1; s += 0.012) {
-        const x = w.p0[0] + w.ux * s, z = w.p0[1] + w.uz * s;
-        // actual stepped top: highest course below the broken profile
-        const top = w.courses.filter((yb) => yb < w.top(s) - 0.02).pop();
-        if (top === undefined) continue;
-        const tp = Math.min(w.top(s), top + w.ch) - 0.004;
-        const g = H(x, z), edge = sm(s0, s0 + 0.08, s) * sm(s1, s1 - 0.08, s);
+  for (const f of city.faces) {
+    if (!f.ivy) continue;
+    for (const [s0, s1] of f.ivy) {
+      for (let s = s0 * f.L; s < s1 * f.L * 1.0 + s0 * 0 && s < f.L; s += 0.012) {
+        const x = f.p0[0] + f.u[0] * s, z = f.p0[1] + f.u[2] * s;
+        const tp = f.top(s) - 0.004, g = f.g;
+        const edge = sm(s0 * f.L, s0 * f.L + 0.06, s) * sm(s1 * f.L, s1 * f.L - 0.06, s);
         const len = (tp - g) * R.r(0.3, 1.0) * edge;
-        if (len < 0.015) continue;
-        const pTop = [x + out[0] * (w.thick / 2 + 0.002), tp, z + out[2] * (w.thick / 2 + 0.002)];
-        ivyStrand(pTop, [0, -1, 0], out, len, 0.85);
-        // leaves spilling over the wall top
-        for (let k = 0; k < 3; k++) {
-          const q = [x + out[0] * R.r(-w.thick / 2, w.thick / 2), tp + 0.004, z + out[2] * R.r(-w.thick / 2, w.thick / 2)];
-          const cc = ivyCols[Math.floor(R() * ivyCols.length)];
+        if (len < 0.02) continue;
+        ivyStrand([x + f.n[0] * 0.006, tp, z + f.n[2] * 0.006], [0, -1, 0], f.n, len, 0.85);
+        for (let k = 0; k < 2; k++) {
+          const q = [x - f.n[0] * R.r(0, 0.03), tp + 0.004, z - f.n[2] * R.r(0, 0.03)], cc = ivyCols[Math.floor(R() * ivyCols.length)];
           leaf(Fs, W(q), V.norm([R.s() * 0.3, 1, R.s() * 0.3]), V.norm([R.s(), 0, R.s()]), R.r(0.011, 0.016), mul3(cc, 0.75), cc, 0.002, R() * 6, 0.62);
         }
       }
     }
   }
-  // vines spiralling up two standing columns
-  for (const cm of town.columns.filter((q) => q.full).slice(0, 2)) {
-    for (let s = 0; s < 1; s += 0.004) {
-      const a = s * Math.PI * 2 * 3.2, rr = cm.r + 0.004, y = cm.y0 + 0.02 + s * (cm.top - cm.y0 - 0.04);
-      if (R() > 0.7) continue;
-      const out = [Math.cos(a), 0, Math.sin(a)];
-      const cc = ivyCols[Math.floor(R() * ivyCols.length)];
-      leaf(Fs, W([cm.x + out[0] * rr, y, cm.z + out[2] * rr]), V.norm(V.add(out, [0, 0.3, 0])), V.norm([-out[2], -0.6, out[0]]), R.r(0.01, 0.015), mul3(cc, 0.7), cc, 0.002, R() * 6, 0.6);
+  // ── the swallowed car: a mound of foliage, vines over the body, tall grass around ──
+  if (A.car) {
+    const { x, z, yaw } = A.car, g = H(x, z), ca = Math.cos(yaw), sa = Math.sin(yaw);
+    leafCluster(Fs, R, W([x + ca * 0.05, g + 0.05, z - sa * 0.05]), 0.09, 0.065, 0.07, 1300, leafCols, 0.02, 0.004, R() * 6);
+    leafCluster(Fs, R, W([x - ca * 0.06, g + 0.04, z + sa * 0.06]), 0.06, 0.05, 0.06, 500, leafCols, 0.018, 0.004, R() * 6);
+    for (let k = 0; k < 18; k++) {
+      const a = R() * Math.PI * 2, px = x + Math.cos(a) * 0.05, pz = z + Math.sin(a) * 0.04;
+      ivyStrand([px, g + 0.075, pz], [0, -1, 0], V.norm([Math.cos(a), 0.3, Math.sin(a)]), 0.07, 0.85);
+    }
+    const gc0 = col('#355A1F'), gc1 = col('#6B8A35');
+    for (let k = 0; k < 900; k++) {
+      const a = R() * Math.PI * 2, d = R.r(0.06, 0.16), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d * 0.8;
+      blade(F, px, H(px, pz) + base, pz, R.r(0.03, 0.07), 0.0025, [R.s() * 0.4, R.s() * 0.4], R() * 3, mul3(gc0, 0.7), gc1, R() * 6);
     }
   }
-  // ── shrubs at wall bases and in corners ──
-  const shrubs = [[-0.86, 0.1, 0.06], [-0.6, -0.86, 0.07], [0.15, -0.9, 0.06], [-0.3, 0.55, 0.05], [0.95, -0.2, 0.05], [-0.42, 0.95, 0.045],
-    [0.62, 0.9, 0.05], [-0.15, -0.5, 0.05], [0.05, 0.92, 0.04], [-0.88, 0.72, 0.05], [0.4, -0.88, 0.05], [-0.7, -0.45, 0.04], [0.92, 0.55, 0.045]];
-  for (const [x, z, r] of shrubs) {
-    const g = surf(x, z);
-    leafCluster(Fs, R, W([x, g + r * 0.5, z]), r * 1.2, r * 0.75, r * 1.2, Math.round(r * r * 90000), leafCols, 0.018, 0.004, R() * 6);
-  }
-  // ── grass, ground cover, flowers ──
+  // ── shrubs along building feet, kerbs and the lot ──
+  const shrubs = [[-0.47, -0.5, 0.06], [-0.42, -0.25, 0.05], [0.28, -0.32, 0.05], [0.95, -0.25, 0.05], [-0.3, 0.75, 0.05], [0.25, 0.75, 0.045],
+    [0.95, 0.75, 0.05], [-0.98, 0.1, 0.05], [0.5, 1.0, 0.045], [-0.15, 0.97, 0.05], [-0.36, 1.0, 0.04], [1.0, 0.07, 0.04]];
+  for (const [x, z, r] of shrubs) leafCluster(Fs, R, W([x, surf(x, z) + r * 0.5, z]), r * 1.2, r * 0.75, r * 1.2, Math.round(r * r * 90000), leafCols, 0.018, 0.004, R() * 6);
+  // ── grass: lots and forecourts, kerb lines, asphalt cracks, sidewalk joints ──
   const occupied = (x, z) => map.at(x, z) > H(x, z) + 0.002;
-  const nearSolid = (x, z) => { let k = 0; for (const [dx, dz] of [[0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (occupied(x + dx, z + dz)) k++; return k; };
   const gc = [col('#355A1F'), col('#4D6E28'), col('#6B8A35'), col('#8E9A4A'), col('#A8A45E')];
-  const hw = 1.15;
-  const N_GRASS = 52000;
-  let placed = 0;
-  for (let tries = 0; tries < N_GRASS * 3 && placed < N_GRASS; tries++) {
-    const x = R.r(-hw, hw), z = R.r(-hw, hw);
-    if (rrSdf(x, z, hw, hw, 0.24) > -0.006) continue;
-    if (occupied(x, z)) continue;
-    const ns = nearSolid(x, z), patch = ground.noise.fbm2(x * 3 + 7, z * 3, { octaves: 2 });
-    const dens = 0.35 + 0.4 * cl(0.5 + patch) + 0.25 * (ns > 0 ? 1 : 0);
-    if (R() > dens) continue;
-    const g = H(x, z);
-    const h = (0.014 + 0.03 * R() * R()) * (ns ? 1.35 : 1) * (0.7 + 0.6 * cl(0.5 + patch));
-    const ang = R() * Math.PI, lean = [R.s() * 0.5, R.s() * 0.5];
+  const grassAt = (x, z, hK = 1) => {
+    const g = H(x, z), patch = ground.noise.fbm2(x * 3 + 7, z * 3, { octaves: 2 });
+    const h = (0.014 + 0.03 * R() * R()) * hK * (0.7 + 0.6 * cl(0.5 + patch));
     const ci = Math.min(gc.length - 1, Math.floor(R() * 3 + (R() < 0.15 ? 2 : 0)));
-    blade(F, x, g + base - 0.003, z, h, 0.0022 + 0.0013 * R(), lean, ang, mul3(gc[0], 0.7), mul3(gc[ci + 1] || gc[ci], R.r(0.85, 1.1)), R() * 6);
+    blade(F, x, g + base - 0.003, z, h, 0.0022 + 0.0013 * R(), [R.s() * 0.5, R.s() * 0.5], R() * Math.PI, mul3(gc[0], 0.7), mul3(gc[ci + 1] || gc[ci], R.r(0.85, 1.1)), R() * 6);
+  };
+  let placed = 0;
+  for (let tries = 0; tries < 130000 && placed < 42000; tries++) {
+    const x = R.r(-hw, hw), z = R.r(-hw, hw);
+    if (rrSdf(x, z, hw, hw, 0.24) > -0.006 || occupied(x, z)) continue;
+    const st = ground.inStreet(z);
+    const kerb = Math.min(Math.abs(z - STREET.z0), Math.abs(z - STREET.z1));
+    let dens = 0.4 + 0.4 * cl(0.5 + ground.noise.fbm2(x * 3 + 7, z * 3, { octaves: 2 }));
+    if (st > 0.5) dens = kerb < 0.03 ? 0.6 : 0.012;
+    if (R() > dens) continue;
+    grassAt(x, z, st > 0.5 ? 0.9 : 1.15);
     placed++;
   }
-  // tufts in the paving joints
-  for (const [px, pz, hx, hz] of town.paved) {
-    if (R() > 0.55) continue;
+  for (const pts of city.cracks) for (const p of pts) for (let b = 0; b < 3; b++) if (R() < 0.8) grassAt(p[0] + R.s() * 0.004, p[1] + R.s() * 0.004, 0.75);
+  for (const [px, pz, hx, hz] of city.paved) {
+    if (R() > 0.5) continue;
     const k = Math.floor(R() * 4), sx = k < 2 ? (k ? 1 : -1) * hx : R.s() * hx, sz = k >= 2 ? (k === 2 ? 1 : -1) * hz : R.s() * hz;
-    const x = px + sx, z = pz + sz, g = H(x, z) + 0.006;
-    for (let b = 0; b < 6; b++) blade(F, x + R.s() * 0.006, g + base, z + R.s() * 0.006, R.r(0.008, 0.022), 0.0018, [R.s() * 0.6, R.s() * 0.6], R() * 3, mul3(gc[0], 0.7), mul3(gc[1 + Math.floor(R() * 2)], 1), R() * 6);
+    const x = px + sx, z = pz + sz, g = H(x, z) + 0.012;
+    for (let b = 0; b < 6; b++) blade(F, x + R.s() * 0.006, g + base, z + R.s() * 0.006, R.r(0.008, 0.024), 0.0018, [R.s() * 0.6, R.s() * 0.6], R() * 3, mul3(gc[0], 0.7), mul3(gc[1 + Math.floor(R() * 2)], 1), R() * 6);
   }
-  // clover-like ground cover leaves in patches
+  // moss / weed tufts on the concrete: slab edges, balconies and roofs (top surfaces of solids)
+  for (let k = 0; k < 6000; k++) {
+    const s = city.solids[Math.floor(R() * city.solids.length)];
+    if (s.top < RUINS_DIMS.ground + 0.03 || s.hx < 0.02 || s.hz < 0.02) continue;
+    const ca = Math.cos(s.yaw), sa = Math.sin(s.yaw), lx = R.s() * s.hx, lz = R.s() * s.hz;
+    const x = s.x + lx * ca + lz * sa, z = s.z - lx * sa + lz * ca;
+    if (map.at(x, z) > s.top + 0.003) continue;
+    blade(F, x, s.top + base, z, R.r(0.006, 0.02), 0.0018, [R.s() * 0.6, R.s() * 0.6], R() * 3, mul3(gc[0], 0.7), gc[1 + Math.floor(R() * 2)], R() * 6);
+  }
+  // clover-like ground cover and flowers on the lots
   for (let k = 0; k < 9000; k++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
-    if (rrSdf(x, z, hw, hw, 0.24) > -0.01 || occupied(x, z)) continue;
+    if (rrSdf(x, z, hw, hw, 0.24) > -0.01 || occupied(x, z) || ground.inStreet(z) > 0.3) continue;
     if (ground.noise.fbm2(x * 6 + 1, z * 6 + 4, { octaves: 2 }) < 0.05) continue;
-    const g = H(x, z), cc = leafCols[Math.floor(R() * 3)];
-    leaf(F, [x, g + base + 0.002, z], V.norm([R.s() * 0.3, 1, R.s() * 0.3]), V.norm([R.s(), 0.15, R.s()]), R.r(0.008, 0.013), mul3(cc, 0.65), mul3(cc, 0.95), 0.0015, R() * 6, 0.7);
+    const cc = leafCols[Math.floor(R() * 3)];
+    leaf(F, [x, H(x, z) + base + 0.002, z], V.norm([R.s() * 0.3, 1, R.s() * 0.3]), V.norm([R.s(), 0.15, R.s()]), R.r(0.008, 0.013), mul3(cc, 0.65), mul3(cc, 0.95), 0.0015, R() * 6, 0.7);
   }
-  // flowers: stalk + five petals
   const flowerCols = [col('#F2EFE6'), col('#F0D45A'), col('#C9A6E8'), col('#D8483A'), col('#F3B6C8')];
-  for (let k = 0, made = 0; k < 6000 && made < 900; k++) {
+  for (let k = 0, made = 0; k < 6000 && made < 700; k++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
-    if (rrSdf(x, z, hw, hw, 0.24) > -0.02 || occupied(x, z)) continue;
+    if (rrSdf(x, z, hw, hw, 0.24) > -0.02 || occupied(x, z) || ground.inStreet(z) > 0.3) continue;
     if (ground.noise.fbm2(x * 4 + 9, z * 4, { octaves: 2 }) < 0.1 && R() > 0.15) continue;
     const g = H(x, z) + base, h = R.r(0.018, 0.04), fc = flowerCols[Math.floor(Math.pow(R(), 1.4) * flowerCols.length)], ph = R() * 6;
     blade(F, x, g, z, h, 0.0012, [0, 0], R() * 3, mul3(gc[0], 0.8), gc[1], ph, 0.3);
     const top = [x, g + h * 0.97, z], fr = R.r(0.004, 0.007), sw = 0.3 * h;
-    const ctr = F.vert(V.add(top, [0, 0.001, 0]), [0, 1, 0], [sw, ph], mul3(col('#E0B030'), 1));
+    const ctr = F.vert(V.add(top, [0, 0.001, 0]), [0, 1, 0], [sw, ph], col('#E0B030'));
     const ring = [];
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2, rr = i % 2 ? fr * 0.45 : fr;
@@ -1408,50 +1343,50 @@ function buildOvergrowth(ground, town, pal, seed) {
   return { F, Fs, bark };
 }
 
-function buildFloodGrowth(ground, town, pal, seed) {
+function buildFloodGrowth(ground, city, pal, seed) {
   const R = rng(seed + 300);
   const base = RUINS_DIMS.base, H = ground.raw, L = RUINS_DIMS.level;
   const F = new Batch(), Fs = new Batch();
-  const map = rasterSolids(town.solids, 400);
-  const occupied = (x, z) => map.at(x, z) > H(x, z) + 0.002;
+  const map = rasterSolids(city.solids, 460);
   const hw = 1.15;
-  const weed = [col('#3D5226'), col('#4F6430'), col('#5E6E2E'), col('#6E7836')];
-  // waterweeds: ribbons from the bed rising towards the surface (slow sway)
-  for (let k = 0, n = 0; k < 20000 && n < 3600; k++) {
+  const weed = [col('#3D5226'), col('#4F6430'), col('#5E6E2E'), col('#6E7836'), col('#4A5A2A')];
+  // waterweeds rising from the drowned street, the lots and every submerged slab, ledge and roof
+  for (let k = 0, n = 0; k < 40000 && n < 7000; k++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
     if (rrSdf(x, z, hw, hw, 0.24) > -0.01) continue;
     const g = Math.max(H(x, z), map.at(x, z) + 0.001), depth = L - g;
     if (depth < 0.03) continue;
-    if (ground.noise.fbm2(x * 5 + 2, z * 5, { octaves: 2 }) < -0.1 && R() > 0.2) continue;
-    const h = depth * R.r(0.3, 0.85), cc = weed[Math.floor(R() * weed.length)];
-    blade(F, x, g + base, z, h, R.r(0.0018, 0.003), [R.s() * 0.25, R.s() * 0.25], R() * 3, mul3(cc, 0.6), mul3(cc, 1.1), R() * 6, 0.6);
+    const onGround = map.at(x, z) < H(x, z) + 0.002;
+    if (onGround && ground.noise.fbm2(x * 5 + 2, z * 5, { octaves: 2 }) < -0.15 && R() > 0.25) continue;
+    const h = Math.min(depth * R.r(0.15, 0.6), onGround ? 0.16 : 0.07), cc = weed[Math.floor(R() * weed.length)];
+    blade(F, x, g + base, z, h, R.r(0.0018, 0.0032), [R.s() * 0.25, R.s() * 0.25], R() * 3, mul3(cc, 0.6), mul3(cc, 1.1), R() * 6, 0.6);
     n++;
   }
-  // reeds and grass around the hill shore and in shallow corners
-  const gc = [col('#3E5A24'), col('#5B7030'), col('#7A8740'), col('#9A9656')];
-  for (let k = 0, n = 0; k < 60000 && n < 14000; k++) {
-    const x = R.r(-hw, hw), z = R.r(-hw, hw);
-    if (rrSdf(x, z, hw, hw, 0.24) > -0.008 || occupied(x, z)) continue;
-    const g = H(x, z), d = L - g;
-    if (d > 0.035) continue;
-    const reed = d > -0.02;
-    const h = reed ? R.r(0.04, 0.11) : R.r(0.012, 0.035);
-    const cc = gc[1 + Math.floor(R() * 3)];
-    blade(F, x, g + base, z, h, reed ? 0.0022 : 0.002, [R.s() * 0.3, R.s() * 0.3], R() * 3, mul3(gc[0], 0.7), cc, R() * 6, reed ? 0.25 : 0.35);
-    n++;
-  }
-  // moss cushions on the wall tops above water (small leaf tufts)
-  for (const w of town.walls) {
-    if (w.tower || w.pier || !w.courses) continue;
-    for (let s = 0; s < w.L; s += 0.02) {
-      if (R() > 0.35) continue;
-      const top = w.courses.filter((yb) => yb < w.top(s) - 0.02).pop();
-      if (top === undefined) continue;
-      const y = Math.min(w.top(s), top + w.ch) + 0.002;
-      if (y < L + 0.02) continue;
-      const x = w.p0[0] + w.ux * s, z = w.p0[1] + w.uz * s;
-      for (let b = 0; b < 8; b++) blade(F, x + R.s() * 0.02, y + base, z + R.s() * 0.02, R.r(0.006, 0.02), 0.0018, [R.s() * 0.6, R.s() * 0.6], R() * 3, mul3(gc[0], 0.7), gc[1 + Math.floor(R() * 2)], R() * 6);
+  // algae fringes hanging from submerged slab edges and window heads
+  for (let k = 0; k < 5000; k++) {
+    const s = city.solids[Math.floor(R() * city.solids.length)];
+    if (s.top > L - 0.01 || s.top < RUINS_DIMS.ground + 0.04) continue;
+    const ca = Math.cos(s.yaw), sa = Math.sin(s.yaw), lx = R.s() * s.hx, lz = (R() < 0.5 ? -1 : 1) * s.hz;
+    const x = s.x + lx * ca + lz * sa, z = s.z - lx * sa + lz * ca, cc = weed[Math.floor(R() * weed.length)];
+    // a short ribbon hanging down from the underside, swaying slowly
+    const h = R.r(0.008, 0.03), y0 = s.bot + base;
+    const ids = [];
+    for (let j = 0; j <= 2; j++) {
+      const t = j / 2, sw = 0.5 * h * t * t;
+      ids.push(F.vert([x - 0.0015, y0 - h * t, z], [0, 0, 1], [sw, k], mul3(cc, 0.8 - 0.2 * t)));
+      ids.push(F.vert([x + 0.0015, y0 - h * t, z], [0, 0, 1], [sw, k], mul3(cc, 0.8 - 0.2 * t)));
     }
+    F.tri(ids[0], ids[1], ids[3]); F.tri(ids[0], ids[3], ids[2]); F.tri(ids[2], ids[3], ids[5]); F.tri(ids[2], ids[5], ids[4]);
+  }
+  // grass and moss on what stays above the water (tower roof, parking roof)
+  const gc = [col('#3E5A24'), col('#5B7030'), col('#7A8740')];
+  for (let k = 0; k < 4000; k++) {
+    const s = city.solids[Math.floor(R() * city.solids.length)];
+    if (s.top < L + 0.01 || s.hx < 0.02 || s.hz < 0.02) continue;
+    const ca = Math.cos(s.yaw), sa = Math.sin(s.yaw), lx = R.s() * s.hx, lz = R.s() * s.hz;
+    const x = s.x + lx * ca + lz * sa, z = s.z - lx * sa + lz * ca;
+    if (map.at(x, z) > s.top + 0.003) continue;
+    blade(F, x, s.top + base, z, R.r(0.008, 0.025), 0.0018, [R.s() * 0.6, R.s() * 0.6], R() * 3, mul3(gc[0], 0.7), gc[1 + Math.floor(R() * 2)], R() * 6);
   }
   return { F, Fs, bark: new Batch() };
 }
@@ -1506,10 +1441,10 @@ const FOLIAGE_SHADOW_WGSL = FOLIAGE_COMMON + /* wgsl */`
 const PARTICLE_WGSL = /* wgsl */`
 struct PUni {
   box: vec4f,    // half width, half depth, ground y (world), top y (world)
-  cnt: vec4f,    // leaves, pollen, motes, mist
-  wind: vec4f,   // dir x, dir z, pulse, water y (world)
-  misc: vec4f,   // rift point count, 0, 0, 0
-  rift: array<vec4f, 8>,
+  cnt: vec4f,    // leaves, pollen, storm fragments, mist
+  wind: vec4f,   // dir x, dir z, storm nudge (accumulated), water y (world)
+  misc: vec4f,   // rising-rain count, stream count, shudder, 0
+  streams: array<vec4f, 8>,   // storm debris stream origins (xyz world, w spread)
 };
 @group(1) @binding(0) var<uniform> PU: PUni;
 fn ph1(n: f32) -> f32 { return fract(sin(n * 12.9898 + 78.233) * 43758.5453); }
@@ -1524,11 +1459,13 @@ struct PO {
   let r1 = ph1(fi * 1.13 + 0.1); let r2 = ph1(fi * 2.71 + 3.3); let r3 = ph1(fi * 0.37 + 7.7);
   let r4 = ph1(fi * 5.19 + 1.9); let r5 = ph1(fi * 3.07 + 5.1); let r6 = ph1(fi * 0.91 + 9.4);
   let t = F.camPos.w;
-  let n0 = PU.cnt.x; let n1 = n0 + PU.cnt.y; let n2 = n1 + PU.cnt.z;
+  let n0 = PU.cnt.x; let n1 = n0 + PU.cnt.y; let n2 = n1 + PU.cnt.z; let n3 = n2 + PU.cnt.w;
   let hw = PU.box.x * 0.92; let hd = PU.box.y * 0.92;
   let gy = PU.box.z; let top = PU.box.w;
+  let W = normalize(vec3f(PU.wind.x, 0.0, PU.wind.y) + vec3f(1e-5, 0.0, 0.0));
   var P = vec3f(0.0); var size = 0.01; var col = vec3f(1.0); var a = 1.0; var kind = 0.0;
   var stretch = vec2f(1.0); var roll = 0.0;
+  var axis = vec3f(0.0);   // non-zero: the quad's long side follows this world direction
   if (fi < n0) {
     // falling leaf, tumbling
     let T = 11.0 + 9.0 * r1;
@@ -1552,32 +1489,26 @@ struct PO {
     a = 0.55 + 0.45 * sin(t * (0.8 + r6) + r1 * 20.0);
     kind = 1.0;
   } else if (fi < n2) {
-    let nr = i32(PU.misc.x);
-    if (r1 < 0.45 && nr > 1) {
-      // motes rising out of the rift in slow spirals
-      let fk = r2 * f32(nr - 1);
-      let k = min(i32(fk), nr - 2);
-      let p0 = mix(PU.rift[k].xyz, PU.rift[k + 1].xyz, fract(fk));
-      let ph = fract(t * (0.025 + 0.03 * r4) + r5);
-      let ang = t * (0.4 + r6) + r1 * 40.0;
-      let rad = 0.015 + 0.16 * ph;
-      P = p0 + vec3f(cos(ang) * rad, ph * 0.55, sin(ang) * rad);
-      a = smoothstep(0.0, 0.08, ph) * (1.0 - smoothstep(0.55, 1.0, ph));
-      col = mix(vec3f(0.3, 2.6, 2.3), vec3f(1.6, 0.7, 3.2), step(0.68, r6)) * (1.0 + 2.5 * PU.wind.z);
-      size = 0.0025 + 0.003 * r4;
-    } else {
-      // slow dust in the still air
-      let y = gy + 0.04 + 0.7 * r3 + 0.02 * sin(t * 0.3 + r4 * 20.0);
-      P = vec3f((r5 * 2.0 - 1.0) * hw + 0.03 * sin(t * 0.13 + r2 * 9.0), y, (r6 * 2.0 - 1.0) * hd + 0.03 * cos(t * 0.11 + r1 * 9.0));
-      col = vec3f(0.55, 0.5, 0.9) * (0.4 + 0.5 * r2) * (1.0 + PU.wind.z);
-      a = 0.6;
-      size = 0.0022 + 0.002 * r4;
-    }
-    kind = 2.0;
-  } else {
+    // storm fragments: grit, chips, paper and glass streaming down the wind from the torn buildings, almost frozen
+    let ns = max(1.0, PU.misc.y);
+    let k = min(i32(r1 * ns), i32(ns) - 1);
+    let o = PU.streams[k];
+    let s = fract(r2 + t * 0.0012 + PU.wind.z * 0.6);
+    let dist = s * 1.15;
+    let side = vec3f(-W.z, 0.0, W.x);
+    let spread = o.w * (0.5 + 1.8 * dist) * (0.4 + 0.6 * r6);
+    P = o.xyz + W * dist + side * (r3 * 2.0 - 1.0) * spread + vec3f(0.0, (r4 - 0.4) * spread * 1.1 + dist * 0.05, 0.0);
+    P += (W * 0.004 + vec3f(0.0, 0.002, 0.0)) * sin(t * 0.3 + r5 * 30.0) + W * sin(t * 47.0 + r6 * 9.0) * 0.004 * PU.misc.z;
+    let typ = r5;
+    if (typ < 0.55) { col = mix(vec3f(0.05), vec3f(0.2, 0.19, 0.18), r6); size = 0.0016 + 0.0028 * r6 * r6; stretch = vec2f(3.0 + 7.0 * r4, 1.0); }
+    else if (typ < 0.85) { col = mix(vec3f(0.16, 0.15, 0.14), vec3f(0.5, 0.49, 0.45), step(0.6, r6)) * (0.7 + 0.4 * r3); size = 0.003 + 0.005 * r6 * r6; stretch = vec2f(1.4, 1.0); roll = r4 * 6.0; }
+    else { col = vec3f(0.6, 0.68, 0.75) * (1.0 + 1.5 * step(0.9, r6)); size = 0.0025 + 0.003 * r6; stretch = vec2f(2.0, 0.7); }
+    if (typ < 0.55) { axis = W; }
+    a = smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.85, 1.0, s)) * 0.95;
+    kind = 2.0 + step(0.55, typ) * 0.25;
+  } else if (fi < n3) {
     // low mist over the water
     let s = fract(r1 + t * 0.006 * (0.5 + r2));
-    let L = PU.box.x * 2.0;
     let d = normalize(vec2f(PU.wind.x, PU.wind.y) + vec2f(1e-4, 0.0));
     let sd = vec2f(-d.y, d.x);
     let xz = d * (s * 2.0 - 1.0) * PU.box.x * 0.9 + sd * (r3 * 2.0 - 1.0) * PU.box.x * 0.9;
@@ -1586,18 +1517,30 @@ struct PO {
     a = 0.07 * smoothstep(0.0, 0.15, s) * (1.0 - smoothstep(0.85, 1.0, s));
     stretch = vec2f(1.6, 0.5);
     kind = 3.0;
+  } else {
+    // rain falling upward: thin streaks leaving the ground and the puddles for the sky
+    let H = top + 0.5 - gy;
+    let s = fract(r3 + t * (0.32 + 0.2 * r4) / H + PU.misc.z * 0.02);
+    P = vec3f((r1 * 2.0 - 1.0) * hw, gy + 0.005 + s * H, (r2 * 2.0 - 1.0) * hd) + W * s * 0.12;
+    size = 0.0011;
+    stretch = vec2f(16.0 + 10.0 * r5, 1.0);
+    axis = normalize(vec3f(0.0, 1.0, 0.0) + W * 0.12);
+    col = vec3f(0.62, 0.7, 0.78) * (0.7 + 0.5 * r6);
+    a = 0.45 * smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.75, 1.0, s));
+    kind = 4.0;
   }
   let toCam = F.camPos.xyz - P;
   let dist = length(toCam);
   let Vd = toCam / dist;
   var Rt = cross(vec3f(0.0, 1.0, 0.0), Vd);
+  if (length(axis) > 0.5) { Rt = axis - Vd * dot(axis, Vd); }
   if (length(Rt) < 1e-4) { Rt = vec3f(1.0, 0.0, 0.0); }
   Rt = normalize(Rt);
   let Up = cross(Vd, Rt);
   let pix = dist * 2.0 / (F.proj[1][1] * F.viewport.y);
   let s0 = size;
-  size = max(size, pix * 1.3);
-  a *= min(1.0, (s0 / size) * (s0 / size) * 1.5);
+  size = max(size, pix * 1.2);
+  a *= min(1.0, (s0 / size) * 1.4);
   let cr = cos(roll); let sr = sin(roll);
   let q = vec2f(cv.x * cr - cv.y * sr, cv.x * sr + cv.y * cr) * stretch;
   var o: PO;
@@ -1608,33 +1551,38 @@ struct PO {
 }
 @fragment fn fs_p(v: PO) -> @location(0) vec4f {
   var a = v.a;
-  let k = i32(v.kind + 0.5);
+  let k = i32(floor(v.kind + 0.01));
   let r2 = dot(v.uv, v.uv);
   var c = v.col;
   var alphaK = 1.0;
+  let amb = irradiance(vec3f(0.0, 1.0, 0.0));
   if (k == 0) {
-    // leaf outline: pointed ellipse
     let w = 0.62 * (1.0 - v.uv.x * v.uv.x);
     a *= 1.0 - smoothstep(w - 0.12, w, abs(v.uv.y));
-    let L = normalize(F.sunDir.xyz);
-    c = v.col * (irradiance(vec3f(0.0, 1.0, 0.0)) * 0.9 + F.sunColor.rgb * 0.4);
+    c = v.col * (amb * 0.9 + F.sunColor.rgb * 0.4);
   } else if (k == 1) {
     a *= exp(-r2 * 3.5);
-    c = v.col * (irradiance(vec3f(0.0, 1.0, 0.0)) * 0.6 + F.sunColor.rgb * 0.5);
+    c = v.col * (amb * 0.6 + F.sunColor.rgb * 0.5);
     alphaK = 0.25;
   } else if (k == 2) {
-    a *= exp(-r2 * 3.0);
-    alphaK = 0.15;
-  } else {
+    // fragments: a bright head and a fading trail behind it (the trail points up-wind), flat chips / paper are solid
+    if (v.kind < 2.1) { a *= smoothstep(-1.0, 0.6, v.uv.x) * (1.0 - smoothstep(0.7, 1.0, v.uv.x)) * (1.0 - smoothstep(0.4, 1.0, abs(v.uv.y))); }
+    else { a *= 1.0 - smoothstep(0.75, 1.0, max(abs(v.uv.x), abs(v.uv.y))); }
+    c = v.col * (amb * 0.8 + F.sunColor.rgb * 0.35);
+  } else if (k == 3) {
     a *= exp(-r2 * 2.4) * sat(1.0 - r2);
-    c = mix(F.fog.rgb, vec3f(0.85, 0.88, 0.9), 0.35) * (irradiance(vec3f(0.0, 1.0, 0.0)) * 0.7 + F.sunColor.rgb * 0.15) * 1.2;
+    c = mix(F.fog.rgb, vec3f(0.85, 0.88, 0.9), 0.35) * (amb * 0.7 + F.sunColor.rgb * 0.15) * 1.2;
+  } else {
+    a *= (1.0 - smoothstep(0.3, 1.0, abs(v.uv.y))) * smoothstep(-1.0, 0.2, v.uv.x);
+    c = v.col * (amb * 0.9 + F.sunColor.rgb * 0.2);
+    alphaK = 0.6;
   }
   let sceneD = linDepth(opaqueDepthAt(v.pos.xy));
   let selfD = linDepth(v.pos.z);
   a *= sat((sceneD - selfD) / select(0.02, 0.25, k == 3));
   a = clamp(a, 0.0, 1.0);
   if (a < 0.003) { discard; }
-  if (k != 2) { c = fogMix(c, v.wp); }
+  c = fogMix(c, v.wp);
   return vec4f(c * a, a * alphaK);
 }
 `;
@@ -1677,58 +1625,191 @@ const NV_SLOPE = 'let Nv = (F.view * vec4f(select(N - vec3f(0.0, 1.0, 0.0), N, i
 const FOAM_FULL = 'c = mix(c, foamCol, foam * 0.85);';
 const FLOOD_WATER_WGSL = WATER_WGSL.replace(RIM_FALLBACK, RIM_TIR).replace(NV_FULL, NV_SLOPE).replace(FOAM_FULL, 'c = mix(c, foamCol, foam * 0.22);');
 
-// ───────────────────────────── rift glow (supernatural) ─────────────────────────────
-function buildRiftGlow(ground, seed) {
-  const R = rng(seed + 555);
-  const glow = new Batch(), veins = new Batch();
-  const H = ground.height, raw = ground.raw;
-  const strip = (pts, main) => {
-    // ribbon along the trench bottom
-    const n = pts.length;
-    for (let i = 0; i < n; i++) {
-      const p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)];
-      const dx = q[0] - o[0], dz = q[1] - o[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-      const ri = ground.riftInfo(p[0], p[1]);
-      const w = Math.max(0.002, ri.w * (main ? 0.62 : 0.55));
-      const y = H(p[0], p[1]) + 0.004;
-      glow.vert([p[0] - nx * w, y, p[1] - nz * w], [0, 1, 0], [0, 0], [1, 1, 1]);
-      glow.vert([p[0] + nx * w, y, p[1] + nz * w], [0, 1, 0], [0, 0], [1, 1, 1]);
-    }
-    const b = glow.n - n * 2;
-    for (let i = 0; i < n - 1; i++) { const a = b + i * 2; glow.tri(a, a + 1, a + 3); glow.tri(a, a + 3, a + 2); }
-  };
-  const dense = (pts) => {   // resample so the ribbon follows the trench closely
-    const out = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.008));
-      for (let j = 0; j < k; j++) out.push([mix(ax, bx, j / k), mix(az, bz, j / k)]);
-    }
-    out.push(pts[pts.length - 1]);
-    return out;
-  };
-  strip(dense(ground.rift.main), true);
-  strip(dense(ground.rift.branch), false);
-  // glowing veins creeping out over the ground from the rift
-  const all = [...ground.rift.main, ...ground.rift.branch];
-  for (let k = 0; k < 46; k++) {
-    const s = all[Math.floor(R() * all.length)];
-    let x = s[0], z = s[1], a = R() * Math.PI * 2;
-    const L = R.r(0.08, 0.3), w0 = R.r(0.0025, 0.005);
-    const pts = [];
-    for (let d = 0; d < L; d += 0.008) { a += R.s() * 0.6; x += Math.cos(a) * 0.008; z += Math.sin(a) * 0.008; if (rrSdf(x, z, 1.15, 1.15, 0.24) > -0.02) break; pts.push([x, z, d / L]); }
-    if (pts.length < 3) continue;
-    const b = veins.n;
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i], q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
-      const dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, w = w0 * (1 - p[2] * 0.9);
-      const y = Math.max(H(p[0], p[1]), raw(p[0], p[1]) - 0.02) + 0.0018;
-      veins.vert([p[0] - nx * w, y, p[1] - nz * w], [0, 1, 0], [0, 0], [1, 1, 1]);
-      veins.vert([p[0] + nx * w, y, p[1] + nz * w], [0, 1, 0], [0, 0], [1, 1, 1]);
-    }
-    for (let i = 0; i < pts.length - 1; i++) { const a2 = b + i * 2; veins.tri(a2, a2 + 1, a2 + 3); veins.tri(a2, a2 + 3, a2 + 2); }
+// ───────────────────────────── the frozen storm (supernatural) ─────────────────────────────
+// Puddles on the wet ground, splash crowns and water sheets hanging in the air, frozen droplets, one frozen lightning
+// bolt striking the tower antenna, and an uprooted tree carried by the wind (returned as a floater).
+function buildStorm(ground, city, pal, seed) {
+  const R = rng(seed + 4321);
+  const H = ground.raw;
+  const map = rasterSolids(city.solids, 460);
+  const surf = (x, z) => Math.max(H(x, z), map.at(x, z));
+  const puddles = new Batch(), water = new Batch(), bolt = new Batch();
+  const pc = col(pal.puddle);
+  const spots = [];
+  for (let k = 0, tries = 0; k < 16 && tries < 400; tries++) {
+    const inSt = k < 10, x = R.r(-1.0, 1.0), z = inSt ? R.r(STREET.z0 + 0.04, STREET.z1 - 0.04) : R.r(0.74, 1.02);
+    if (rrSdf(x, z, 1.15, 1.15, 0.24) > -0.12) continue;
+    if (map.at(x, z) > H(x, z) + 0.003) continue;
+    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 0.16)) continue;
+    spots.push([x, z]); k++;
   }
-  return { glow: glow.mesh(), veins: veins.mesh() };
+  for (const [x, z] of spots) {
+    const rx = R.r(0.04, 0.1), rz = rx * R.r(0.4, 0.8), a0 = R() * 3, sd = R() * 50, n = 28;
+    const ctr = puddles.vert([x, H(x, z) + 0.0021, z], [0, 1, 0], [0, 0], pc);
+    const ring = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, rr = 1 + 0.3 * NZ.simplex2(Math.cos(a) * 1.5 + sd, Math.sin(a) * 1.5) + 0.1 * NZ.simplex2(Math.cos(a) * 5, Math.sin(a) * 5 + sd);
+      const lx = Math.cos(a) * rx * rr, lz = Math.sin(a) * rz * rr, px = x + lx * Math.cos(a0) - lz * Math.sin(a0), pz = z + lx * Math.sin(a0) + lz * Math.cos(a0);
+      ring.push(puddles.vert([px, H(px, pz) + 0.0021, pz], [0, 1, 0], [0, 0], mul3(pc, 1.25)));
+    }
+    for (let i = 0; i < n; i++) puddles.tri(ctr, ring[(i + 1) % n], ring[i]);
+  }
+  // droplets: elongated along their (frozen) velocity
+  const drop = (p, vel, r, detail = 1) => {
+    const m = E.icosphere({ radius: 1, detail });
+    const s = Math.max(1, V.len(vel) * 9);
+    const f = V.norm(vel), sdv = V.norm(V.cross(f, Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), u = V.cross(sdv, f);
+    const M = new Float32Array([sdv[0] * r, sdv[1] * r, sdv[2] * r, 0, u[0] * r, u[1] * r, u[2] * r, 0, f[0] * r * s, f[1] * r * s, f[2] * r * s, 0, p[0], p[1], p[2], 1]);
+    water.add(m, M, () => [1, 1, 1]);
+  };
+  // splash crowns frozen over half the puddles, with a central jet
+  spots.forEach(([x, z], i) => {
+    if (i % 2) return;
+    const g = H(x, z), n = 12 + Math.floor(R() * 6), rad = R.r(0.018, 0.035);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + R.s() * 0.2, h = R.r(0.006, 0.03), out = [Math.cos(a), 0, Math.sin(a)];
+      const p = [x + out[0] * rad * R.r(0.9, 1.3), g + h, z + out[2] * rad * R.r(0.9, 1.3)];
+      drop(p, [out[0] * 0.3, R.r(0.3, 0.8), out[2] * 0.3], R.r(0.0022, 0.004));
+    }
+    for (let k = 0; k < 4; k++) drop([x + R.s() * 0.003, g + 0.015 + k * R.r(0.018, 0.026), z + R.s() * 0.003], [0, 1, 0], 0.0045 - k * 0.0007);
+  });
+  // rising rain caught mid-air: a cloud of droplets above the puddles and the street
+  for (let k = 0; k < 380; k++) {
+    const sp = spots[Math.floor(R() * spots.length)], x = sp[0] + R.s() * 0.25, z = sp[1] + R.s() * 0.2;
+    if (rrSdf(x, z, 1.15, 1.15, 0.24) > -0.03) continue;
+    drop([x, surf(x, z) + R.r(0.02, 0.5) * R(), z], [WIND[0] * 0.2, 1, WIND[2] * 0.2], R.r(0.0012, 0.0026), 0);
+  }
+  // water sheets torn off the street, curling downwind and breaking into drops at their tips
+  for (let s = 0; s < 4; s++) {
+    const sp = spots[s * 2 % spots.length], b = [sp[0], H(sp[0], sp[1]), sp[1]];
+    const side = V.norm(V.cross(WIND, [0, 1, 0])), wdt = R.r(0.08, 0.16), rise = R.r(0.08, 0.18), reach = R.r(0.12, 0.25), NU = 18, NV = 8;
+    const b0 = water.n;
+    for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
+      const u = i / NU, v = j / NV - 0.5;
+      const lift = rise * Math.sin(u * Math.PI * 0.85) * (1 - 0.3 * v * v);
+      const fw = reach * u + 0.03 * Math.sin(v * 6 + s) * u;
+      const p = V.add(b, V.add(V.add(V.scale(WIND, fw), V.scale(side, v * wdt * (0.6 + 0.6 * u))), [0, lift + 0.003, 0]));
+      p[1] += 0.008 * NZ.simplex2(u * 6 + s * 3, v * 5) * u;
+      water.vert(p, [0, 1, 0], [0, 0], [1, 1, 1]);
+    }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+      const a = b0 + i * (NV + 1) + j, c = a + NV + 1;
+      if (i > NU - 4 && R() < 0.35) continue;   // ragged tip
+      water.tri(a, c, c + 1); water.tri(a, c + 1, a + 1);
+    }
+    for (let k = 0; k < 20; k++) {
+      const u = R.r(0.85, 1.25), v = R.s() * 0.5;
+      drop(V.add(b, V.add(V.add(V.scale(WIND, reach * u), V.scale(side, v * wdt)), [0, rise * Math.sin(Math.min(1, u) * Math.PI * 0.85) + R.s() * 0.02, 0])), [WIND[0], 0.4, WIND[2]], R.r(0.002, 0.0045));
+    }
+  }
+  const waterMesh = E.computeNormals(water.mesh());
+  // the frozen lightning bolt: jagged midpoint displacement from the clouds to the tower antenna, with branches
+  const jag = (a, b, depth, amp) => {
+    if (depth === 0) return [a, b];
+    const m = V.scale(V.add(a, b), 0.5), Lg = V.len(V.sub(b, a)), d = V.norm(V.sub(b, a));
+    const p1 = V.norm(V.cross(d, [0, 0, 1])), p2 = V.norm(V.cross(d, p1));
+    const mm = V.add(m, V.add(V.scale(p1, R.s() * Lg * amp), V.scale(p2, R.s() * Lg * amp)));
+    const l = jag(a, mm, depth - 1, amp), r = jag(mm, b, depth - 1, amp);
+    return l.concat(r.slice(1));
+  };
+  const strike = city.anchors.antenna || [-0.99, 1.55, -0.98];
+  const main = jag([strike[0] - 0.45, 2.45, strike[2] - 0.35], strike, 6, 0.22);
+  const tubeAdd = (pts, r) => bolt.add(E.loft(pts, { radius: (u) => r * (0.6 + 0.4 * (1 - u)), radialSegments: 5, segments: pts.length * 2 }), null, () => [1, 1, 1]);
+  tubeAdd(main, 0.0042);
+  for (let k = 0; k < 4; k++) {
+    const i = 8 + Math.floor(R() * (main.length - 24)), a = main[i];
+    const end = V.add(a, [R.s() * 0.25, -R.r(0.15, 0.4), R.s() * 0.25]);
+    tubeAdd(jag(a, end, 4, 0.25), 0.002);
+  }
+  // an uprooted sapling tumbling in the wind (bare-ish crown, root plate)
+  const tree = new Batch(), barkC = col(pal.bark), barkD = col(pal.barkDark);
+  const bp = (p) => mix3(barkC, barkD, cl(0.5 - NZ.simplex3(p[0] * 30, p[1] * 30, p[2] * 30)));
+  const tips = growTree(tree, null, R, { root: [0, 0, 0], dir: [0, 1, 0], len: 0.14, radius: 0.011, depth: 3, split: 3, up: 0.1, spread: 1.1 }, bp);
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2, pts = [[0, 0.01, 0]];
+    for (let s = 1; s <= 5; s++) pts.push([Math.cos(a + s * 0.2) * s * 0.014, -s * 0.008 - R() * 0.01, Math.sin(a + s * 0.2) * s * 0.014]);
+    tree.add(E.loft(pts, { radius: (u) => 0.005 * (1 - 0.8 * u) + 0.0006, radialSegments: 6, segments: 12 }), null, bp);
+  }
+  tree.add(E.icosphere({ radius: 0.03, detail: 2, displace: (v) => 0.3 * NZ.simplex3(v[0] * 3, v[1] * 3, v[2] * 3) }), M4.trs([0, -0.015, 0], [0, 0, 0], [1, 0.5, 1]), () => col('#3A3128'));
+  const lc = [col('#3E5A2A'), col('#56702E'), col('#6B7A38')];
+  for (const tp of tips) for (let k = 0; k < 26; k++) {
+    const p = V.add(tp.p, [R.s() * 0.03, R.s() * 0.02, R.s() * 0.03]), c = lc[Math.floor(R() * 3)];
+    leaf(tree, p, V.norm([R.s(), 1, R.s()]), V.norm([R.s(), -0.3, R.s()]), R.r(0.012, 0.02), mul3(c, 0.7), c, 0, 0, 0.45);
+  }
+  const treeMesh = tree.mesh();
+  recentre(treeMesh);
+  return { puddles: puddles.mesh(), water: waterMesh, bolt: bolt.mesh(), boltLight: V.add(strike, [0, 0.05, 0]), tree: treeMesh };
 }
+
+// ───────────────────────────── fish (flooded) ─────────────────────────────
+// fish mesh: length 1, nose at +x; uv.x = 0 nose .. 1 tail tip (drives the tail wiggle), colour.x = 1 on fins.
+const MAX_FISH = 64;
+function buildFishMesh() {
+  const P = [], N = [], U = [], C = [], I = [];
+  const NS = 14, NR = 10, x0 = 0.5, x1 = -0.24;
+  const ry = (u) => Math.max(0.004, 0.12 * Math.sqrt(sm(0, 0.3, u)) * (1 - 0.72 * sm(0.3, 1, u)));
+  P.push(x0, 0, 0); N.push(1, 0, 0); U.push(0, 0); C.push(0, 0, 0);
+  for (let i = 1; i <= NS; i++) {
+    const u = i / NS, x = x0 + (x1 - x0) * u, a = ry(u), b = a * 0.42 + 0.004;
+    for (let k = 0; k < NR; k++) { const t = (k / NR) * Math.PI * 2; P.push(x, Math.cos(t) * a, Math.sin(t) * b); N.push(0, Math.cos(t), Math.sin(t)); U.push(0.5 - x, 0); C.push(0, 0, 0); }
+  }
+  const tail = P.length / 3; P.push(x1 - 0.004, 0, 0); N.push(-1, 0, 0); U.push(0.5 - x1, 0); C.push(0, 0, 0);
+  const ringAt = (i, k) => 1 + (i - 1) * NR + (k % NR);
+  for (let k = 0; k < NR; k++) I.push(0, ringAt(1, k), ringAt(1, k + 1));
+  for (let i = 1; i < NS; i++) for (let k = 0; k < NR; k++) { const a = ringAt(i, k), b = ringAt(i, k + 1), c = ringAt(i + 1, k + 1), d = ringAt(i + 1, k); I.push(a, d, c, a, c, b); }
+  for (let k = 0; k < NR; k++) I.push(tail, ringAt(NS, k + 1), ringAt(NS, k));
+  orient(P, I, (a, b, c) => { const m = (j) => P[a * 3 + j] + P[b * 3 + j] + P[c * 3 + j]; const y = m(1), z = m(2); return Math.abs(y) + Math.abs(z) < 1e-6 ? [m(0) > 0 ? 1 : -1, 0, 0] : [0, y, z]; });
+  const body = rawMesh(P, N, U, C, I);
+  E.computeNormals(body);
+  const FP = [...body.positions], FN = [...body.normals], FU = [...body.uvs], FC = [...body.colors], FI = [...body.indices];
+  const tri = (a, b, c) => { const s = FP.length / 3; for (const p of [a, b, c]) { FP.push(p[0], p[1], 0); FN.push(0, 0, 1); FU.push(0.5 - p[0], 0); FC.push(1, 0, 0); } FI.push(s, s + 1, s + 2); };
+  const rt = [x1 + 0.02, 0.026], rb = [x1 + 0.02, -0.026], tt = [-0.5, 0.13], nt = [-0.43, 0], tb = [-0.5, -0.13];
+  tri(rt, tt, nt); tri(rt, nt, rb); tri(rb, nt, tb);
+  const ryx = (x) => ry((x0 - x) / (x0 - x1));
+  tri([0.12, ryx(0.12) - 0.006], [-0.12, ryx(-0.12) - 0.006], [-0.15, ryx(-0.12) + 0.07]);
+  tri([0.05, -ryx(0.05) + 0.006], [-0.1, -ryx(-0.1) + 0.006], [-0.12, -ryx(-0.1) - 0.04]);
+  return rawMesh(FP, FN, FU, FC, FI);
+}
+const FISH_WGSL = /* wgsl */`
+struct FishI { p: vec4f, d: vec4f, c: vec4f };   // pos + length, heading + tail phase, colour + species
+struct FishU { misc: vec4f, fish: array<FishI, ${MAX_FISH}> };
+@group(1) @binding(0) var<uniform> FU: FishU;
+struct FVOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1) wn: vec3f, @location(2) lp: vec3f, @location(3) ca: vec4f, @location(4) fin: f32 };
+@vertex fn vs_fish(@builtin(instance_index) ii: u32, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) col: vec3f) -> FVOut {
+  let fi = FU.fish[ii];
+  let u = uv.x;
+  var lp = p;
+  lp.z += sin(fi.d.w - u * 4.5) * FU.misc.y * u * u;
+  let f = normalize(fi.d.xyz);
+  let sd = normalize(cross(f, vec3f(0.0, 1.0, 0.0)));
+  let up = cross(sd, f);
+  var o: FVOut;
+  o.wp = fi.p.xyz + (f * lp.x + up * lp.y + sd * lp.z) * fi.p.w;
+  o.wn = f * n.x + up * n.y + sd * n.z;
+  o.lp = p; o.ca = fi.c; o.fin = col.x;
+  o.pos = F.viewProj * vec4f(o.wp, 1.0);
+  return o;
+}
+@fragment fn fs_fish(v: FVOut, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
+  var N = normalize(v.wn);
+  if (!ff) { N = -N; }
+  let Vd = normalize(F.camPos.xyz - v.wp);
+  let y = v.lp.y; let u = 0.5 - v.lp.x;
+  let sp = i32(v.ca.w + 0.5);
+  var base = v.ca.rgb;
+  // counter-shading: dark back, pale silvery belly; species marks
+  base = mix(mix(base, vec3f(0.85, 0.88, 0.86), 0.45), base * 0.45, smoothstep(-0.05, 0.07, y));
+  if (sp == 1) { base = mix(base, base * 0.35, smoothstep(0.75, 0.95, sin(u * 40.0)) * smoothstep(0.0, 0.05, y + 0.02)); }
+  if (sp == 2) { base = mix(base, vec3f(0.75, 0.45, 0.15), smoothstep(0.6, 0.9, sin(u * 13.0 + y * 30.0)) * 0.5); }
+  if (v.fin > 0.5) { base = v.ca.rgb * 0.7; }
+  let eye = 1.0 - smoothstep(0.012, 0.02, length(vec2f(v.lp.x - 0.37, y - 0.02)));
+  base = mix(base, vec3f(0.02), eye);
+  var s: Surf;
+  s.base = base; s.rough = 0.32; s.metal = 0.0; s.cc = 0.6; s.ccr = 0.2; s.spec = 1.0;
+  let sh = shadowAt(v.wp, N, v.pos.xy);
+  return vec4f(fogMix(shadeLit(v.wp, N, Vd, s, sh), v.wp), 1.0);
+}
+`;
 
 // ───────────────────────────── build everything (no GPU) ─────────────────────────────
 function buildRuinsGeometry(kind, seed) {
@@ -1736,19 +1817,20 @@ function buildRuinsGeometry(kind, seed) {
   const ground = makeGround(kind, seed);
   const grid = buildGrid();
   const { terrain, skirt } = buildTerrain(ground, grid, kind, pal);
-  const town = buildTown(kind, ground, pal, seed);
+  const city = buildCity(kind, ground, pal, seed);
   let veg = null;
-  if (kind === 'overgrown') veg = buildOvergrowth(ground, town, pal, seed);
-  else if (kind === 'flooded') veg = buildFloodGrowth(ground, town, pal, seed);
-  const rift = kind === 'supernatural' ? buildRiftGlow(ground, seed) : null;
-  return { kind, pal, ground, grid, terrain, skirt, town, veg, rift };
+  if (kind === 'overgrown') veg = buildOvergrowth(ground, city, pal, seed);
+  else if (kind === 'flooded') veg = buildFloodGrowth(ground, city, pal, seed);
+  const storm = kind === 'supernatural' ? buildStorm(ground, city, pal, seed) : null;
+  if (storm) city.floaters.push({ mesh: storm.tree, mat: 'bark', pos: [-0.25, 0.78, 0.58], rot: [1.1, 0.4, -0.9], bob: 0.003, freq: 0.12, phase: 1, spin: [0.01, 0.015, 0.01] });
+  return { kind, pal, ground, grid, terrain, skirt, city, veg, storm };
 }
 
-// floating debris on the flood: planks, beams and leaf rafts (local meshes, centred)
+// floating debris on the flood: planks, trash and leaf rafts (local meshes, centred)
 function buildFloaters(seed, pal) {
   const R = rng(seed + 1234), out = [];
   const woodC = col(pal.wood);
-  const spots = [[0.55, 0.62], [-0.1, 0.3], [0.32, -0.08], [-0.25, -0.05], [0.8, 0.35], [0.05, 0.62], [-0.4, 0.15], [0.62, 0.15], [0.25, 0.85]];
+  const spots = [[0.55, 0.62], [-0.1, 0.3], [0.32, -0.08], [-0.25, -0.05], [0.8, 0.35], [0.05, 0.62], [-0.4, 0.15], [0.62, 0.15], [0.25, 0.85], [-0.75, 0.4], [0.9, -0.1]];
   spots.forEach(([x, z], i) => {
     const m = stoneMesh(R.r(0.08, 0.16), 0.008, R.r(0.016, 0.026), { r: 0.002, seg: 0.02, amp: 0.0005, chip: 0.002, seed: i * 7 });
     const tint = mul3(woodC, R.r(0.7, 1.15));
@@ -1756,18 +1838,22 @@ function buildFloaters(seed, pal) {
     for (let k = 0; k < C.length; k += 3) { const v = 0.85 + 0.2 * NZ.simplex3(P[k] * 120, P[k + 1] * 40, P[k + 2] * 300 + i); C[k] = tint[0] * v; C[k + 1] = tint[1] * v; C[k + 2] = tint[2] * v; }
     out.push({ mesh: m, x, z, yaw: R() * 6, mat: 'wood', draft: 0.0025, phase: R() * 6 });
   });
-  // leaf rafts: small clusters of flat floating leaves
+  // trash: foam blocks, bottles, a cooler lid
+  const trashC = ['#D8D4C8', '#3E6E8E', '#C24A3A', '#E2D9A0', '#6E8E5A'].map(col);
+  for (let i = 0; i < 12; i++) {
+    const big = R() < 0.3, m = stoneMesh(big ? R.r(0.03, 0.05) : R.r(0.012, 0.022), big ? 0.01 : 0.008, big ? R.r(0.02, 0.035) : R.r(0.006, 0.01), { r: 0.003, seg: 0.02, amp: 0.0003, chip: 0.001, seed: 50 + i });
+    const t = mul3(trashC[Math.floor(R() * trashC.length)], R.r(0.7, 1));
+    m.colors.fill(0); for (let k = 0; k < m.colors.length; k += 3) { m.colors[k] = t[0]; m.colors[k + 1] = t[1]; m.colors[k + 2] = t[2]; }
+    out.push({ mesh: m, x: R.r(-0.9, 0.95), z: R.r(-0.2, 0.95), yaw: R() * 6, mat: 'trash', draft: 0.0015, phase: R() * 6 });
+  }
   const leafC = [col('#5E6E2C'), col('#7A7432'), col('#8C6A2C'), col('#4E6328')];
-  for (let i = 0; i < 16; i++) {
-    const B = new Batch();
-    const nL = 3 + Math.floor(R() * 6);
+  for (let i = 0; i < 14; i++) {
+    const B = new Batch(), nL = 3 + Math.floor(R() * 6);
     for (let k = 0; k < nL; k++) {
       const p = [R.s() * 0.025, 0.001 * k, R.s() * 0.025], cc = leafC[Math.floor(R() * leafC.length)];
       leaf(B, p, [0, 1, 0], V.norm([R.s(), 0, R.s()]), R.r(0.016, 0.026), mul3(cc, 0.8), cc, 0, 0, 0.5);
     }
-    const m = B.mesh();
-    const x = R.r(-0.9, 0.95), z = R.r(-0.5, 0.95);
-    out.push({ mesh: m, x, z, yaw: R() * 6, mat: 'leaf', draft: -0.0008, phase: R() * 6 });
+    out.push({ mesh: B.mesh(), x: R.r(-0.9, 0.95), z: R.r(-0.5, 0.95), yaw: R() * 6, mat: 'leaf', draft: -0.0008, phase: R() * 6 });
   }
   return out;
 }
@@ -1776,51 +1862,54 @@ function buildFloaters(seed, pal) {
 /**
  * Build the ruins diorama into `scene`.
  * opts: kind ('overgrown' | 'flooded' | 'supernatural'), seed (5), floor (true), environment (true), autoUpdate (true),
- *       wind (1; overgrown sway strength), particles (1; 0 = off), swell (flooded, 0.0015), absorption, refraction, caustics
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), items, lights, ready, dims, kind, sim? }.
+ *       wind (1; overgrown sway strength), particles (1; 0 = off), fish (1; flooded, 0 = none), swell (flooded, 0.002),
+ *       absorption, refraction, caustics
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), items, lights, ready, dims, kind, sim, fish }.
  */
 export function createRuins(engine, scene, opts = {}) {
   const kind = RUINS_KINDS.includes(opts.kind) ? opts.kind : 'overgrown';
   const seed = opts.seed ?? 5;
   const D = RUINS_DIMS, base = D.base;
   const geo = buildRuinsGeometry(kind, seed);
-  const pal = geo.pal, ground = geo.ground, town = geo.town;
+  const pal = geo.pal, ground = geo.ground, city = geo.city;
   const items = [], lights = [], ownBuffers = [], meshes = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); meshes.push(m); return it; };
   const dev = engine.device;
 
   if (opts.environment !== false) { scene.setEnvironment(ENVS[kind]); if (scene.shadow) scene.shadow.softness = kind === 'flooded' ? 4.5 : 2.4; }
   if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.92, specular: 0.5 }, { position: [0, base, 0] });
+  add(geo.terrain, kind === 'supernatural' ? { color: '#FFFFFF', roughness: 0.5, specular: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.2 } : { color: '#FFFFFF', roughness: 0.92, specular: 0.5 }, { position: [0, base, 0] });
   add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, { position: [0, base, 0] });
-  const stoneMat = { color: '#FFFFFF', roughness: kind === 'flooded' ? 0.74 : 0.86, specular: 0.6, clearcoat: kind === 'flooded' ? 0.12 : 0, clearcoatRoughness: 0.4 };
-  add(town.stone.mesh(), stoneMat, { position: [0, base, 0] });
-  if (!town.wood.empty) add(town.wood.mesh(), { color: '#FFFFFF', roughness: 0.8, specular: 0.4 }, { position: [0, base, 0] });
-  if (!town.tile.empty) add(town.tile.mesh(), { color: '#FFFFFF', roughness: 0.66, specular: 0.6 }, { position: [0, base, 0] });
-  if (geo.veg && !geo.veg.bark.empty) add(geo.veg.bark.mesh(), { color: '#FFFFFF', roughness: 0.9, specular: 0.35 }, { position: [0, base, 0] });
+  const STORM = kind === 'supernatural';
+  const stoneMat = { color: '#FFFFFF', roughness: kind === 'flooded' ? 0.74 : STORM ? 0.62 : 0.86, specular: 0.6, clearcoat: kind === 'flooded' ? 0.12 : STORM ? 0.3 : 0, clearcoatRoughness: 0.35 };
+  const MATS = {
+    stone: stoneMat,
+    metal: { color: '#FFFFFF', roughness: STORM ? 0.4 : 0.55, metal: 0.25, specular: 0.8 },
+    glass: { color: '#FFFFFF', roughness: 0.05, specular: 1, clearcoat: 0.8, clearcoatRoughness: 0.03, doubleSided: true, castShadow: false },
+    car: { color: '#FFFFFF', roughness: STORM ? 0.4 : 0.62, clearcoat: STORM ? 0.4 : 0.12, clearcoatRoughness: 0.3, specular: 0.7 },
+    wood: { color: '#FFFFFF', roughness: 0.82, specular: 0.4 },
+    paint: { color: '#FFFFFF', roughness: STORM ? 0.3 : 0.8, specular: 0.5, castShadow: false },
+    bark: { color: '#FFFFFF', roughness: 0.88, specular: 0.4, doubleSided: true },
+    trash: { color: '#FFFFFF', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.2 },
+    leaf: { color: '#FFFFFF', roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.2, doubleSided: true, castShadow: false },
+  };
+  for (const k of ['stone', 'metal', 'glass', 'car', 'wood', 'paint']) if (!city.B[k].empty) add(city.B[k].mesh(), MATS[k], { position: [0, base, 0] });
+  if (geo.veg && !geo.veg.bark.empty) add(geo.veg.bark.mesh(), MATS.bark, { position: [0, base, 0] });
 
-  // ── floating pieces (supernatural) ──
+  // ── floating pieces (supernatural): torn debris hanging in the frozen storm ──
   const floating = [];
-  for (const f of town.floaters) {
-    const mat = f.mat === 'tile' ? { color: '#FFFFFF', roughness: 0.66, specular: 0.6 } : f.mat === 'wood' ? { color: '#FFFFFF', roughness: 0.8 } : stoneMat;
-    const it = add(f.mesh, mat, { position: [f.pos[0], f.pos[1] + base, f.pos[2]], rotation: f.rot.slice() });
-    floating.push({ it, f, kick: 0 });
+  for (const f of city.floaters) {
+    const it = add(f.mesh, MATS[f.mat] || stoneMat, { position: [f.pos[0], f.pos[1] + base, f.pos[2]], rotation: f.rot.slice() });
+    floating.push({ it, f, k: 0.6 + 0.8 * ((f.phase * 7.13) % 1) });
   }
-  // ── rift glow + lights (supernatural) ──
-  let riftLights = [];
-  if (geo.rift) {
-    add(geo.rift.glow, { color: '#FFFFFF', emissive: pal.rift, emissiveStrength: 12, roughness: 0.5, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
-    if (geo.rift.veins.indices.length) add(geo.rift.veins, { color: '#FFFFFF', emissive: pal.vein, emissiveStrength: 5, roughness: 0.5, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
-    const lp = [[0.82, 0.72, '#4FE8D8', 0.55], [0.5, 0.36, '#6FD8FF', 0.6], [0.22, -0.06, '#4FE8D8', 0.6], [-0.22, -0.2, '#8E7CFF', 0.5], [0.12, 0.6, '#9C7CFF', 0.4]];
-    for (const [x, z, c, I] of lp) {
-      const l = scene.addLight({ type: 'point', position: [x, base + ground.height(x, z) + 0.05, z], color: c, intensity: I, radius: 0.75, size: 0.05, haze: 0.5, hazeRadius: 0.22 });
-      lights.push(l); riftLights.push({ l, I });
-    }
-    // cold glow among the hovering pieces (tower top, temple)
-    for (const [x, y, z, c, I] of [[TOWER.x + 0.1, 0.95, TOWER.z + 0.12, '#8E7CFF', 0.45], [TEMPLE.x, 0.98, TEMPLE.z + 0.1, '#5FE0E8', 0.3], [(HOUSE_A.x0 + HOUSE_A.x1) / 2, 0.85, 0.4, '#A07CFF', 0.35]]) {
-      const l = scene.addLight({ type: 'point', position: [x, base + y, z], color: c, intensity: I, radius: 0.8, size: 0.08, haze: 0.25, hazeRadius: 0.25 });
-      lights.push(l); riftLights.push({ l, I });
-    }
+  // ── storm: puddles, frozen water, the lightning bolt and its light ──
+  if (geo.storm) {
+    const st = geo.storm;
+    add(st.puddles, { color: '#FFFFFF', roughness: 0.03, specular: 1, clearcoat: 1, clearcoatRoughness: 0.02, castShadow: false }, { position: [0, base, 0] });
+    add(st.water, { color: '#E6F0F4', transmission: 0.92, ior: 1.33, roughness: 0.04, thickness: 0.03, refraction: 0.8, attenuationColor: '#9CC4D2', attenuationDistance: 0.4, scatter: 0.15, doubleSided: true, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
+    add(st.bolt, { color: '#FFFFFF', emissive: '#DCE6FF', emissiveStrength: 16, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
+    const b = st.boltLight;
+    lights.push(scene.addLight({ type: 'point', position: [b[0], b[1] + base, b[2]], color: '#C8D6FF', intensity: 1.1, radius: 1.5, size: 0.05, haze: 0.35, hazeRadius: 0.45 }));
   }
 
   // ── flooded: water sim + floating debris ──
@@ -1829,7 +1918,7 @@ export function createRuins(engine, scene, opts = {}) {
   const flood = [];
   if (kind === 'flooded') {
     const { slab } = D, hw = slab.width / 2, hd = slab.depth / 2, r = slab.radius, nx = D.nx, nz = D.nz, dx = slab.width / nx, dz = slab.depth / nz;
-    const map = rasterSolids(town.solids, 230);
+    const map = rasterSolids(city.solids, 230);
     const N = nx * nz, bed = new Float32Array(N), bedS = new Float32Array(N), inside = new Uint8Array(N);
     wet = new Uint8Array(N);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -1860,10 +1949,10 @@ export function createRuins(engine, scene, opts = {}) {
     const deep = E.color(pal.water), shal = E.color(pal.shallow), foamC = E.color('#E8ECE6'), sdir = V.norm([-0.45, 0, -0.9]);
     dev.queue.writeBuffer(waterU, 0, new Float32Array([
       hw, hd, r, dx, nx, nz, 1 / dx, 1 / dz, 0, base, 0, wl,
-      deep[0], deep[1], deep[2], opts.absorption ?? 0.9,
+      deep[0], deep[1], deep[2], opts.absorption ?? 1.25,
       shal[0], shal[1], shal[2], opts.refraction ?? 0.8,
-      foamC[0], foamC[1], foamC[2], opts.caustics ?? 0.8,
-      sdir[0], sdir[2], opts.swell ?? 0.0015, 0.8,
+      foamC[0], foamC[1], foamC[2], opts.caustics ?? 1.3,
+      sdir[0], sdir[2], opts.swell ?? 0.002, 0.8,
       0, 0, 0, 0,
     ]));
     sim._upload();
@@ -1893,11 +1982,120 @@ export function createRuins(engine, scene, opts = {}) {
     for (const fl of buildFloaters(seed, pal)) {
       const c = sim.cellAt(fl.x, fl.z);
       if (c < 0 || !wet[c]) continue;
-      const mat = fl.mat === 'wood' ? { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.25, clearcoatRoughness: 0.3 } : { color: '#FFFFFF', roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.2, doubleSided: true, castShadow: false };
+      const mat = fl.mat === 'wood' ? { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.25, clearcoatRoughness: 0.3 } : MATS[fl.mat];
       const it = add(fl.mesh, mat, { position: [fl.x, wl + fl.draft, fl.z], rotation: [0, fl.yaw, 0] });
       flood.push({ it, fl, vx: 0, vz: 0, x: fl.x, z: fl.z });
     }
   }
+
+  // ── fish (flooded): CPU boids through the drowned streets, between the buildings and through broken windows ──
+  const fish = [];
+  let fishU = null, fishBG = null, fishLayout = null, fishPipe = null, fishMesh = null, blockedAt = null;
+  const fishData = new Float32Array(4 + MAX_FISH * 12);
+  if (kind === 'flooded' && (opts.fish ?? 1) > 0) {
+    const R = rng(seed + 77);
+    // voxel grid of the solids (walls, slabs, columns, cars): the fish steer around anything marked
+    const VX = 0.022, VY = 0.016, NV = Math.ceil(2.3 / VX), y0v = D.ground - 0.03, NYv = Math.ceil((level - y0v) / VY) + 1;
+    const vox = new Uint8Array(NV * NV * NYv);
+    for (const so of city.solids) {
+      if (so.bot > level) continue;
+      const c = Math.cos(so.yaw), sn = Math.sin(so.yaw), ex = Math.abs(c) * so.hx + Math.abs(sn) * so.hz + 0.006, ez = Math.abs(sn) * so.hx + Math.abs(c) * so.hz + 0.006;
+      const i0 = Math.max(0, Math.floor((so.x - ex + 1.15) / VX)), i1 = Math.min(NV - 1, Math.floor((so.x + ex + 1.15) / VX));
+      const k0 = Math.max(0, Math.floor((so.z - ez + 1.15) / VX)), k1 = Math.min(NV - 1, Math.floor((so.z + ez + 1.15) / VX));
+      const j0 = Math.max(0, Math.floor((so.bot - 0.004 - y0v) / VY)), j1 = Math.min(NYv - 1, Math.floor((so.top + 0.004 - y0v) / VY));
+      for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) vox[(k * NV + i) * NYv + j] = 1;
+    }
+    blockedAt = (x, y, z) => {
+      if (rrSdf(x, z, 1.15, 1.15, 0.24) > -0.05 || y > level - 0.02 || y < ground.height(x, z) + 0.015) return true;
+      const i = Math.floor((x + 1.15) / VX), k = Math.floor((z + 1.15) / VX), j = Math.floor((y - y0v) / VY);
+      if (i < 0 || k < 0 || i >= NV || k >= NV || j < 0 || j >= NYv) return true;
+      return vox[(k * NV + i) * NYv + j] === 1;
+    };
+    const free = (cx, cy, cz, r) => { for (let t = 0; t < 200; t++) { const p = [cx + R.s() * r, cy + R.s() * r * 0.4, cz + R.s() * r]; if (!blockedAt(...p)) return p; } return null; };
+    const add1 = (cfg, c) => { const p = free(c[0], c[1], c[2], cfg.spread); if (!p) return; const a = R() * 6.28; fish.push({ ...cfg, p, v: [Math.cos(a) * cfg.speed[0], 0, Math.sin(a) * cfg.speed[0]], ph: R() * 6, tone: R.r(0.85, 1.15) }); };
+    const G = D.ground;
+    for (let i = 0; i < 28; i++) add1({ kind: 'school', group: 0, s: R.r(0.045, 0.055), speed: [0.08, 0.16], ca: col('#A9C2CE'), sp: 1, spread: 0.15 }, [-0.3, G + 0.12, 0.45]);
+    for (let i = 0; i < 20; i++) add1({ kind: 'school', group: 1, s: R.r(0.038, 0.046), speed: [0.07, 0.14], ca: col('#E0B848'), sp: 0, spread: 0.12 }, [0.6, G + 0.2, 0.05]);
+    for (let i = 0; i < 6; i++) add1({ kind: 'solo', s: R.r(0.09, 0.12), speed: [0.035, 0.07], ca: col('#8C9474'), sp: 2, spread: 0.5, goal: null, goalT: 0 }, [0, G + 0.15, 0.2]);
+    fishMesh = buildFishMesh();
+    meshes.push(fishMesh);
+    fishU = dev.createBuffer({ label: 'ruins-fish', size: fishData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    ownBuffers.push(fishU);
+    fishLayout = dev.createBindGroupLayout({ label: 'ruins-fish', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
+    fishBG = dev.createBindGroup({ layout: fishLayout, entries: [{ binding: 0, resource: { buffer: fishU } }] });
+    fish.R = R;
+  }
+  const fishNoise = E.makeNoise(seed + 5);
+  const stepFish = (t, dt) => {
+    if (!fish.length) return;
+    const R = fish.R, G = D.ground;
+    const goals = [
+      [0.8 * Math.sin(t * 0.06), G + 0.14 + 0.06 * Math.sin(t * 0.13), 0.5 + 0.2 * Math.sin(t * 0.11)],
+      [0.66 + 0.2 * Math.cos(t * 0.08), lvlOf(PARK, 1) + 0.05, -0.64 + 0.22 * Math.sin(t * 0.08)],
+    ];
+    const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (let i = 0; i < fish.length; i++) {
+      const f = fish[i], p = f.p, acc = [0, 0, 0];
+      if (f.kind === 'school') {
+        const ali = [0, 0, 0], coh = [0, 0, 0], sep = [0, 0, 0];
+        let cnt = 0;
+        for (let j = 0; j < fish.length; j++) {
+          const g = fish[j];
+          if (j === i) continue;
+          const dx = p[0] - g.p[0], dy = p[1] - g.p[1], dz = p[2] - g.p[2], d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 > 0.04) continue;
+          if (d2 < 0.0016) { const k = 0.004 / Math.max(d2, 1e-4); sep[0] += dx * k; sep[1] += dy * k; sep[2] += dz * k; }
+          if (g.group !== f.group || g.kind !== 'school') continue;
+          cnt++;
+          for (let c = 0; c < 3; c++) { ali[c] += g.v[c]; coh[c] += g.p[c]; }
+        }
+        if (cnt) for (let c = 0; c < 3; c++) acc[c] += (ali[c] / cnt - f.v[c]) * 1.0 + (coh[c] / cnt - p[c]) * 0.9;
+        const goal = goals[f.group];
+        for (let c = 0; c < 3; c++) acc[c] += sep[c] * 2.0 + (goal[c] - p[c]) * 0.2;
+        acc[0] += 0.05 * fishNoise.simplex3(i * 7.1, t * 0.35, 0); acc[2] += 0.05 * fishNoise.simplex3(i * 7.1, t * 0.35, 5);
+      } else {
+        if (!f.goal || t > f.goalT || Math.hypot(f.goal[0] - p[0], f.goal[2] - p[2]) < 0.08) {
+          for (let k = 0; k < 40; k++) { const q = [R.r(-0.95, 0.95), R.r(G + 0.04, level - 0.06), R.r(-0.9, 0.95)]; if (!blockedAt(...q)) { f.goal = q; break; } }
+          f.goalT = t + 8 + R() * 8;
+        }
+        if (f.goal) for (let c = 0; c < 3; c++) acc[c] += (f.goal[c] - p[c]) * 0.3;
+      }
+      // obstacle avoidance: look ahead along the heading, push away from blocked neighbours
+      const sp = Math.hypot(f.v[0], f.v[1], f.v[2]) || 1e-3, look = 0.045 + f.s * 0.6;
+      const ah = [p[0] + f.v[0] / sp * look, p[1] + f.v[1] / sp * look, p[2] + f.v[2] / sp * look];
+      if (blockedAt(...ah)) {
+        let best = null, bd = -1;
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2, dv = V.norm([f.v[0] / sp + Math.cos(a) * 0.9, f.v[1] / sp + Math.sin(a) * 0.5, f.v[2] / sp + Math.sin(a) * 0.9 * (k % 2 ? 1 : -1)]);
+          if (!blockedAt(p[0] + dv[0] * look, p[1] + dv[1] * look, p[2] + dv[2] * look)) { const sc = V.dot(dv, [f.v[0] / sp, f.v[1] / sp, f.v[2] / sp]); if (sc > bd) { bd = sc; best = dv; } }
+        }
+        if (best) for (let c = 0; c < 3; c++) acc[c] += (best[c] * sp - f.v[c]) * 6;
+        else for (let c = 0; c < 3; c++) acc[c] -= f.v[c] * 4;
+      }
+      for (const d of dirs) if (blockedAt(p[0] + d[0] * 0.025, p[1] + d[1] * 0.02, p[2] + d[2] * 0.025)) for (let c = 0; c < 3; c++) acc[c] -= d[c] * 0.5;
+      if (f.flee) { for (let c = 0; c < 3; c++) acc[c] += f.flee[c]; f.flee = V.scale(f.flee, Math.exp(-3 * dt)); if (V.len(f.flee) < 0.01) f.flee = null; }
+      f.a = acc;
+    }
+    for (const f of fish) {
+      const v = f.v, p = f.p;
+      for (let c = 0; c < 3; c++) v[c] += f.a[c] * dt;
+      let sp = Math.hypot(v[0], v[1], v[2]) || 1e-3;
+      const lim = Math.max(f.speed[0], Math.min(f.speed[1] * (f.flee ? 2.5 : 1), sp));
+      for (let c = 0; c < 3; c++) v[c] *= lim / sp;
+      if (Math.abs(v[1]) > 0.35 * lim) v[1] = Math.sign(v[1]) * 0.35 * lim;
+      const np = [p[0] + v[0] * dt, p[1] + v[1] * dt, p[2] + v[2] * dt];
+      if (!blockedAt(...np)) { p[0] = np[0]; p[1] = np[1]; p[2] = np[2]; }
+      else { v[0] *= -0.5; v[1] *= -0.5; v[2] *= -0.5; }
+      f.ph += dt * (6 + 14 * lim / f.speed[1]);
+    }
+    fishData.fill(0);
+    fishData.set([fish.length, 0.07, 0, 0], 0);
+    fish.forEach((f, i) => {
+      const o = 4 + i * 12, sp = Math.hypot(...f.v) || 1;
+      fishData.set([f.p[0], f.p[1] + base, f.p[2], f.s, f.v[0] / sp, f.v[1] / sp, f.v[2] / sp, f.ph, f.ca[0] * f.tone, f.ca[1] * f.tone, f.ca[2] * f.tone, f.sp], o);
+    });
+    dev.queue.writeBuffer(fishU, 0, fishData);
+  };
 
   // ── foliage pipeline (overgrown / flooded) ──
   const S = GPUShaderStage;
@@ -1920,22 +2118,19 @@ export function createRuins(engine, scene, opts = {}) {
   }
 
   // ── particles ──
-  const pCounts = kind === 'overgrown' ? [320, 1100, 0, 0] : kind === 'flooded' ? [0, 0, 0, 110] : [0, 0, 1100, 0];
+  const pCounts = kind === 'overgrown' ? [320, 1100, 0, 0, 0] : kind === 'flooded' ? [0, 0, 0, 110, 0] : [0, 0, 2200, 0, 1800];
   const pK = opts.particles ?? 1;
   const pc = pCounts.map((v) => Math.round(v * pK));
   const pTotal = pc.reduce((a, b) => a + b, 0);
   const PUd = new Float32Array(48);
-  const writePU = (pulse = 0) => {
+  // storm debris streams: torn tower corner, wreck, parking corner, shop roof, street grit
+  const STREAMS = [[-0.62, 1.15, -0.6, 0.1], [-0.6, 0.62, 0.9, 0.09], [0.82, 0.75, -0.4, 0.08], [-0.1, 0.78, -0.5, 0.08], [-0.95, 0.5, 0.33, 0.12]];
+  const writePU = (nudge = 0, shudder = 0) => {
     PUd.set([1.15, 1.15, base + D.ground, base + D.ground + 0.75], 0);
-    PUd.set(pc, 4);
-    PUd.set([0.75, 0.35, pulse, wl], 8);
-    if (ground.rift) {
-      const pts = [];
-      const m = ground.rift.main;
-      for (let i = 0; i < 8; i++) { const p = m[Math.min(m.length - 1, Math.round((i / 7) * (m.length - 1)))]; pts.push([p[0], base + ground.height(p[0], p[1]) + 0.01, p[1]]); }
-      PUd.set([8, 0, 0, 0], 12);
-      pts.forEach((p, i) => PUd.set([p[0], p[1], p[2], 0], 16 + i * 4));
-    }
+    PUd.set(pc.slice(0, 4), 4);
+    PUd.set(STORM ? [WIND[0], WIND[2], nudge, wl] : [0.75, 0.35, 0, wl], 8);
+    PUd.set([pc[4], STREAMS.length, shudder, 0], 12);
+    STREAMS.forEach((q, i) => PUd.set([q[0], q[1] + base, q[2], q[3]], 16 + i * 4));
     dev.queue.writeBuffer(pU, 0, PUd);
   };
   const pU = dev.createBuffer({ label: 'ruins-particles', size: PUd.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -2002,6 +2197,22 @@ export function createRuins(engine, scene, opts = {}) {
       return !!waterPipe;
     })());
   }
+  if (fish.length) {
+    jobs.push((async () => {
+      const mod = await compile('ruins-fish', E.WGSL.frame + FISH_WGSL);
+      if (!mod) return false;
+      fishPipe = await makePipe('ruins-fish', {
+        layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.frame, fishLayout] }),
+        vertex: { module: mod, entryPoint: 'vs_fish', buffers: [E.VERTEX_LAYOUT] },
+        fragment: { module: mod, entryPoint: 'fs_fish', targets: [{ format: engine.formats.color }] },
+        primitive: { cullMode: 'none' },
+        depthStencil: { format: engine.formats.depth, depthWriteEnabled: true, depthCompare: 'less' },
+        multisample: { count: engine.formats.sampleCount },
+      });
+      if (!disposed) scene.changed();
+      return !!fishPipe;
+    })());
+  }
   if (pTotal > 0) {
     jobs.push((async () => {
       const mod = await compile('ruins-particles', E.WGSL.frame + E.WGSL.trans + PARTICLE_WGSL);
@@ -2034,11 +2245,19 @@ export function createRuins(engine, scene, opts = {}) {
   const prevOpaque = scene.onOpaque, prevShadow = scene.onShadow, prevTrans = scene.onTransparent;
   const onOpaque = (ctx) => {
     if (prevOpaque) prevOpaque(ctx);
-    if (disposed || !folPipe) return;
+    if (disposed) return;
     const p = ctx.pass;
-    p.setPipeline(folPipe);
-    p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, windBG);
-    for (const f of fol) { const g = gpuMesh(f.mesh); p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count); }
+    if (folPipe) {
+      p.setPipeline(folPipe);
+      p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, windBG);
+      for (const f of fol) { const g = gpuMesh(f.mesh); p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count); }
+    }
+    if (fishPipe && fish.length) {
+      const g = gpuMesh(fishMesh);
+      p.setPipeline(fishPipe);
+      p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, fishBG);
+      p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count, fish.length);
+    }
   };
   const onShadow = (ctx) => {
     if (prevShadow) prevShadow(ctx);
@@ -2067,7 +2286,7 @@ export function createRuins(engine, scene, opts = {}) {
   scene.onOpaque = onOpaque; scene.onShadow = onShadow; scene.onTransparent = onTransparent;
 
   // ── per-frame ──
-  let lastT = null, pulse = 0, gust = 0;
+  let lastT = null, lurch = 0, nudge = 0, gust = 0;
   const update = (t, dt) => {
     if (disposed || t === lastT) return;
     if (dt == null) dt = lastT == null ? 1 / 60 : t - lastT;
@@ -2092,17 +2311,19 @@ export function createRuins(engine, scene, opts = {}) {
       }
       if (sim.energy > 1e-7 && !engine.viewports.some((v) => v.scene === scene && v.live)) queueMicrotask(() => { if (!disposed) scene.changed(); });
     }
+    stepFish(t, dt);
     if (floating.length) {
-      pulse *= Math.exp(-1.6 * dt);
+      // near-frozen: each piece creeps a hair along the wind; a tap makes time lurch (shudder + nudge), then it settles
+      lurch *= Math.exp(-2.2 * dt);
+      nudge = nudge * Math.exp(-0.01 * dt) + lurch * dt * 0.05;
       for (const fp of floating) {
         const f = fp.f;
-        fp.kick *= Math.exp(-2.2 * dt);
-        const y = f.pos[1] + f.bob * Math.sin(t * f.freq + f.phase) + fp.kick;
-        fp.it.position = [f.pos[0], y + base, f.pos[2]];
-        fp.it.rotation = [f.rot[0] + f.spin[0] * Math.sin(t * 0.21 + f.phase) * 2, f.rot[1] + f.spin[1] * t, f.rot[2] + f.spin[2] * Math.cos(t * 0.17 + f.phase) * 2];
+        const drift = 0.006 * Math.sin(t * 0.05 + f.phase) + nudge * fp.k + lurch * 0.004 * Math.sin(t * 43 + f.phase * 9);
+        fp.it.position = [f.pos[0] + WIND[0] * drift, f.pos[1] + base + f.bob * Math.sin(t * f.freq + f.phase) + lurch * 0.002 * Math.sin(t * 37 + f.phase), f.pos[2] + WIND[2] * drift];
+        const jt = lurch * 0.03 * Math.sin(t * 31 + f.phase * 5);
+        fp.it.rotation = [f.rot[0] + f.spin[0] * t + jt, f.rot[1] + f.spin[1] * t, f.rot[2] + f.spin[2] * t - jt];
       }
-      for (const { l, I } of riftLights) l.intensity = I * (1 + 0.12 * Math.sin(t * 1.7 + l.position[0] * 9) + 2.2 * pulse);
-      writePU(pulse);
+      writePU(nudge, lurch);
     }
     if (windU) {
       gust *= Math.exp(-0.9 * dt);
@@ -2141,6 +2362,7 @@ export function createRuins(engine, scene, opts = {}) {
         const p = hitY(e, vp, wl); if (!p) return false;
         const c = sim.cellAt(p[0], p[1]); if (c < 0 || !wet[c]) return false;
         sim.poke(p[0], p[1], -0.02, 0.045, 0.4);
+        for (const f of fish) { const dx = f.p[0] - p[0], dz = f.p[2] - p[1], d = Math.hypot(dx, dz); if (d < 0.3) f.flee = [dx / (d || 1) * 1.2, -0.2, dz / (d || 1) * 1.2]; }
         drags.set(e.pointerId, { p, t: performance.now() });
         scene.changed(); vp.invalidate?.();
         return true;
@@ -2162,13 +2384,8 @@ export function createRuins(engine, scene, opts = {}) {
     }
     if (type !== 'pointerdown') return false;
     if (kind === 'supernatural') {
-      // the rift pulses; nearby floating pieces jolt upward (the camera still orbits)
-      const p = hitY(e, vp, base + D.ground);
-      pulse = Math.min(1.5, pulse + 1);
-      for (const fp of floating) {
-        const dd = p ? Math.hypot(fp.f.pos[0] - p[0], fp.f.pos[2] - p[1]) : 0.5;
-        fp.kick += 0.05 * Math.exp(-dd * 2.2);
-      }
+      // time lurches: the frozen pieces shudder and nudge along the wind, then settle (the camera still orbits)
+      lurch = Math.min(1.6, lurch + 1);
       scene.changed(); vp.invalidate?.();
       return false;
     }
@@ -2194,7 +2411,7 @@ export function createRuins(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, items, lights, ready, dims: D, kind, sim };
+  return { update, onPointer, dispose, items, lights, ready, dims: D, kind, sim, fish };
 }
 
 function buildGridN(nx, nz) {
@@ -2210,4 +2427,5 @@ function buildGridN(nx, nz) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _ruinsInternal = { buildRuinsGeometry, stoneMesh, drumMesh, makeGround, FOLIAGE_WGSL, PARTICLE_WGSL, FLOOD_WATER_WGSL };
+export const _ruinsInternal = { buildRuinsGeometry, stoneMesh, vehicleMesh, buildFishMesh, makeGround, FOLIAGE_WGSL, PARTICLE_WGSL, FLOOD_WATER_WGSL, FISH_WGSL };
+

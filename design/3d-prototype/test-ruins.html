@@ -39,14 +39,14 @@ main { flex: 1; min-height: 0; position: relative; container-type: size; display
 </div>
 <script type="module">
 import * as E from './engine.js';
-import { createRuins, RUINS_DIMS, RUINS_KINDS } from './scenes/ruins.js?v=1';
+import { createRuins, RUINS_DIMS, RUINS_KINDS } from './scenes/ruins.js?v=2';
 
 const q = new URLSearchParams(location.search);
 const kind = RUINS_KINDS.includes(q.get('kind')) ? q.get('kind') : 'overgrown';
 const NAMES = { overgrown: '자연잠식', flooded: '침수', supernatural: '초자연' };
-const LABS = { overgrown: '누르기 · 바람 / 끌기 · 돌리기', flooded: '물 누르기 · 물결 / 물 밖 끌기 · 돌리기', supernatural: '누르기 · 균열 맥동 / 끌기 · 돌리기' };
+const LABS = { overgrown: '누르기 · 바람 / 끌기 · 돌리기', flooded: '물 누르기 · 물결 / 물 밖 끌기 · 돌리기', supernatural: '누르기 · 시간 흔들림 / 끌기 · 돌리기' };
 // camera per variant: target lift above the block bottom, pitch, distance (fov 30, yaw 0.62)
-const CAMS = { overgrown: [0.5, 0.56, 6.4], flooded: [0.48, 0.58, 6.4], supernatural: [0.6, 0.5, 6.7] };
+const CAMS = { overgrown: [0.72, 0.5, 7.4], flooded: [0.74, 0.52, 7.4], supernatural: [0.78, 0.46, 7.6] };
 document.getElementById('ttl').textContent = '폐허 · ' + NAMES[kind];
 document.getElementById('lab').textContent = LABS[kind];
 const nav = document.getElementById('kinds');
@@ -63,7 +63,7 @@ else {
   const scene = engine.createScene();
   const o = { kind };
   if (q.has('seed')) o.seed = +q.get('seed');
-  for (const k of ['wind', 'particles', 'swell', 'absorption', 'refraction', 'caustics']) if (q.has(k)) o[k] = +q.get(k);
+  for (const k of ['wind', 'particles', 'fish', 'swell', 'absorption', 'refraction', 'caustics']) if (q.has(k)) o[k] = +q.get(k);
   const ruins = createRuins(engine, scene, o);
   window.__ruins = ruins;
   const [lift, pitch, dist] = CAMS[kind];
