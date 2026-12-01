@@ -272,9 +272,10 @@ fun PaneSplitHandle(state: PaneSplitState, modifier: Modifier = Modifier) {
 /**
  * A two-pane frame: [left] | 1 dp `line` | [right]. The split comes from [module]'s stored ratio (CNV-47);
  * [defaultLeft] gives the module's own left width for a total width (`기본`; null = r3 list 300 upright, 320 on
- * its side). On the inner screen the left pane closes and reopens by the seam button (0.2.3, r3 `Two*` / `L*`):
- * closed, it slides out, a 56 dp rail keeps `패널 열기`, and [right] widens; the choice is remembered per
- * [module]. Dragging the seam button sideways still resizes the open panes and settles to `1:2 · 1:1 · 2:1`
+ * its side). On the inner screen the left pane closes and reopens by the `목록 접기` / `목록 펴기` button at the
+ * top left of the list header (0.9.3; the workspace rail is outside the frame): closed, the list slides out,
+ * [right] takes the whole frame and keeps the button's room at the start of its header; the choice is
+ * remembered per [module]. Dragging the seam button sideways still resizes the open panes and settles to `1:2 · 1:1 · 2:1`
  * (CNV-47; a drag ending nearest the module's own width settles to `기본`), and the ratios are also the button's
  * accessibility actions. With no [hasDetail] the list stays open (the choice is kept). [railTop] is where the rail's
  * `패널 열기` row starts (null = under the status bar; a screen with its own top bar over the frame passes that bar's
@@ -312,6 +313,8 @@ fun SplitPanes(
         val railTopInset = railTop ?: WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         // Reserve top-left slot in the open list pane's header for the unified anchored IconId.Panel toggle.
         val leftStartInset = if (collapsible && hasDetail) PanelRules.RAIL.dp else 0.dp
+        // Closed, the same button sits at the start of the detail's header.
+        val rightStartInset = if (collapsible && hasDetail && closed) PanelRules.RAIL.dp else 0.dp
         // DS-65: the frame's one bottom bar spans both panes and blurs both, so the panes are its glass source.
         val source = rememberGlassSource()
         Box(Modifier.fillMaxSize().then(if (bottomBar != null) Modifier.glassSource(source) else Modifier)) {
@@ -326,26 +329,14 @@ fun SplitPanes(
                         Box(Modifier.collapsedPanel(closed)) { left() }
                     }
                 },
-                right = right,
+                right = { CompositionLocalProvider(LocalTopBarStartInset provides rightStartInset) { right() } },
                 divider = { Box(Modifier.fillMaxSize().background(colors.line)) },
             )
-            // Under the frame's bottom bar (which blurs it), above the panes.
-            if (collapsible) {
-                val (railActions, footerActions) = rememberProjectMiniRailActions(module, panel)
-                PanelRail(
-                    state = panel,
-                    side = PanelSide.START,
-                    modifier = Modifier.align(Alignment.TopStart),
-                    topInset = railTopInset,
-                    actions = railActions,
-                    footerActions = footerActions,
-                )
-            }
         }
         if (bottomBar != null) {
             Box(Modifier.align(Alignment.BottomCenter)) {
                 CompositionLocalProvider(LocalGlassSource provides source) {
-                    bottomBar { PanelRules.mainInset(state.leftDp, open()) - PaneSplitRules.DIVIDER_DP }
+                    bottomBar { (PanelRules.mainInset(state.leftDp, open()) - PaneSplitRules.DIVIDER_DP).coerceAtLeast(0f) }
                 }
             }
         }
@@ -363,6 +354,7 @@ fun SplitPanes(
                 panelDp = { state.leftDp },
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize(),
                 topInset = railTopInset,
+                label = ListPanelCopy::label,
                 extraActions = if (!panel.closed && state.resizable) ratios else emptyList(),
                 dragModifier = Modifier.horizontalSwipe(
                     enabled = !panel.closed && state.resizable,
@@ -386,130 +378,6 @@ fun SplitPanes(
 private fun Modifier.layoutOffset(x: () -> Float): Modifier = layout { measurable, constraints ->
     val p = measurable.measure(constraints)
     layout(p.width, p.height) { p.place(IntOffset((x() * density).roundToInt(), 0)) }
-}
-
-/**
- * (0.8.0) Builds the unified project workspace icons + persistent bottom-pinned global Settings footer
- * for [PanelRail] inside [SplitPanes]. Navigating to another module from the collapsed mini-rail preserves
- * the collapsed state on the destination module so the panel never slams open unexpectedly.
- */
-@Composable
-private fun rememberProjectMiniRailActions(
-    module: String,
-    panel: PanelCollapseState,
-): Pair<List<MiniRailAction>, List<MiniRailAction>> {
-    val deps = io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps.current
-        ?: return emptyList<MiniRailAction>() to emptyList()
-    val paneSplits = LocalPaneSplits.current
-    val settings by deps.settings.collectAsState()
-    val unlock by deps.unlock.state.collectAsState()
-    val projectKey = deps.navigator.backStack
-        .filterIsInstance<io.github.lenticualrstone.civilight.navigation.ProjectRoute>()
-        .lastOrNull()?.projectKey
-    val globalSettingsFooter = buildList {
-        add(
-            MiniRailAction(
-                icon = if (unlock.hiddenGroupOpen) io.github.lenticualrstone.civilight.designsystem.icon.IconId.Unlock else io.github.lenticualrstone.civilight.designsystem.icon.IconId.EyeOff,
-                label = "가린 항목",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.SettingsHiddenProjects) },
-            ),
-        )
-        if (unlock.anythingOpen) {
-            add(
-                MiniRailAction(
-                    icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Lock,
-                    label = "다시 잠그기",
-                    onClick = { deps.unlock.relockNow() },
-                ),
-            )
-        }
-        add(
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Settings,
-                label = "앱 설정",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
-            ),
-        )
-    }
-    if (projectKey == null) {
-        val homeActions = listOf(
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Plus,
-                label = "새 프로젝트",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.NewProject()) },
-            ),
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.User,
-                label = "인물 템플릿",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.TemplateList()) },
-            ),
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Text,
-                label = "빠른 메모",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Recording(surface = "inbox", startTyped = true)) },
-            ),
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Mic,
-                label = "라이프 레코더",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.RecorderInbox()) },
-            ),
-            MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Trash,
-                label = "휴지통",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Trash()) },
-            ),
-        )
-        return homeActions to globalSettingsFooter
-    }
-    fun navigateKeepingCollapsed(destModule: String?, route: io.github.lenticualrstone.civilight.navigation.Route) {
-        if (destModule != null && panel.closed) {
-            paneSplits.setPanelClosed(destModule, true)
-        }
-        deps.navigator.push(route)
-    }
-    val mainActions = settings.miniRailProject.mapNotNull { item ->
-        when (item) {
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.SCRIPT -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Edit,
-                label = "원고",
-                active = module == PaneSplit.Modules.HOME,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.HOME, io.github.lenticualrstone.civilight.navigation.StoryStructure(projectKey)) },
-            )
-            // 0.9.3: 인물 · 연표 are tabs of 세계관; an old saved list may still hold them.
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CAST -> null
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.WORLD -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Book,
-                label = "세계관",
-                active = module == PaneSplit.Modules.WORLD || module == PaneSplit.Modules.CAST || module == PaneSplit.Modules.TIMELINE,
-                onClick = {
-                    if (panel.closed) paneSplits.setPanelClosed(PaneSplit.Modules.WORLD, true)
-                    io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, projectKey)
-                },
-            )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.MAP -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Map,
-                label = "지도",
-                active = module == PaneSplit.Modules.PLACES,
-                onClick = { io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, projectKey) },
-            )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.TIMELINE -> null
-            // 0.9.3: 점검 is gone; an old saved list may still hold it.
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> null
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.GALLERY -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Image,
-                label = "갤러리",
-                active = module == PaneSplit.Modules.GALLERY,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.GALLERY, io.github.lenticualrstone.civilight.navigation.Gallery.ofProject(projectKey)) },
-            )
-            // Global Settings is always pinned in the footer; keep ProjectSettings accessible if explicitly toggled.
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.SETTINGS -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Sliders,
-                label = "프로젝트 설정",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.ProjectSettings(projectKey)) },
-            )
-        }
-    }
-    return mainActions to globalSettingsFooter
 }
 
 /**

@@ -133,13 +133,13 @@ class Shell023Test {
     }
 
     @Test
-    fun `closed panel - 56 dp rail with its hairline, tab on the rail`() {
-        assertEquals(57f, PanelRules.mainInset(300f, 0f), 0.01f)
+    fun `closed panel - main takes the frame, the workspace rail is outside it`() {
+        assertEquals(0f, PanelRules.mainInset(300f, 0f), 0.01f)
         assertEquals(300f, PanelRules.panelShift(300f, 0f), 0.01f)
         assertEquals(16f, PanelRules.tabInset(300f, 0f), 0.01f)
         assertEquals(24f, PanelRules.tabWidth(0f), 0.01f)
-        // Board numbers: landscape main 933 - 57 = 876 closed, 933 - 321 = 612 open.
-        assertEquals(876f, 933f - PanelRules.mainInset(320f, 0f), 0.01f)
+        // 0.9.3: the frame starts right of the 57 dp workspace rail; closed, the detail takes all of it.
+        assertEquals(933f, 933f - PanelRules.mainInset(320f, 0f), 0.01f)
         assertEquals(612f, 933f - PanelRules.mainInset(320f, 1f), 0.01f)
     }
 
@@ -201,7 +201,7 @@ class Shell023Test {
 
     @Test
     fun `0_2_3 shell copy passes CopyLint`() {
-        for (v in BackCopy.all + PanelCopy.all) assertTrue("$v: ${CopyLint.lint(v)}", CopyLint.lint(v).isEmpty())
+        for (v in BackCopy.all + PanelCopy.all + io.github.lenticualrstone.civilight.ui.window.ListPanelCopy.all) assertTrue("$v: ${CopyLint.lint(v)}", CopyLint.lint(v).isEmpty())
         assertEquals("한 번 더 누르면 닫힘", BackCopy.EXIT_HINT)
     }
 }

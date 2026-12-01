@@ -109,9 +109,10 @@ object PanelRules {
 
     /**
      * Where the main pane begins, measured from the panel's edge, for a panel [panelDp] wide that is [open]
-     * (0 closed … 1 open): `panel + divider` open, [RAIL_SPACE] closed.
+     * (0 closed … 1 open): `panel + divider` open, 0 closed. (0.9.3) The workspace rail sits outside the frame,
+     * so a closed list leaves no rail of its own.
      */
-    fun mainInset(panelDp: Float, open: Float): Float = lerp(RAIL_SPACE, panelDp + PaneSplitRules.DIVIDER_DP, open)
+    fun mainInset(panelDp: Float, open: Float): Float = lerp(0f, panelDp + PaneSplitRules.DIVIDER_DP, open)
 
     /** How far the panel has slid out past its edge (0 open … [panelDp] closed). */
     fun panelShift(panelDp: Float, open: Float): Float = (1f - open.coerceIn(0f, 1f)) * panelDp
@@ -143,6 +144,16 @@ object PanelRules {
 object PanelCopy {
     const val CLOSE = "패널 닫기"
     const val OPEN = "패널 열기"
+
+    val all: List<String> = listOf(CLOSE, OPEN)
+}
+
+/** (0.9.3) Copy of the list pane's fold button in `목록 + 상세` (the Panel icon only folds side panes). */
+object ListPanelCopy {
+    const val CLOSE = "목록 접기"
+    const val OPEN = "목록 펴기"
+
+    fun label(closed: Boolean): String = if (closed) OPEN else CLOSE
 
     val all: List<String> = listOf(CLOSE, OPEN)
 }
@@ -275,6 +286,7 @@ internal fun PanelToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     extraActions: List<CustomAccessibilityAction> = emptyList(),
+    label: (closed: Boolean) -> String = PanelRules::label,
 ) {
     val colors = CivilightTheme.colors
     val shape = RoundedCornerShape(12.dp)
@@ -287,7 +299,7 @@ internal fun PanelToggleButton(
             .pressable(onClick = onClick, scaleOnPress = true, shape = shape)
             .background(bgColor, shape)
             .semantics {
-                contentDescription = PanelRules.label(closed)
+                contentDescription = label(closed)
                 if (extraActions.isNotEmpty()) customActions = extraActions
             },
         contentAlignment = Alignment.Center,
@@ -316,6 +328,7 @@ fun PanelSeamButton(
     topInset: Dp? = null,
     extraActions: List<CustomAccessibilityAction> = emptyList(),
     dragModifier: Modifier = Modifier,
+    label: (closed: Boolean) -> String = PanelRules::label,
 ) {
     val resolvedTop = topInset ?: WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(modifier.fillMaxHeight()) {
@@ -342,6 +355,7 @@ fun PanelSeamButton(
             openProgress = { state.open },
             onClick = state::toggle,
             extraActions = extraActions,
+            label = label,
             modifier = Modifier
                 .align(if (side == PanelSide.START) Alignment.TopStart else Alignment.TopEnd)
                 .padding(

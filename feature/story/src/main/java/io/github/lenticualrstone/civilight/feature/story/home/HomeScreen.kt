@@ -150,6 +150,7 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
         }
     }
     val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
+    val railShown = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceRailShown.current
     val openCoverPicker: (HomeUi) -> Unit = { u ->
         sheets.open(ImagePickSheet(u.projectKey, ImageOwnerKind.PROJECT, u.projectKey, ImageSlot.PROJECT_COVER))
     }
@@ -263,8 +264,8 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
                                 if (u.coverEditable) {
                                     ImmersiveHeaderButton(IconId.Pencil, u.coverLabel, { openCoverPicker(u) })
                                 }
-                                if (!inPane && workspaceDrawer != null) {
-                                    ImmersiveHeaderButton(IconId.Panel, io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN, { workspaceDrawer.open() })
+                                if (!inPane && workspaceDrawer != null && !railShown) {
+                                    ImmersiveHeaderButton(IconId.Menu, io.github.lenticualrstone.civilight.ui.window.WorkspaceNav.MENU_OPEN, { workspaceDrawer.open() })
                                 }
                             },
                             bottomBar = if (inPane) null else ({ HomeBottomBar(commandBar, addButton) }),
