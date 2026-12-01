@@ -73,7 +73,6 @@ import io.github.lenticualrstone.civilight.navigation.EventCreateSheet
 import io.github.lenticualrstone.civilight.navigation.ExportSheet
 import io.github.lenticualrstone.civilight.navigation.ImagePickSheet
 import io.github.lenticualrstone.civilight.navigation.Library
-import io.github.lenticualrstone.civilight.navigation.MarksList
 import io.github.lenticualrstone.civilight.navigation.NewUnitSheet
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.ProjectSearch
@@ -87,6 +86,7 @@ import io.github.lenticualrstone.civilight.navigation.StructureLevels
 import io.github.lenticualrstone.civilight.navigation.TextMemoSheet
 import io.github.lenticualrstone.civilight.navigation.Trash
 import io.github.lenticualrstone.civilight.navigation.UnitMenuSheet
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.WorldCalendar
 import io.github.lenticualrstone.civilight.navigation.WorldTab
@@ -172,8 +172,6 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
         // Rule 19: a locked hidden scene's ⋯ asks to unlock first; its menu would name its place and time.
         onEpisodeMenu = { if (it.masked) gate.unlock() else sheets.open(UnitMenuSheet(p, it.key)) },
         onWholeStructure = { navigator.openDetail(StoryStructure(p)) },
-        onMark = { row -> row.blockKey?.let { navigator.push(Script(p, blockKey = it)) } },
-        onAllMarks = { navigator.push(MarksList(p)) },
         onRecent = { navigator.push(it.route(p)) },
         onShortcut = { shortcut ->
             when (val target = shortcut.route(p)) {
@@ -189,7 +187,7 @@ fun HomeScreen(route: ProjectHome, deps: FeatureDeps) {
             HomeAddAction.CHARACTER -> navigator.push(CastList(p, create = true))
             HomeAddAction.TERM -> navigator.push(World(p, WorldTab.TERMS, createTerm = true))
             HomeAddAction.MEMO -> sheets.open(TextMemoSheet(projectKey = p))
-            HomeAddAction.PLACE -> navigator.push(World(p, WorldTab.PLACES, createTerm = true))
+            HomeAddAction.PLACE -> navigator.push(PlaceList(p, createPlace = true))
             HomeAddAction.FACTION -> navigator.push(World(p, WorldTab.NATIONS, createTerm = true))
             HomeAddAction.EVENT -> sheets.open(EventCreateSheet(p))
         }
@@ -315,8 +313,6 @@ private class HomeActions(
     val onEpisode: (HomeRow) -> Unit,
     val onEpisodeMenu: (HomeRow) -> Unit,
     val onWholeStructure: () -> Unit,
-    val onMark: (MarkRow) -> Unit,
-    val onAllMarks: () -> Unit,
     val onRecent: (HomeRecent) -> Unit,
     val onShortcut: (HomeShortcut) -> Unit,
 )
@@ -380,27 +376,13 @@ private fun WritingSections(ui: HomeUi, actions: HomeActions, selectedKey: Strin
     SettingsRow(title = HomeCopy.WHOLE_STRUCTURE, onClick = actions.onWholeStructure)
 }
 
-/** `할 일 · 복선`, `최근 고친 항목`, `바로 가기`. */
+/** `최근 고친 항목`, `바로 가기`. */
 @Composable
 private fun ProjectSections(ui: HomeUi, actions: HomeActions, first: Boolean) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
-    SectionLabel(
-        "${HomeCopy.MARKS_TITLE} · ${ui.openMarks}",
-        Modifier.padding(top = if (first) 0.dp else SECTION_TOP, bottom = 6.dp),
-        trailing = HomeCopy.MARKS_ALL,
-        onTrailing = actions.onAllMarks,
-    )
-    ui.marks.forEach { row ->
-        ListRow(
-            title = row.title,
-            subtitle = listOf(row.kind, row.sub).filter { it.isNotEmpty() }.joinToString(HomeCopy.META_SEPARATOR),
-            compact = true,
-            onClick = if (row.blockKey != null) ({ actions.onMark(row) }) else null,
-        )
-    }
     if (ui.recent.isNotEmpty()) {
-        SectionLabel(HomeCopy.RECENT, Modifier.padding(top = SECTION_TOP, bottom = 6.dp))
+        SectionLabel(HomeCopy.RECENT, Modifier.padding(top = if (first) 0.dp else SECTION_TOP, bottom = 6.dp))
         ui.recent.forEach { item ->
             ListRow(
                 title = item.title,
@@ -410,7 +392,7 @@ private fun ProjectSections(ui: HomeUi, actions: HomeActions, first: Boolean) {
             )
         }
     }
-    SectionLabel(HomeCopy.SHORTCUTS, Modifier.padding(top = SECTION_TOP, bottom = 6.dp))
+    SectionLabel(HomeCopy.SHORTCUTS, Modifier.padding(top = if (first && ui.recent.isEmpty()) 0.dp else SECTION_TOP, bottom = 6.dp))
     ShortcutList(ui.shortcuts, actions.onShortcut)
     Spacer(Modifier.height(8.dp))
 }
@@ -585,7 +567,6 @@ private fun ShortcutList(shortcuts: List<HomeShortcut>, onShortcut: (HomeShortcu
                 HomeShortcut.GALLERY -> IconId.Image
                 HomeShortcut.PAGES -> IconId.File
                 HomeShortcut.TIMELINE -> IconId.Clock
-                HomeShortcut.CHECKS -> IconId.Check
                 HomeShortcut.SETTINGS -> IconId.Sliders
                 else -> IconId.Folder
             }

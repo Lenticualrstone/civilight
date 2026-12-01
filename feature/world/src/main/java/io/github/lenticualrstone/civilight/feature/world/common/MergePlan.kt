@@ -22,8 +22,6 @@ data class DeleteSheetUi(
     val owned: List<SheetRow>,
     val stayingTitle: String,
     val staying: List<SheetRow>,
-    /** `점검 센터 | ◇ 1줄로 모임 · 한꺼번에 바꾸기`. */
-    val checkRow: Pair<String, String>,
     /** `중복이면 | 지우지 않고 합치기` with `다른 장소와 합치기 ›`. */
     val duplicateRow: Pair<String, String>,
     val mergeAction: String?,
@@ -81,7 +79,6 @@ object MergePlan {
             owned = sheet.ownedRows,
             stayingTitle = sheet.stayingTitle,
             staying = sheet.stayingRows,
-            checkRow = sheet.checkRow,
             duplicateRow = sheet.duplicateRow,
             mergeAction = sheet.mergeAction,
             footnote = sheet.footnote,

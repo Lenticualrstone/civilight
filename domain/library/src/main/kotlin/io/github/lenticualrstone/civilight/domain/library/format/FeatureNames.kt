@@ -10,6 +10,7 @@ object FeatureNames {
         "maps.gen.v2" to "지도 생성 2판",
         "gallery" to "갤러리",
         "versions" to "지난 판",
+        "terms.categories" to "설정집 카테고리",
     )
 
     fun korean(id: String): String = names[id] ?: id

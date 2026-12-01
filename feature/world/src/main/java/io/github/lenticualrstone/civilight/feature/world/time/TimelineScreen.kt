@@ -1,5 +1,7 @@
 package io.github.lenticualrstone.civilight.feature.world.time
 
+import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
+import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.lenticualrstone.civilight.designsystem.component.CreateKind
@@ -75,6 +77,11 @@ import io.github.lenticualrstone.civilight.ui.feature.entryViewModel
 import io.github.lenticualrstone.civilight.ui.lens.lensChipLabel
 import io.github.lenticualrstone.civilight.ui.nav.LocalPaneRole
 import io.github.lenticualrstone.civilight.ui.nav.PaneRole
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTab
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTabs
+import io.github.lenticualrstone.civilight.designsystem.component.SegmentedControl
+import io.github.lenticualrstone.civilight.feature.world.list.EventListBody
+import io.github.lenticualrstone.civilight.feature.world.list.WorldListState
 import io.github.lenticualrstone.civilight.ui.nav.openDetail
 import io.github.lenticualrstone.civilight.ui.picker.EventPickerSheet
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
@@ -94,7 +101,8 @@ private val TIME_GAP = 10.dp
  * 연표 (WLD-31, boards `Timeline`, `TwoTimeline` list pane, `ColTimeline`): header
  * `세계 시간과 이야기 시간` · `연표` · lens chip · `+` (사건 만들기), the info line with
  * `나이 자동 계산`, the view chips, and the line list with diamond dots. A tap on an event row opens
- * the event detail beside the list (CNV-33). In `시간 없이` the module is off.
+ * the event detail beside the list (CNV-33). (0.9.3) Under the 세계관 tab row, with `목록 · 타임라인`; in
+ * `시간 없이` only `목록` shows.
  */
 @Composable
 fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
@@ -116,6 +124,12 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
     var createText by rememberSaveable { mutableStateOf<String?>(null) }
     val draft = WorldCreateDraft.decode(createText)
     var highlightKey by remember { mutableStateOf<String?>(null) }
+    // (0.9.3) `목록 · 타임라인`: the list view is the old 세계 `사건` tab. `시간 없이` has the list only, and both the
+    // list and `+` work in every time mode so no event is out of reach.
+    val available = timeline?.available == true
+    var listMode by rememberSaveable { mutableStateOf(false) }
+    val showList = !available || listMode
+    val eventItems = remember(doc, gate.open) { doc?.let { WorldListState.events(it, gate.open) } }
     fun create(open: Boolean) {
         val d = draft ?: return
         scope.launch {
@@ -126,7 +140,8 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
     }
 
     CivilightScreen(
-        title = timeline?.title ?: WorldCopy.TIMELINE_TITLE,
+        // (0.9.3) 연표 is a tab of 세계관: the head says 세계관, the tab row says 연표.
+        title = WorldCopy.WORLD_TITLE,
         smallLine = timeline?.smallLine,
         back = worldBack(route, deps),
         lens = doc?.let { io.github.lenticualrstone.civilight.ui.lens.lensChipLabel(it) },
@@ -143,7 +158,7 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
         },
         commandBar = { WorldCommandBar(deps, route.projectKey, timeline?.searchHint ?: WorldCopy.SEARCH_TIMELINE, EntrySurface.OTHER_IN_PROJECT) },
         // (2026-11-30) `새 사건` is the round `+` right of the shortened command bar (was the list's first row).
-        commandTrailing = if (readOnly || timeline?.available != true) null else ({
+        commandTrailing = if (readOnly || timeline == null) null else ({
             CommandAddButton(onClick = { createText = WorldCreateDraft.event().encode() }, contentDescription = WorldCopy.NEW_EVENT_ADD)
         }),
         sheets = sheets,
@@ -199,32 +214,64 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
         },
     ) { padding ->
         CenterColumn {
-            // P3: no timeline yet, `시간 없이`, and the line list swap as bodies.
-            ContentSwap(timeline?.available, Modifier.fillMaxSize(), label = "timelineBody") { available ->
-                when {
-                    timeline == null || available == null -> Unit
-                    !available -> EmptyBlock(
-                        title = WorldCopy.TIMELINE_OFF,
-                        modifier = Modifier.padding(top = padding.calculateTopPadding() + 48.dp),
-                        primaryLabel = WorldCopy.WORLD_TIME,
-                        onPrimary = { deps.navigator.push(WorldCalendar(route.projectKey)) },
-                    )
-                    else -> TimelineList(
-                        ui = timeline,
-                        padding = padding,
-                        selectedKey = selected,
-                        onChip = { chip ->
-                            if (chip.view == TimelineView.ANCHOR) sheets.open(AnchorPickSheet) else viewName = chip.view.name
-                        },
-                        onRow = { row -> row.eventKey?.let { deps.navigator.openDetail(EventDetail(route.projectKey, it)) } },
-                        highlightKey = highlightKey,
-                        onHighlightDone = { highlightKey = null },
-                    )
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = padding.calculateTopPadding()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    WorldviewTabs(WorldviewTab.TIMELINE, from = route, projectKey = route.projectKey, modifier = Modifier.fillMaxWidth())
+                    // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs (the column's 10 dp gap above it).
+                    val tags = remember(doc) { doc?.let(TagOverview::tags).orEmpty() }
+                    WorldviewTagRow(tags, route.projectKey, Modifier.fillMaxWidth())
+                    if (available) {
+                        SegmentedControl(
+                            options = listOf(WorldCopy.VIEW_LIST, WorldCopy.VIEW_TIMELINE),
+                            selectedIndex = if (listMode) 0 else 1,
+                            onSelect = { listMode = it == 0 },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                val inner = PaddingValues(top = 14.dp, bottom = padding.calculateBottomPadding())
+                // P3: the list and the line list swap as bodies.
+                val body = when {
+                    timeline == null -> null
+                    showList -> TimelineBody.LIST
+                    else -> TimelineBody.LINE
+                }
+                ContentSwap(body, Modifier.weight(1f).fillMaxWidth(), label = "timelineBody") { shown ->
+                    when (shown) {
+                        null -> Unit
+                        TimelineBody.LIST -> EventListBody(
+                            items = eventItems.orEmpty(),
+                            bottom = inner.calculateBottomPadding() + 24.dp,
+                            selectedKey = selected,
+                            readOnly = readOnly,
+                            onEventRow = { row -> deps.navigator.openDetail(EventDetail(route.projectKey, row.key)) },
+                            onUnlock = gate.unlock,
+                            onCreate = { createText = WorldCreateDraft.event().encode() },
+                            highlightKey = highlightKey,
+                            onHighlightDone = { highlightKey = null },
+                        )
+                        TimelineBody.LINE -> timeline?.let { line ->
+                            TimelineList(
+                                ui = line,
+                                padding = inner,
+                                selectedKey = selected,
+                                onChip = { chip ->
+                                    if (chip.view == TimelineView.ANCHOR) sheets.open(AnchorPickSheet) else viewName = chip.view.name
+                                },
+                                onRow = { row -> row.eventKey?.let { deps.navigator.openDetail(EventDetail(route.projectKey, it)) } },
+                                highlightKey = highlightKey,
+                                onHighlightDone = { highlightKey = null },
+                            )
+                        }
+                    }
                 }
             }
         }
         // The card is hidden while its `씬 고르기` picker is on top, and comes back when it closes.
-        if (draft != null && !readOnly && timeline?.available == true && sheets.top !is CreateScenePickSheet && sheets.top !is CreatePeoplePickSheet) {
+        if (draft != null && !readOnly && timeline != null && sheets.top !is CreateScenePickSheet && sheets.top !is CreatePeoplePickSheet) {
             WorldCreateCard(
                 draft = draft,
                 doc = doc,
@@ -239,6 +286,9 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
         }
     }
 }
+
+/** (0.9.3) The two bodies of 연표: `목록` and `타임라인`. */
+private enum class TimelineBody { LIST, LINE }
 
 /** (0.2.0, WLD-74) `씬 고르기` of the event create card (feature-local). */
 @Serializable

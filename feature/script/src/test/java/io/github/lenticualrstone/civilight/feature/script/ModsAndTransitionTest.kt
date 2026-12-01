@@ -32,12 +32,12 @@ class ModsAndTransitionTest {
     fun `SCR-35 the cards of the scene under the header, in the drawn order`() {
         val model = mods(line = "레코더 · 정리 안 됨 1 ›")
         assertEquals(K.SCENE_1_7_3, model.sceneKey)
-        assertEquals(listOf(ModCardId.TODAY, ModCardId.SCENE, ModCardId.CHECKS, ModCardId.MEMO), model.order)
+        assertEquals(listOf(ModCardId.TODAY, ModCardId.SCENE, ModCardId.MEMO), model.order)
         val playTimeCard = model.cards[0] as ModCard.PlayTime
         assertTrue(playTimeCard.sceneSummary.isNotBlank())
         assertTrue(playTimeCard.projectSummary.startsWith("전체 "))
         assertEquals(WritingCounts.sceneSpeakers(doc, K.SCENE_1_7_3), (model.cards[1] as ModCard.SceneCount).text)
-        val memo = model.cards[3] as ModCard.Memo
+        val memo = model.cards[2] as ModCard.Memo
         assertEquals("등불이 두 번째로 깜박이는 타이밍", memo.text)
         assertEquals("레코더 · 정리 안 됨 1 ›", memo.recorderLine)
         // A selected block's scene wins over the header's.
@@ -49,24 +49,12 @@ class ModsAndTransitionTest {
     @Test
     fun `SCR-35 the stored card order wins, unknown ids drop out, missing cards follow`() {
         assertEquals(
-            listOf(ModCardId.MEMO, ModCardId.TODAY, ModCardId.SCENE, ModCardId.CHECKS),
+            listOf(ModCardId.MEMO, ModCardId.TODAY, ModCardId.SCENE),
             ModCardId.order(listOf("memo", "bogus", "today", "memo")),
         )
-        val stored = doc.copy(app = doc.app.copy(view = doc.app.view.copy(script = doc.app.view.script.copy(moduleCardOrder = listOf("checks")))))
-        assertEquals(ModCardId.CHECKS, mods(stored).order.first())
-    }
-
-    @Test
-    fun `SCR-35 점검 counts this scene's 화자 없음 lines, and reads nothing when there is none`() {
-        val clean = ModsTab.checksLine(doc, K.SCENE_1_7_3)
-        // #048 (리엔) loses its speaker: a non-empty dialogue line without one.
-        val added = doc.copy(episodes = doc.episodes.mapValues { (_, f) -> f.copy(blocks = f.blocks.map { if (it.key == K.BLOCK_048) it.copy(speakerKey = null) else it }) })
-        val line = ModsTab.checksLine(added, K.SCENE_1_7_3)!!
-        assertTrue(line.startsWith("▲ "))
-        assertTrue(line.endsWith("화자 없음 1"))
-        if (clean != null) assertTrue(clean.startsWith("▲ 공개 전 사용 "))
-        // Another scene does not count it.
-        assertEquals(ModsTab.checksLine(doc, K.SCENE_1_7_1), ModsTab.checksLine(added, K.SCENE_1_7_1))
+        // A stored `checks` (0.9.2) is dropped: the card is gone.
+        val stored = doc.copy(app = doc.app.copy(view = doc.app.view.copy(script = doc.app.view.script.copy(moduleCardOrder = listOf("checks", "memo")))))
+        assertEquals(listOf(ModCardId.MEMO, ModCardId.TODAY, ModCardId.SCENE), mods(stored).order)
     }
 
     @Test

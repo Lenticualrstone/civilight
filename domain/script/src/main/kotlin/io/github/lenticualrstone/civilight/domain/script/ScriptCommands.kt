@@ -53,7 +53,6 @@ object ScriptCommands {
         val code = if (numberingUnitKey == doc.project.key) "" else Labels.unitCode(doc, numberingUnitKey)
         return ADD_ROWS.map { it.shortcut } + listOf(
             "렌즈를 이 씬으로 맞추기",
-            "점검 센터 열기",
             "번호 다시 매기기 · $code".trimEnd(' ', '·'),
             "블록 고르기",
             "에셋",

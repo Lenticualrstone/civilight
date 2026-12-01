@@ -8,7 +8,9 @@ import io.github.lenticualrstone.civilight.domain.story.time.TimeLabels
 import io.github.lenticualrstone.civilight.domain.story.units.UnitCodes
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.change.Anchor
+import io.github.lenticualrstone.civilight.model.cast.TagScopes
 import io.github.lenticualrstone.civilight.model.change.ChangeTarget
+import io.github.lenticualrstone.civilight.model.nfc
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.doc.isLinkBeforeReveal
 import io.github.lenticualrstone.civilight.model.doc.isPlanned
@@ -23,13 +25,17 @@ import io.github.lenticualrstone.civilight.model.world.ItemRefKind
 /** Filter chips `전체 · 인물 · 용어 · 대사 · 씬 · 명령` (single choice). */
 enum class SearchFilter(val word: String) { ALL("전체"), CHARACTER("인물"), TERM("용어"), LINE("대사"), SCENE("씬"), COMMAND("명령") }
 
-/** Sections in chip order; 장소 · 세력 · 사건 only under `전체` (`ED`). */
+/**
+ * Sections in chip order; 장소 · 세력 · 사건 only under `전체` (`ED`). (0.9.3) [TAG] is drawn on top, only for a
+ * query that starts with `#` ([ProjectSearch.search]).
+ */
 enum class SearchSectionKind(val title: String) {
     CHARACTER("인물"), TERM("용어"), LINE("대사"), SCENE("씬"), COMMAND("명령"), PLACE("장소"), FACTION("세력"), EVENT("사건"),
+    TAG("태그"),
 }
 
 /** What a command row does (STO-38). */
-enum class SearchCommand { CHANGE_LENS, LENS_TO_SCENE, OPEN_CHECKS, RENUMBER }
+enum class SearchCommand { CHANGE_LENS, LENS_TO_SCENE, RENUMBER }
 
 /** One result row. Tap targets: term → card, character → profile, scene → script head, line → block, command → run. */
 sealed interface SearchItem {
@@ -68,6 +74,11 @@ sealed interface SearchItem {
 
     /** 장소 · 세력 · 사건 names (under `전체`). */
     data class NamedItem(val kind: SearchSectionKind, override val key: Key, val name: Highlight) : SearchItem
+
+    /** (0.9.3) `#` search: a tag name with its hit box and how many items carry it (`항목 3`); opens 태그 모아보기. */
+    data class TagItem(override val key: Key, val name: Highlight, val count: Int) : SearchItem {
+        val action: String get() = "항목 $count"
+    }
 }
 
 data class SearchSection(val kind: SearchSectionKind, val items: List<SearchItem>) {
@@ -118,7 +129,6 @@ data class SearchResult(
 data class SearchContext(
     val inScript: Boolean = false,
     val lens: LensPoint = LensPoint.Latest,
-    val openCheckCount: Int = 0,
     val currentEpisodeKey: Key? = null,
     val currentSceneKey: Key? = null,
     val locked: Boolean = true,
@@ -136,6 +146,11 @@ data class SearchContext(
 class ProjectSearch(
     val doc: ProjectDoc,
     val context: SearchContext = SearchContext(),
+    /**
+     * (0.9.3) Items carrying a tag, as 태그 모아보기 counts them (`domain:world` `TagOverview`, which also masks
+     * events on hidden scenes). Null = no `#` tag section (the cross-project search).
+     */
+    private val tagCount: ((Key) -> Int)? = null,
     private val autoReveal: (Key) -> Anchor? = { null },
 ) {
     private val codes = UnitCodes(doc)
@@ -187,9 +202,10 @@ class ProjectSearch(
                 SearchSectionKind.PLACE -> places(q)
                 SearchSectionKind.FACTION -> factions(q)
                 SearchSectionKind.EVENT -> events(q)
+                SearchSectionKind.TAG -> emptyList()
             }
             if (items.isEmpty()) null else SearchSection(kind, items)
-        }
+        }.let { found -> listOfNotNull(tagSection(raw)) + found }
         val galleries = if (includeGallery && filter == SearchFilter.ALL) GallerySearch(doc, context.locked) else null
         val gallery = galleries?.search(q).orEmpty()
         val hidden = hiddenExcluded || galleries?.hiddenExcluded() == true
@@ -198,6 +214,23 @@ class ProjectSearch(
     }
 
     // --- Sections ----------------------------------------------------------------------------------
+
+    /**
+     * (0.9.3) `#` search: when [raw] starts with `#`, the offered tags (live, known scope, tag order) whose name
+     * matches the rest (initials too); `#` alone lists every one. Null when not a `#` query, nothing matches, or
+     * no [tagCount] was given. The rest of the search still runs on [raw] (`#043` stays a block number).
+     */
+    private fun tagSection(raw: String): SearchSection? {
+        val count = tagCount ?: return null
+        val text = raw.trim()
+        if (!text.startsWith("#")) return null
+        val q = TextQuery(text.drop(1))
+        val items = TagScopes.live(doc).filter { it.scope.known != null }.mapNotNull { tag ->
+            val name = if (q.isEmpty) Highlight(tag.name.nfc(), emptyList()) else q.highlight(tag.name) ?: return@mapNotNull null
+            SearchItem.TagItem(tag.key, name, count(tag.key))
+        }
+        return if (items.isEmpty()) null else SearchSection(SearchSectionKind.TAG, items)
+    }
 
     private fun characters(q: TextQuery): List<SearchItem> = doc.cast.characters
         .filter { it.deletedAt == null && !hiddenLocked(it.hidden) }
@@ -307,7 +340,6 @@ class ProjectSearch(
     private fun commandTriples(): List<Triple<SearchCommand, String, String?>> = buildList {
         if (!context.inScript) add(Triple(SearchCommand.CHANGE_LENS, "시점 바꾸기", "지금: ${lens.chip(context.lens).label}"))
         if (context.inScript && context.currentSceneKey != null) add(Triple(SearchCommand.LENS_TO_SCENE, "렌즈를 이 씬으로 맞추기", null))
-        add(Triple(SearchCommand.OPEN_CHECKS, "점검 센터 열기", "확인할 항목 ${context.openCheckCount}"))
         context.currentEpisodeKey?.let { codes.unitLabel(it) }?.let { add(Triple(SearchCommand.RENUMBER, "번호 다시 매기기 · $it", null)) }
     }
 

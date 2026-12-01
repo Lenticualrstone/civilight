@@ -145,6 +145,12 @@ data class WorldCreateDraft(
     companion object {
         const val EVENT = "EVENT"
         const val NATION = "NATION"
+
+        /** (0.9.3) The kinds 세계관 creates: 용어 · 국가 · 세력. Places are made on 지도 › 장소, events on 연표. */
+        val WORLDVIEW_KINDS: Set<String> = setOf(WorldKind.TERM.name, NATION, WorldKind.FACTION.name)
+
+        /** (0.9.3) The kind 지도 › 장소 creates. */
+        val PLACE_KINDS: Set<String> = setOf(WorldKind.PLACE.name)
         private val json = Json { ignoreUnknownKeys = true }
 
         fun decode(text: String?): WorldCreateDraft? = text?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }
@@ -269,6 +275,7 @@ fun WorldCreateCard(
     onPickTerms: () -> Unit = {},
     showKindSwitcher: Boolean = false,
     onCreateTag: (suspend (name: String, scope: TagScope) -> TagCreate)? = null,
+    kinds: Set<String> = WorldCreateDraft.WORLDVIEW_KINDS,
 ) {
     CreateCardOverlay(
         title = WorldCreateCards.title(draft),
@@ -284,6 +291,7 @@ fun WorldCreateCard(
             doc = doc,
             hiddenOpen = hiddenOpen,
             showKindSwitcher = showKindSwitcher,
+            kinds = kinds,
             onChange = onChange,
             onPickParent = onPickParent,
             onPickNation = onPickNation,
@@ -303,6 +311,7 @@ private fun ColumnScope.WorldCreateFieldsContent(
     doc: ProjectDoc?,
     hiddenOpen: Boolean,
     showKindSwitcher: Boolean,
+    kinds: Set<String>,
     onChange: (WorldCreateDraft) -> Unit,
     onPickParent: () -> Unit,
     onPickNation: () -> Unit,
@@ -316,11 +325,13 @@ private fun ColumnScope.WorldCreateFieldsContent(
     val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
 
-    if (showKindSwitcher) {
+    // (0.9.3) Only the kinds of the hosting list ([kinds]); one kind alone draws no switcher.
+    val kindOptions = KIND_OPTIONS.filter { it.kindKey in kinds }
+    if (showKindSwitcher && kindOptions.size > 1) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             CivilightText(WorldCopy.CREATE_KIND_LABEL, CivilightTheme.type.label, color = CivilightTheme.colors.ink2)
             ChipFlow {
-                KIND_OPTIONS.forEach { opt ->
+                kindOptions.forEach { opt ->
                     FilterChip(
                         label = opt.label,
                         selected = draft.kind == opt.kindKey,

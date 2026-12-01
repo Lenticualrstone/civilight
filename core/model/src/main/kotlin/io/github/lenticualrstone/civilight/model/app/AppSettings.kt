@@ -303,6 +303,9 @@ enum class PaneSplit(
         const val CAST = "cast"
         const val WORLD = "world"
         const val TIMELINE = "timeline"
+
+        /** (0.9.3) 지도 › 장소, the place list (`PlaceList`). */
+        const val PLACES = "places"
         const val RECORDER = "recorder"
         const val CHECKS = "checks"
         const val GALLERY = "gallery"
@@ -311,7 +314,7 @@ enum class PaneSplit(
         /** (0.3.0) The map screens' floating side panel (editor, node map, 상세 지형): closed or open only. */
         const val MAP_PANEL = "mapPanel"
 
-        val ALL: List<String> = listOf(LIBRARY, HOME, CAST, WORLD, TIMELINE, RECORDER, CHECKS, GALLERY, SCRIPT_PANEL, MAP_PANEL)
+        val ALL: List<String> = listOf(LIBRARY, HOME, CAST, WORLD, TIMELINE, PLACES, RECORDER, CHECKS, GALLERY, SCRIPT_PANEL, MAP_PANEL)
     }
 
     companion object {
@@ -475,6 +478,15 @@ enum class MiniRailProjectItem {
 
     companion object {
         val DEFAULT: List<MiniRailProjectItem> = listOf(SCRIPT, CAST, WORLD, MAP, TIMELINE, CHECKS)
+
+        /**
+         * (0.9.3) Items kept only so stored lists decode: 점검 is gone, and 인물 · 연표 are tabs of 세계관. The
+         * drawer, the rail and the settings picker leave them out.
+         */
+        val RETIRED: Set<MiniRailProjectItem> = setOf(CAST, TIMELINE, CHECKS)
+
+        /** [items] without the [RETIRED] ones, in their order. */
+        fun shown(items: List<MiniRailProjectItem>): List<MiniRailProjectItem> = items.filterNot { it in RETIRED }
     }
 
     object Codec : LowerCamelEnumSerializer<MiniRailProjectItem>("MiniRailProjectItem", entries, SCRIPT)

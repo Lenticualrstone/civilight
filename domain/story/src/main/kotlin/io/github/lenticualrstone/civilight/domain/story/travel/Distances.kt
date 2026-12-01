@@ -22,7 +22,7 @@ sealed interface Distance {
     /** Straight line (a lower bound), flag `경로 없음`. */
     data class Straight(val km: Double, val mapKey: Key) : Distance
 
-    /** Map without scale, a node map, or no common map: `◇ 축척 없음 · 점검 못 함`. */
+    /** Map without scale, a node map, or no common map: `◇ 축척 없음 · 이동 시간 계산 못 함`. */
     data class NoScale(val mapKey: Key?) : Distance
 }
 

@@ -70,7 +70,7 @@ class Rule20CastTest {
         val doc = Fx.noahLive()
         val impact = Impact.of(doc, noah, Fx.recorder())
         val result = TrashOps.delete(doc, noah, Fx.ctx())
-        assertEquals("인물 노아 지움 · 참조 20 · 점검 센터 · 되돌리기", Messages.deleteToast(impact).text)
+        assertEquals("인물 노아 지움 · 참조 20 · 되돌리기", Messages.deleteToast(impact).text)
         val after = result.doc
         assertEquals(11, after.liveCharacters.size)
         assertTrue(after.liveCharacters.none { it.key == K.NOAH })

@@ -24,7 +24,7 @@ class NavigationCommandTest {
 
     @Test
     fun sto38_aSceneTitleListsTheSceneAndOpensItsHead() {
-        val home = SearchModel.context(doc, ProjectHome(p), locked = true, openChecks = 0)
+        val home = SearchModel.context(doc, ProjectHome(p), locked = true)
         val title = doc.index.unit(K.SCENE_1_7_3)!!.title!!
         val scenes = ProjectSearch(doc, home).search(title, SearchFilter.SCENE).section(SearchSectionKind.SCENE)!!.items
         val scene = scenes.filterIsInstance<SearchItem.SceneItem>().first { it.key == K.SCENE_1_7_3 }
@@ -33,7 +33,7 @@ class NavigationCommandTest {
 
     @Test
     fun sto38_hashNumberInsideTheScriptListsThatBlockOfTheEpisode() {
-        val script = SearchModel.context(doc, Script(p, sceneKey = K.SCENE_1_7_3), locked = true, openChecks = 0)
+        val script = SearchModel.context(doc, Script(p, sceneKey = K.SCENE_1_7_3), locked = true)
         val result = ProjectSearch(doc, script).search("#043", SearchFilter.ALL)
         val lines = result.section(SearchSectionKind.LINE)!!.items.filterIsInstance<SearchItem.LineItem>()
         assertTrue(lines.any { it.key == K.BLOCK_043 })

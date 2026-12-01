@@ -3,6 +3,9 @@ package io.github.lenticualrstone.civilight.feature.world.term
 import io.github.lenticualrstone.civilight.domain.actions.TagActions
 import io.github.lenticualrstone.civilight.domain.actions.TagCreate
 import io.github.lenticualrstone.civilight.domain.world.term.TermTags
+import io.github.lenticualrstone.civilight.domain.world.term.CategoryCreate
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategories
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy
 import io.github.lenticualrstone.civilight.model.cast.TagScope
 import androidx.lifecycle.viewModelScope
 import io.github.lenticualrstone.civilight.domain.world.term.CandidateIndex
@@ -201,6 +204,25 @@ class TermCardViewModel(projectKey: Key, val termKey: Key, env: WorldEnv) : Worl
     fun attachTag(tagKey: Key) {
         val ctx = editContext()
         viewModelScope.launch { apply(WorldCopy.ROW_TAGS) { d -> TermTags.attach(d, termKey, tagKey, ctx) } }
+    }
+
+    /** (0.9.3) Ticks or unticks a 설정집 카테고리 in the term's category sheet (one undo step). */
+    fun toggleCategory(categoryKey: Key) {
+        val ctx = editContext()
+        viewModelScope.launch { apply(TermCategoryCopy.UNDO_ASSIGN) { d -> TermCategories.toggle(d, termKey, categoryKey, ctx) } }
+    }
+
+    /** (0.9.3) `만들기` of the sheet: a new category put on this term in the same undo step; a taken name writes nothing. */
+    suspend fun createCategory(name: String): CategoryCreate {
+        val ctx = editContext()
+        var outcome: CategoryCreate = CategoryCreate.Blank
+        apply(TermCategoryCopy.UNDO_CREATE) { d ->
+            when (val r = TermCategories.createOn(d, termKey, name, ctx)) {
+                is CategoryCreate.Created -> r.doc.also { outcome = r }
+                else -> d.also { outcome = r }
+            }
+        }
+        return outcome
     }
 
     override fun onCleared() {

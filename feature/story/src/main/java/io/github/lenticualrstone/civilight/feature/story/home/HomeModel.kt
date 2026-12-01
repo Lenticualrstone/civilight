@@ -11,13 +11,11 @@ import io.github.lenticualrstone.civilight.domain.story.structure.resumeTarget
 import io.github.lenticualrstone.civilight.feature.story.common.StoryCopy
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.marks.MarkState
 import io.github.lenticualrstone.civilight.model.project.WorldTimeMode
 import io.github.lenticualrstone.civilight.model.story.StoryUnit
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.PageList
@@ -80,16 +78,14 @@ data class HomeRow(
 )
 
 /**
- * The `작업` shortcuts (STO-01, GAL-03): `스토리 · 인물 · 세계 · 연표 · 캔버스 · 갤러리 · 페이지 · 점검 센터 · 설정`;
+ * The `작업` shortcuts (STO-01, GAL-03): `스토리 · 인물 · 세계 · 연표 · 캔버스 · 갤러리 · 페이지 · 설정`;
  * `설정` keeps the last place. Home draws them as DS list rows with `›` (QA U-07); [dim] and
- * [HomeModel.shortcutRows] describe the former text grid and are no longer drawn. `페이지` (CNV-14) and
- * `점검 센터` (CNV-17) are the entry points QA 2026-11-23 found missing.
+ * [HomeModel.shortcutRows] describe the former text grid and are no longer drawn. `페이지` (CNV-14) is the
+ * entry point QA 2026-11-23 found missing.
  */
 enum class HomeShortcut(val label: String, val dim: Boolean = false) {
     STORY(HomeCopy.SHORTCUT_STORY),
 
-    /** (0.2.0, N-41) `할 일 · 복선`: the `MarksList` route. */
-    MARKS(HomeCopy.SHORTCUT_MARKS),
     CAST(HomeCopy.SHORTCUT_CAST),
     WORLD(HomeCopy.SHORTCUT_WORLD),
     MAP(HomeCopy.SHORTCUT_MAP),
@@ -97,14 +93,12 @@ enum class HomeShortcut(val label: String, val dim: Boolean = false) {
     CANVAS(HomeCopy.SHORTCUT_CANVAS),
     GALLERY(HomeCopy.SHORTCUT_GALLERY),
     PAGES(HomeCopy.SHORTCUT_PAGES),
-    CHECKS(HomeCopy.SHORTCUT_CHECKS),
     SETTINGS(HomeCopy.SHORTCUT_SETTINGS, dim = true),
     ;
 
     /** Where the shortcut goes; `설정` is the 프로젝트 설정 container (LIB-69). Null: `할 일 · 복선` opens a sheet. */
     fun route(projectKey: Key): Route? = when (this) {
         STORY -> StoryStructure(projectKey)
-        MARKS -> io.github.lenticualrstone.civilight.navigation.MarksList(projectKey)
         CAST -> CastList(projectKey)
         WORLD -> World(projectKey)
         MAP -> MapList(projectKey)
@@ -112,14 +106,13 @@ enum class HomeShortcut(val label: String, val dim: Boolean = false) {
         CANVAS -> CanvasBoard(projectKey)
         GALLERY -> Gallery.ofProject(projectKey)
         PAGES -> PageList(projectKey)
-        CHECKS -> CheckCenter(projectKey)
         SETTINGS -> ProjectSettings(projectKey)
     }
 }
 
 /**
  * Everything 프로젝트 홈 draws (STO-01; 2026-11-30 dashboard): the one-liner, [facts] rows, `이어 쓰기` or
- * `바로 쓰기`, the story section with `+ 씬` · `+ 화`, open [marks], [recent] edits and the `바로 가기` rows.
+ * `바로 쓰기`, the story section with `+ 씬` · `+ 화`, [recent] edits and the `바로 가기` rows.
  */
 data class HomeUi(
     val projectKey: Key,
@@ -145,8 +138,6 @@ data class HomeUi(
     val newEpisodeAfter: Key? = null,
     val canAddEpisode: Boolean = false,
     /** Open `할 일 · 복선` (at most [HomeModel.LIST_MAX]) and how many are open in all. */
-    val marks: List<MarkRow> = emptyList(),
-    val openMarks: Int = 0,
     val recent: List<HomeRecent> = emptyList(),
     /** The project cover (U-08 LIB-83): the immersive hero, 3:4 crop or a preset; none = a plain colour field. */
     val cover: CoverUi = CoverUi(null, null, null, "", holo = false),
@@ -216,7 +207,6 @@ object HomeModel {
             HomeStat(number(StructureEdit.todayChars(doc, today, zone)), HomeCopy.STAT_TODAY),
             HomeStat(number(view.characterCount), HomeCopy.STAT_CAST),
         )
-        val marks = HomeMarks.build(doc, MarkState.OPEN, locked)
         return HomeUi(
             projectKey = doc.project.key,
             name = doc.project.name,
@@ -234,8 +224,6 @@ object HomeModel {
             newScene = newScene(view, rows),
             newEpisodeAfter = rows.lastOrNull()?.key?.takeIf { levels >= 2 },
             canAddEpisode = levels >= 2,
-            marks = marks.rows.take(LIST_MAX),
-            openMarks = marks.chips.firstOrNull { it.state == MarkState.OPEN }?.count ?: 0,
             recent = recent(doc, locked),
             cover = ProjectCovers.cover(doc, doc.project.name, fileExists),
             coverEditable = !readOnly,
@@ -269,16 +257,16 @@ object HomeModel {
     }
 
     /**
-     * The `바로 가기` rows (2026-11-30): 인물 · 세계 · 연표 · 지도 · 캔버스 · 갤러리 · 페이지 · 점검 센터 · 설정.
-     * `스토리` and `할 일 · 복선` have their own sections; `연표` is left out in `시간 없이` (WLD-29). `페이지` is not in
-     * the 11-30 list but stays: home is the only way into the page list (CNV-14).
+     * The `바로 가기` rows (2026-11-30; 0.9.3): 세계관 · 지도 · 캔버스 · 갤러리 · 페이지 · 설정. `스토리` has its own
+     * section; 인물 and 연표 are tabs of 세계관 now (one shortcut). `페이지` is not in the 11-30 list but stays:
+     * home is the only way into the page list (CNV-14).
      */
-    fun shortcuts(doc: ProjectDoc): List<HomeShortcut> =
-        DASHBOARD_SHORTCUTS.filterNot { it == HomeShortcut.TIMELINE && doc.project.worldTime.mode.known == WorldTimeMode.NONE }
+    @Suppress("UNUSED_PARAMETER")
+    fun shortcuts(doc: ProjectDoc): List<HomeShortcut> = DASHBOARD_SHORTCUTS
 
     private val DASHBOARD_SHORTCUTS = listOf(
-        HomeShortcut.CAST, HomeShortcut.WORLD, HomeShortcut.TIMELINE, HomeShortcut.MAP,
-        HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.CHECKS, HomeShortcut.SETTINGS,
+        HomeShortcut.WORLD, HomeShortcut.MAP,
+        HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.SETTINGS,
     )
 
     /** `등급 · 구조 · 시간 · 오늘 쓴 글자 · 인물`. */

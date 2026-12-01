@@ -11,7 +11,7 @@ import io.github.lenticualrstone.civilight.model.story.PlaceRefKind
 
 enum class DistanceKind { ROUTE, STRAIGHT, ZERO }
 
-/** Why no distance: no scale (`◇ 축척 없음 · 점검 못 함`) or no location (deleted place, no pin). */
+/** Why no distance: no scale (`◇ 축척 없음 · 이동 시간 계산 못 함`) or no location (deleted place, no pin). */
 enum class DistanceProblem { NO_SCALE, NO_LOCATION }
 
 /** Result of [Distances.distanceKm] (WLD-66); [km] is null exactly when [unavailable] is set. */

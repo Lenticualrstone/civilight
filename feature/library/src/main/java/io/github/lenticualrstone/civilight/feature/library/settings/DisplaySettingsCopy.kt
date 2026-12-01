@@ -67,7 +67,6 @@ object MoreSettingsCopy {
     const val CHECK_TRAVEL = "이동 점검"
     const val CHECK_TRAVEL_SUB = "이동 시간 부족 · 같은 때 · 동시에 두 장소"
     const val CHECK_NO_PLACE = "장소 없는 씬 알림"
-    const val CHECK_NO_PLACE_SUB = "점검 센터 ◇"
 
     /** The value pickers' close word (DS sheet head). */
     const val CLOSE = "닫기"

@@ -176,6 +176,7 @@ object ProjectPackageWriter {
             if (audioBlobs.isNotEmpty()) add(Features.RECORDER_AUDIO)
             if (json.keys.any(::isGalleryJson)) add(Features.GALLERY)
             if (json.keys.any(PackagePaths::isVersionsUnit)) add(Features.VERSIONS)
+            if (fileSet.live.project.termCategories.isNotEmpty()) add(Features.TERM_CATEGORIES)
         }
         val manifest = FileManifest(
             format = FileManifest.FORMAT_PROJECT,

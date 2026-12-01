@@ -35,18 +35,32 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The 세계 list (WLD-01 … WLD-04, WLD-11 create). */
+/**
+ * The 세계관 list (WLD-01 … WLD-04, WLD-11 create) and (0.9.3) the 지도 › 장소 list. [placesOnly]: the place list,
+ * always on `PLACES` and never reading or writing the remembered 세계관 tab. [explicit]: [routeTab] was picked on
+ * the tab row and wins over the remembered tab.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-class WorldListViewModel(projectKey: Key, private val routeTab: WorldTab, env: WorldEnv) : WorldViewModel(projectKey, env) {
+class WorldListViewModel(
+    projectKey: Key,
+    private val routeTab: WorldTab,
+    env: WorldEnv,
+    private val explicit: Boolean = false,
+    private val placesOnly: Boolean = false,
+) : WorldViewModel(projectKey, env) {
     private val indexHandle = TermIndexes.acquire(projectKey, env.appScope)
 
     /** The shown tab; null until the project's remembered tab is known. */
     private val tabState = MutableStateFlow<WorldTab?>(null)
 
-    val ui: StateFlow<WorldListUi?> = combine(doc.filterNotNull(), tabState.filterNotNull(), indexHandle.index, hiddenOpen) { d, t, i, h ->
-        Inputs(d, t, i, h)
+    /** (0.9.3) 설정집 `목록 · 카테고리별` and the category chip; on screen only (not remembered). */
+    private val termViewState = MutableStateFlow(TermView())
+    val termView: StateFlow<TermView> = termViewState
+
+    val ui: StateFlow<WorldListUi?> = combine(doc.filterNotNull(), tabState.filterNotNull(), indexHandle.index, hiddenOpen, termViewState) { d, t, i, h, v ->
+        Inputs(d, t, i, h, v)
     }
-        .mapLatest { WorldListState.build(it.doc, it.tab, it.index, it.hiddenOpen) }
+        .mapLatest { WorldListState.build(it.doc, it.tab, it.index, it.hiddenOpen, it.termView) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -55,12 +69,13 @@ class WorldListViewModel(projectKey: Key, private val routeTab: WorldTab, env: W
         val tab: WorldTab,
         val index: io.github.lenticualrstone.civilight.domain.world.term.CandidateIndex,
         val hiddenOpen: Boolean,
+        val termView: TermView,
     )
 
     init {
         viewModelScope.launch {
             val first = doc.filterNotNull().first()
-            tabState.value = WorldTabs.initial(routeTab, first.app.view.worldTab)
+            tabState.value = if (placesOnly) WorldTab.PLACES else WorldTabs.initial(routeTab, first.app.view.worldTab, explicit)
         }
         viewModelScope.launch {
             combine(doc.filterNotNull(), hiddenOpen) { d, h -> d to h }.collect { (d, h) -> indexHandle.submit(d, TermAccess(h)) }
@@ -69,10 +84,22 @@ class WorldListViewModel(projectKey: Key, private val routeTab: WorldTab, env: W
 
     /** Shows [tab] and remembers it for the project (`_app/`, also in the read-only example). */
     fun selectTab(tab: WorldTab) {
+        // (0.9.3) The place list stays on its one tab; only 세계관's own tabs are shown and remembered.
+        if (placesOnly || tab !in WorldTabs.shown) return
         tabState.value = tab
         viewModelScope.launch {
             updateApp { app -> if (app.view.worldTab == tab.name) app else app.copy(view = app.view.copy(worldTab = tab.name)) }
         }
+    }
+
+    /** (0.9.3) `목록 · 카테고리별` on 설정집. */
+    fun setGrouped(grouped: Boolean) {
+        termViewState.value = termViewState.value.copy(grouped = grouped)
+    }
+
+    /** (0.9.3) The category chip: one at a time, null = `전체`. */
+    fun setCategoryFilter(categoryKey: Key?) {
+        termViewState.value = termViewState.value.copy(categoryKey = categoryKey)
     }
 
     /**

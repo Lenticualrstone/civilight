@@ -1,4 +1,4 @@
-package io.github.lenticualrstone.civilight.feature.story.check
+package io.github.lenticualrstone.civilight.feature.story.where
 
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,7 +32,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.ValueSwap
-import io.github.lenticualrstone.civilight.domain.checks.FixAction
 import io.github.lenticualrstone.civilight.domain.story.checks.Marker
 import io.github.lenticualrstone.civilight.domain.story.travel.TravelWarning
 import io.github.lenticualrstone.civilight.feature.story.common.MiniMap
@@ -127,46 +126,6 @@ private fun AnimatedTravelBar(
                 ValueSwap(value, type.small, Modifier.widthIn(min = 64.dp), color = colors.ink)
             }
         }
-    }
-}
-
-/**
- * The compact travel row (`TravelCheck` list form): the marker glyph (`▲` `warn`, `◇` `ink3`), the bold
- * serif title and one small line; [trailing] is drawn at the right (`한꺼번에 ›`) and the other [buttons]
- * under the line (first `ink`, then `ink2`, last `ink3`).
- */
-@Composable
-fun TravelCompactRow(
-    look: TravelLook.Compact,
-    buttons: List<FixAction>,
-    onButton: (FixAction) -> Unit,
-    selected: Boolean = false,
-    location: String? = null,
-    onLocation: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
-    val trailing = if (look.trailingAction) buttons.firstOrNull() else null
-    val below = if (trailing != null) buttons.drop(1) else buttons
-    Column(
-        modifier.fillMaxWidth().topHairline(colors.line).selectedRow(selected).padding(top = 12.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            CivilightText(
-                look.marker.glyph,
-                type.label.merge(TextStyle(fontWeight = FontWeight.Bold)),
-                color = if (look.marker == Marker.WARNING) colors.warn else colors.ink3,
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CivilightText(look.title, type.itemTitleCompact, color = colors.ink)
-                CivilightText(look.line, type.small, color = colors.ink3)
-            }
-            trailing?.let { TextAction(it.label, { onButton(it) }, Modifier.widthIn(min = 44.dp), color = colors.ink2, style = type.small) }
-            if (trailing == null && location != null) LocationAction(location, onLocation)
-        }
-        if (below.isNotEmpty()) ButtonsRow(below, onButton)
     }
 }
 

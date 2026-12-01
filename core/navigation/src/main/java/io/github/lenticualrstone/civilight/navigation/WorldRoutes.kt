@@ -4,7 +4,8 @@ import io.github.lenticualrstone.civilight.model.Key
 import kotlinx.serialization.Serializable
 
 /**
- * 세계: 용어 · 장소 · 세력 lists (WLD-01 … WLD-05) on [tab]. [createTerm] = open the create card of [tab]
+ * 세계관: 설정집 (용어) · 국가 · 세력 lists (WLD-01 … WLD-05) on [tab]; 인물 and 연표 are their own routes behind
+ * the same tab row (0.9.3). [createTerm] = open the create card of [tab]
  * on arrival (LIB-13 `세계 용어 하나 적기`; 2026-11-30 home 빠른 추가 for places and nations too; the field keeps
  * its name so stored routes still decode). The world screen consumes it once with an entry-scoped
  * `rememberSaveable` "handled" flag (do not replace the route: another route value is another entry,
@@ -15,10 +16,30 @@ data class World(
     override val projectKey: Key,
     val tab: WorldTab = WorldTab.TERMS,
     val createTerm: Boolean = false,
+    /**
+     * (0.9.3) [tab] was picked on the 세계관 tab row: it opens as is, never the tab remembered for the project
+     * (the default route `TERMS` otherwise opens the remembered tab). Default false, so stored routes decode.
+     */
+    val tabExplicit: Boolean = false,
 ) : WorldRoute, ProjectRoute, LensScreen, ListPaneRoute
 
+/**
+ * The 세계관 list tabs. (0.9.3) [PLACES] and [EVENTS] are retired: places moved to [PlaceList] (지도 · 장소) and
+ * events to [Timeline]. Both stay so stored back stacks and `_app/view.json › worldTab` still decode; a
+ * `World` route naming them is sent on to the new screen.
+ */
 @Serializable
 enum class WorldTab { TERMS, NATIONS, FACTIONS, PLACES, EVENTS }
+
+/**
+ * (0.9.3) 지도 › 장소: the place list (was the 세계 `장소` tab). [createPlace] opens the place create card once on
+ * arrival (home 빠른 추가 `장소`). Owned by the world area, which draws the place cards.
+ */
+@Serializable
+data class PlaceList(
+    override val projectKey: Key,
+    val createPlace: Boolean = false,
+) : WorldRoute, ProjectRoute, LensScreen, ListPaneRoute
 
 /** 용어 카드 (WLD-08, WLD-16, WLD-19 … WLD-25). */
 @Serializable
@@ -62,3 +83,14 @@ data class TravelModes(override val projectKey: Key) : WorldRoute, ProjectRoute
 /** (2026-11-26) 프로젝트 설정 › 묶음 기준 (board `ImmPlaceRules`): the character fields read as 소속 · 거주 · 국적. */
 @Serializable
 data class AffiliationBasisSettings(override val projectKey: Key) : WorldRoute, ProjectRoute
+
+/**
+ * (0.9.3) 태그 모아보기: the items carrying [tagKey] across 설정집 · 국가 · 세력 · 인물 · 연표 · 장소, from the 세계관
+ * tag row or a `#` search row. A full screen of its own (no list | detail pair); not lens-dependent.
+ */
+@Serializable
+data class TagItems(override val projectKey: Key, val tagKey: Key) : WorldRoute, ProjectRoute
+
+/** (0.9.3) 프로젝트 설정 › 설정집 카테고리: make, rename, order and delete the term categories. */
+@Serializable
+data class TermCategorySettings(override val projectKey: Key) : WorldRoute, ProjectRoute

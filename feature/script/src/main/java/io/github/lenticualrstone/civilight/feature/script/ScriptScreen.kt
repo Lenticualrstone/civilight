@@ -118,10 +118,6 @@ import io.github.lenticualrstone.civilight.feature.script.input.FindSheetKey
 import io.github.lenticualrstone.civilight.feature.script.input.KindMenu
 import io.github.lenticualrstone.civilight.feature.script.input.KindMenuSheet
 import io.github.lenticualrstone.civilight.feature.script.input.KindMenuSheetKey
-import io.github.lenticualrstone.civilight.feature.script.input.MarkPickSheet
-import io.github.lenticualrstone.civilight.feature.script.input.MarkPickSheetKey
-import io.github.lenticualrstone.civilight.feature.script.input.PlantSheet
-import io.github.lenticualrstone.civilight.feature.script.input.PlantSheetKey
 import io.github.lenticualrstone.civilight.feature.script.input.DraftCueChips
 import io.github.lenticualrstone.civilight.feature.script.input.DraftCueSheet
 import io.github.lenticualrstone.civilight.feature.script.input.DraftCueSheetKey
@@ -201,7 +197,6 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.game.GameTools
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 import io.github.lenticualrstone.civilight.model.script.ScriptPreview
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.NewUnitSheet
 import io.github.lenticualrstone.civilight.navigation.ProjectSearch
 import io.github.lenticualrstone.civilight.navigation.RecorderRecordDetail
@@ -400,18 +395,6 @@ private fun scriptSheet(
                 DraftCueSheet(key, doc, onPick = vm::addDraftCue, onNewAsset = { kind ->
                     AssetForm.kindOf(kind)?.let { open(AssetFormSheetKey(route.projectKey, kind = it)) }
                 })
-            }
-        }
-        is PlantSheetKey -> {
-            { PlantSheet(key, doc) { name, payoff -> vm.plantMark(key.blockKey, name, payoff) } }
-        }
-        is MarkPickSheetKey -> {
-            {
-                MarkPickSheet(
-                    key, doc, unlocked,
-                    onMention = { f -> vm.mentionMark(f, key.blockKey) },
-                    onPayoff = { f -> vm.payoffMark(f, key.blockKey) },
-                )
             }
         }
         is SpeakerSheetKey -> {
@@ -886,7 +869,6 @@ private fun ScriptFrame(
             CommandAction.SetLens -> headerScene?.let(vm::setLensToScene)
             is CommandAction.Renumber -> sheets.open(RenumberSheet(route.projectKey, action.unitKey))
             CommandAction.SelectMode -> startSelect()
-            CommandAction.OpenCheckCenter -> deps.navigator.push(CheckCenter(route.projectKey))
             CommandAction.OpenAssets -> if (game) deps.navigator.push(ScriptAssets(route.projectKey))
             is CommandAction.Search -> deps.navigator.push(ProjectSearch(route.projectKey, action.query))
             else -> Unit
@@ -1775,8 +1757,6 @@ private fun blockActions(
         // SCR-49: not the last block → `씬 나누기` below it; the last → `다음 씬 만들기` after its scene.
         BlockMenuItem.SCENE_CUT -> ({ sheets.open(ScriptOps.newSceneSheet(doc, route.projectKey, key, row.sceneKey, unitKey)) })
         BlockMenuItem.BRANCH -> ({ vm.createBranchAt(row.sceneKey, key) })
-        BlockMenuItem.PLANT -> ({ if (!vm.readOnly) sheets.open(io.github.lenticualrstone.civilight.feature.script.input.PlantSheetKey(route.projectKey, key)) })
-        BlockMenuItem.MENTION_OR_PAYOFF -> ({ if (!vm.readOnly) sheets.open(io.github.lenticualrstone.civilight.feature.script.input.MarkPickSheetKey(route.projectKey, key)) })
         BlockMenuItem.DISPLAY_NAME, BlockMenuItem.PROPS -> ({ openPanel(PanelTab.PROPS) })
         BlockMenuItem.TIME -> ({ openPanel(PanelTab.TIME) })
         BlockMenuItem.REF -> ({ openPanel(PanelTab.REF) })

@@ -346,6 +346,7 @@ internal fun routeOf(target: ProjectSettingsTarget, projectKey: Key): Route = wh
     ProjectSettingsTarget.TRANSITION -> TransitionTextSettings(projectKey)
     ProjectSettingsTarget.TAGS -> TagSettings(projectKey)
     ProjectSettingsTarget.AFFILIATION_BASIS -> AffiliationBasisSettings(projectKey)
+    ProjectSettingsTarget.TERM_CATEGORIES -> io.github.lenticualrstone.civilight.navigation.TermCategorySettings(projectKey)
 }
 
 @Composable

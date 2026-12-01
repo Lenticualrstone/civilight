@@ -4,7 +4,6 @@ import io.github.lenticualrstone.civilight.designsystem.text.CopyLint
 import io.github.lenticualrstone.civilight.designsystem.theme.MotionLint
 import io.github.lenticualrstone.civilight.model.app.PaneSplit
 import io.github.lenticualrstone.civilight.navigation.CastList
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.RecorderInbox
@@ -83,7 +82,6 @@ class PaneSplitAndMotionTest {
         assertEquals(PaneSplit.Modules.WORLD, ListDetailPairs.moduleOf(World("P")))
         assertEquals(PaneSplit.Modules.TIMELINE, ListDetailPairs.moduleOf(Timeline("P")))
         assertEquals(PaneSplit.Modules.RECORDER, ListDetailPairs.moduleOf(RecorderInbox()))
-        assertEquals(PaneSplit.Modules.CHECKS, ListDetailPairs.moduleOf(CheckCenter("P")))
         assertNull(ListDetailPairs.moduleOf(Script("P")))
         assertTrue(ListDetailPairs.isList(CastList("P")))
         assertFalse(ListDetailPairs.isList(Library))

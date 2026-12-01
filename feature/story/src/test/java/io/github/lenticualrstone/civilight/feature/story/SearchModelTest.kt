@@ -6,7 +6,6 @@ import io.github.lenticualrstone.civilight.domain.story.search.SearchItem
 import io.github.lenticualrstone.civilight.domain.story.search.SearchSectionKind
 import io.github.lenticualrstone.civilight.feature.story.search.SearchModel
 import io.github.lenticualrstone.civilight.feature.story.search.SearchTap
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.Script
 import io.github.lenticualrstone.civilight.navigation.TermCard
@@ -27,12 +26,11 @@ class SearchModelTest {
 
     @Test
     fun contextFollowsTheScreenUnderTheOverlay() {
-        val inScript = SearchModel.context(doc, Script(p, blockKey = K.BLOCK_043), locked = true, openChecks = 3)
+        val inScript = SearchModel.context(doc, Script(p, blockKey = K.BLOCK_043), locked = true)
         assertTrue(inScript.inScript)
         assertEquals(K.SCENE_1_7_3, inScript.currentSceneKey)
         assertEquals(K.EPISODE_1_7, inScript.currentEpisodeKey)
-        assertEquals(3, inScript.openCheckCount)
-        val home = SearchModel.context(doc, ProjectHome(p), locked = true, openChecks = 0)
+        val home = SearchModel.context(doc, ProjectHome(p), locked = true)
         assertFalse(home.inScript)
         assertNull(home.currentSceneKey)
         assertEquals("the episode of the last edit (#043 line, 1-7)", K.EPISODE_1_7, home.currentEpisodeKey)
@@ -40,7 +38,7 @@ class SearchModelTest {
 
     @Test
     fun srch01_termAndLineRowsOpenTheirCardAndBlock() {
-        val context = SearchModel.context(doc, ProjectHome(p), locked = true, openChecks = 3)
+        val context = SearchModel.context(doc, ProjectHome(p), locked = true)
         val result = ProjectSearch(doc, context).search("오리지", SearchFilter.ALL)
         val term = result.section(SearchSectionKind.TERM)!!.items.first() as SearchItem.TermItem
         assertEquals(SearchTap.Open(TermCard(p, term.key)), SearchModel.tap(p, term, context))
@@ -49,15 +47,11 @@ class SearchModelTest {
     }
 
     @Test
-    fun commandsRouteToTheLensTheCheckCenterAndRenumber_STO38() {
-        val home = SearchModel.context(doc, ProjectHome(p), locked = true, openChecks = 3)
-        val commands = ProjectSearch(doc, home).search("", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)?.items.orEmpty()
-            .ifEmpty { ProjectSearch(doc, home).search("점검", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)!!.items }
-        val open = commands.filterIsInstance<SearchItem.CommandItem>().first { it.label.text.startsWith("점검 센터") }
-        assertEquals(SearchTap.Open(CheckCenter(p)), SearchModel.tap(p, open, home))
+    fun commandsRouteToTheLensAndRenumber_STO38() {
+        val home = SearchModel.context(doc, ProjectHome(p), locked = true)
         val lens = ProjectSearch(doc, home).search("시점", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)!!.items.single() as SearchItem.CommandItem
         assertEquals(SearchTap.Lens, SearchModel.tap(p, lens, home))
-        val script = SearchModel.context(doc, Script(p, sceneKey = K.SCENE_1_7_3), locked = true, openChecks = 0)
+        val script = SearchModel.context(doc, Script(p, sceneKey = K.SCENE_1_7_3), locked = true)
         val toScene = ProjectSearch(doc, script).search("렌즈", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)!!.items.single()
         assertEquals(SearchTap.LensToScene(K.SCENE_1_7_3), SearchModel.tap(p, toScene, script))
         val renumber = ProjectSearch(doc, script).search("번호", SearchFilter.COMMAND).section(SearchSectionKind.COMMAND)!!.items.single()
@@ -66,12 +60,20 @@ class SearchModelTest {
 
     @Test
     fun emptySearchOffersSimilarNamesAndTermCreation() {
-        val context = SearchModel.context(doc, ProjectHome(p), locked = true, openChecks = 0)
+        val context = SearchModel.context(doc, ProjectHome(p), locked = true)
         val result = ProjectSearch(doc, context).search("오리지누", SearchFilter.ALL)
         assertNotNull(result.empty)
         val empty = result.empty!!
         assertTrue(empty.similar.isNotEmpty())
         assertTrue(SearchModel.tap(p, empty.similar.first()) is SearchTap.Open)
         assertEquals(World(p, WorldTab.TERMS, createTerm = true), SearchModel.createTerm(p))
+    }
+
+    @Test
+    fun hashTagRowOpensTheTagOverview() {
+        val item = SearchItem.TagItem("TG", io.github.lenticualrstone.civilight.domain.story.search.Highlight("결사원", emptyList()), 2)
+        val ctx = SearchModel.context(doc, null, locked = true)
+        assertEquals(SearchTap.Open(io.github.lenticualrstone.civilight.navigation.TagItems(p, "TG")), SearchModel.tap(p, item, ctx))
+        assertEquals("항목 2", item.action)
     }
 }

@@ -74,6 +74,15 @@ class TimeStatesTest {
     }
 
     @Test
+    fun `0_9_3 시간 없이 still creates a world event from the 연표 +`() {
+        val none = withMode(doc, WorldTimeMode.NONE)
+        val draft = io.github.lenticualrstone.civilight.feature.world.common.WorldCreateDraft.event().copy(name = "새 사건")
+        assertTrue(io.github.lenticualrstone.civilight.feature.world.common.WorldCreateCards.canCreate(none, draft))
+        val saved = EventForms.save(none, io.github.lenticualrstone.civilight.feature.world.common.WorldCreateCards.eventDraft(draft), null, WorldTestFixture.ctx()) as EventSave.Saved
+        assertEquals("새 사건", saved.doc.index.event(saved.eventKey)!!.title)
+    }
+
+    @Test
     fun `WLD-T51 시간 없이 turns the module off`() {
         assertFalse(TimelineState.build(withMode(doc, WorldTimeMode.NONE), TimelineView.EPISODE, null, false).available)
         assertFalse(timelineAvailable(withMode(doc, WorldTimeMode.NONE)))

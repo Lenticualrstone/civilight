@@ -40,7 +40,7 @@ class ItemTrashFlow(private val deps: FeatureDeps, private val projectKey: Key) 
         }
     }
 
-    /** `휴지통으로`, then the toast `인물 노아 지움 · 참조 20 · 점검 센터` with `되돌리기`. */
+    /** `휴지통으로`, then the toast `인물 노아 지움 · 참조 20` with `되돌리기`. */
     fun delete(kind: EntityKind, key: Key) {
         deps.appScope.launch {
             deps.stores.recorder.ensureLoaded()

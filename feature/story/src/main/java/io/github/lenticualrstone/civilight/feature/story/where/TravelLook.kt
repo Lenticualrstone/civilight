@@ -1,4 +1,4 @@
-package io.github.lenticualrstone.civilight.feature.story.check
+package io.github.lenticualrstone.civilight.feature.story.where
 
 import io.github.lenticualrstone.civilight.domain.checks.CheckResult
 import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter

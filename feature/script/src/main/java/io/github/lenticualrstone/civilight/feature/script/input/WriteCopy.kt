@@ -57,8 +57,6 @@ object WriteCopy {
     const val UNDO_REPLACE = "바꾸기"
     const val UNDO_VERSION_TEXT = "이 판 글로"
     const val UNDO_NAME = "표시 이름"
-    const val UNDO_MARK = "복선"
-    const val UNDO_TODO = "할 일"
 
     // 찾기 (SCR-68) and 바꾸기 (SCR-75).
     const val FIND_HINT = "명령 · 블록 · 인물 · 씬 이동"
@@ -114,23 +112,7 @@ object WriteCopy {
 
     // 속성 rows (SCR-77, SCR-78).
     const val BLOCK_DISPLAY_NAME = "이 블록만 · 표시 이름"
-    const val PLANT = "복선 심기"
-    const val MENTION_OR_PAYOFF = "다시 언급 · 거두기"
-    const val MENTION = "다시 언급"
-    const val PAYOFF = "거두기"
-    const val TODO = "할 일"
-    const val MARK_NAME = "이름"
-    const val PAYOFF_AT = "거둘 곳"
-    const val PAYOFF_NONE = "정하지 않음"
 
-    /** `TODO_COPY_SCR_PLANT_CONFIRM` (suggestion). */
-    const val PLANT_CONFIRM = "심기"
-    const val OPEN = "열림"
-    const val PAID_OFF = "거둠"
-    const val DONE = "끝냄"
-    const val NO_MARKS = "복선 없음"
-
-    fun markLine(name: String, state: String): String = "복선 · $name · $state"
 
     fun kindReason(reason: KindChange.Blocked): String = when (reason) {
         KindChange.Blocked.HAS_CUES -> KIND_HAS_CUES
@@ -147,15 +129,13 @@ object WriteCopy {
     val all: List<String> = listOf(
         SUB_NARRATION, SUB_DIRECTION, SUB_CHOICE, SUB_SYSTEM, SUB_MEMO, OFF, KIND_HAS_CUES, KIND_CHOICE_LINES,
         MERGE_SCENE_START, MERGE_KIND, MERGE_SPEAKER, EDITING_TAG, CUE_REMOVE, CUE_ADD, CUE_ASSET_SUB, CUE_EFFECT_SUB, FRESH_SENT, FRESH_SPLIT, FRESH_MERGED, READ_ONLY_LINE, UNDO_SEND, UNDO_EDIT, UNDO_NEXT_SCENE, UNDO_REPLACE,
-        UNDO_VERSION_TEXT, UNDO_NAME, UNDO_MARK, UNDO_TODO, FIND_HINT, FIND_FIELD, REPLACE_FIND, REPLACE_WITH, CHECK_ALL,
+        UNDO_VERSION_TEXT, UNDO_NAME, FIND_HINT, FIND_FIELD, REPLACE_FIND, REPLACE_WITH, CHECK_ALL,
         PARTICLE_CHECK, NO_HITS, COMMANDS, READ_ALOUD_CMD, VERSIONS_CMD, KEEP_VERSION_CMD, replaced(3), blocksSection(12),
-        VERSIONS_TITLE, VERSION_NAME, NO_VERSIONS, EXPORTED, hiddenSceneRow(12), BLOCK_DISPLAY_NAME, MARK_NAME, PAYOFF_AT,
-        PAYOFF_NONE, OPEN, PAID_OFF, DONE, NO_MARKS, markLine("등불", OPEN), TODO,
+        VERSIONS_TITLE, VERSION_NAME, NO_VERSIONS, EXPORTED, hiddenSceneRow(12), BLOCK_DISPLAY_NAME,
         KIND_KEEPS_DATA, projectBlocksSection(12), commandRow(READ_ALOUD_CMD), sceneLabel(3), versionBlocks(12),
     )
 
     val buttons: List<String> = listOf(
-        REPLACE, replaceButton(12), PREV, FROM_START, CLOSE, NEXT, KEEP_VERSION, SAVE, TO_THIS_VERSION, PLANT,
-        MENTION_OR_PAYOFF, MENTION, PAYOFF, PLANT_CONFIRM,
+        REPLACE, replaceButton(12), PREV, FROM_START, CLOSE, NEXT, KEEP_VERSION, SAVE, TO_THIS_VERSION,
     )
 }

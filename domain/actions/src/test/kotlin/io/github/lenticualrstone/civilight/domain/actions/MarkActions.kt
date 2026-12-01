@@ -8,6 +8,8 @@ import io.github.lenticualrstone.civilight.model.nfc
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 
 /**
+ * (0.9.3) Test fixture only: no screen plants a 복선 any more, but saved ones still travel through block merge,
+ * empty and purge, which `Actions020Test` checks with these builders.
  * (0.2.0, N-41, SCR-77) Foreshadowing writes: `복선 심기`, `다시 언급`, `거두기`. Each is one undo step
  * for the caller. Reads (list, filters `열림 · 거둠 · 끝냄`, counts, where a mark is drawn after a
  * block delete) are `core:model` `Marks`; memo `할 일` is [BlockFieldActions.setTodo].

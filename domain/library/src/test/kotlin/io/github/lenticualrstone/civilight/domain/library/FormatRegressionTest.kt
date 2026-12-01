@@ -16,6 +16,7 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.file.Features
 import io.github.lenticualrstone.civilight.model.file.PackagePaths
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
+import io.github.lenticualrstone.civilight.model.sample.ExampleKeys
 import io.github.lenticualrstone.civilight.model.sample.ExampleProject
 import io.github.lenticualrstone.civilight.model.sample.ExampleRecorder
 import org.junit.Assert.assertArrayEquals
@@ -75,7 +76,8 @@ class FormatRegressionTest {
                 ),
             )
             val stored = ZipCodec.read(bytes)
-            if (version == FormatVersion.CURRENT) {
+            // Every file no upgrade step touches (1.0 and 1.1 alike) writes back to the same units.
+            if (pkg.appliedUpgrades.isEmpty()) {
                 assertEquals("$file", stored.paths, again.paths)
                 for (path in stored.paths.filter { it != PackagePaths.MANIFEST && it != PackagePaths.PROJECT }) assertArrayEquals("$file $path", stored[path], again[path])
                 // (0.2.0, G-3) A file without `gameTools` gets it decided on read; nothing else of project.json changes.
@@ -101,7 +103,15 @@ class FormatRegressionTest {
         val unknown = pkg.doc.project.ext?.get("_unknown")?.jsonObject
         assertEquals(setOf("format"), unknown?.keys)
         val built = expected()
-        assertEquals(built.copy(app = pkg.doc.app, project = built.project.copy(ext = pkg.doc.project.ext)), pkg.doc)
+        // (0.9.3, format 1.1) The 1.1 file adds 설정집 카테고리 `지명 · 기술` on two terms; nothing else differs.
+        val doc = pkg.doc
+        assertEquals(listOf("지명", "기술"), doc.project.termCategories.map { it.name })
+        assertEquals(2, doc.world.terms.single { it.key == ExampleKeys.TERM_ORIGINIUM_LANTERN }.categoryKeys.size)
+        val stripped = doc.copy(
+            project = doc.project.copy(termCategories = emptyList()),
+            world = doc.world.copy(terms = doc.world.terms.map { it.copy(categoryKeys = emptyList()) }),
+        )
+        assertEquals(built.copy(app = pkg.doc.app, project = built.project.copy(ext = pkg.doc.project.ext)), stripped)
         assertEquals(ExampleRecorder.projectFile().records.map { it.key }.toSet(), pkg.recorder!!.records.map { it.key }.toSet())
     }
 }

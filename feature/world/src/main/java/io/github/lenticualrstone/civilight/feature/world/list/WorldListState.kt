@@ -6,6 +6,8 @@ import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.domain.world.item.WorldList
 import io.github.lenticualrstone.civilight.domain.world.term.CandidateIndex
 import io.github.lenticualrstone.civilight.domain.world.term.TermAccess
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategories
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy
 import io.github.lenticualrstone.civilight.domain.world.term.TermListRow
 import io.github.lenticualrstone.civilight.domain.world.term.TermQueries
 import io.github.lenticualrstone.civilight.domain.world.time.EventMasks
@@ -21,31 +23,35 @@ import io.github.lenticualrstone.civilight.navigation.WorldTab
 import io.github.lenticualrstone.civilight.ui.labels.UnitLabels
 import io.github.lenticualrstone.civilight.ui.lens.LensRules
 
-/** (0.7.4) The five segments `용어 · 국가 · 세력 · 장소 · 사건` (`지도` lives at top-level Home and inside Nation/Place cards). */
-enum class WorldSegment(val label: String, val tab: WorldTab) {
-    TERMS(WorldCopy.TAB_TERMS, WorldTab.TERMS),
-    NATIONS(WorldCopy.TAB_NATIONS, WorldTab.NATIONS),
-    FACTIONS(WorldCopy.TAB_FACTIONS, WorldTab.FACTIONS),
-    PLACES(WorldCopy.TAB_PLACES, WorldTab.PLACES),
-    EVENTS(WorldCopy.TAB_EVENTS, WorldTab.EVENTS),
+/**
+ * The 세계관 tabs the `World` screen shows itself: `설정집 · 국가 · 세력` (0.9.3). 인물 and 연표 are other routes
+ * behind the same tab row; 장소 moved to 지도 › 장소 and 사건 into 연표.
+ */
+enum class WorldSegment(val tab: WorldTab) {
+    TERMS(WorldTab.TERMS),
+    NATIONS(WorldTab.NATIONS),
+    FACTIONS(WorldTab.FACTIONS),
     ;
 
     companion object {
-        val labels: List<String> = entries.map { it.label }
-
-        fun of(tab: WorldTab): WorldSegment = entries.first { it.tab == tab }
+        /** The segment of [tab]; the retired `PLACES` / `EVENTS` read as `TERMS`. */
+        fun of(tab: WorldTab): WorldSegment = entries.firstOrNull { it.tab == tab } ?: TERMS
     }
 }
 
 /** Which tab opens (WLD-01: remembered per project `[PROPOSED]`, in `_app/view.json › worldTab`). */
 object WorldTabs {
+    /** The tabs the `World` screen shows (and remembers). */
+    val shown: Set<WorldTab> = WorldSegment.entries.mapTo(LinkedHashSet()) { it.tab }
+
     /**
-     * A route naming another tab than the default wins (a link into `장소`); the default route
-     * opens the tab remembered for the project, else `용어`.
+     * A route naming another tab than the default wins (a link into `국가`), and so does a tab picked on the tab
+     * row ([explicit]); the default route opens the tab remembered for the project, else `설정집`. (0.9.3) The
+     * retired `PLACES` / `EVENTS`, remembered or routed, read as `TERMS`.
      */
-    fun initial(routeTab: WorldTab, remembered: String?): WorldTab {
-        if (routeTab != WorldTab.TERMS) return routeTab
-        return WorldTab.entries.firstOrNull { it.name == remembered } ?: WorldTab.TERMS
+    fun initial(routeTab: WorldTab, remembered: String?, explicit: Boolean = false): WorldTab {
+        if (explicit || routeTab != WorldTab.TERMS) return routeTab.takeIf { it in shown } ?: WorldTab.TERMS
+        return WorldTab.entries.firstOrNull { it.name == remembered }?.takeIf { it in shown } ?: WorldTab.TERMS
     }
 
     fun kindOf(tab: WorldTab): WorldKind = when (tab) {
@@ -103,7 +109,7 @@ sealed interface WorldListItem {
         override val id: String get() = "cand:$key"
     }
 
-    /** (0.7.4) A row of the `사건` tab: world/historical or story event opening `EventDetail`. */
+    /** (0.7.4) An event row (0.9.3: of the 연표 `목록` view): world/historical or story event opening `EventDetail`. */
     data class EventRow(val key: Key, val title: String, val fragment: String, val right: String) : WorldListItem {
         override val id: String get() = "event:$key"
     }
@@ -118,21 +124,31 @@ data class WorldListUi(
     val candidatesPending: Boolean,
 )
 
+/**
+ * (0.9.3) How the 설정집 list shows its terms: `목록` (reveal sections) or `카테고리별` ([grouped]: one section per
+ * category, then `미분류`), and the one category chip picked ([categoryKey], null = `전체`). Kept on screen only.
+ */
+data class TermView(val grouped: Boolean = false, val categoryKey: Key? = null)
+
 /** Builds the 세계 list for one tab (WLD-02, WLD-03, WLD-04; 0.7.4 adds 국가 & 사건) at the lens. */
 object WorldListState {
-    fun build(doc: ProjectDoc, tab: WorldTab, index: CandidateIndex, hiddenOpen: Boolean): WorldListUi {
+    fun build(doc: ProjectDoc, tab: WorldTab, index: CandidateIndex, hiddenOpen: Boolean, termView: TermView = TermView()): WorldListUi {
         val lens = LensRules.effective(doc, doc.app.view.lens.point)
         val items = when (tab) {
-            WorldTab.TERMS -> termItems(doc, lens, index, hiddenOpen)
+            WorldTab.TERMS -> termItems(doc, lens, index, hiddenOpen, termView)
             WorldTab.NATIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).nationList())
             WorldTab.FACTIONS -> worldItems(WorldKind.FACTION, WorldCards(doc, hiddenOpen).factionList())
             WorldTab.PLACES -> worldItems(WorldKind.PLACE, WorldCards(doc, hiddenOpen).placeList())
-            WorldTab.EVENTS -> eventItems(doc, hiddenOpen)
+            WorldTab.EVENTS -> events(doc, hiddenOpen)
         }
         return WorldListUi(doc.project.name, tab, items, candidatesPending = tab == WorldTab.TERMS && doc.project.termCandidates && !index.complete)
     }
 
-    private fun eventItems(doc: ProjectDoc, hiddenOpen: Boolean): List<WorldListItem> {
+    /**
+     * The events as a list (0.9.3: the 연표 `목록` view, was the 세계 `사건` tab): `세계 사건` then `이야기 사건`, with
+     * the `숨긴 씬` lock row. It does not depend on the world-time mode, so a `시간 없이` project lists its events.
+     */
+    fun events(doc: ProjectDoc, hiddenOpen: Boolean): List<WorldListItem> {
         val live = doc.world.events
             .filter { it.deletedAt == null }
             .sortedWith(compareBy<TimelineEvent>({ it.worldDate?.year ?: Int.MAX_VALUE }, { it.order }, { it.key }))
@@ -172,7 +188,7 @@ object WorldListState {
         return out
     }
 
-    private fun termItems(doc: ProjectDoc, lens: LensPoint, index: CandidateIndex, hiddenOpen: Boolean): List<WorldListItem> {
+    private fun termItems(doc: ProjectDoc, lens: LensPoint, index: CandidateIndex, hiddenOpen: Boolean, view: TermView): List<WorldListItem> {
         val queries = TermQueries(doc, index, TermAccess(hiddenOpen))
         val list = queries.list(lens)
         val out = ArrayList<WorldListItem>()
@@ -181,13 +197,36 @@ object WorldListState {
             out += WorldListItem.Empty(list.emptyLine!!, WorldCopy.CREATE_TERM)
             return out
         }
-        if (list.revealed.isNotEmpty()) {
-            out += WorldListItem.Section(list.revealedTitle)
-            list.revealed.mapTo(out, ::termRow)
-        }
-        if (list.pending.isNotEmpty()) {
-            out += WorldListItem.Section(list.pendingTitle)
-            list.pending.mapTo(out, ::termRow)
+        // (0.9.3) 설정집 카테고리: a picked chip keeps only its terms; `카테고리별` groups by category.
+        val categories = TermCategories.all(doc)
+        val filter = view.categoryKey?.takeIf { k -> categories.any { it.key == k } }
+        fun held(row: TermListRow): List<Key> = doc.index.term(row.termKey)?.categoryKeys.orEmpty()
+        val revealed = if (filter == null) list.revealed else list.revealed.filter { filter in held(it) }
+        val pending = if (filter == null) list.pending else list.pending.filter { filter in held(it) }
+        if (view.grouped && categories.isNotEmpty()) {
+            val rows = revealed + pending
+            for (category in categories) {
+                if (filter != null && category.key != filter) continue
+                val inCategory = rows.filter { category.key in held(it) }
+                if (inCategory.isEmpty()) continue
+                out += WorldListItem.Section(category.name)
+                inCategory.mapTo(out, ::termRow)
+            }
+            val known = categories.mapTo(HashSet()) { it.key }
+            val loose = if (filter != null) emptyList() else rows.filter { r -> held(r).none { it in known } }
+            if (loose.isNotEmpty()) {
+                out += WorldListItem.Section(TermCategoryCopy.UNCATEGORIZED)
+                loose.mapTo(out, ::termRow)
+            }
+        } else {
+            if (revealed.isNotEmpty()) {
+                out += WorldListItem.Section(list.revealedTitle)
+                revealed.mapTo(out, ::termRow)
+            }
+            if (pending.isNotEmpty()) {
+                out += WorldListItem.Section(list.pendingTitle)
+                pending.mapTo(out, ::termRow)
+            }
         }
         // (0.2.0, WLD-73) The candidate list is the last section while the project's `용어 후보` is on.
         queries.candidateSection(lens)?.let { section ->

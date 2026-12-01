@@ -26,7 +26,6 @@ data class DeleteImpactSheet(
     val owned: List<ImpactRow>,
     val staysTitle: String,
     val stays: List<ImpactRow>,
-    val checkRow: Pair<String, String>,
     val mergeRow: Triple<String, String, String>,
     val footnote: String,
     val cancelLabel: String,
@@ -92,7 +91,6 @@ data class DeleteImpact(
             owned = owned,
             staysTitle = "제자리에 남음 · 지운 ${word}${directionParticle(word)} 보임",
             stays = stays,
-            checkRow = "점검 센터" to "◇ 1줄로 모임 · 한꺼번에 바꾸기",
             mergeRow = Triple("중복이면", "지우지 않고 합치기", "다른 ${word}${withParticle(word)} 합치기 ›"),
             footnote = "휴지통 · 30일 · 되살리면 다시 이어짐",
             cancelLabel = "취소",
@@ -100,14 +98,13 @@ data class DeleteImpact(
         )
     }
 
-    /** Toast after deleting: `인물 노아 지움 · 참조 20 · 점검 센터 · 되돌리기`, or `인물 노아 지움 · 되돌리기`. */
+    /** Toast after deleting: `인물 노아 지움 · 참조 20 · 되돌리기`, or `인물 노아 지움 · 되돌리기`. */
     val deletedToast: String
         get() = buildList {
             add("${kind.label} $name 지움")
             if (referenceCount > 0) {
                 add("참조 $referenceCount")
                 if (heldWarnings > 0) add("▲ 공개 전 사용 $heldWarnings")
-                add("점검 센터")
             }
             add("되돌리기")
         }.joinToString(CastCopy.SEP)

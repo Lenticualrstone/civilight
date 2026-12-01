@@ -78,7 +78,7 @@ class MapCopyLintTest {
     @Test
     fun `formatted copy reads as the specs and boards`() {
         assertEquals("잿빛 새벽의 등불 · 세계", MapCopy.listSmall("잿빛 새벽의 등불"))
-        assertEquals("세계 · 지도 · 색면", MapCopy.viewSmall("색면"))
+        assertEquals("지도 · 색면", MapCopy.viewSmall("색면"))
         assertEquals("하층 구역 지도 · 편집", MapCopy.editTitle("하층 구역 지도"))
         assertEquals("120%", MapCopy.zoomLabel(120))
         assertEquals("세계 지도 · 핀 ‘상층’", MapCopy.parentTag("세계 지도", "상층"))

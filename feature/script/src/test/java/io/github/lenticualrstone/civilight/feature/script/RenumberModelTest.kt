@@ -54,6 +54,5 @@ class RenumberModelTest {
         assertEquals(CommandAction.Renumber(K.EPISODE_1_7), CommandRouting.route(doc, K.EPISODE_1_7, "번호 다시 매기기 · 1-7"))
         assertEquals(CommandAction.Renumber(K.EPISODE_1_8), CommandRouting.route(doc, K.EPISODE_1_7, "번호 다시 매기기 · 1-8"))
         assertEquals(CommandAction.Search("번호 다시 매기기 · 9-9"), CommandRouting.route(doc, K.EPISODE_1_7, "번호 다시 매기기 · 9-9"))
-        assertEquals(CommandAction.OpenCheckCenter, CommandRouting.route(doc, K.EPISODE_1_7, "점검 센터 열기"))
     }
 }

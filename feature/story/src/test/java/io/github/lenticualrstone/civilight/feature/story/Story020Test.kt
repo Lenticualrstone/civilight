@@ -15,7 +15,6 @@ import io.github.lenticualrstone.civilight.domain.story.search.SearchMore
 import io.github.lenticualrstone.civilight.domain.story.search.SearchSectionKind
 import io.github.lenticualrstone.civilight.domain.story.search.Highlight
 import io.github.lenticualrstone.civilight.domain.story.travel.TravelSettings
-import io.github.lenticualrstone.civilight.feature.story.check.CheckModel
 import io.github.lenticualrstone.civilight.feature.story.search.SearchModel
 import io.github.lenticualrstone.civilight.feature.story.search.SearchTap
 import io.github.lenticualrstone.civilight.navigation.CastList
@@ -72,7 +71,7 @@ class Story020Test {
         val home = SearchModel.withoutLensCommands(ProjectSearch(doc, SearchContext(currentEpisodeKey = K.EPISODE_1_7)).search("", SearchFilter.COMMAND))
         val commands = home.section(SearchSectionKind.COMMAND)!!.items.map { (it as SearchItem.CommandItem).command }
         assertFalse(SearchCommand.CHANGE_LENS in commands)
-        assertTrue(SearchCommand.OPEN_CHECKS in commands)
+        assertTrue(SearchCommand.RENUMBER in commands)
         val script = SearchModel.withoutLensCommands(
             ProjectSearch(doc, SearchContext(inScript = true, currentSceneKey = K.SCENE_1_7_3, currentEpisodeKey = K.EPISODE_1_7)).search("", SearchFilter.COMMAND),
         )
@@ -86,7 +85,7 @@ class Story020Test {
     @Test
     fun searchKeepsChangeLensOverTheCastAndWorldHeads() {
         for (below in listOf(CastList(p), World(p))) {
-            val context = SearchModel.context(doc, below, locked = true, openChecks = 0)
+            val context = SearchModel.context(doc, below, locked = true)
             val result = SearchModel.withoutLensCommands(ProjectSearch(doc, context).search("시점", SearchFilter.COMMAND), below)
             val lens = result.section(SearchSectionKind.COMMAND)!!.items.single() as SearchItem.CommandItem
             assertEquals(SearchCommand.CHANGE_LENS, lens.command)
@@ -95,25 +94,11 @@ class Story020Test {
         }
         for (below in listOf(ProjectHome(p), Script(p, sceneKey = K.SCENE_1_7_3), CharacterProfile(p, K.SERA), TermCard(p, K.TERM_ORIGINIUM_LANTERN), null)) {
             assertFalse(below.toString(), SearchModel.keepsLensCommand(below))
-            val context = SearchModel.context(doc, below, locked = true, openChecks = 0)
+            val context = SearchModel.context(doc, below, locked = true)
             val all = SearchModel.withoutLensCommands(ProjectSearch(doc, context).search("", SearchFilter.COMMAND), below)
             val commands = all.section(SearchSectionKind.COMMAND)?.items.orEmpty().map { (it as SearchItem.CommandItem).command }
             assertFalse(below.toString(), SearchCommand.CHANGE_LENS in commands || SearchCommand.LENS_TO_SCENE in commands)
         }
-    }
-
-    /** S-2: with the app defaults (travel check off) and the switch off, no `이동` or `보이스` chip. */
-    @Test
-    fun checkCenterChipsFollowTheGates() {
-        val off = doc.copy(project = doc.project.copy(gameTools = false))
-        val inputs = CheckInputs(now = Fx.ctx().now, zone = Fx.zone, travel = TravelSettings(checkTravel = false), hiddenUnlocked = true)
-        val ui = CheckModel.build(WritingChecks.run(off, inputs), CheckFilter.VOICE, stale = false)
-        assertEquals(CheckFilter.ALL, ui.filter)
-        assertTrue(ui.header.chips.none { it.filter == CheckFilter.VOICE || it.filter == CheckFilter.TRAVEL })
-        val on = CheckInputs(now = Fx.ctx().now, zone = Fx.zone, travel = TravelSettings(checkTravel = true), hiddenUnlocked = true)
-        val all = CheckModel.build(WritingChecks.run(doc, on), CheckFilter.TRAVEL, stale = false)
-        assertEquals(CheckFilter.TRAVEL, all.filter)
-        assertTrue(all.header.chips.any { it.filter == CheckFilter.VOICE })
     }
 
     /** DS-70: every icon-only button of this module carries a non-blank accessibility name. */

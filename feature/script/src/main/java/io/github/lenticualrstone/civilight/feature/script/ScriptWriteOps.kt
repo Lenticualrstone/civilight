@@ -1,7 +1,6 @@
 package io.github.lenticualrstone.civilight.feature.script
 
 import io.github.lenticualrstone.civilight.domain.actions.BlockFieldActions
-import io.github.lenticualrstone.civilight.domain.actions.MarkActions
 import io.github.lenticualrstone.civilight.domain.actions.SceneActions
 import io.github.lenticualrstone.civilight.domain.actions.VersionActions
 import io.github.lenticualrstone.civilight.domain.script.BlockOps
@@ -565,36 +564,6 @@ fun ScriptViewModel.setBlockDisplayName(blockKey: Key, value: String) {
             BlockFieldActions.setDisplayNameOverride(d, blockKey, value, actionCtx()).takeIf { it !== d }?.let { ScriptOps.Outcome(it) }
         }
     }
-}
-
-/** `할 일` on a memo (N-41). */
-fun ScriptViewModel.setBlockTodo(blockKey: Key, on: Boolean) {
-    if (readOnly) return
-    enqueue { runOp(WriteCopy.UNDO_TODO) { d -> ScriptOps.Outcome(BlockFieldActions.setTodo(d, blockKey, on, actionCtx())) } }
-}
-
-/** The memo to-do checked done (`끝냄`) or open again (N-41). */
-fun ScriptViewModel.setBlockTodoDone(blockKey: Key, done: Boolean) {
-    if (readOnly) return
-    enqueue { runOp(WriteCopy.UNDO_TODO) { d -> ScriptOps.Outcome(BlockFieldActions.setTodoDone(d, blockKey, done, actionCtx())) } }
-}
-
-/** `복선 심기` (N-41): a foreshadowing planted on [blockKey]. */
-fun ScriptViewModel.plantMark(blockKey: Key, name: String, payoffUnitKey: Key?) {
-    if (readOnly) return
-    enqueue { runOp(WriteCopy.UNDO_MARK) { d -> MarkActions.plant(d, blockKey, name, payoffUnitKey, actionCtx())?.first?.let { ScriptOps.Outcome(it) } } }
-}
-
-/** `다시 언급` (N-41). */
-fun ScriptViewModel.mentionMark(foreshadowKey: Key, blockKey: Key) {
-    if (readOnly) return
-    enqueue { runOp(WriteCopy.UNDO_MARK) { d -> ScriptOps.Outcome(MarkActions.mention(d, foreshadowKey, blockKey, actionCtx())) } }
-}
-
-/** `거두기` (N-41). */
-fun ScriptViewModel.payoffMark(foreshadowKey: Key, blockKey: Key) {
-    if (readOnly) return
-    enqueue { runOp(WriteCopy.UNDO_MARK) { d -> ScriptOps.Outcome(MarkActions.payoff(d, foreshadowKey, blockKey, actionCtx())) } }
 }
 
 // --- 바꾸기 (SCR-75) ---

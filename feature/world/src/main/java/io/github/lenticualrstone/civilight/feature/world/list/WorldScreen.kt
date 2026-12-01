@@ -1,5 +1,8 @@
 package io.github.lenticualrstone.civilight.feature.world.list
 
+import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
+import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
+import io.github.lenticualrstone.civilight.domain.world.term.TermCategories
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.updateTransition
@@ -62,7 +65,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
 import io.github.lenticualrstone.civilight.designsystem.theme.civilightItem
-import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.WorldCommandBar
@@ -78,8 +80,10 @@ import io.github.lenticualrstone.civilight.feature.world.time.PeopleTicks
 import io.github.lenticualrstone.civilight.model.story.PlaceRef
 import io.github.lenticualrstone.civilight.model.story.PlaceRefKind
 import io.github.lenticualrstone.civilight.model.world.FactionKind
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
+import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.navigation.EventDetail
+import io.github.lenticualrstone.civilight.navigation.PlaceList
+import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.LensSheet
 import io.github.lenticualrstone.civilight.navigation.SheetKey
 import io.github.lenticualrstone.civilight.navigation.Timeline
@@ -89,6 +93,10 @@ import io.github.lenticualrstone.civilight.ui.feature.FeatureDeps
 import io.github.lenticualrstone.civilight.ui.feature.entryViewModel
 import io.github.lenticualrstone.civilight.ui.lens.lensChipLabel
 import io.github.lenticualrstone.civilight.ui.nav.LocalPaneRole
+import io.github.lenticualrstone.civilight.ui.nav.MapTab
+import io.github.lenticualrstone.civilight.ui.nav.MapTabs
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTab
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTabs
 import io.github.lenticualrstone.civilight.ui.nav.PaneRole
 import io.github.lenticualrstone.civilight.ui.nav.openDetail
 import io.github.lenticualrstone.civilight.ui.picker.PickerCopy
@@ -98,6 +106,7 @@ import io.github.lenticualrstone.civilight.ui.picker.rememberHiddenGate
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
 import io.github.lenticualrstone.civilight.ui.tour.TourHold
+import io.github.lenticualrstone.civilight.ui.tour.TourStepAbsent
 import io.github.lenticualrstone.civilight.ui.tour.tourTarget
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
 import io.github.lenticualrstone.civilight.ui.window.LocalWindowLayout
@@ -106,26 +115,88 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /**
- * 세계 (WLD-01 … WLD-04; redesigned 0.7.4):
- * - Five segments: `용어 · 국가 · 세력 · 장소 · 사건` (`지도` lives at top-level Home and inside Nation/Place cards).
- * - SNS-style bottom-right floating `+` button opens the unified rich creation overlay with kind switcher,
- *   multi-line description, inline tag picker/`+ 새 태그`, and kind-specific properties.
+ * 세계관 (WLD-01 … WLD-04; redesigned 0.7.4, regrouped 0.9.3): the `설정집 · 국가 · 세력` lists behind the
+ * 세계관 tab row (`인물` and `연표` are other routes on the same row). A 0.9.2 route naming the retired `장소` or
+ * `사건` tab is sent on to 지도 › 장소 or 연표.
  */
 @Composable
 fun WorldScreen(route: World, deps: FeatureDeps) {
-    val vm = entryViewModel { WorldListViewModel(route.projectKey, route.tab, WorldEnv.of(deps)) }
+    val moved = WorldRedirect.target(route)
+    if (moved != null) {
+        WorldRedirectEffect(route, moved, deps)
+        return
+    }
+    WorldListScreen(
+        route = route,
+        projectKey = route.projectKey,
+        routeTab = route.tab,
+        explicit = route.tabExplicit,
+        createOnArrival = route.createTerm,
+        placesOnly = false,
+        deps = deps,
+    )
+}
+
+/** (0.9.3) 지도 › 장소: the place list (was the 세계 `장소` tab), under the 지도 tab row. */
+@Composable
+fun PlaceListScreen(route: PlaceList, deps: FeatureDeps) {
+    WorldListScreen(
+        route = route,
+        projectKey = route.projectKey,
+        routeTab = WorldTab.PLACES,
+        explicit = true,
+        createOnArrival = route.createPlace,
+        placesOnly = true,
+        deps = deps,
+    )
+}
+
+/** (0.9.3) Where a 0.9.2 `World` route naming a retired tab goes now; null for the 세계관 tabs. */
+object WorldRedirect {
+    fun target(route: World): Route? = when (route.tab) {
+        WorldTab.PLACES -> PlaceList(route.projectKey, createPlace = route.createTerm)
+        WorldTab.EVENTS -> Timeline(route.projectKey)
+        else -> null
+    }
+}
+
+/**
+ * Replaces [route] with [target] once it is the top of the stack: on the inner screen a restored list can sit
+ * under its open detail, and `replace` would swap the detail instead.
+ */
+@Composable
+private fun WorldRedirectEffect(route: World, target: Route, deps: FeatureDeps) {
+    val onTop = deps.navigator.backStack.lastOrNull() == route
+    LaunchedEffect(onTop) { if (onTop) deps.navigator.replace(target) }
+}
+
+/** The list body shared by 세계관 ([placesOnly] false) and 지도 › 장소 ([placesOnly] true). */
+@Composable
+private fun WorldListScreen(
+    route: Route,
+    projectKey: Key,
+    routeTab: WorldTab,
+    explicit: Boolean,
+    createOnArrival: Boolean,
+    placesOnly: Boolean,
+    deps: FeatureDeps,
+) {
+    val vm = entryViewModel { WorldListViewModel(projectKey, routeTab, WorldEnv.of(deps), explicit = explicit, placesOnly = placesOnly) }
     val ui by vm.ui.collectAsState()
     val doc by vm.doc.collectAsState()
     val readOnly by vm.readOnly.collectAsState()
     val sheets = rememberSheetHost()
-    val gate = rememberHiddenGate(route.projectKey)
+    val gate = rememberHiddenGate(projectKey)
     val selected = if (LocalPaneRole.current == PaneRole.LIST) selectedCardKey(deps) else null
-    val tab = ui?.tab ?: route.tab
+    val tab = ui?.tab ?: if (placesOnly) WorldTab.PLACES else WorldTabs.initial(routeTab, null, explicit)
     val settings by deps.settings.collectAsState()
-    val showCards = tab != WorldTab.EVENTS && WorldCardRows.showCards(settings.viewByScreen, tab)
+    val showCards = WorldCardRows.showCards(settings.viewByScreen, tab)
     val scope = rememberCoroutineScope()
     val cardRows = remember(doc, ui) { val d = doc; val u = ui; if (d != null && u != null) WorldCardRows.build(d, u.items) else emptyList() }
+    val kinds = if (placesOnly) WorldCreateDraft.PLACE_KINDS else WorldCreateDraft.WORLDVIEW_KINDS
     if (ui == null) TourHold()
+    // (0.9.3) The `용어` hint button is gone, so the `공개 시점` step has nothing to point at.
+    TourStepAbsent(WorldTourSteps.REVEAL)
 
     var createText by rememberSaveable { mutableStateOf<String?>(null) }
     val draft = WorldCreateDraft.decode(createText)
@@ -133,30 +204,26 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
     val hiddenOpen = gate.open
 
     var createHandled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(route.createTerm, readOnly) {
-        if (route.createTerm && !createHandled && !readOnly) {
+    LaunchedEffect(createOnArrival, readOnly) {
+        if (createOnArrival && !createHandled && !readOnly) {
             // The create card of the route's tab (home 빠른 추가: 용어, 장소, 국가 · 세력); the flag keeps its old name.
             createHandled = true
-            vm.selectTab(route.tab)
-            createText = WorldCreateDraft.forTab(route.tab).encode()
+            val arrivalTab = if (placesOnly) WorldTab.PLACES else WorldTabs.initial(routeTab, null, explicit = true)
+            vm.selectTab(arrivalTab)
+            createText = WorldCreateDraft.forTab(arrivalTab).encode()
         }
     }
 
     fun create(open: Boolean) {
         val d = draft ?: return
         scope.launch {
-            if (d.isEvent) {
-                val newKey = vm.createEvent(WorldCreateCards.eventDraft(d)) ?: return@launch
-                createText = null
-                vm.selectTab(WorldTab.EVENTS)
-                if (open) deps.navigator.openDetail(EventDetail(route.projectKey, newKey)) else highlightKey = newKey
-                return@launch
-            }
             val k = d.worldKind ?: return@launch
             val newKey = vm.createInPlace(k, WorldCreateCards.item(d)) ?: return@launch
             createText = null
+            // (0.9.3) A new term holds no category yet: a picked chip would hide it.
+            if (k == WorldKind.TERM) vm.setCategoryFilter(null)
             vm.selectTab(d.targetTab)
-            if (open) deps.navigator.openDetail(WorldTargets.card(route.projectKey, k, newKey)) else highlightKey = newKey
+            if (open) deps.navigator.openDetail(WorldTargets.card(projectKey, k, newKey)) else highlightKey = newKey
         }
     }
 
@@ -171,11 +238,11 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
 
     Box(Modifier.fillMaxSize()) {
     CivilightScreen(
-        title = WorldCopy.WORLD_TITLE,
+        title = if (placesOnly) WorldCopy.TAB_MAPS else WorldCopy.WORLD_TITLE,
         smallLine = doc?.project?.name,
         back = worldBack(route, deps),
         lens = doc?.let(::lensChipLabel),
-        onLens = { sheets.open(LensSheet(route.projectKey)) },
+        onLens = { sheets.open(LensSheet(projectKey)) },
         actions = {
             if (settings.labConstellationGraph && doc != null) {
                 io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
@@ -185,22 +252,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                     tint = CivilightTheme.colors.ink2,
                 )
             }
-            // (2026-11-30) One fixed tool place for all five tabs: the tab's guidance link as an icon, then the
-            // view toggle last (as on 인물), so nothing below the tabs changes height between tabs.
-            when (tab) {
-                WorldTab.TERMS -> CivilightIconButton(
-                    IconId.Check,
-                    WorldCopy.TERM_HINT,
-                    onClick = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
-                    modifier = Modifier.tourTarget(WorldTourSteps.REVEAL),
-                )
-                WorldTab.EVENTS -> CivilightIconButton(
-                    IconId.Clock,
-                    WorldCopy.EVENT_HINT,
-                    onClick = { deps.navigator.push(Timeline(route.projectKey)) },
-                )
-                else -> Unit
-            }
+            // (2026-11-30) The view toggle last (as on 인물), so nothing below the tabs changes height between tabs.
             WorldViewToggle(
                 tab = tab,
                 showCards = showCards,
@@ -209,7 +261,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                 },
             )
         },
-        commandBar = { WorldCommandBar(deps, route.projectKey, WorldCopy.SEARCH_WORLD) },
+        commandBar = { WorldCommandBar(deps, projectKey, if (placesOnly) WorldCopy.SEARCH_PLACES else WorldCopy.SEARCH_WORLD) },
         // (2026-11-30) The add button sits right of the shortened command bar (not inside it); no floating `+`.
         commandTrailing = if (readOnly) null else ({
             CommandAddButton(onClick = { createText = WorldCreateDraft.forTab(tab).encode() }, contentDescription = WorldCopy.FAB_CREATE_WORLD)
@@ -357,7 +409,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                             kind = sheetKind,
                             readOnly = readOnly,
                             create = { name, description -> vm.create(sheetKind, name, description) },
-                            onCreated = { newKey -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, sheetKind, newKey)) },
+                            onCreated = { newKey -> deps.navigator.openDetail(WorldTargets.card(projectKey, sheetKind, newKey)) },
                         )
                     }
                 }
@@ -369,20 +421,46 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                 WorldList(
                     ui = ui,
                     tab = tab,
+                    header = {
+                        val tabsModifier = WorldTourSteps.TABS_FALLBACK.fold(Modifier.fillMaxWidth()) { m, step -> m.tourTarget(step, fallback = true) }
+                        if (placesOnly) {
+                            MapTabs(MapTab.PLACES, from = route, projectKey = projectKey, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            WorldviewTabs(
+                                current = WorldviewTab.of(tab),
+                                from = route,
+                                projectKey = projectKey,
+                                modifier = tabsModifier,
+                                onLocal = { picked ->
+                                    val local = WorldSegment.entries.firstOrNull { WorldviewTab.of(it.tab) == picked }
+                                    local?.let { vm.selectTab(it.tab) }
+                                    local != null
+                                },
+                            )
+                            // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs, the same on all five tabs.
+                            val tags = remember(doc) { doc?.let(TagOverview::tags).orEmpty() }
+                            WorldviewTagRow(tags, projectKey, Modifier.fillMaxWidth().padding(top = 10.dp))
+                            // (0.9.3) 설정집 카테고리: `목록 · 카테고리별` and the category chips, on the 설정집 tab only.
+                            if (tab == WorldTab.TERMS) {
+                                val categories = remember(doc) { doc?.let(TermCategories::all).orEmpty() }
+                                val termView by vm.termView.collectAsState()
+                                TermCategoryBar(categories, termView, vm::setGrouped, vm::setCategoryFilter, Modifier.fillMaxWidth().padding(top = 10.dp))
+                            }
+                        }
+                    },
                     padding = padding,
                     selectedKey = selected,
                     readOnly = readOnly,
                     showCards = showCards,
                     cardRows = cardRows,
-                    onCard = { card -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, card.kind, card.key)) },
-                    onSegment = { segment -> vm.selectTab(segment.tab) },
+                    onCard = { card -> deps.navigator.openDetail(WorldTargets.card(projectKey, card.kind, card.key)) },
                     onCreate = { createText = WorldCreateDraft.forTab(tab).encode() },
-                    onRow = { row -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, row.kind, row.key)) },
-                    onEventRow = { row -> deps.navigator.openDetail(EventDetail(route.projectKey, row.key)) },
+                    onRow = { row -> deps.navigator.openDetail(WorldTargets.card(projectKey, row.kind, row.key)) },
+                    onEventRow = { row -> deps.navigator.openDetail(EventDetail(projectKey, row.key)) },
                     onUnlock = gate.unlock,
                     onCandidate = { row ->
-                        io.github.lenticualrstone.civilight.feature.world.term.TermCardScroll.request(route.projectKey, row.key)
-                        deps.navigator.openDetail(WorldTargets.card(route.projectKey, WorldKind.TERM, row.key))
+                        io.github.lenticualrstone.civilight.feature.world.term.TermCardScroll.request(projectKey, row.key)
+                        deps.navigator.openDetail(WorldTargets.card(projectKey, WorldKind.TERM, row.key))
                     },
                     highlightKey = highlightKey,
                     onHighlightDone = { highlightKey = null },
@@ -407,6 +485,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
                 onPickTerms = { sheets.open(CreateEventTermsSheet) },
                 showKindSwitcher = true,
                 onCreateTag = { name, tagScope -> vm.createTag(name, tagScope) },
+                kinds = kinds,
             )
         }
     }
@@ -414,8 +493,8 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
         doc?.let { currentDoc ->
             io.github.lenticualrstone.civilight.feature.world.common.WorldConstellationOverlay(
                 doc = currentDoc,
-                onOpenWorldItem = { k, itemKey -> deps.navigator.openDetail(WorldTargets.card(route.projectKey, k, itemKey)) },
-                onOpenEvent = { eventKey -> deps.navigator.openDetail(EventDetail(route.projectKey, eventKey)) },
+                onOpenWorldItem = { k, itemKey -> deps.navigator.openDetail(WorldTargets.card(projectKey, k, itemKey)) },
+                onOpenEvent = { eventKey -> deps.navigator.openDetail(EventDetail(projectKey, eventKey)) },
                 onDismiss = { constellationOpen = false },
             )
         }
@@ -451,13 +530,13 @@ private data class WorldBody(val view: WorldView, val items: List<WorldListItem>
 private fun WorldList(
     ui: WorldListUi?,
     tab: WorldTab,
+    header: @Composable () -> Unit,
     padding: PaddingValues,
     selectedKey: String?,
     readOnly: Boolean,
     showCards: Boolean,
     cardRows: List<WorldCardRowUi>,
     onCard: (WorldCardUi) -> Unit,
-    onSegment: (WorldSegment) -> Unit,
     onCreate: () -> Unit,
     onRow: (WorldListItem.Row) -> Unit,
     onEventRow: (WorldListItem.EventRow) -> Unit,
@@ -474,12 +553,7 @@ private fun WorldList(
     }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = padding.calculateTopPadding())) {
-            SegmentedControl(
-                options = WorldSegment.labels,
-                selectedIndex = WorldSegment.of(tab).ordinal,
-                onSelect = { onSegment(WorldSegment.entries[it]) },
-                modifier = WorldTourSteps.TABS_FALLBACK.fold(Modifier.fillMaxWidth()) { m, step -> m.tourTarget(step, fallback = true) },
-            )
+            header()
         }
         val bodyTransition = updateTransition(body, label = "worldBody")
         bodyTransition.AnimatedContent(
@@ -504,6 +578,26 @@ private fun WorldList(
             }
         }
     }
+}
+
+/**
+ * (0.9.3) The 연표 `목록` view: the event rows of [WorldListState.events] (was the 세계 `사건` tab), drawn as the
+ * 세계관 lists draw their rows.
+ */
+@Composable
+internal fun EventListBody(
+    items: List<WorldListItem>,
+    bottom: androidx.compose.ui.unit.Dp,
+    selectedKey: String?,
+    readOnly: Boolean,
+    onEventRow: (WorldListItem.EventRow) -> Unit,
+    onUnlock: () -> Unit,
+    onCreate: () -> Unit,
+    highlightKey: String?,
+    onHighlightDone: () -> Unit,
+) {
+    val lines = ListLines(selectedKey, readOnly, onUnlock, onCandidate = {}, onEventRow, highlightKey, onHighlightDone, WorldTab.EVENTS, onCreate)
+    RowsBody(WorldBody(WorldView(WorldTab.EVENTS, cards = false), items, emptyList(), pending = false), bottom, onRow = {}, lines)
 }
 
 private data class ListLines(

@@ -15,10 +15,12 @@ data class ProjectHome(override val projectKey: Key) : StoryRoute, ProjectRoute,
 data class StoryStructure(override val projectKey: Key, val focusUnitKey: Key? = null) : StoryRoute, ProjectRoute, DetailPaneRoute
 
 /**
+ * (0.9.3: removed; kept so a saved back stack still decodes, entering it opens the project home.)
  * 점검 센터 (STO-39 … STO-42, CNV-17); no lens chip. [filter] = the chip to select: the *name* of
  * `domain:story` `CheckFilter` (`TERM`, `SPEAKER`, `TRAVEL`, `VOICE`, `CHANGE`, `DELETED`,
  * `ACKNOWLEDGED`, `ALL`), also as [CheckCenterFilter] constants; null or an unknown value = `전체`.
  */
+@Deprecated("0.9.3: redirect only")
 @Serializable
 data class CheckCenter(override val projectKey: Key, val filter: String? = null) : StoryRoute, ProjectRoute, ListPaneRoute
 
@@ -60,8 +62,10 @@ data class SceneNotationSettings(override val projectKey: Key) : StoryRoute, Pro
 data class DayBandSettings(override val projectKey: Key) : StoryRoute, ProjectRoute
 
 /**
+ * (0.9.3: removed; kept so a saved back stack still decodes, entering it opens the project home.)
  * (0.2.0, N-41) 할 일 · 복선: foreshadowing and memo to-dos of the project, filters `열림 · 거둠 · 끝냄`
  * ([filter] = `domain:script`-side filter name, null = `열림`). Opened from home `작업`.
  */
+@Deprecated("0.9.3: redirect only")
 @Serializable
 data class MarksList(override val projectKey: Key, val filter: String? = null) : StoryRoute, ProjectRoute

@@ -23,13 +23,14 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.gallery.GalleryOwnerKind
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.EventDetail
 import io.github.lenticualrstone.civilight.navigation.FactionCard
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.PlaceCard
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Script
+import io.github.lenticualrstone.civilight.navigation.TagItems
 import io.github.lenticualrstone.civilight.navigation.TermCard
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.WorldTab
@@ -114,8 +115,8 @@ object SearchModel {
 
     private val LENS_COMMANDS = setOf(SearchCommand.CHANGE_LENS, SearchCommand.LENS_TO_SCENE)
 
-    /** S-1: the screens whose head draws the lens chip (the cast and world heads). */
-    fun keepsLensCommand(below: NavKey?): Boolean = below is CastList || below is World
+    /** S-1: the screens whose head draws the lens chip (the cast and world heads; 0.9.3 also 지도 › 장소). */
+    fun keepsLensCommand(below: NavKey?): Boolean = below is CastList || below is World || below is PlaceList
 
     /** Where a `그 밖 ▾` row goes: place and faction → card, event → detail, page → page. */
     fun tap(projectKey: Key, item: MoreItem): SearchTap = SearchTap.Open(
@@ -199,16 +200,15 @@ object SearchModel {
     /**
      * The search context from the screen under the overlay: the script (no `시점 바꾸기`, but `렌즈를 이
      * 씬으로 맞추기`, and `#043` in its episode), else the episode of the last edit; the lens shown in
-     * `지금: 최신 · 1-7`; the open check count; whether hidden items are locked.
+     * `지금: 최신 · 1-7`; whether hidden items are locked.
      */
-    fun context(doc: ProjectDoc, below: NavKey?, locked: Boolean, openChecks: Int): SearchContext {
+    fun context(doc: ProjectDoc, below: NavKey?, locked: Boolean): SearchContext {
         val script = below as? Script
         val sceneKey = script?.let { s -> s.sceneKey ?: s.blockKey?.let { doc.index.block(it)?.sceneKey } }
             ?: StoryOverview(doc).currentSceneKey
         return SearchContext(
             inScript = script != null,
             lens = doc.app.view.lens.point,
-            openCheckCount = openChecks,
             currentEpisodeKey = sceneKey?.let(doc.index::numberingUnitKeyOfScene),
             currentSceneKey = if (script != null) sceneKey else null,
             locked = locked,
@@ -222,10 +222,11 @@ object SearchModel {
         is SearchItem.SceneItem -> SearchTap.Open(Script(projectKey, sceneKey = item.key))
         is SearchItem.LineItem -> SearchTap.Open(Script(projectKey, blockKey = item.key))
         is SearchItem.NamedItem -> named(projectKey, item.kind, item.key)?.let(SearchTap::Open)
+        // (0.9.3) `#` search: a tag row opens 태그 모아보기.
+        is SearchItem.TagItem -> SearchTap.Open(TagItems(projectKey, item.key))
         is SearchItem.CommandItem -> when (item.command) {
             SearchCommand.CHANGE_LENS -> SearchTap.Lens
             SearchCommand.LENS_TO_SCENE -> context.currentSceneKey?.let(SearchTap::LensToScene)
-            SearchCommand.OPEN_CHECKS -> SearchTap.Open(CheckCenter(projectKey))
             SearchCommand.RENUMBER -> context.currentEpisodeKey?.let(SearchTap::Renumber)
         }
     }
@@ -249,6 +250,7 @@ object SearchModel {
         SearchSectionKind.EVENT -> EventDetail(projectKey, key)
         SearchSectionKind.CHARACTER -> CharacterProfile(projectKey, key)
         SearchSectionKind.TERM -> TermCard(projectKey, key)
+        SearchSectionKind.TAG -> TagItems(projectKey, key)
         SearchSectionKind.LINE, SearchSectionKind.SCENE, SearchSectionKind.COMMAND -> null
     }
 }

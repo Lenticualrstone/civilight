@@ -830,7 +830,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeCont
     val previewIcons: List<IconId> = if (tab == 0) {
         settings.miniRailScript.map(::scriptRailIcon)
     } else {
-        settings.miniRailProject.map(::projectRailIcon)
+        MiniRailProjectItem.shown(settings.miniRailProject).map(::projectRailIcon)
     }
     val railOnLeft = if (tab == 0) settings.miniRailSide == MiniRailSide.LEFT else true
 
@@ -898,7 +898,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeCont
                 )
             }
         } else {
-            MiniRailProjectItem.entries.forEach { item ->
+            // 0.9.3: 점검 is gone from the rail; a stored `checks` stays in the list, unread.
+            MiniRailProjectItem.shown(MiniRailProjectItem.entries).forEach { item ->
                 CheckboxRow(
                     label = projectRailLabel(item),
                     checked = item in settings.miniRailProject,
@@ -963,7 +964,7 @@ private fun projectRailIcon(item: MiniRailProjectItem): IconId = when (item) {
 private fun projectRailLabel(item: MiniRailProjectItem): String = when (item) {
     MiniRailProjectItem.SCRIPT -> "원고"
     MiniRailProjectItem.CAST -> "인물"
-    MiniRailProjectItem.WORLD -> "세계"
+    MiniRailProjectItem.WORLD -> "세계관"
     MiniRailProjectItem.MAP -> "지도"
     MiniRailProjectItem.TIMELINE -> "연표"
     MiniRailProjectItem.CHECKS -> "점검"

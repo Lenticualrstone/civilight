@@ -74,7 +74,7 @@ object DisplaySettingsState {
         largeExport = MoreValueRow(MoreValue.LARGE_EXPORT, MoreSettingsCopy.LARGE_EXPORT, MoreSettingsCopy.LARGE_EXPORT_SUB, exportLabel(settings.largeMapExport)),
         notation = MoreValueRow(MoreValue.NOTATION, MoreSettingsCopy.NOTATION, MoreSettingsCopy.NOTATION_SUB, notationLabel(settings.defaultSceneNotation)),
         checkTravel = SettingsSwitchRow(MoreSettingsCopy.CHECK_TRAVEL, MoreSettingsCopy.CHECK_TRAVEL_SUB, settings.checkTravel),
-        checkNoPlace = SettingsSwitchRow(MoreSettingsCopy.CHECK_NO_PLACE, MoreSettingsCopy.CHECK_NO_PLACE_SUB, settings.checkNoPlace),
+        checkNoPlace = SettingsSwitchRow(MoreSettingsCopy.CHECK_NO_PLACE, null, settings.checkNoPlace),
     )
 
     /** The picker of a value row: every choice, in the order the row's sub lists them. */

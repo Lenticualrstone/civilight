@@ -48,7 +48,7 @@ class OnboardingGuideTest {
         assertEquals("스크립트 안내", TourModule.SCRIPT.label)
         TourModule.entries.forEach { assertTrue(it.name, it.label?.endsWith(" 안내") == true) }
         assertEquals(
-            listOf("스크립트", "인물", "세계 · 연표", "라이프 레코더", "서재 · 숨기기", "지도 만들기", "인물 동선 · 장소와 때"),
+            listOf("스크립트", "인물", "세계관", "라이프 레코더", "서재 · 숨기기", "지도 만들기", "인물 동선 · 장소와 때"),
             TourModule.entries.map { it.rowTitle },
         )
     }

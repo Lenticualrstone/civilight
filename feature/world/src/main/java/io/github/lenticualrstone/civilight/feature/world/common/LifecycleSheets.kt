@@ -83,7 +83,7 @@ fun rememberDeleteAction(vm: WorldViewModel, kind: WorldKind, key: Key): (SheetS
 
 /**
  * The impact sheet (board `RCDeleteImpact`): title `‘잿더미 시장’ 지우기`, sub `장소 · 참조 9`,
- * `같이 휴지통으로` rows, `제자리에 남음 · 지운 장소로 보임` rows, `점검 센터`, `중복이면 · 지우지 않고
+ * `같이 휴지통으로` rows, `제자리에 남음 · 지운 장소로 보임` rows, `중복이면 · 지우지 않고
  * 합치기` with `다른 장소와 합치기 ›`, footnote, `취소 · 휴지통으로`.
  */
 @Composable
@@ -109,7 +109,6 @@ fun SheetScope.DeleteSheetContent(key: DeleteSheet, vm: WorldViewModel, readOnly
         if (ui.staying.isNotEmpty()) {
             SectionLabel(ui.stayingTitle, Modifier.padding(top = 16.dp, bottom = 4.dp))
             ui.staying.forEach { ImpactCountRow(it.head, it.count, sub = it.sub) }
-            ListRow(ui.checkRow.first, subtitle = ui.checkRow.second, compact = true, divider = RowDivider.NONE)
         }
         ListRow(
             ui.duplicateRow.first,

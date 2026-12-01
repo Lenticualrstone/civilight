@@ -99,7 +99,6 @@ class ItemTrashTest {
         val doc = noahLive()
         val done = ItemTrash.delete(doc, EntityKind.CHARACTER, K.NOAH, CastFx.ctx(5).toAction(), recorder)!!
         assertTrue(done.toast.message.startsWith("인물 노아 지움 · 참조 "))
-        assertTrue(done.toast.message.endsWith(" · 점검 센터"))
         assertFalse(ItemTrash.isLive(done.doc, EntityKind.CHARACTER, K.NOAH))
         assertEquals(doc, done.change.revert(done.doc))
     }

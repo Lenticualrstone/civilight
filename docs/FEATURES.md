@@ -107,7 +107,7 @@ Spec: `docs/spec/10-script.md`
 | SCR-65 | Script PDF (`대본 PDF`): content rules | P1 | not started |  |
 | SCR-66 | Fold and unfold continuity | P1 | not started |  |
 | SCR-67 | Script motion | P1 | not started |  |
-| SCR-68 | Script commands and navigation in the command field | P1 | not started |  |
+| SCR-68 | Script commands and navigation in the command field | P1 | not started | 0.9.3: the `점검 센터 열기` command is removed |
 | SCR-69 | Tabletop posture layout | P2 | not started | P2 · later |
 
 ## STO · 스토리 · 시점 · 때 · 점검 (story, lens, scene time, checks)
@@ -154,10 +154,10 @@ Spec: `docs/spec/20-story-time.md`
 | STO-36 | 명령 칸 | P0 | not started |  |
 | STO-37 | 검색 | P0 | not started |  |
 | STO-38 | 명령 | P1 | not started |  |
-| STO-39 | 점검 센터 화면 (shared with CNV-17) | P0 | not started | domain model C-24 one check-center shell; STO-40 registry wins |
-| STO-40 | 점검 종류 (registry) | P0 | not started | domain model C-24 check type ids (§2.9) |
-| STO-41 | 맞음 · 이대로 두기 (acknowledgements) | P0 | not started | domain model C-16 one `Acknowledgement` entity |
-| STO-42 | 점검 설정 | P1 | not started |  |
+| STO-39 | 점검 센터 화면 (shared with CNV-17) | P0 | removed (0.9.3) | 0.9.3: screen and entry points removed; `CheckCenter` route kept as a redirect to the project home; domain model C-24 one check-center shell; STO-40 registry wins |
+| STO-40 | 점검 종류 (registry) | P0 | removed (0.9.3) | 0.9.3: no screen; `domain/checks` and `checks.json` kept for the `▲` marks and travel lines; domain model C-24 check type ids (§2.9) |
+| STO-41 | 맞음 · 이대로 두기 (acknowledgements) | P0 | removed (0.9.3) | 0.9.3: no screen; acknowledgements stay in `checks.json` and still silence `▲`; domain model C-16 one `Acknowledgement` entity |
+| STO-42 | 점검 설정 | P1 | partial | 0.9.3: the `이동 점검` switch stays (it gates `▲` on routes and the `장소와 때` sheet); the check-center rows are removed |
 | STO-43 | 펼친 화면 배치 (home, check) | P1 | not started |  |
 
 ## CST · 인물 (cast)
@@ -317,7 +317,7 @@ Spec: `docs/spec/50-canvas-pages.md`
 | CNV-14 | 페이지 목록과 들어가는 곳 (page list and entry points) | P1 | not started |  |
 | CNV-15 | 레코더 기록으로 만든 페이지 (page made from a recorder record) | P1 | not started |  |
 | CNV-16 | 페이지에 걸리는 숨기기 · 지우기 (hiding and deleting as seen in pages) | P1 | not started | domain model C-20 pages go to trash (`PAGE` entry, filter 전체) |
-| CNV-17 | 점검 센터 (check-center shell) | P1 | not started | domain model C-16 `Acknowledgement`; C-24 STO-40 registry wins |
+| CNV-17 | 점검 센터 (check-center shell) | P1 | removed (0.9.3) | 0.9.3: see STO-39; domain model C-16 `Acknowledgement`; C-24 STO-40 registry wins |
 | CNV-18 | 설정 (app settings root: row map) | P1 | not started |  |
 | CNV-19 | 설정 · 지도 · 이미지 · 연표 | P1 | not started |  |
 | CNV-20 | 프로젝트 설정 · 도움말 · 레코더 설정 (row maps) | P1 | not started |  |

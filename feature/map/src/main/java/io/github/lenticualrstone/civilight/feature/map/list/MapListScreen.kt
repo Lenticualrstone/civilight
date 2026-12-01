@@ -1,5 +1,8 @@
 package io.github.lenticualrstone.civilight.feature.map.list
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import io.github.lenticualrstone.civilight.ui.nav.MapTab
+import io.github.lenticualrstone.civilight.ui.nav.MapTabs
 import io.github.lenticualrstone.civilight.designsystem.component.CommandAddButton
 import io.github.lenticualrstone.civilight.designsystem.component.CommandBar
 import io.github.lenticualrstone.civilight.navigation.ProjectSearch
@@ -95,6 +98,8 @@ fun MapListScreen(route: MapList, deps: FeatureDeps) {
     ) { padding ->
         val inner = LocalWindowLayout.current.isInner
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
+            // (0.9.3) The 지도 tab row `지도 · 장소`.
+            MapTabs(MapTab.MAPS, from = route, projectKey = route.projectKey, modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 14.dp))
             // Loading, empty and filled swap with a crossfade; only a change of kind animates, so adding a map does not.
             ContentSwap(ui, contentKey = { list -> if (list == null) "loading" else if (list.cards.isEmpty()) "empty" else "cards" }) { list ->
                 when {

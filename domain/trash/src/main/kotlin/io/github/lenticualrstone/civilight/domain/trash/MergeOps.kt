@@ -288,6 +288,8 @@ object MergeOps {
         if (kind == ItemKind.TERM) d = mergeTermReveal(d, mergedKey, targetKey, choices.revealFromMerged, ctx, chosen)
         // 4b. (2026-11-26) Term tags: the target gets the union (trashed tags' keys too, so a restore shows them), in tag order.
         if (kind == ItemKind.TERM) d = mergeTermTags(d, mergedKey, targetKey, ctx)
+        // 4c. (0.9.3) 설정집 카테고리: the target gets the union, in category order (keys without a row kept).
+        if (kind == ItemKind.TERM) d = mergeTermCategories(d, mergedKey, targetKey, ctx)
         // 4c. (2026-11-26) A merged faction's 거점 and member order, a merged place's faction and 무소속 orders.
         d = AffiliationKeys.carryOwnLists(d, kind, mergedKey, targetKey, ctx.now, ctx.deviceId)
 
@@ -597,6 +599,18 @@ object MergeOps {
             if (t.key != to) return@map t
             val union = io.github.lenticualrstone.civilight.model.cast.TagScopes.inTagOrder(doc, t.tagKeys + merged.tagKeys)
             if (union == t.tagKeys) t else t.copy(tagKeys = union, updatedAt = ctx.now, updatedBy = ctx.deviceId)
+        }))
+    }
+
+    private fun mergeTermCategories(doc: ProjectDoc, from: Key, to: Key, ctx: TrashContext): ProjectDoc {
+        val merged = doc.index.term(from) ?: return doc
+        if (merged.categoryKeys.isEmpty()) return doc
+        val rank = doc.project.termCategories.sortedWith(compareBy({ it.order }, { it.key })).withIndex().associate { (i, c) -> c.key to i }
+        return doc.copy(world = doc.world.copy(terms = doc.world.terms.map { t ->
+            if (t.key != to) return@map t
+            val (known, unknown) = (t.categoryKeys + merged.categoryKeys).distinct().partition { it in rank }
+            val union = known.sortedBy { rank.getValue(it) } + unknown
+            if (union == t.categoryKeys) t else t.copy(categoryKeys = union, updatedAt = ctx.now, updatedBy = ctx.deviceId)
         }))
     }
 

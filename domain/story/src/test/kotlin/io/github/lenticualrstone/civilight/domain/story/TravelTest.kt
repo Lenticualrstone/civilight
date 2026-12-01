@@ -215,7 +215,7 @@ class TravelTest {
             val check = TravelCheck(mini)
             assertTrue(check.warnings.isEmpty())
             val item = check.noScale.single()
-            assertEquals("◇ 축척 없음 · 점검 못 함", item.title)
+            assertEquals("◇ 축척 없음 · 이동 시간 계산 못 함", item.title)
             assertEquals("축척 맞추기", item.action)
         }
     }

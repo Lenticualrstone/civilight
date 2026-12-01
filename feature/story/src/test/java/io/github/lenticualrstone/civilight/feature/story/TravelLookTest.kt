@@ -6,16 +6,10 @@ import io.github.lenticualrstone.civilight.domain.checks.ProjectChecks
 import io.github.lenticualrstone.civilight.domain.story.checks.Acks
 import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter
 import io.github.lenticualrstone.civilight.domain.story.checks.Marker
-import io.github.lenticualrstone.civilight.feature.story.check.CheckFixes
-import io.github.lenticualrstone.civilight.feature.story.check.CheckModel
-import io.github.lenticualrstone.civilight.feature.story.check.FixEffect
-import io.github.lenticualrstone.civilight.feature.story.check.TravelLook
-import io.github.lenticualrstone.civilight.feature.story.check.TravelLooks
+import io.github.lenticualrstone.civilight.feature.story.where.TravelLook
+import io.github.lenticualrstone.civilight.feature.story.where.TravelLooks
 import io.github.lenticualrstone.civilight.feature.story.common.MiniMaps
 import io.github.lenticualrstone.civilight.model.checks.CheckType
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
-import io.github.lenticualrstone.civilight.navigation.ProjectHome
-import io.github.lenticualrstone.civilight.navigation.Script
 import io.github.lenticualrstone.civilight.model.sample.ExampleKeys as K
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,7 +52,7 @@ class TravelLookTest {
     }
 
     @Test
-    fun noPlaceIsCompactWithBulkAtTheRight_andOpensBulkWithItsScenes() {
+    fun noPlaceIsCompactWithBulkAtTheRight_() {
         val row = report.open.single { it.checkType == CheckType.TRAVEL_NO_PLACE }
         val look = TravelLooks.of(row, CheckFilter.TRAVEL) as TravelLook.Compact
         assertEquals(Marker.NOTICE, look.marker)
@@ -67,8 +61,6 @@ class TravelLookTest {
         assertTrue(look.trailingAction)
         val bulk = row.actions.single { it.kind == FixKind.OPEN_BULK }
         assertEquals("한꺼번에 ›", bulk.label)
-        val effect = CheckFixes.effect(open, K.PROJECT, row, bulk, inputs) as FixEffect.OpenBulk
-        assertEquals(row.subjectKeys, effect.sceneKeys)
     }
 
     @Test
@@ -88,20 +80,5 @@ class TravelLookTest {
         assertTrue(map.lines.none { it.dashed })
         val b = map.bounds
         assertTrue(map.pins.all { it.at.x in b.left..b.right && it.at.y in b.top..b.bottom })
-    }
-
-    @Test
-    fun sto43_theRowWhosePositionTheRightPaneShowsIsSelected() {
-        val p = K.PROJECT
-        val doc = Fx.doc()
-        val speaker = ProjectChecks.run(doc, inputs).open.first { it.checkType == CheckType.SPEAKER_MISSING }
-        val target = CheckModel.locationTarget(doc, speaker)!!
-        val stack = listOf(ProjectHome(p), CheckCenter(p), CheckFixes.scriptAt(doc, p, target))
-        val selected = CheckModel.selectedKey(stack, p)
-        assertEquals(target, selected)
-        assertTrue(CheckModel.isSelected(doc, speaker, selected))
-        // No script beside the list (cover, or the list alone): nothing is selected.
-        assertNull(CheckModel.selectedKey(listOf(ProjectHome(p), CheckCenter(p)), p))
-        assertNull(CheckModel.selectedKey(listOf(CheckCenter(p), ProjectHome(p), Script(p, sceneKey = target)), p))
     }
 }

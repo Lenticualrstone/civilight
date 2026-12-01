@@ -18,7 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 프로젝트 홈 as a dashboard (2026-11-30): facts, `바로 쓰기`, `+ 씬` · `+ 화`, marks, recent edits, shortcuts. */
+/** 프로젝트 홈 as a dashboard (2026-11-30): facts, `바로 쓰기`, `+ 씬` · `+ 화`, recent edits, shortcuts. */
 class HomeStartModelTest {
     private val fresh = Fx.mini(listOf("장", "에피소드", "씬"), node("C1", null, null, node("E1", null, null, node("S1"), node("S2"))))
 
@@ -67,7 +67,7 @@ class HomeStartModelTest {
     @Test
     fun shortcutsAreTheDashboardRows() {
         assertEquals(
-            listOf(HomeShortcut.CAST, HomeShortcut.WORLD, HomeShortcut.TIMELINE, HomeShortcut.MAP, HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.CHECKS, HomeShortcut.SETTINGS),
+            listOf(HomeShortcut.WORLD, HomeShortcut.MAP, HomeShortcut.CANVAS, HomeShortcut.GALLERY, HomeShortcut.PAGES, HomeShortcut.SETTINGS),
             ui(Fx.doc()).shortcuts,
         )
     }
@@ -89,14 +89,5 @@ class HomeStartModelTest {
         val u = ui(Fx.doc())
         assertTrue(u.storyLabel, u.storyLabel.startsWith("스토리 · "))
         assertEquals("스토리", ui(Fx.mini(listOf("씬"), node("A1"))).storyLabel)
-    }
-
-    @Test
-    fun openMarksLeaveOutLockedHiddenScenes() {
-        val u = ui(Fx.doc(), locked = true)
-        assertTrue(u.marks.size <= HomeModel.LIST_MAX)
-        assertTrue(u.openMarks >= u.marks.size)
-        val hiddenAll = Fx.doc().let { d -> d.story.units.fold(d) { acc, unit -> acc.withUnit(unit.key) { it.copy(hidden = true) } } }
-        assertEquals(0, ui(hiddenAll, locked = true).openMarks)
     }
 }

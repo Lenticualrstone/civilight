@@ -149,9 +149,6 @@ object ScriptCopy {
     /** `번호 다시 매기기` (SCR-22): the command word and the sheet's fallback title. */
     const val RENUMBER = "번호 다시 매기기"
 
-    /** `점검 센터 열기` (SCR-68). */
-    const val OPEN_CHECK_CENTER = "점검 센터 열기"
-
     /** `닫기` (the command field while typing; the DS sheet header's default label). */
     const val CLOSE = "닫기"
 
@@ -205,8 +202,8 @@ object ScriptCopy {
     const val SAME_DAY = "같은 날"
     const val DIRECT_TIME = "직접"
 
-    /** `▲ 하르트 이동 시간 · 점검 센터` (SCR-32). */
-    fun travelLine(name: String): String = "▲ $name 이동 시간 · 점검 센터"
+    /** `▲ 하르트 이동 시간` (SCR-32); the tap opens the scene's `장소와 때` sheet. */
+    fun travelLine(name: String): String = "▲ $name 이동 시간"
 
     /** `◇` card line `이 블록 · 1-7 #044` (SCR-32). */
     fun revealHere(location: String): String = "이 블록 · $location"
@@ -302,18 +299,10 @@ object ScriptCopy {
 
     const val MOD_TODAY = "오늘"
     const val MOD_SCENE = "이 씬 분량"
-    const val MOD_CHECKS = "점검"
     const val MOD_MEMO = "씬 메모"
 
     /** Footer (board copy; the order is stored, the add list is Q-16). */
     const val MODS_FOOTER = "카드 순서 · 추가는 ⋯"
-
-    /** `점검` card parts: `▲ 공개 전 사용 1 · 화자 없음 1`. */
-    fun checkPreReveal(n: Int): String = "공개 전 사용 $n"
-    fun checkNoSpeaker(n: Int): String = "화자 없음 $n"
-
-    /** `점검` card of a scene with no `▲` (not drawn by the boards). */
-    const val MODS_NO_CHECKS = "없음"
 
     /** `이 씬 분량` of a scene without dialogue or narration. */
     const val MODS_SCENE_EMPTY = "비어 있음"
@@ -331,7 +320,7 @@ object ScriptCopy {
         NEW_SCENE, CHOICE_LABEL, CHOICE_REJOIN, SYSTEM_LABEL, SYSTEM_SUB, NO_SPEAKER, DISPLAY_NAME, sceneMenuLabel(4), KIND_CHEVRON.trim(),
         PAREN_TOOL, PAREN_LABEL, LINK_TOOL, CHANGE_TOOL, CHANGE_LABEL, UNDO_LABEL, LINK_PICKER_TITLE,
         UNDO_ADD_BLOCK, UNDO_SPLIT, UNDO_MERGE, UNDO_DELETE, UNDO_SPEAKER, UNDO_RESTORE, ADD_BELOW, UNDO_LINE_BREAK, UNDO_TYPING, CLOSE, QUOTE_PREVIEW,
-        RENUMBER, OPEN_CHECK_CENTER, UNDO_ADD_OPTION, UNDO_KIND, UNDO_CUE, TAB_TIME, TAB_REF, TAB_PROPS, TAB_MODS,
+        RENUMBER, UNDO_ADD_OPTION, UNDO_KIND, UNDO_CUE, TAB_TIME, TAB_REF, TAB_PROPS, TAB_MODS,
         NO_SELECTED_BLOCK, KIND_FIELD, SPEAKER_FIELD, CHANGE, KIND_CHANGE_TITLE, DIRECTION_TITLE, ADD_CUE, REMOVE_CUE, NO_ASSETS,
         LAYERS_TITLE, LAYERS_SUB, LAYER_DIRECTION, LAYER_DIRECTION_SUB, LAYER_MEMO, LAYER_MEMO_SUB, LAYER_SYSTEM, LAYER_SYSTEM_SUB,
         LAYER_MARKS, LAYER_MARKS_SUB, LAYER_ADDRESS, LAYER_ADDRESS_SUB, LAYER_PAREN, LAYER_PAREN_SUB, PREVIEW_SECTION, PREVIEW_WRITE,
@@ -343,8 +332,8 @@ object ScriptCopy {
         KEEP, UNDO_KEEP, REVEAL_SUFFIX, nameRevealWide("1-9"), optionVoiceLabel("#006-1"),
         changeLink("관계", "리엔 → 하르트"), recorderSource("11월 22일 08:41"), FIELDS_TITLE, STAGE_SETTING_SUB, VOICE_SETTING_SUB,
         ID_FORMAT, FORMAT_PATTERN, FORMAT_MANUAL, FIXED_ON_EXPORT, patternSub("HRT_0107_043"), MANUAL_SUB,
-        RELINK, TRASH_RECORD, LINK_TO_BLOCK, RECORD_CHANGE_ROW, recordTrashed("◆ 관계 · 리엔 → 하르트"), blockRestored("#043"), UNDO_RELINK, MOD_TODAY, MOD_SCENE, MOD_CHECKS, MOD_MEMO, MODS_FOOTER,
-        checkPreReveal(1), checkNoSpeaker(1), MODS_NO_CHECKS, MODS_SCENE_EMPTY, UNDO_TRASH_RECORD,
+        RELINK, TRASH_RECORD, LINK_TO_BLOCK, RECORD_CHANGE_ROW, recordTrashed("◆ 관계 · 리엔 → 하르트"), blockRestored("#043"), UNDO_RELINK, MOD_TODAY, MOD_SCENE, MOD_MEMO, MODS_FOOTER,
+        MODS_SCENE_EMPTY, UNDO_TRASH_RECORD,
         PANEL_NAME, BLOCK_MENU, OUTLINE_TITLE, outlineStats(12, 340, "약 2분"), SELECT_BLOCKS_SUB,
     )
 

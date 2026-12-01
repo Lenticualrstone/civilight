@@ -12,7 +12,7 @@ import io.github.lenticualrstone.civilight.model.app.OnboardingState
 enum class TourModule(val id: String, val rowTitle: String, val label: String?) {
     SCRIPT("SCRIPT", "스크립트", "스크립트 안내"),
     CAST("CAST", "인물", "인물 안내"),
-    WORLD_TIMELINE("WORLD_TIMELINE", "세계 · 연표", "세계 안내"),
+    WORLD_TIMELINE("WORLD_TIMELINE", "세계관", "세계관 안내"),
     RECORDER("RECORDER", "라이프 레코더", "레코더 안내"),
     LIBRARY_HIDING("LIBRARY_HIDING", "서재 · 숨기기", "서재 안내"),
     MAP("MAP", "지도 만들기", "지도 안내"),
@@ -56,7 +56,7 @@ object ModuleTours {
             TourStep("관계", "사이 · 양쪽 마음 · 호칭"),
         )
         TourModule.WORLD_TIMELINE -> listOf(
-            TourStep("공개 시점", "앞에서 쓰이면 ▲ 점검 센터"),
+            TourStep("공개 시점", "앞에서 쓰이면 ▲"),
             TourStep("용어 잇기", "원고 속 후보 · 잇기 · 아님"),
             // No `연표` step: the tour runs on 세계 (`World`), which has no 연표 control (the 연표 opens from
             // the project home and the `장소와 때` sheet), so that card pointed at nothing (emulator QA 2026-11-23).

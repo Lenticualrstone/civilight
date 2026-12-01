@@ -33,6 +33,9 @@ enum class ProjectSettingsTarget {
 
     /** (2026-11-26) `묶음 기준` (board `ImmPlaceRules`), beside `인물 항목`; the world area owns the screen. */
     AFFILIATION_BASIS,
+
+    /** (0.9.3) `설정집 카테고리`; the world area owns the screen. */
+    TERM_CATEGORIES,
 }
 
 /**
@@ -82,7 +85,14 @@ object ProjectSettingsRows {
             affiliationBasis(doc),
             ProjectLinkRow(ProjectSettingsTarget.RELATION_KINDS, ProjectSettingsCopy.RELATION_KINDS, RelationKinds.summary(doc), ProjectSettingsCopy.CHANGE),
             tags(doc),
+            termCategories(doc),
         )
+    }
+
+    /** (0.9.3) `설정집 카테고리` · `지명 · 기술` · `›`: the category names in order; no sub while there is none. */
+    fun termCategories(doc: ProjectDoc): ProjectLinkRow {
+        val names = io.github.lenticualrstone.civilight.domain.world.term.TermCategories.all(doc).joinToString(" · ") { it.name }
+        return ProjectLinkRow(ProjectSettingsTarget.TERM_CATEGORIES, io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy.SETTINGS, names.ifEmpty { null }, null)
     }
 
     /**

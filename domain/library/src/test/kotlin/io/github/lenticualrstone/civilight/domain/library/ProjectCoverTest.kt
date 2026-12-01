@@ -103,7 +103,7 @@ class ProjectCoverTest {
         )
         val pkg = Fixtures.open(bytes)
         assertEquals(FileManifest.FORMAT_VERSION, pkg.manifest.formatVersion)
-        assertEquals("1.0", pkg.manifest.formatVersion)
+        assertEquals("1.1", pkg.manifest.formatVersion)
         assertEquals("1.0", pkg.manifest.minReaderVersion)
         // No new feature id: the manifest lists what a file without a cover lists.
         assertEquals(Fixtures.open(Fixtures.export(glass)).manifest.features, pkg.manifest.features)

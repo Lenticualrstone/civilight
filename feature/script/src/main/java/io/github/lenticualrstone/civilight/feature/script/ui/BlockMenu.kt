@@ -80,8 +80,6 @@ enum class BlockMenuItem(val label: String, val group: Group) {
     KIND(IconButtonCopy.KIND, Group.EDIT),
     SCENE_CUT(IconButtonCopy.SCENE_CUT, Group.EDIT),
     BRANCH("다른 전개 쓰기", Group.EDIT),
-    PLANT(WriteCopy.PLANT, Group.MARKS),
-    MENTION_OR_PAYOFF(WriteCopy.MENTION_OR_PAYOFF, Group.MARKS),
     DISPLAY_NAME(WriteCopy.BLOCK_DISPLAY_NAME, Group.MARKS),
     TIME(PanelTab.TIME.label, Group.REFERENCE),
     REF(PanelTab.REF.label, Group.REFERENCE),
@@ -102,8 +100,6 @@ enum class BlockMenuItem(val label: String, val group: Group) {
             KIND -> IconId.Kind
             SCENE_CUT -> IconId.SceneCut
             BRANCH -> IconId.Branch
-            PLANT -> IconId.Pin
-            MENTION_OR_PAYOFF -> IconId.Check
             DISPLAY_NAME -> IconId.Label
             TIME -> null
             REF -> IconId.Paper
@@ -129,7 +125,7 @@ data class BlockMenuPlace(val x: Float, val y: Float, val maxHeight: Float)
 /**
  * (0.2.4) Pure rules of a block's long-press menu (JVM-tested). The menu holds every action of both swipe sides
  * plus the 속성 actions, so a long press reaches them all in one place:
- * `고치기 · 이 뒤에 · 종류 · 씬 나누기` | `복선 심기 · 다시 언급 · 거두기 · 이 블록만 · 표시 이름` | `◆ 시간 · 참고 · 속성` | `지우기`.
+ * `고치기 · 이 뒤에 · 종류 · 씬 나누기` | `이 블록만 · 표시 이름` | `◆ 시간 · 참고 · 속성` | `지우기`.
  * The same rules as the swipe: no edit row when [edit] is off (read-only, `대사만`, during `고치기`, a block of an
  * unknown kind), no `고치기` on a block whose text would show a locked hidden item ([editLocked]).
  */
@@ -155,9 +151,6 @@ object BlockMenu {
                 add(BlockMenuItem.KIND)
                 add(BlockMenuItem.SCENE_CUT)
                 add(BlockMenuItem.BRANCH)
-                // `복선 심기` on every kind but `작가 메모` (as in 속성); `다시 언급 · 거두기` whenever 속성 offers it.
-                if (kind != BlockKind.MEMO) add(BlockMenuItem.PLANT)
-                add(BlockMenuItem.MENTION_OR_PAYOFF)
                 // `이 블록만 · 표시 이름` is a dialogue block's.
                 if (kind == BlockKind.DIALOGUE) add(BlockMenuItem.DISPLAY_NAME)
             }

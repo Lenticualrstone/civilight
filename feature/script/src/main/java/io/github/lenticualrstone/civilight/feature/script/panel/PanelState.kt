@@ -58,7 +58,6 @@ class PanelActions(
     val setManualVoice: (blockKey: Key, String) -> Unit,
     val showTab: (PanelTab) -> Unit,
     val openSceneWhere: (sceneKey: Key) -> Unit,
-    val openTravelChecks: () -> Unit,
     val selectBlock: (blockKey: Key) -> Unit,
     val editRecord: (RecordEdit) -> Unit,
     val showInMap: (characterKey: Key) -> Unit,
@@ -76,8 +75,6 @@ class PanelActions(
     val editMemo: (sceneKey: Key, text: String) -> Unit = { _, _ -> },
     /** `레코더 · 정리 안 됨 n ›` (LRC-24): the inbox for this scene. */
     val openRecorderInbox: (sceneKey: Key) -> Unit = {},
-    /** The `점검` card (SCR-35 `[PROPOSED]` tap → check center). */
-    val openChecks: () -> Unit = {},
     /** `블록 고르기` from `속성` (SCR-36 visible entry, `ED`): select mode with this block checked. */
     val selectMode: ((blockKey: Key) -> Unit)? = null,
     /** `출처 · 레코더 …` of a recorder memo (SCR-59): the record in the recorder. */
@@ -88,9 +85,4 @@ class PanelActions(
     val keepSubject: (itemKey: Key, recordKey: Key) -> Unit = { _, _ -> },
     /** (0.2.0, N-43) `이 블록만 · 표시 이름` saved. */
     val setBlockDisplayName: (blockKey: Key, value: String) -> Unit = { _, _ -> },
-    /** (0.2.0, N-41) `복선 심기`, `다시 언급 · 거두기`, `할 일`. */
-    val plant: (blockKey: Key) -> Unit = {},
-    val mentionOrPayoff: (blockKey: Key) -> Unit = {},
-    val setTodo: (blockKey: Key, on: Boolean) -> Unit = { _, _ -> },
-    val setTodoDone: (blockKey: Key, done: Boolean) -> Unit = { _, _ -> },
 )

@@ -1,5 +1,7 @@
 package io.github.lenticualrstone.civilight.ui.window
 
+import io.github.lenticualrstone.civilight.ui.nav.isMapSectionRoute
+import io.github.lenticualrstone.civilight.ui.nav.isWorldviewRoute
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,7 +82,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.ExampleTour
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
@@ -495,7 +496,7 @@ fun ProjectWorkspaceDrawerHost(
                                             active = topRoute is ProjectHome,
                                             onClick = { navigate(ProjectHome(activeProjectKey)) },
                                         )
-                                        val configured = settings.miniRailProject
+                                        val configured = MiniRailProjectItem.shown(settings.miniRailProject)
                                         val items = if (MiniRailProjectItem.SETTINGS in configured) {
                                             configured
                                         } else {
@@ -509,35 +510,25 @@ fun ProjectWorkspaceDrawerHost(
                                                     active = topRoute is StoryStructure || topRoute?.let { it::class.simpleName == "Script" } == true,
                                                     onClick = { navigate(StoryStructure(activeProjectKey)) },
                                                 )
-                                                MiniRailProjectItem.CAST -> DrawerNavItem(
-                                                    icon = IconId.User,
-                                                    label = "인물",
-                                                    active = topRoute is CastList,
-                                                    onClick = { navigate(CastList(activeProjectKey)) },
-                                                )
+                                                // 0.9.3: 인물 · 연표 are tabs of 세계관 and 점검 is gone; an old saved list may still hold them.
+                                                MiniRailProjectItem.CAST, MiniRailProjectItem.TIMELINE, MiniRailProjectItem.CHECKS -> Unit
                                                 MiniRailProjectItem.WORLD -> DrawerNavItem(
                                                     icon = IconId.Book,
-                                                    label = "세계",
-                                                    active = topRoute is World,
-                                                    onClick = { navigate(World(activeProjectKey)) },
+                                                    label = "세계관",
+                                                    active = isWorldviewRoute(topRoute),
+                                                    onClick = {
+                                                        drawerState.close()
+                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, activeProjectKey)
+                                                    },
                                                 )
                                                 MiniRailProjectItem.MAP -> DrawerNavItem(
                                                     icon = IconId.Map,
                                                     label = "지도",
-                                                    active = topRoute is MapList,
-                                                    onClick = { navigate(MapList(activeProjectKey)) },
-                                                )
-                                                MiniRailProjectItem.TIMELINE -> DrawerNavItem(
-                                                    icon = IconId.Clock,
-                                                    label = "연표",
-                                                    active = topRoute is Timeline,
-                                                    onClick = { navigate(Timeline(activeProjectKey)) },
-                                                )
-                                                MiniRailProjectItem.CHECKS -> DrawerNavItem(
-                                                    icon = IconId.Check,
-                                                    label = "점검",
-                                                    active = topRoute is CheckCenter,
-                                                    onClick = { navigate(CheckCenter(activeProjectKey)) },
+                                                    active = isMapSectionRoute(topRoute),
+                                                    onClick = {
+                                                        drawerState.close()
+                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, activeProjectKey)
+                                                    },
                                                 )
                                                 MiniRailProjectItem.GALLERY -> DrawerNavItem(
                                                     icon = IconId.Image,

@@ -65,7 +65,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldRevealValue
 import io.github.lenticualrstone.civilight.designsystem.theme.civilightItem
-import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.domain.world.term.BulkMode
 import io.github.lenticualrstone.civilight.domain.world.term.RevealTarget
@@ -106,7 +105,6 @@ import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.recorder.EntrySurface
 import io.github.lenticualrstone.civilight.model.recorder.RecorderTargetKind
 import io.github.lenticualrstone.civilight.navigation.AddFieldSheet
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.FieldValueEditSheet
 import io.github.lenticualrstone.civilight.navigation.LensSheet
 import io.github.lenticualrstone.civilight.navigation.Route
@@ -127,10 +125,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.lenticualrstone.civilight.navigation.TermCard as TermCardRoute
+import io.github.lenticualrstone.civilight.feature.world.common.CardRow
 
 /** What the open card's tab bodies call back (kept in one place so the three tabs stay small). */
 private class TermActions(
     val onTags: () -> Unit,
+    val onCategories: () -> Unit,
     val onReveal: () -> Unit,
     val onRelated: () -> Unit,
     val onField: (String) -> Unit,
@@ -170,6 +170,8 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
     // (0.2.0, WLD-73) Opened from a `용어 후보 · N` row: open on `쓰인 곳` and scroll to the `후보` group once.
     var toCandidates by rememberSaveable(route.termKey) { mutableStateOf(TermCardScroll.take(route.projectKey, route.termKey)) }
     var tab by rememberSaveable(route.termKey) { mutableStateOf(if (toCandidates) TermTab.USES else TermTab.OVERVIEW) }
+    // (0.9.3) A tap on `▲` goes to the first `▲` row of `쓰인 곳` (the check center is gone).
+    var toWarning by rememberSaveable(route.termKey) { mutableStateOf(false) }
     val inPane = LocalCommandBarHost.current != null && CommandScope.of(LocalPaneRole.current) != null
     val inDetailPane = inPane && LocalPaneRole.current == PaneRole.DETAIL
     val card = ui
@@ -190,6 +192,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
 
     val actions = TermActions(
         onTags = { sheets.open(TermTagSheet(route.termKey)) },
+        onCategories = { sheets.open(TermCategorySheet(route.termKey)) },
         onReveal = { sheets.open(RevealSheet(route.termKey)) },
         onRelated = { sheets.open(RelatedSheet(route.termKey)) },
         onField = { def -> sheets.open(FieldValueEditSheet(route.projectKey, EntityKind.TERM, route.termKey, def)) },
@@ -207,7 +210,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
         onOpen = { deps.navigator.openFromWorld(it) },
         onLink = { candidate -> scope.launch { if (vm.linkCandidate(candidate)) deps.toasts.show(WorldCopy.LINKED_TOAST) { vm.undoLast() } } },
         onReject = { candidate -> scope.launch { if (vm.rejectCandidate(candidate)) deps.toasts.show(WorldCopy.REJECTED_TOAST) { vm.undoLast() } } },
-        onWarning = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
+        onWarning = { tab = TermTab.USES; toWarning = true },
         onIntended = { linkKey -> scope.launch { if (vm.markIntended(linkKey)) deps.toasts.show(WorldCopy.INTENDED_TOAST) { vm.undoLast() } } },
         onBulk = { mode -> sheets.open(BulkCandidatesSheet(route.termKey, mode)) },
         onFieldSettings = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.FieldSettings(route.projectKey, EntityKind.TERM)) },
@@ -244,6 +247,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
                     // Where the `후보` group sits (root y) and where the frame starts, for the one-shot scroll.
                     var frameTop by remember { mutableFloatStateOf(Float.NaN) }
                     var candidatesTop by remember { mutableFloatStateOf(Float.NaN) }
+                    var warnTop by remember { mutableFloatStateOf(Float.NaN) }
                     val density = LocalDensity.current
                     val statusPx = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density).toFloat()
                     if (toCandidates) {
@@ -257,6 +261,20 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
                         // No `후보` group (the candidates went away): the request ends at the tab.
                         LaunchedEffect(c.groups.none { it.id == TermCardScroll.CANDIDATES }) {
                             if (c.groups.none { it.id == TermCardScroll.CANDIDATES }) toCandidates = false
+                        }
+                    }
+                    if (toWarning) {
+                        val hasWarn = c.groups.any { g -> g.rows.any { r -> r.markers.any { it.warn } } }
+                        LaunchedEffect(toWarning, tab) {
+                            if (!hasWarn || tab != TermTab.USES) {
+                                toWarning = false
+                                return@LaunchedEffect
+                            }
+                            // The tab body swaps in first; wait for the row to report where it sits.
+                            val (y, top) = snapshotFlow { warnTop to frameTop }.first { !it.first.isNaN() && !it.second.isNaN() }
+                            val headPx = statusPx + with(density) { (ImmersiveMath.HEADER_ROW_DP + 16f).dp.toPx() }
+                            scroll.animateScrollTo((scroll.value + (y - top) - headPx).toInt().coerceAtLeast(0))
+                            toWarning = false
                         }
                     }
                     val goBack: () -> Unit = back?.onClick ?: { deps.navigator.pop() }
@@ -288,7 +306,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
                         AnimatedContent(tab, transitionSpec = { motion.swap(clip = false) }, label = "termTab") { t ->
                             when (t) {
                                 TermTab.OVERVIEW -> OverviewTab(c, CardOverview.meta(d, c.head.eyebrow), readOnly, actions)
-                                TermTab.USES -> UsesTab(c, readOnly, actions) { candidatesTop = it }
+                                TermTab.USES -> UsesTab(c, readOnly, actions, onCandidatesAt = { candidatesTop = it }, onWarnAt = { warnTop = it })
                                 TermTab.LINKS -> LinksTab(c, readOnly, actions)
                             }
                         }
@@ -372,6 +390,16 @@ private fun OverviewTab(card: TermCardUi, meta: String, readOnly: Boolean, a: Te
             onTags = a.onTags.takeIf { card.canAddTag },
             settingsLabel = WorldCopy.FIELD_SETTINGS,
             onSettings = a.onFieldSettings,
+            extra = {
+                // (0.9.3) 설정집 카테고리 after 태그: many per term, picked in the category sheet.
+                if (card.categories.isNotEmpty() || card.canAddTag) {
+                    CardRow(
+                        io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy.ROW,
+                        card.categories.joinToString(WorldCopy.SEP),
+                        onClick = a.onCategories.takeIf { card.canAddTag },
+                    )
+                }
+            },
         )
     }
 }
@@ -381,9 +409,10 @@ private fun OverviewTab(card: TermCardUi, meta: String, readOnly: Boolean, a: Te
  * `모두 잇기 · 모두 아님`, then `원고 밖 · 메모`. [onCandidatesAt] gets the root y of the `후보` group (WLD-73 scroll).
  */
 @Composable
-private fun UsesTab(card: TermCardUi, readOnly: Boolean, a: TermActions, onCandidatesAt: (Float) -> Unit) {
+private fun UsesTab(card: TermCardUi, readOnly: Boolean, a: TermActions, onCandidatesAt: (Float) -> Unit, onWarnAt: (Float) -> Unit) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
+    var warnPlaced = false
     Column(Modifier.fillMaxWidth()) {
         if (card.notices.isNotEmpty() || card.searchOff || card.chips.isNotEmpty()) {
             TermNotices(card, readOnly, a.onChip, a.onSearchOn)
@@ -413,6 +442,10 @@ private fun UsesTab(card: TermCardUi, readOnly: Boolean, a: TermActions, onCandi
             }
             group.rows.forEach { row ->
                 val onOpen = row.target?.let { t -> { a.onOpen(t) } }
+                // The first `▲` row of the tab reports where it sits (the target of a tap on any `▲`).
+                val firstWarn = !warnPlaced && row.markers.any { it.warn }
+                if (firstWarn) warnPlaced = true
+                Box(if (firstWarn) Modifier.onGloballyPositioned { onWarnAt(it.positionInRoot().y) } else Modifier) {
                 if (group.id == "outside") {
                     UsageRowView(row = row, onOpen = onOpen, readOnly = readOnly, onWarning = a.onWarning)
                 } else {
@@ -425,6 +458,7 @@ private fun UsesTab(card: TermCardUi, readOnly: Boolean, a: TermActions, onCandi
                         onWarning = a.onWarning,
                         onIntended = { row.linkKey?.let(a.onIntended) },
                     )
+                }
                 }
             }
         }

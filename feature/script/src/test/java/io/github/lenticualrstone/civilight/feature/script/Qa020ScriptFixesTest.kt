@@ -6,10 +6,7 @@ import io.github.lenticualrstone.civilight.feature.script.input.Draft
 import io.github.lenticualrstone.civilight.feature.script.input.DraftLooks
 import io.github.lenticualrstone.civilight.feature.script.input.DraftMark
 import io.github.lenticualrstone.civilight.feature.script.input.Drafts
-import io.github.lenticualrstone.civilight.feature.script.panel.PropsModel
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.marks.Foreshadow
-import io.github.lenticualrstone.civilight.model.marks.MarkAnchor
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 import io.github.lenticualrstone.civilight.model.script.ScriptLayers
 import io.github.lenticualrstone.civilight.model.script.ScriptPreview
@@ -145,21 +142,5 @@ class Qa020ScriptFixesTest {
         val dialogueOnly = ScriptViewState(preview = ScriptPreview.DIALOGUE_ONLY)
         assertNull(revealedView(dialogueOnly, BlockKind.DIALOGUE))
         assertEquals(ScriptPreview.WRITE, revealedView(dialogueOnly, BlockKind.NARRATION)!!.preview)
-    }
-
-    // --- 속성: foreshadow names behind the gate ---
-
-    @Test
-    fun `속성 never names a foreshadowing planted in a locked hidden scene`() {
-        val scenes = doc.manuscript.liveScenes.map { it.key }.filter { doc.manuscript.liveBlocksOf(it).isNotEmpty() }
-        val plantScene = scenes[1]
-        val plantBlock = doc.manuscript.liveBlocksOf(plantScene).first().key
-        val shown = doc.manuscript.liveBlocksOf(scenes[0]).first().key
-        val f = Foreshadow(key = "01JZ000000FRSH0000000000QA", name = "왕의 반지", plant = MarkAnchor(plantBlock), mentions = listOf(MarkAnchor(shown)))
-        val marked = doc.copy(story = doc.story.copy(foreshadows = doc.story.foreshadows + f))
-        assertTrue(PropsModel.of(marked, shown, readOnly = false, unlocked = false).marks.any { it.contains("왕의 반지") })
-        val hidden = hideScene(marked, plantScene)
-        assertTrue(PropsModel.of(hidden, shown, readOnly = false, unlocked = false).marks.none { it.contains("왕의 반지") })
-        assertTrue(PropsModel.of(hidden, shown, readOnly = false, unlocked = true).marks.any { it.contains("왕의 반지") })
     }
 }

@@ -17,7 +17,8 @@ import kotlinx.serialization.json.JsonObject
 data class FileManifest(
     @EncodeDefault val format: String = FORMAT_PROJECT,
     @EncodeDefault val formatVersion: String = FORMAT_VERSION,
-    @EncodeDefault val minReaderVersion: String = FORMAT_VERSION,
+    /** Absent only in a file this reader did not write; format 1.1 still says 1.0 (1.0 readers open it). */
+    @EncodeDefault val minReaderVersion: String = "1.0",
     @EncodeDefault val features: ManifestFeatures = ManifestFeatures(),
     val writtenBy: String,
     val writtenAt: Timestamp,
@@ -32,7 +33,8 @@ data class FileManifest(
     companion object {
         const val FORMAT_PROJECT = "civilight-project"
         const val FORMAT_RECORDER = "civilight-recorder"
-        const val FORMAT_VERSION = "1.0"
+        /** (0.9.3) 1.1: optional 설정집 카테고리 (`project.termCategories`, `term.categoryKeys`). */
+        const val FORMAT_VERSION = "1.1"
     }
 }
 
@@ -51,7 +53,7 @@ data class ManifestProject(
     override val ext: JsonObject? = null,
 ) : HasExt
 
-/** Feature ids written by format 1.0 (§7.3). */
+/** Feature ids written by format 1.0 and 1.1 (§7.3). */
 object Features {
     const val STORY_BLOCKS = "story.blocks"
     const val CHANGES = "changes"
@@ -71,9 +73,12 @@ object Features {
     /** (0.2.0, 00 §13.5) `versions/<unitKey>.json`: present when the file holds any episode version. */
     const val VERSIONS = "versions"
 
+    /** (0.9.3, format 1.1) 설정집 카테고리: present when the project has any category. */
+    const val TERM_CATEGORIES = "terms.categories"
+
     val ALWAYS_REQUIRED: List<String> = listOf(STORY_BLOCKS, CHANGES, TIME_BASE_INTERVAL)
 
-    val OPTIONAL: List<String> = listOf(FIELDS_CUSTOM, MAPS_GEN, CHECKS_ACK, TOMBSTONES, DELETIONS, TRASH, RECORDER, RECORDER_AUDIO, GALLERY, VERSIONS)
+    val OPTIONAL: List<String> = listOf(FIELDS_CUSTOM, MAPS_GEN, CHECKS_ACK, TOMBSTONES, DELETIONS, TRASH, RECORDER, RECORDER_AUDIO, GALLERY, VERSIONS, TERM_CATEGORIES)
 
     /** Every id this reader understands; a required id outside this set refuses the file. */
     val KNOWN: Set<String> = (ALWAYS_REQUIRED + OPTIONAL).toSet()

@@ -223,38 +223,6 @@ fun PropsTab(model: PropsModel, actions: PanelActions, wide: Boolean) {
                 BlockNameField(block, value, actions.setBlockDisplayName)
             }
         }
-        // (0.2.0, N-41, SCR-77) Foreshadowing and the memo to-do.
-        model.todo?.let { on ->
-            io.github.lenticualrstone.civilight.designsystem.component.SwitchRow(
-                title = io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.TODO,
-                checked = on,
-                onCheckedChange = { actions.setTodo(block, it) },
-                enabled = !model.readOnly,
-                divider = false,
-            )
-            if (on) {
-                io.github.lenticualrstone.civilight.designsystem.component.CheckboxRow(
-                    label = io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.DONE,
-                    checked = model.todoDone,
-                    onCheckedChange = { actions.setTodoDone(block, it) },
-                    enabled = !model.readOnly,
-                    divider = false,
-                )
-            }
-        }
-        model.marks.forEach { line ->
-            CivilightText(
-                line, type.small,
-                if (model.readOnly) Modifier else Modifier.pressable(PressAction.Click({ actions.mentionOrPayoff(block) }), role = Role.Button, hitTarget = HitTarget.SMALL, scaleOnPress = false),
-                color = colors.ink2,
-            )
-        }
-        if (!model.readOnly) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (model.canPlant) TextAction(io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.PLANT, { actions.plant(block) }, color = colors.ink)
-                TextAction(io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.MENTION_OR_PAYOFF, { actions.mentionOrPayoff(block) }, color = colors.ink)
-            }
-        }
         // SCR-36: the visible way into `블록 고르기` (the spec draws no entry, Q-17).
         if (!model.readOnly) actions.selectMode?.let { enter ->
             TextAction(io.github.lenticualrstone.civilight.feature.script.select.MoveCopy.TITLE, { enter(block) }, color = colors.ink)

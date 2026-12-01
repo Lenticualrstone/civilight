@@ -475,35 +475,26 @@ private fun rememberProjectMiniRailActions(
                 active = module == PaneSplit.Modules.HOME,
                 onClick = { navigateKeepingCollapsed(PaneSplit.Modules.HOME, io.github.lenticualrstone.civilight.navigation.StoryStructure(projectKey)) },
             )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CAST -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.User,
-                label = "인물",
-                active = module == PaneSplit.Modules.CAST,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.CAST, io.github.lenticualrstone.civilight.navigation.CastList(projectKey)) },
-            )
+            // 0.9.3: 인물 · 연표 are tabs of 세계관; an old saved list may still hold them.
+            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CAST -> null
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.WORLD -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Book,
-                label = "세계",
-                active = module == PaneSplit.Modules.WORLD,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.WORLD, io.github.lenticualrstone.civilight.navigation.World(projectKey)) },
+                label = "세계관",
+                active = module == PaneSplit.Modules.WORLD || module == PaneSplit.Modules.CAST || module == PaneSplit.Modules.TIMELINE,
+                onClick = {
+                    if (panel.closed) paneSplits.setPanelClosed(PaneSplit.Modules.WORLD, true)
+                    io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, projectKey)
+                },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.MAP -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Map,
                 label = "지도",
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(projectKey)) },
+                active = module == PaneSplit.Modules.PLACES,
+                onClick = { io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, projectKey) },
             )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.TIMELINE -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Clock,
-                label = "연표",
-                active = module == PaneSplit.Modules.TIMELINE,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.TIMELINE, io.github.lenticualrstone.civilight.navigation.Timeline(projectKey)) },
-            )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Check,
-                label = "점검",
-                active = module == PaneSplit.Modules.CHECKS,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.CHECKS, io.github.lenticualrstone.civilight.navigation.CheckCenter(projectKey)) },
-            )
+            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.TIMELINE -> null
+            // 0.9.3: 점검 is gone; an old saved list may still hold it.
+            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> null
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.GALLERY -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Image,
                 label = "갤러리",

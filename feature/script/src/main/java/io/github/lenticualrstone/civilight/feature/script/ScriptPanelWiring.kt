@@ -6,8 +6,6 @@ import io.github.lenticualrstone.civilight.feature.script.records.RelinkSheetKey
 import io.github.lenticualrstone.civilight.feature.script.ui.KindSheetKey
 import io.github.lenticualrstone.civilight.feature.script.ui.SpeakerSheetKey
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
-import io.github.lenticualrstone.civilight.navigation.CheckCenterFilter
 import io.github.lenticualrstone.civilight.navigation.FieldValueEditSheet
 import io.github.lenticualrstone.civilight.navigation.RelationEditSheet
 import io.github.lenticualrstone.civilight.navigation.RecorderInbox
@@ -45,7 +43,6 @@ internal fun scriptPanelActions(
         setManualVoice = vm::setManualVoice,
         showTab = vm::setPanelTab,
         openSceneWhere = { scene -> open(SceneWhereSheet(p, scene)) },
-        openTravelChecks = { push(CheckCenter(p, CheckCenterFilter.TRAVEL)) },
         selectBlock = vm::selectAndShow,
         editRecord = { edit ->
             when (edit) {
@@ -62,15 +59,10 @@ internal fun scriptPanelActions(
         recordChange = { block -> vm.changeSheetFor(block)?.let(open) },
         editMemo = vm::editSceneMemo,
         openRecorderInbox = { scene -> push(RecorderInbox(projectKey = p, targetKind = RECORDER_TARGET_SCENE, targetKey = scene)) },
-        openChecks = { push(CheckCenter(p)) },
         openRecord = { record -> push(RecorderRecordDetail(record)) },
         restoreSubject = { kind, item -> vm.restoreLinkTarget(kind, item, authenticated) },
         keepSubject = vm::keepSubject,
         setBlockDisplayName = vm::setBlockDisplayName,
-        plant = { block -> if (!vm.readOnly) open(io.github.lenticualrstone.civilight.feature.script.input.PlantSheetKey(p, block)) },
-        mentionOrPayoff = { block -> if (!vm.readOnly) open(io.github.lenticualrstone.civilight.feature.script.input.MarkPickSheetKey(p, block)) },
-        setTodo = vm::setBlockTodo,
-        setTodoDone = vm::setBlockTodoDone,
         selectMode = { block ->
             leave()
             vm.selectBlock(block)
