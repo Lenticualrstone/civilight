@@ -198,4 +198,56 @@ class SearchTest {
         assertEquals(listOf("바람이 잿더미를 쓸고 지나갔다.", "꺼진 줄 알았던 오리지늄 등불이 한 번 깜박였다.", "그리고 “조용해.”", "그가 말했다."), parts)
         assertEquals(listOf("짧은 문장. 둘째."), Sentences.split("짧은 문장. 둘째.").map { "짧은 문장. 둘째.".substring(it) })
     }
+
+    // --- (0.9.3) `#` tag search ---------------------------------------------------------------------
+
+    private val tagged: ProjectDoc = doc.copy(
+        project = doc.project.copy(
+            tags = listOf(
+                io.github.lenticualrstone.civilight.model.cast.Tag("TG1", "결사원", "a1"),
+                io.github.lenticualrstone.civilight.model.cast.Tag("TG2", "고대", "a2", scope = io.github.lenticualrstone.civilight.model.cast.TagScope.ALL.let { io.github.lenticualrstone.civilight.model.OpenEnum.of(it) }),
+                io.github.lenticualrstone.civilight.model.cast.Tag("TG3", "지운 태그", "a3", deletedAt = 1L),
+                io.github.lenticualrstone.civilight.model.cast.Tag("TG4", "새 범위", "a4", scope = io.github.lenticualrstone.civilight.model.OpenEnum.unknown("someday")),
+            ),
+        ),
+    )
+
+    private fun tagSearch(q: String, filter: SearchFilter = SearchFilter.ALL) =
+        ProjectSearch(tagged, SearchContext(currentEpisodeKey = K.EPISODE_1_7), tagCount = { if (it == "TG1") 3 else 0 }).search(q, filter)
+
+    @Test
+    fun hashAloneListsEveryOfferedTagOnTop() {
+        val r = tagSearch("#")
+        val tags = r.sections.first()
+        assertEquals(SearchSectionKind.TAG, tags.kind)
+        assertEquals(listOf("결사원", "고대"), tags.items.map { (it as SearchItem.TagItem).name.text })
+        assertEquals("항목 3", (tags.items.first() as SearchItem.TagItem).action)
+        assertNull(r.empty)
+    }
+
+    @Test
+    fun hashMatchesTagNamesByInitials() {
+        val r = tagSearch("#ㄱ")
+        val items = r.section(SearchSectionKind.TAG)!!.items.map { it as SearchItem.TagItem }
+        assertEquals(listOf("결사원", "고대"), items.map { it.name.text })
+        assertEquals(listOf("결", "고"), items.map { it.name.boxed.single() })
+        assertEquals(listOf("고대"), tagSearch("#고대").section(SearchSectionKind.TAG)!!.items.map { (it as SearchItem.TagItem).name.text })
+    }
+
+    @Test
+    fun hashWithNoSuchTagHasNoTagSection() {
+        val r = tagSearch("#없는태그")
+        assertNull(r.section(SearchSectionKind.TAG))
+        assertNotNull(r.empty)
+        // Not a `#` query, or no tag counts (the cross-project search): no tag section either.
+        assertNull(tagSearch("결사원").section(SearchSectionKind.TAG))
+        assertNull(ProjectSearch(tagged).search("#").section(SearchSectionKind.TAG))
+    }
+
+    @Test
+    fun hashNumberStillFindsTheBlock() {
+        val r = tagSearch("#043")
+        assertNull(r.section(SearchSectionKind.TAG))
+        assertEquals(K.BLOCK_043, r.section(SearchSectionKind.LINE)!!.items.first().key)
+    }
 }

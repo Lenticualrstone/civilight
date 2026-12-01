@@ -30,6 +30,7 @@ import io.github.lenticualrstone.civilight.navigation.PlaceCard
 import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Script
+import io.github.lenticualrstone.civilight.navigation.TagItems
 import io.github.lenticualrstone.civilight.navigation.TermCard
 import io.github.lenticualrstone.civilight.navigation.World
 import io.github.lenticualrstone.civilight.navigation.WorldTab
@@ -221,6 +222,8 @@ object SearchModel {
         is SearchItem.SceneItem -> SearchTap.Open(Script(projectKey, sceneKey = item.key))
         is SearchItem.LineItem -> SearchTap.Open(Script(projectKey, blockKey = item.key))
         is SearchItem.NamedItem -> named(projectKey, item.kind, item.key)?.let(SearchTap::Open)
+        // (0.9.3) `#` search: a tag row opens 태그 모아보기.
+        is SearchItem.TagItem -> SearchTap.Open(TagItems(projectKey, item.key))
         is SearchItem.CommandItem -> when (item.command) {
             SearchCommand.CHANGE_LENS -> SearchTap.Lens
             SearchCommand.LENS_TO_SCENE -> context.currentSceneKey?.let(SearchTap::LensToScene)
@@ -247,6 +250,7 @@ object SearchModel {
         SearchSectionKind.EVENT -> EventDetail(projectKey, key)
         SearchSectionKind.CHARACTER -> CharacterProfile(projectKey, key)
         SearchSectionKind.TERM -> TermCard(projectKey, key)
+        SearchSectionKind.TAG -> TagItems(projectKey, key)
         SearchSectionKind.LINE, SearchSectionKind.SCENE, SearchSectionKind.COMMAND -> null
     }
 }

@@ -68,4 +68,12 @@ class SearchModelTest {
         assertTrue(SearchModel.tap(p, empty.similar.first()) is SearchTap.Open)
         assertEquals(World(p, WorldTab.TERMS, createTerm = true), SearchModel.createTerm(p))
     }
+
+    @Test
+    fun hashTagRowOpensTheTagOverview() {
+        val item = SearchItem.TagItem("TG", io.github.lenticualrstone.civilight.domain.story.search.Highlight("결사원", emptyList()), 2)
+        val ctx = SearchModel.context(doc, null, locked = true)
+        assertEquals(SearchTap.Open(io.github.lenticualrstone.civilight.navigation.TagItems(p, "TG")), SearchModel.tap(p, item, ctx))
+        assertEquals("항목 2", item.action)
+    }
 }

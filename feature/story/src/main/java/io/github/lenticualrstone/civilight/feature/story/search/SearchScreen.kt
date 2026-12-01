@@ -310,6 +310,7 @@ internal fun LazyListScope.rows(section: String, items: List<SearchItem>, onItem
             is SearchItem.CharacterItem -> NameRow(item.name, item.intro, null, modifier) { onItem(item) }
             is SearchItem.SceneItem -> NameRow(item.title, item.sub, null, modifier) { onItem(item) }
             is SearchItem.NamedItem -> NameRow(item.name, null, null, modifier) { onItem(item) }
+            is SearchItem.TagItem -> NameRow(item.name, null, item.action, modifier) { onItem(item) }
             is SearchItem.CommandItem -> CommandRow(item, modifier) { onItem(item) }
         }
     }

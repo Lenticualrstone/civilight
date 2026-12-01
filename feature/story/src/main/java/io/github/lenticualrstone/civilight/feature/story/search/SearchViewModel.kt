@@ -100,7 +100,12 @@ class SearchViewModel(
         val context = SearchModel.context(ready.doc, b, itemsLocked(unlock))
         val scope = SearchModel.galleryScope(b)
         // (0.2.0 WLD-72) A term with no stored reveal reads its automatic one, as the world cards do.
-        val search = ProjectSearch(ready.doc, context) { key -> io.github.lenticualrstone.civilight.domain.world.term.TermReveals.autoAnchor(ready.doc, key) }
+        val search = ProjectSearch(
+            ready.doc,
+            context,
+            // (0.9.3) `#` search rows count a tag's items as 태그 모아보기 lists them (hidden ones only while open).
+            tagCount = { key -> io.github.lenticualrstone.civilight.domain.world.item.TagOverview.count(ready.doc, key, hiddenOpen = !context.locked) },
+        ) { key -> io.github.lenticualrstone.civilight.domain.world.term.TermReveals.autoAnchor(ready.doc, key) }
         val more = n.more.takeIf { scope == null }
         val speakers = if (scope == null && SearchModel.showsSpeaker(f, more)) search.lineSpeakers() else emptyList()
         val speaker = n.speakerKey?.takeIf { k -> speakers.any { it.key == k } }
