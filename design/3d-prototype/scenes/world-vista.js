@@ -27,31 +27,31 @@ export const WORLD_VISTA_CAMERA = { target: [0, 0.6, -14], yaw: 0, pitch: 0.205,
 export const WORLD_VISTA_TIMES = {
   dawn: {
     label: '새벽',
-    env: { skyTop: '#26345C', skyHorizon: '#E9A58C', ground: '#2A2630', sunDir: [-0.82, 0.16, -0.55], sunColor: '#FFB48C', sunIntensity: 2.6, ambient: 0.85, softbox: 0.5, fog: 0.0075, fogColor: '#C49A9A' },
+    env: { skyTop: '#26345C', skyHorizon: '#E9A58C', ground: '#2A2630', sunDir: [-0.82, 0.16, -0.55], sunColor: '#FFB48C', sunIntensity: 3.2, ambient: 1.0, softbox: 0.5, fog: 0.0034, fogColor: '#C49A9A' },
     sky: { sunGlow: '#FFB08A', glow: 0.9, stars: 0.12, moon: 0 },
     water: { deep: '#2E5C78', scat: '#36506A', foam: 0.8 },
-    cloud: { base: '#F6D7CC', shade: '#6B6A86', amount: 0.9 },
+    cloud: { base: '#F6D7CC', shade: '#8E88A2', amount: 0.9 },
     night: 0.35, grade: { saturation: 1.08, contrast: 1.04, vignette: 0.16, warmth: 0.25 },
   },
   day: {
     label: '낮',
-    env: { skyTop: '#3A74BE', skyHorizon: '#C4DDEE', ground: '#495843', sunDir: [0.45, 0.78, 0.38], sunColor: '#FFF4E2', sunIntensity: 3.4, ambient: 1.0, softbox: 0.8, fog: 0.0062, fogColor: '#BCD2E4' },
+    env: { skyTop: '#3A74BE', skyHorizon: '#C4DDEE', ground: '#495843', sunDir: [0.45, 0.78, 0.38], sunColor: '#FFF4E2', sunIntensity: 3.4, ambient: 1.0, softbox: 0.8, fog: 0.003, fogColor: '#BCD2E4' },
     sky: { sunGlow: '#FFF6E0', glow: 0.35, stars: 0, moon: 0 },
     water: { deep: '#2A86A8', scat: '#1E5878', foam: 1 },
-    cloud: { base: '#FFFFFF', shade: '#9AAAC4', amount: 1 },
+    cloud: { base: '#FFFFFF', shade: '#C2CCDE', amount: 1 },
     night: 0, grade: { saturation: 1.12, contrast: 1.05, vignette: 0.12, warmth: 0.08 },
   },
   golden: {
     label: '노을',
-    env: { skyTop: '#2F4A86', skyHorizon: '#F4B581', ground: '#3A3330', sunDir: [0.78, 0.17, -0.6], sunColor: '#FFAE68', sunIntensity: 3.2, ambient: 0.9, softbox: 0.55, fog: 0.007, fogColor: '#E3B08C' },
+    env: { skyTop: '#2F4A86', skyHorizon: '#F4B581', ground: '#3A3330', sunDir: [0.74, 0.26, -0.58], sunColor: '#FFB070', sunIntensity: 4.0, ambient: 1.1, softbox: 0.6, fog: 0.0034, fogColor: '#E3B08C' },
     sky: { sunGlow: '#FFB070', glow: 1.0, stars: 0, moon: 0 },
     water: { deep: '#2C6E8C', scat: '#3A5468', foam: 0.9 },
-    cloud: { base: '#FFE2C4', shade: '#7A6E88', amount: 0.95 },
+    cloud: { base: '#FFE2C4', shade: '#A08EA0', amount: 0.95 },
     night: 0.12, grade: { saturation: 1.12, contrast: 1.05, vignette: 0.16, warmth: 0.3 },
   },
   night: {
     label: '밤',
-    env: { skyTop: '#040916', skyHorizon: '#18294A', ground: '#06080E', sunDir: [-0.35, 0.6, -0.7], sunColor: '#9DB6EC', sunIntensity: 0.6, ambient: 0.55, softbox: 0.25, fog: 0.0072, fogColor: '#101C33' },
+    env: { skyTop: '#040916', skyHorizon: '#18294A', ground: '#06080E', sunDir: [-0.35, 0.6, -0.7], sunColor: '#9DB6EC', sunIntensity: 1.15, ambient: 0.85, softbox: 0.25, fog: 0.0036, fogColor: '#101C33' },
     sky: { sunGlow: '#A8C0FF', glow: 0.25, stars: 1, moon: 1 },
     water: { deep: '#123248', scat: '#0A1828', foam: 0.45 },
     cloud: { base: '#5C6C90', shade: '#1A2236', amount: 0.7 },
@@ -70,7 +70,7 @@ function makeWorld(seed) {
     if (z > -1) return 0;
     if (z > -30.5) return 0.015 * (-1 - z);
     if (z > -38) return 0.4425 + 0.004 * (-30.5 - z);
-    return 0.4725 + 0.2 * (-38 - z);                        // rapids down the gorge
+    return 0.4725 + 0.2 * Math.min(-38 - z, 22);            // rapids down the gorge (the river ends in the range)
   };
   const coast = (x) => -0.8 + 1.3 * Math.sin(x * 0.17 + 0.6) + 0.6 * Math.sin(x * 0.41 + 1.3) + 4.6 * sm(3.5, 7.5, x) - 1.5 * sm(-3, -9, x);
   const ridged = (x, z, oct = 5) => {
@@ -99,12 +99,13 @@ function makeWorld(seed) {
     const inland = sm(4, -6, z);
     const hillRaw = sm(2.0, 11, adx) * (1.3 + 1.5 * n.fbm2(x * 0.11, z * 0.11, { octaves: 4 })) * inland;
     const hill = Math.max(0, hillRaw) + 0.18 * Math.max(0, n.fbm2(x * 0.5 + 3, z * 0.5, { octaves: 3 })) * sm(1.4, 4, adx);
-    let h = L + 0.1 + 0.03 * n.fbm2(x * 0.9, z * 0.9, { octaves: 2 }) + hill;
+    const Lb = mix(Math.min(L, 0.48), L, Math.exp(-((dx / 4) ** 2)) * (1 - sm(-58, -64, z)));
+    let h = Lb + 0.1 + 0.03 * n.fbm2(x * 0.9, z * 0.9, { octaves: 2 }) + hill;
     // the range: ridged peaks behind the lake, a gorge where the river comes down; a hazy far range at the horizon
     const gorge = 1 - 0.82 * Math.exp(-(((dx) / 3.2) ** 2)) * sm(-33, -40, z) * (1 - sm(-55, -66, z));
-    h += 11.5 * sm(-33, -50, z) * ridged(x * 0.065, z * 0.065) * gorge * (0.75 + 0.25 * sm(-50, -64, z));
+    h += 7.6 * sm(-38, -58, z) * ridged(x * 0.042 + 3, z * 0.042, 4) * gorge * (0.7 + 0.3 * sm(-55, -70, z));
     h += 5 * sm(-24, -40, z) * Math.max(0, n.fbm2(x * 0.08 + 4, z * 0.08, { octaves: 3 })) * sm(4, 10, adx);
-    h += 24 * sm(-85, -120, z) * ridged(x * 0.03 + 11, z * 0.03, 4);
+    h += 10 * sm(-95, -130, z) * ridged(x * 0.022 + 11, z * 0.022, 4);
     // headland (right foreground) with a little lighthouse hill
     h += 1.1 * Math.exp(-((x - 8.6) ** 2) / 7 - ((z - 0.8) ** 2) / 10) + 0.5 * sm(4, 9, x) * sm(5, -1, z);
     // the river channel (and the lake basin)
@@ -152,14 +153,14 @@ function buildTerrain(w, { rows = 640, cols = 560 } = {}) {
   const m = { positions: P, normals: N, uvs: U, colors: C, indices: I };
   m.bounds = E.computeBounds(P);
   void n;
-  return m;
+  return fixWinding(m);
 }
 
 const PAL = {
   sand: lin('#D9C9A0'), sandWet: lin('#9C8C6C'), grass: lin('#6F9A45'), grass2: lin('#8DAA4E'), grassDry: lin('#A8A65A'),
   meadow: lin('#7DA852'), forestFloor: lin('#3F5A2E'), rock: lin('#7D776E'), rockDark: lin('#4E4A46'), rockWarm: lin('#9A8670'),
   snow: lin('#F2F4F8'), bed: lin('#7A7058'), seabed: lin('#C2B58E'),
-  fields: ['#C9B45A', '#A6B84E', '#7EA048', '#D6C27A', '#8E7A4E', '#B8A0C8', '#9CB05C', '#C8A050'].map(lin),
+  fields: ['#C9B45A', '#A6B84E', '#7EA048', '#D6C27A', '#8E7A4E', '#B7B060', '#9CB05C', '#C8A050'].map(lin),
   hedge: lin('#4A6A32'), road: lin('#CDBB94'),
 };
 
@@ -197,7 +198,7 @@ function groundColor(w, x, y, z, ny) {
   const strata = 0.5 + 0.5 * Math.sin(y * 5.5 + 2 * n.simplex2(x * 0.3, z * 0.3));
   const rockC = mix3(mix3(PAL.rock, PAL.rockWarm, strata * 0.45), PAL.rockDark, sm(0.3, 0.8, g2) * 0.4);
   c = mix3(c, rockC, sm(0.32, 0.55, slope + 0.05 * g1) + sm(3.2, 5, y) * 0.6);
-  const snowLine = 5.6 + 0.9 * n.fbm2(x * 0.2, z * 0.2, { octaves: 3 }) + (z < -80 ? 3 : 0);
+  const snowLine = 4.1 + 0.9 * n.fbm2(x * 0.2, z * 0.2, { octaves: 3 }) + (z < -80 ? 2.4 : 0);
   c = mix3(c, PAL.snow, sm(snowLine, snowLine + 0.8, y) * (1 - sm(0.5, 0.75, slope)));
   return mul3(c, 0.93 + 0.12 * g2);
 }
@@ -455,7 +456,7 @@ fn waveN(p: vec2f, t: f32, river: f32, amp: f32) -> vec3f {
   var g = vec2f(0.0);
   let flow = vec2f(0.0, t * 0.35) * river;
   var dirs = array<vec2f, 4>(vec2f(0.8, 0.6), vec2f(-0.6, 0.8), vec2f(0.95, -0.3), vec2f(0.2, 1.0));
-  var ks = array<f32, 4>(1.7, 2.9, 5.3, 9.1);
+  var ks = array<f32, 4>(3.1, 5.3, 8.9, 14.7);
   for (var i = 0; i < 4; i++) {
     let k = ks[i] * P.prm.y;
     let ph = dot(p + flow, dirs[i]) * k - t * sqrt(k * 9.8) * 0.18 + f32(i) * 1.7;
@@ -476,7 +477,7 @@ struct WOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1
   let uv = fc * F.viewport.zw;
   let Vd = normalize(F.camPos.xyz - v.wp);
   let dist = length(F.camPos.xyz - v.wp);
-  let amp = P.prm.x * mix(1.0, 0.55, river) / (1.0 + dist * 0.02);
+  let amp = P.prm.x * mix(1.0, 0.3, river) / (1.0 + dist * 0.02);
   let N = waveN(v.wp.xz, t, river, amp);
   let surfD = linDepth(v.pos.z);
   let d0 = opaqueDepthAt(fc);
@@ -492,21 +493,22 @@ struct WOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1
   var body = bg * T + P.scat.rgb * irradiance(vec3f(0.0, 1.0, 0.0)) * 0.55 * (vec3f(1.0) - T);
   // Fresnel sky reflection + sun / moon glint
   let nv = sat(dot(N, Vd));
-  let fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
-  let R = reflect(-Vd, N);
+  let fr = min(0.02 + 0.98 * pow(1.0 - nv, 5.0), 0.62);
+  let R0 = reflect(-Vd, N);
+  let R = normalize(vec3f(R0.x, max(R0.y, 0.03), R0.z));
   let refl = envColor(R, 0.04, 0.0) * F.ambient.w;
   let L = normalize(F.sunDir.xyz);
   let H = normalize(L + Vd);
   let nh = sat(dot(N, H));
   let sh = shadowAt(v.wp, vec3f(0.0, 1.0, 0.0), fc);
-  let glint = pow(nh, 900.0) * 60.0 + pow(nh, 120.0) * 1.2;
+  let glint = pow(nh, 1400.0) * 14.0 + pow(nh, 160.0) * 0.5;
   var c = body * (1.0 - fr) + refl * fr + F.sunColor.rgb * glint * P.prm.w * sh * sat(L.y * 4.0 + 0.2);
   // night: warm village light trails on the water (reflections of the lit windows, faked)
   // shore foam and rapids
-  let edge = 1.0 - smoothstep(0.0, 0.05 + 0.03 * river, depthV);
+  let edge = 1.0 - smoothstep(0.0, mix(0.045, 0.012, river), depthV);
   let foamN = wn(v.wp.xz * 22.0 + vec2f(t * 0.4, -t * 0.3 - t * river)) * wn(v.wp.xz * 9.0 - vec2f(t * 0.2, 0.0));
   let rapids = v.fl.x;
-  let foam = sat(edge * (0.5 + foamN) * 0.9 + rapids * smoothstep(0.25, 0.6, foamN + rapids * 0.3)) * P.scat.w;
+  let foam = sat(edge * (0.3 + foamN) * mix(0.8, 0.25, river) + rapids * smoothstep(0.25, 0.6, foamN + rapids * 0.3)) * P.scat.w;
   c = mix(c, irradiance(vec3f(0.0, 1.0, 0.0)) * 0.9 + F.sunColor.rgb * sat(L.y) * 0.35, foam * 0.85);
   return vec4f(fogMix(c, v.wp), 1.0);
 }
@@ -627,14 +629,13 @@ export function createWorldVista(engine, scene, opts = {}) {
   // clouds: a few drifting banks over the middle distance, low wisps around the range
   const crnd = E.makeNoise(seed + 51).rand;
   const clouds = [];
-  for (let k = 0; k < 14; k++) {
-    const far = k >= 9;
-    const c = { x: (crnd() - 0.5) * 60, y: far ? 4.2 + crnd() * 2.5 : 5.5 + crnd() * 2.5, z: far ? -40 - crnd() * 16 : -8 - crnd() * 40, puffs: [] };
-    const np = far ? 10 : 12 + Math.floor(crnd() * 6);
-    const span = far ? 4.5 : 2.4 + crnd() * 2;
+  for (let k = 0; k < 11; k++) {
+    // banks in the sky band: high and far, above and beyond the range, so the valley stays clear
+    const c = { x: (crnd() - 0.5) * 80, y: 9 + crnd() * 5, z: -62 - crnd() * 40, puffs: [] };
+    const np = 9 + Math.floor(crnd() * 6), span = 3 + crnd() * 3;
     for (let i = 0; i < np; i++) {
       const u = (i / (np - 1)) * 2 - 1;
-      c.puffs.push({ dx: u * span + (crnd() - 0.5) * 0.8, dy: (1 - u * u) * 0.5 * crnd() + (crnd() - 0.3) * 0.3, dz: (crnd() - 0.5) * 1.6, r: (far ? 1.6 : 0.9) + crnd() * (far ? 1.4 : 1.1) * (1 - 0.5 * u * u) });
+      c.puffs.push({ dx: u * span + (crnd() - 0.5) * 1.2, dy: (1 - u * u) * 0.9 * crnd(), dz: (crnd() - 0.5) * 2, r: 1.8 + crnd() * 1.6 * (1 - 0.5 * u * u) });
     }
     clouds.push(c);
   }
@@ -706,10 +707,10 @@ export function createWorldVista(engine, scene, opts = {}) {
     cur = WORLD_VISTA_TIMES[key] || WORLD_VISTA_TIMES.golden;
     scene.setEnvironment(cur.env);
     const W = cur.water;
-    wData.set([...lin(W.deep), 0.55, ...lin(W.scat), W.foam, 0.9, 1.0, 1.0, 1.0, cur.night, 0, 0, 0]);
+    wData.set([...lin(W.deep), 0.55, ...lin(W.scat), W.foam, 0.5, 1.0, 1.0, 1.0, cur.night, 0, 0, 0]);
     dev.queue.writeBuffer(wBuf, 0, wData);
     const nt = cur.night;
-    winItem.material.emissiveStrength = 9 * sm(0.05, 0.6, nt); winItem.set({ visible: nt > 0.05 });
+    winItem.material.emissiveStrength = 3.2 * sm(0.05, 0.6, nt); winItem.set({ visible: nt > 0.05 });
     lampItem.material.emissiveStrength = 14 * sm(0.1, 0.6, nt);
     lampLight.intensity = 2.4 * sm(0.1, 0.6, nt);
     for (const l of lights) if (l !== lampLight) l.intensity = 2.2 * sm(0.05, 0.8, nt);
@@ -743,3 +744,4 @@ export function createWorldVista(engine, scene, opts = {}) {
   const stats = { buildMs: Math.round(performance.now() - t0), terrain: terrain.positions.length / 3, trees: trees.count, treeVerts: trees.mesh.positions.length / 3, houses: vil.houses };
   return { setTime, update, dispose, ready, stats, camera: WORLD_VISTA_CAMERA, grade: () => cur.grade, time: () => cur };
 }
+export const _vistaInternal = { makeWorld, farmMask, forestMask };
