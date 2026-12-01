@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>연구소 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+header nav { margin-left: auto; display: flex; gap: 4px; }
+header nav a { font-size: 12px; line-height: 16px; color: var(--ink3); text-decoration: none; padding: 14px 10px; min-height: 44px; box-sizing: border-box; }
+header nav a[aria-current] { color: var(--ink); }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+/* every 3D view is square 1:1 */
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1 id="ttl">연구소</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab" id="lab"></span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createLab, LAB_DIMS } from './scenes/lab.js?v=1';
+
+const q = new URLSearchParams(location.search);
+document.getElementById('lab').textContent = '누르기 · 실험 서지 / 끌기 · 돌리기';
+// camera: target lift above the block bottom, pitch, distance (fov 30, yaw 0.62)
+const CAM = [0.33, 0.52, 6.6];
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  const o = {};
+  for (const k of ['seed', 'steam', 'field']) if (q.has(k)) o[k] = +q.get(k);
+  const lab = createLab(engine, scene, o);
+  window.__lab = lab;
+  const [lift, pitch, dist] = CAM;
+  const cam = new E.OrbitCamera({ target: [0, LAB_DIMS.base + (q.has('lift') ? +q.get('lift') : lift), 0], yaw: q.has('yaw') ? +q.get('yaw') : 0.62,
+    pitch: q.has('pitch') ? +q.get('pitch') : pitch, distance: q.has('dist') ? +q.get('dist') : dist, fov: 30,
+    minDistance: 3, maxDistance: 16, minPitch: 0.1, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  window.__vp = vp;
+  // tap: the experiment surges; the press is never consumed, so a drag still orbits
+  stage.addEventListener('pointerdown', (e) => { lab.onPointer(e, vp); }, { capture: true });
+  lab.ready.then((ok) => { window.__labReady = ok; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>우주정거장 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+/* every 3D view is square 1:1 */
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>우주정거장</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">누르기 · 자세 제어 / 끌기 · 돌리기</span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createSpaceStation, SPACE_STATION_DIMS } from './scenes/space-station.js?v=1';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  const station = createSpaceStation(engine, scene, { seed: num('seed', 7) });
+  window.__station = station;
+  // camera: target lift above the base, pitch, distance (fov 30, yaw 0.62)
+  const cam = new E.OrbitCamera({ target: [0, SPACE_STATION_DIMS.base + num('lift', 1.1), 0], yaw: num('yaw', 0.62), pitch: num('pitch', 0.36),
+    distance: num('dist', 6.8), fov: 30, minDistance: 3, maxDistance: 16, minPitch: -0.6, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  window.__vp = vp;
+  // the press never gets consumed (tap = RCS puff + wings slew), so the camera still orbits on drag
+  stage.addEventListener('pointerdown', (e) => station.onPointer(e, vp), { capture: true });
+  station.ready.then((ok) => { window.__stationReady = ok; });
+}
+</script>
+</body>
+</html>

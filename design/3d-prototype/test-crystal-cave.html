@@ -31,12 +31,12 @@ main { flex: 1; min-height: 0; position: relative; container-type: size; display
 <div class="app">
   <header><h1>크리스탈 동굴</h1></header>
   <main id="main">
-    <div class="stage" id="stage"><span class="lab">끌기 · 돌리기</span></div>
+    <div class="stage" id="stage"><span class="lab">끌기 · 돌리기 · 눌러서 울리기</span></div>
   </main>
 </div>
 <script type="module">
 import * as E from './engine.js';
-import { createCrystalCave, CAVE_DIMS } from './scenes/crystal-cave.js?v=19';
+import { createCrystalCave, CAVE_DIMS } from './scenes/crystal-cave.js?v=20';
 
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
@@ -49,12 +49,16 @@ else {
   if (q.has('seed')) o.seed = +q.get('seed');
   if (q.has('haze')) o.haze = +q.get('haze');
   if (q.has('noprepass')) o.depthPrepass = false;
-  for (const k of ['glow', 'light', 'mirror', 'caustics', 'ripple', 'absorption', 'refraction', 'pulse']) if (q.has(k)) o[k] = +q.get(k);
+  for (const k of ['glow', 'light', 'mirror', 'caustics', 'ripple', 'absorption', 'refraction', 'pulse', 'beam', 'sparkle', 'motes', 'chime']) if (q.has(k)) o[k] = +q.get(k);
+  if (q.has('sound')) o.sound = true;
   const cave = createCrystalCave(engine, scene, o);
   window.__cave = cave; window.__scene = scene;
-  const cam = new E.OrbitCamera({ target: [0, CAVE_DIMS.base + 1.12, 0], yaw: 0.62, pitch: 0.14, distance: 9.4, fov: 30,
-    minDistance: 6.5, maxDistance: 20, minPitch: -0.2, maxPitch: 1.35 });
-  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  // camera: lift above the cube bottom, pitch, distance (fov 30, yaw 0.62); overridable with ?lift=&pitch=&dist=&yaw=
+  const lift = q.has('lift') ? +q.get('lift') : 1.1, pitch = q.has('pitch') ? +q.get('pitch') : 0.2, dist = q.has('dist') ? +q.get('dist') : 8.6;
+  const cam = new E.OrbitCamera({ target: [0, CAVE_DIMS.base + lift, 0], yaw: q.has('yaw') ? +q.get('yaw') : 0.62, pitch, distance: dist, fov: 30,
+    minDistance: 4.5, maxDistance: 20, minPitch: -0.2, maxPitch: 1.35 });
+  let vp = null;
+  vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true, onTap: (e) => cave.onTap(e, vp) });
   window.__vp = vp;
   cave.ready.then((ok) => { window.__caveReady = ok; });
 }
