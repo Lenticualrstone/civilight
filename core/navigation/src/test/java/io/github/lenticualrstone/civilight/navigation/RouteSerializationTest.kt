@@ -70,6 +70,12 @@ class RouteSerializationTest {
     fun `routes saved before the core pass still decode with the new arguments at their defaults`() {
         val old = RouteCodec.encode(World("P", WorldTab.PLACES)).replace(",\"createTerm\":false", "")
         assertEquals(World("P", WorldTab.PLACES), RouteCodec.decode(old))
+        // (0.9.3) A 0.9.2 world route (no `tabExplicit`) naming a retired tab still decodes, explicit flag off.
+        val events = RouteCodec.encode(World("P", WorldTab.EVENTS)).replace(",\"tabExplicit\":false", "")
+        assertEquals(World("P", WorldTab.EVENTS, tabExplicit = false), RouteCodec.decode(events))
+        assertEquals(PlaceList("P", createPlace = true), RouteCodec.decode(RouteCodec.encode(PlaceList("P", createPlace = true))))
+        assertEquals(FeatureModule.WORLD, PlaceList("P").owner)
+        assertTrue(PlaceList("P").hasLens)
         val inbox = RouteCodec.decode(RouteCodec.encode(RecorderInbox("unsorted")))
         assertEquals(RecorderInbox("unsorted"), inbox)
         assertNull((inbox as RecorderInbox).projectKey)

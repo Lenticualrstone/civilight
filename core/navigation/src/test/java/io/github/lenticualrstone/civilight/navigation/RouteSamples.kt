@@ -67,6 +67,8 @@ object RouteSamples {
         TagSettings(P),
         ArchiveDocEdit(P, K, null),
         World(P, WorldTab.FACTIONS, createTerm = true),
+        World(P, WorldTab.NATIONS, tabExplicit = true),
+        PlaceList(P, createPlace = true),
         TermCard(P, K),
         PlaceCard(P, K, PlaceTab.TIME_HERE),
         FactionCard(P, K),

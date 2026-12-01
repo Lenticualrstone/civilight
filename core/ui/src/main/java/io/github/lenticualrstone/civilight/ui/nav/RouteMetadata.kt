@@ -9,6 +9,7 @@ import io.github.lenticualrstone.civilight.navigation.FactionCard
 import io.github.lenticualrstone.civilight.model.app.PaneSplit
 import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.PlaceCard
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.RecorderInbox
 import io.github.lenticualrstone.civilight.navigation.RecorderRecordDetail
@@ -34,8 +35,9 @@ object RouteMetadata {
 val NavEntry<*>.route: NavKey? get() = metadata[RouteMetadata.ROUTE] as? NavKey
 
 /**
- * The list | detail pairs of CNV-33 (`Two*` boards): 인물 목록 | 인물 · 용어/장소/세력 목록 | 카드 ·
- * 연표 | 사건 · 기록함 | 기록 · 점검 | 원고 위치.
+ * The list | detail pairs of CNV-33 (`Two*` boards): 인물 목록 | 인물 · 설정집/국가/세력 목록 | 카드 ·
+ * 장소 목록 | 장소 카드 · 연표 | 사건 · 기록함 | 기록. (0.9.3) A place card still pairs with the 세계관 list too: a
+ * term or faction card's place link swaps the detail beside it, and a 0.9.2 stack keeps its split.
  * Library and ProjectHome stay standalone full-screen views on unfolded displays (avoiding cramped splits
  * and jarring rail/pane rebuilds on forward navigation).
  */
@@ -47,6 +49,7 @@ object ListDetailPairs {
         list is CastList -> PaneSplit.Modules.CAST
         list is World -> PaneSplit.Modules.WORLD
         list is Timeline -> PaneSplit.Modules.TIMELINE
+        list is PlaceList -> PaneSplit.Modules.PLACES
         list is RecorderInbox -> PaneSplit.Modules.RECORDER
         else -> null
     }
@@ -54,7 +57,7 @@ object ListDetailPairs {
     fun isPair(list: NavKey?, detail: NavKey?): Boolean = when (detail) {
         is CharacterProfile -> list is CastList && list.projectKey == detail.projectKey
         is TermCard -> list is World && list.projectKey == detail.projectKey
-        is PlaceCard -> list is World && list.projectKey == detail.projectKey
+        is PlaceCard -> (list is PlaceList && list.projectKey == detail.projectKey) || (list is World && list.projectKey == detail.projectKey)
         is FactionCard -> list is World && list.projectKey == detail.projectKey
         is EventDetail -> list is Timeline && list.projectKey == detail.projectKey
         is RecorderRecordDetail -> list is RecorderInbox

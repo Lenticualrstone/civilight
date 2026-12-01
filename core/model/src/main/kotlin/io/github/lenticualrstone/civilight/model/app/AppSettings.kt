@@ -303,6 +303,9 @@ enum class PaneSplit(
         const val CAST = "cast"
         const val WORLD = "world"
         const val TIMELINE = "timeline"
+
+        /** (0.9.3) 지도 › 장소, the place list (`PlaceList`). */
+        const val PLACES = "places"
         const val RECORDER = "recorder"
         const val CHECKS = "checks"
         const val GALLERY = "gallery"
@@ -311,7 +314,7 @@ enum class PaneSplit(
         /** (0.3.0) The map screens' floating side panel (editor, node map, 상세 지형): closed or open only. */
         const val MAP_PANEL = "mapPanel"
 
-        val ALL: List<String> = listOf(LIBRARY, HOME, CAST, WORLD, TIMELINE, RECORDER, CHECKS, GALLERY, SCRIPT_PANEL, MAP_PANEL)
+        val ALL: List<String> = listOf(LIBRARY, HOME, CAST, WORLD, TIMELINE, PLACES, RECORDER, CHECKS, GALLERY, SCRIPT_PANEL, MAP_PANEL)
     }
 
     companion object {
