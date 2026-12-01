@@ -1077,6 +1077,8 @@ export class OrbitCamera {
     this.minDistance = o.minDistance ?? 1.5; this.maxDistance = o.maxDistance ?? 40;
     this.minPitch = o.minPitch ?? -0.05; this.maxPitch = o.maxPitch ?? 1.45;
     this.deviceTilt = o.deviceTilt ?? true;
+    this.pan = !!o.pan; this.panBounds = o.panBounds || null; this.targetY = o.targetY || null;   // pan: two-finger / right-drag / shift-drag / arrows
+    this._tgt = [...this.target];
     this._y = this.yaw; this._p = this.pitch; this._d = this.distance;
     this._t = [0, 0]; this._tv = [0, 0]; this._tg = [0, 0]; this._dev = [0, 0];
     this._yawVel = 0; this._ptr = new Map(); this._drag = false; this._pinch = null;
@@ -1084,7 +1086,7 @@ export class OrbitCamera {
   /** Set targets (damped). Pass {immediate:true} to snap. */
   set(o) {
     Object.assign(this, o);
-    if (o.immediate) { this._y = this.yaw; this._p = this.pitch; this._d = this.distance; }
+    if (o.immediate || o.target) { if (o.immediate) { this._y = this.yaw; this._p = this.pitch; this._d = this.distance; } if (o.target && o.immediate) this._tgt = [...this.target]; }
   }
   attach(el, { onTap } = {}) {
     el.style.touchAction = this.mode === 'orbit' ? 'none' : 'pan-y';
@@ -1093,7 +1095,8 @@ export class OrbitCamera {
       try { el.setPointerCapture(e.pointerId); } catch { }
       this._ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
       this._drag = true; this._yawVel = 0;
-      if (this._ptr.size === 2) { const [a, b] = [...this._ptr.values()]; this._pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: this.distance }; }
+      if (this._ptr.size === 2) { const [a, b] = [...this._ptr.values()]; this._pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: this.distance, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+      this._panBtn = this.pan && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
       if (this.mode === 'tilt') this._tg = rel(e);
     };
     const move = (e) => {
@@ -1102,12 +1105,14 @@ export class OrbitCamera {
       if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (this.mode !== 'orbit') return;
-      if (this._ptr.size === 1) {
+      if (this._ptr.size === 1 && this._panBtn) { this.panBy(dx, dy, el); }
+      else if (this._ptr.size === 1) {
         this.yaw -= dx * 0.008; this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch + dy * 0.006));
         this._yawVel = -dx * 0.008 * 60;
       } else if (this._ptr.size === 2 && this._pinch) {
         const [a, b] = [...this._ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         this.distance = Math.max(this.minDistance, Math.min(this.maxDistance, this._pinch.dist * (this._pinch.d / Math.max(d, 1))));
+        if (this.pan) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; this.panBy(mx - this._pinch.mx, my - this._pinch.my, el); this._pinch.mx = mx; this._pinch.my = my; }
       }
     };
     const up = (e) => {
@@ -1126,10 +1131,29 @@ export class OrbitCamera {
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', leave);
     el.addEventListener('wheel', wheel, { passive: false });
+    const ctx = (e) => { if (this.pan) e.preventDefault(); };
+    const key = (e) => {
+      if (!this.pan || e.target?.closest?.('input,textarea,select')) return;
+      const k = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], a: [1, 0], d: [-1, 0], w: [0, 1], s: [0, -1] }[e.key];
+      if (k) { e.preventDefault(); this.panBy(k[0] * 40, k[1] * 40, el); }
+    };
+    el.addEventListener('contextmenu', ctx); window.addEventListener('keydown', key);
     return () => {
+      el.removeEventListener('contextmenu', ctx); window.removeEventListener('keydown', key);
       el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up); el.removeEventListener('pointerleave', leave); el.removeEventListener('wheel', wheel);
     };
+  }
+  /** Move the target on the ground plane by a screen-space drag (px). */
+  panBy(dx, dy, el) {
+    const h = el?.getBoundingClientRect?.().height || 600;
+    const k = (this.distance * Math.tan(this.fov / 2) * 2) / h;
+    const y = this.yaw, right = [Math.cos(y), 0, -Math.sin(y)], fwd = [-Math.sin(y), 0, -Math.cos(y)];
+    const t = this.target;
+    let nx = t[0] - right[0] * dx * k + fwd[0] * dy * k, nz = t[2] - right[2] * dx * k + fwd[2] * dy * k;
+    const B = this.panBounds;
+    if (B) { const ox = nx - B.cx, oz = nz - B.cz, l = Math.hypot(ox, oz); if (l > B.radius) { nx = B.cx + ox / l * B.radius; nz = B.cz + oz / l * B.radius; } }
+    this.target = [nx, this.targetY ? this.targetY(nx, nz) : t[1], nz];
   }
   /** Advance damping/springs. Returns true while anything is still moving. */
   update(dt, devTilt = null) {
@@ -1137,20 +1161,22 @@ export class OrbitCamera {
     if (!this._drag && Math.abs(this._yawVel) > 1e-4) { this.yaw += this._yawVel * dt; this._yawVel *= Math.exp(-dt * 5); } else if (!this._drag) this._yawVel = 0;
     const k = 1 - Math.exp(-dt * 16);
     this._y += (this.yaw - this._y) * k; this._p += (this.pitch - this._p) * k; this._d += (this.distance - this._d) * k;
+    for (let i = 0; i < 3; i++) this._tgt[i] += (this.target[i] - this._tgt[i]) * k;
     const goal = [this._tg[0] + (devTilt ? devTilt[0] : 0), this._tg[1] + (devTilt ? devTilt[1] : 0)];
     const K = 110, C = 2 * Math.sqrt(K) * 0.72, h = dt / 2;
     for (let s = 0; s < 2; s++) for (let i = 0; i < 2; i++) {
       const a = -K * (this._t[i] - goal[i]) - C * this._tv[i]; this._tv[i] += a * h; this._t[i] += this._tv[i] * h;
     }
     const e = Math.abs(this.yaw - this._y) + Math.abs(this.pitch - this._p) + Math.abs(this.distance - this._d) * 0.1
-      + Math.abs(this._t[0] - goal[0]) + Math.abs(this._t[1] - goal[1]) + Math.abs(this._tv[0]) + Math.abs(this._tv[1]) + Math.abs(this._yawVel);
+      + Math.abs(this._t[0] - goal[0]) + Math.abs(this._t[1] - goal[1]) + Math.abs(this._tv[0]) + Math.abs(this._tv[1]) + Math.abs(this._yawVel)
+      + Math.abs(this.target[0] - this._tgt[0]) + Math.abs(this.target[1] - this._tgt[1]) + Math.abs(this.target[2] - this._tgt[2]);
     const moving = e > 2e-4;
-    if (!moving) { this._y = this.yaw; this._p = this.pitch; this._d = this.distance; }
+    if (!moving) { this._y = this.yaw; this._p = this.pitch; this._d = this.distance; this._tgt = [...this.target]; }
     return moving;
   }
   matrices(aspect) {
     const td = (this.tiltDeg * PI) / 180;
-    const y = this._y + this._t[0] * td, p = Math.max(-1.5, Math.min(1.55, this._p + this._t[1] * td)), d = this._d, t = this.target;
+    const y = this._y + this._t[0] * td, p = Math.max(-1.5, Math.min(1.55, this._p + this._t[1] * td)), d = this._d, t = this._tgt;
     const eye = [t[0] + d * Math.cos(p) * Math.sin(y), t[1] + d * Math.sin(p), t[2] + d * Math.cos(p) * Math.cos(y)];
     const view = mat4.lookAt(eye, t, [0, 1, 0]);
     const fovY = aspect < 1 ? 2 * Math.atan(Math.tan(this.fov / 2) / aspect) : this.fov;

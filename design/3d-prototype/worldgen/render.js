@@ -175,7 +175,7 @@ export async function createWorldView(engine, world, o = {}) {
   });
   const focus3 = [w.focus[0], w.focusY, w.focus[1]];
   scene.shadow = { ...scene.shadow, softness: 2.6, bias: 0.0008, fit: mode === 'block' ? { center: [block.cx, w.focusY, block.cz], radius: block.size * 0.9 } : (vp) => {
-    const cam = vp?.camera; const c = cam?.mode === 'look' ? V.add(cam.eye, [Math.sin(cam._y) * 6, -1, Math.cos(cam._y) * 6]) : focus3;
+    const cam = vp?.camera; const c = cam?.mode === 'look' ? V.add(cam.eye, [Math.sin(cam._y) * 6, -1, Math.cos(cam._y) * 6]) : cam?._tgt ? cam._tgt : focus3;
     return { center: c, radius: mode === 'detail' ? 14 : 13 };
   } };
 
@@ -593,14 +593,15 @@ export async function createWorldView(engine, world, o = {}) {
   };
 
   // ── camera for this mode ──
+  const panOpts = { pan: true, panBounds: { cx: 0, cz: 0, radius: ter.void ? 22 : half - 2 }, targetY: ter.void ? null : (x, z) => Math.max(ter.h(x, z), levelFn ? levelFn(x, z) : -99) + (cave ? 0.6 : 0.2) };
   const camera = () => {
     if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; return new LookCamera({ eye: v.eye, target: v.target, fov: 58, far: 900 }); }
-    if (mode === 'block') return new E.OrbitCamera({ target: [block.cx, (block._bottom + w.focusY) / 2 + 0.2, block.cz], yaw: block.rot + 0.75, pitch: 0.55, distance: block.size * 2.6, fov: 30, minDistance: block.size, maxDistance: block.size * 6, far: 400 });
+    if (mode === 'block') return new E.OrbitCamera({ target: [block.cx, (block._bottom + w.focusY) / 2 + 0.2, block.cz], yaw: block.rot + 0.75, pitch: 0.55, distance: block.size * 2.6, fov: 30, minDistance: block.size, maxDistance: block.size * 6, far: 400, pan: true, panBounds: { cx: block.cx, cz: block.cz, radius: block.size * 0.6 } });
     const T = { ...w.toy };
     const far = { worldTree: [48, 9], floatingIslands: [36, 0], cloudSea: [34, 0], spaceStation: [36, 2], asteroidField: [40, 0], modernCity: [34, 0], cyberpunk: [34, 0], castle: [28, 0] }[r.key];
     if (far && !opt.toyCam) { T.distance = far[0]; }
-    if (underwater) { const top = (ter.surface ?? 8) - 0.6, dist = Math.min(T.distance * 0.55, (top - w.focusY) / Math.sin(0.55)); return new E.OrbitCamera({ target: [w.focus[0], w.focusY + 0.4, w.focus[1]], yaw: T.yaw, pitch: 0.5, distance: Math.max(4, dist), fov: 34, minDistance: 3, maxDistance: 30, minPitch: 0.1, maxPitch: 1.2, far: 400 }); }
-    return new E.OrbitCamera({ target: [w.focus[0], w.focusY + (cave ? 0.6 : 0.2) + (far ? far[1] : 0), w.focus[1]], yaw: T.yaw, pitch: T.pitch, distance: T.distance, fov: 26, minDistance: 5, maxDistance: 45, minPitch: 0.2, maxPitch: 1.35, far: 900 });
+    if (underwater) { const top = (ter.surface ?? 8) - 0.6, dist = Math.min(T.distance * 0.55, (top - w.focusY) / Math.sin(0.55)); return new E.OrbitCamera({ target: [w.focus[0], w.focusY + 0.4, w.focus[1]], yaw: T.yaw, pitch: 0.5, distance: Math.max(4, dist), fov: 34, minDistance: 3, maxDistance: 30, minPitch: 0.1, maxPitch: 1.2, far: 400, ...panOpts }); }
+    return new E.OrbitCamera({ target: [w.focus[0], w.focusY + (cave ? 0.6 : 0.2) + (far ? far[1] : 0), w.focus[1]], yaw: T.yaw, pitch: T.pitch, distance: T.distance, fov: 26, minDistance: 5, maxDistance: 45, minPitch: 0.2, maxPitch: 1.35, far: 900, ...panOpts });
   };
   const toyCam = opt.toyCamera || {};
   const viewportOptions = mode === 'toy' ? {
