@@ -231,6 +231,9 @@ enum class IconId(val pathData: String) {
 
     /** (0.9.1) Hamburger 3-line navigation drawer icon on Home / Library top-left. */
     Menu("M4 6h16M4 12h16M4 18h16"),
+
+    /** (0.9.3) Globe for 세계관 in the drawer and rail. */
+    Globe("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9"),
     ;
 
     companion object {

@@ -248,6 +248,8 @@ fun ImmersiveDetailScaffold(
         val dockPx = with(density) { dockDp.dp.toPx() }
         val wide = ImmersiveMath.isWide(maxWidth.value)
         val gutter = ImmersiveMath.gutterDp(wide).dp
+        // (0.9.3) Room for a control pinned at the pane's top left (the `목록 펴기` button of a closed list).
+        val startInset = LocalTopBarStartInset.current
         SideEffect {
             state.viewportHeightPx = hPx
             state.dockDistancePx = dockPx
@@ -318,7 +320,7 @@ fun ImmersiveDetailScaffold(
                 val y1 = ImmersiveMath.titleDockedY(statusDp.value, lh, wide)
                 transformOrigin = TransformOrigin(0f, 0f)
                 val s = ImmersiveMath.titleScale(t, wide)
-                translationX = (ImmersiveMath.titleX(t, wide, hasBack) + dxDp * s) * d
+                translationX = (ImmersiveMath.titleX(t, wide, hasBack) + startInset.value * t + dxDp * s) * d
                 translationY = (ImmersiveMath.titleY(t, y0, y1) + dyDp * s) * d
                 scaleX = s
                 scaleY = s
@@ -476,7 +478,7 @@ fun ImmersiveDetailScaffold(
                         .fillMaxWidth()
                         .padding(
                             top = statusDp + ImmersiveMath.BUTTON_TOP_DP.dp,
-                            start = gutter - ImmersiveMath.BUTTON_EDGE_PULL_DP.dp,
+                            start = gutter - ImmersiveMath.BUTTON_EDGE_PULL_DP.dp + startInset,
                             end = gutter - ImmersiveMath.BUTTON_EDGE_PULL_DP.dp,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
