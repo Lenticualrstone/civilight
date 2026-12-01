@@ -10,6 +10,7 @@ import { buildProp, buildRare, MAT, _geo } from './props.js';
 import { hash32, rng } from './seed.js';
 import { worldPipelines, LIQUID_KIND } from './gpu.js';
 import { buildLandmarks } from './landmarks.js';
+import { surfacePipelines, tagSurf } from './surface.js';
 import { buildTree, speciesFor, scatterCover, InstanceList } from './foliage.js';
 import { WaterSim as CoastSim } from './sim.js';
 
@@ -73,7 +74,7 @@ function groundColorFn(w) {
   const strata = opt.strata?.on ?? P.strata;
   const bands = ['#B8643A', '#D89A60', '#9A4A2E', '#E0B880', '#C07848', '#8A3E2A'].map(srgb);
   const K = r.kind;
-  return (x, y, z, slope, lv) => {
+  const fn = (x, y, z, slope, lv) => {
     const above = lv == null ? 99 : y - lv;
     const nn = n.fbm2(x * 0.3, z * 0.3, { octaves: 3 }) * 0.5 + 0.5;
     let c;
@@ -102,8 +103,10 @@ function groundColorFn(w) {
     if (dev.overgrown) c = mixc(c, srgb('#3E6A2E'), dev.overgrown * 0.5);
     if (r.sky?.alien) c = mixc(c, c.map((v, i) => [v * 1.1, v * 0.7, v * 1.2][i]), 0.4);
     const fine = 1 + n.simplex2(x * 2.3, z * 2.3) * 0.05 + n.simplex2(x * 7.1, z * 7.1) * 0.03;
+    fn.sand = K === 'dunes' ? 1 : K === 'saltflat' ? 0.3 : (K === 'shore' || K === 'island' || K === 'cliffs' || K === 'river' || K === 'seabed' || K === 'tank') ? 1 - sstep(0.4, 1.2, above) : 0;
     return c.map((v) => E.srgbToLinear(Math.max(0, Math.min(1, v * fine))));
   };
+  return fn;
 }
 
 // heightfield from a sampled grid (fast normals), optional ceiling (faces down)
@@ -118,7 +121,7 @@ function gridMesh(grid, n, size, cx, cz, colorFn, { down = false, lvFn = null, h
     const nn = V.norm(down ? [dx, -1, dz] : [-dx, 1, -dz]);
     P.set([x, y, z], k * 3); Nn.set(nn, k * 3); U.set([i / n, j / n], k * 2);
     const c = colorFn ? colorFn(x, y, z, Math.hypot(dx, dz), lvFn ? lvFn(x, z) : null) : [1, 1, 1];
-    C.set(c, k * 3);
+    C.set(c, k * 3); U.set([0.5, colorFn?.sand ?? 0], k * 2);
   }
   const I = new Uint32Array(n * n * 6); let q = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -143,12 +146,20 @@ export async function createWorldView(engine, world, o = {}) {
   const mode = o.mode || 'toy';
   const scene = o.scene || engine.createScene();
   const pipes = await worldPipelines(engine);
+  const spipes = await surfacePipelines(engine);
   const w = world, r = w.recipe, ter = w.terrain, P = w.palette, opt = w.options, tp = w.timePreset, wx = w.weatherPreset;
   const dev = opt.devastation || {};
   const S = WORLD.size, half = S / 2;
   const block = mode === 'block' ? w.block : null;
   const items = [], disposers = [];
-  const add = (mesh, mat, tr) => { const it = scene.add(mesh, mat, tr); items.push(it); return it; };
+  const surfMeshes = [];
+  const add = (mesh, mat, tr) => {
+    if (mat?.surf) {   // high-detail procedural surface: static, drawn by the surface pipeline
+      const m = tr ? E.transformMesh(mesh, M4.trs(tr.position || [0, 0, 0], tr.rotation || [0, 0, 0], typeof tr.scale === 'number' ? [tr.scale, tr.scale, tr.scale] : tr.scale || [1, 1, 1])) : mesh;
+      surfMeshes.push(m); return { position: [0, 0, 0], rotation: [0, 0, 0], material: {}, visible: true, surf: true };
+    }
+    const it = scene.add(mesh, mat, tr); items.push(it); return it;
+  };
   const night = /night|Night|dark|glow|Glow|biolum|lamp|lantern/.test(w.timeAlias + '|' + w.time) || tp.I < 0.6;
   const underwater = r.underwater, cave = !!ter.cave;
   const liquidKindName = opt.liquid?.kind || (r.liquid === 'none' ? null : r.liquid);
@@ -182,11 +193,11 @@ export async function createWorldView(engine, world, o = {}) {
   // ── terrain ──
   const colorFn = groundColorFn(w);
   const low = o.quality === 'low';
-  const NEAR = low ? 84 : mode === 'detail' ? 200 : 168;
+  const NEAR = low ? 96 : mode === 'detail' ? 420 : 360;
   let hGrid = null;
   if (!ter.void) {
     if (block) {
-      const B = block, bh = B.size / 2, rr = B.size * 0.11, n = 112, c = Math.cos(B.rot), s = Math.sin(B.rot);
+      const B = block, bh = B.size / 2, rr = B.size * 0.11, n = low ? 80 : 220, c = Math.cos(B.rot), s = Math.sin(B.rot);
       const toW = (lx, lz) => [B.cx + lx * c - lz * s, B.cz + lx * s + lz * c];
       const hAt = (lx, lz) => { const [x, z] = toW(lx, lz); return ter.h(x, z); };
       let gmin = Infinity; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 16; i++) gmin = Math.min(gmin, hAt(-bh + i / 16 * B.size, -bh + j / 16 * B.size));
@@ -215,20 +226,20 @@ export async function createWorldView(engine, world, o = {}) {
       for (let k = 0; k < ring.length; k++) I.push(bot, bot + 1 + ((k + 1) % ring.length), bot + 1 + k);
       const mesh = { positions: new Float32Array(verts.flatMap((v) => v.slice(0, 3))), normals: new Float32Array(verts.flatMap((v) => v.slice(3, 6))), uvs: new Float32Array(verts.length * 2), colors: new Float32Array(verts.flatMap((v) => v.slice(6, 9))), indices: new Uint32Array(I) };
       mesh.bounds = E.computeBounds(mesh.positions);
-      add(mesh, { color: '#FFFFFF', roughness: 0.88 });
+      add(tagSurf(mesh, 0, r.kind === 'dunes' || r.kind === 'shore' ? 0.6 : 0), { surf: true });
       block._bottom = bottom; block._rr = rr; block._toW = toW;
       add(E.plane({ width: 400, depth: 400 }), { color: '#0C1A2A', roughness: 0.95, castShadow: false }, { position: [B.cx, bottom - 0.01, B.cz] }).material.shadowCatcher = true;
       hGrid = sampleGrid(ter.h, 128, S, 0, 0);
     } else {
       hGrid = sampleGrid(ter.h, NEAR, S, 0, 0);
-      add(gridMesh(hGrid, NEAR, S, 0, 0, colorFn, { lvFn: levelFn }), { color: '#FFFFFF', roughness: 0.9 });
+      add(gridMesh(hGrid, NEAR, S, 0, 0, colorFn, { lvFn: levelFn }), { surf: true });
       if (!cave && r.kind !== 'tank') {   // far terrain to the horizon (no shadows), sunk under the near patch
-        const FN = low ? 64 : 150, far = sampleGrid((x, z) => ter.h(x, z) * (1 + Math.max(0, Math.hypot(x, z) - 60) * 0.004), FN, WORLD.far, 0, 0);
-        add(gridMesh(far, FN, WORLD.far, 0, 0, colorFn, { lvFn: levelFn, holeHalf: half - 1.5, sink: 0.6 }), { color: '#FFFFFF', roughness: 0.95, castShadow: false });
+        const FN = low ? 64 : 220, far = sampleGrid((x, z) => ter.h(x, z) * (1 + Math.max(0, Math.hypot(x, z) - 60) * 0.004), FN, WORLD.far, 0, 0);
+        add(gridMesh(far, FN, WORLD.far, 0, 0, colorFn, { lvFn: levelFn, holeHalf: half - 1.5, sink: 0.6 }), { surf: true });
       }
       if (cave && ter.ceil && mode === 'detail') {
         const cg = sampleGrid(ter.ceil, 96, S + 8, 0, 0);
-        add(gridMesh(cg, 96, S + 8, 0, 0, (x, y, z, sl) => colorFn(x, y, z, sl, null).map((v) => v * 0.8), { down: true }), { color: '#FFFFFF', roughness: 0.85, doubleSided: true });
+        add(tagSurf(gridMesh(cg, 200, S + 8, 0, 0, (x, y, z, sl) => colorFn(x, y, z, sl, null).map((v) => v * 0.8), { down: true }), 1), { surf: true });
       }
       if (cave && mode === 'toy') {    // cut-away cave: low walls around the floor so it reads as a cavity
         const ring = E.lathe([[half * 0.98, -1], [half * 1.02, 0], [half * 0.98, 2.5]], { segments: 64, color: srgb('#4A4038') });
@@ -390,7 +401,14 @@ export async function createWorldView(engine, world, o = {}) {
     if (fStrip) { p.setPipeline(strip); p.setBindGroup(0, frameBG); p.setBindGroup(1, folBG); p.setVertexBuffer(0, fStrip.buf); p.draw(24, fStrip.n); }
     if (fCard) { p.setPipeline(card); p.setBindGroup(0, frameBG); p.setBindGroup(1, folBG); p.setVertexBuffer(0, fCard.buf); p.draw(6, fCard.n); }
   };
-  if (fStrip || fCard) scene.onShadow = (ctx) => drawFoliage(ctx.pass, ctx.bindGroups.shadowFrame, pipes.foliage.shStrip, pipes.foliage.shCard);
+  const surfU = engine.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const surfBG = engine.device.createBindGroup({ layout: spipes.uL, entries: [{ binding: 0, resource: { buffer: surfU } }] });
+  engine.device.queue.writeBuffer(surfU, 0, new Float32Array([0, w.sunAz + 1.3, night ? 1 : 0, 1, levelFn ? levelFn(w.focus[0], w.focus[1]) : -99, 0.3, P.snowCover ? 1 : 0, 0]));
+  const drawSurf = (p, frameBG, shadow) => {
+    p.setPipeline(shadow ? spipes.shadow : spipes.main); p.setBindGroup(0, frameBG); if (!shadow) p.setBindGroup(1, surfBG);
+    for (const m of surfMeshes) { const g = engine.upload(m); p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count); }
+  };
+  scene.onShadow = (ctx) => { if (surfMeshes.length) drawSurf(ctx.pass, ctx.bindGroups.shadowFrame, true); if (fStrip || fCard) drawFoliage(ctx.pass, ctx.bindGroups.shadowFrame, pipes.foliage.shStrip, pipes.foliage.shCard); };
   // flocks / schools start positions
   const water3 = (x, z) => levelFn ? levelFn(x, z) : 0;
   for (const a of anim.flock) { a.center = [w.focus[0], (ter.void ? 0 : w.focusY) + (a.spec?.high ? 6 : a.spec?.low ? 0.6 : 2.5) + (a.b === 'firefly' ? -1.6 : 0), w.focus[1]]; a.radius = a.b === 'firefly' ? 4 : 3 + a.phase % 3; if (a.b === 'firefly' && !night) a.items.forEach((it) => it.visible = false); }
@@ -449,6 +467,7 @@ export async function createWorldView(engine, world, o = {}) {
   const prevOpaque = scene.onOpaque, prevTrans = scene.onTransparent;
   scene.onOpaque = (ctx) => {
     if (prevOpaque) prevOpaque(ctx);
+    if (surfMeshes.length) drawSurf(ctx.pass, ctx.bindGroups.frame, false);
     if (fStrip || fCard) drawFoliage(ctx.pass, ctx.bindGroups.frame, pipes.foliage.strip, pipes.foliage.card);
     const p = ctx.pass; p.setPipeline(pipes.sky); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, skyBG); p.draw(3);
   };
@@ -613,7 +632,7 @@ export async function createWorldView(engine, world, o = {}) {
     for (const it of items) scene.remove(it);
     for (const L of lights) L.l.remove(); if (flash) flash.remove();
     scene.onOpaque = prevOpaque || null; scene.onTransparent = prevTrans || null; scene.update = prevUpdate || null;
-    for (const d of disposers) d(); for (const b of folBufs) b.destroy(); folU.destroy(); scene.onShadow = null; skyBuf.destroy(); ovBuf.destroy(); wBuf.destroy(); bBuf.destroy();
+    for (const d of disposers) d(); for (const b of folBufs) b.destroy(); folU.destroy(); surfU.destroy(); scene.onShadow = null; skyBuf.destroy(); ovBuf.destroy(); wBuf.destroy(); bBuf.destroy();
     scene.changed();
   };
   // warm-up so resting cards show settled water

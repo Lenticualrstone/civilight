@@ -5,6 +5,7 @@
 import * as E from '../engine.js';
 import { rng, hash32 } from './seed.js';
 import { buildProp, MAT, _geo } from './props.js';
+import { tagSurf, SURF_MAT } from './surface.js';
 
 const { xf, merge, paint, col, tint, rockMesh, tubeOf, cone, cyl, plank, blob, leafStrip, hexPrism } = _geo;
 const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -120,7 +121,7 @@ function townLayout(w, r) {
     for (let t = -span; t <= span; t += 0.5) { const [x, z] = axis ? rot(t, k * grid * 2 - grid / 2) : rot(k * grid * 2 - grid / 2, t); const y = ter.h(x, z); if (lv && y < lv(x, z)) continue; pts.push([x, y + 0.03, z]); }
     if (pts.length > 3) roads.push(...pts.slice(0, -1).map((p, i) => { const q = pts[i + 1]; const dx = q[0] - p[0], dz = q[2] - p[2], L = Math.hypot(dx, dz); return L > 0.9 ? null : xf(plank(L + 0.05, key === 'medievalVillage' ? 0.35 : 0.55, 0.02, roadC), [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [0, -Math.atan2(dz, dx), 0]); }).filter(Boolean));
   }
-  if (roads.length) out.push({ mesh: merge(roads), mat: { color: '#FFFFFF', roughness: 0.6, castShadow: false } });
+  if (roads.length) out.push({ mesh: tagSurf(merge(roads), key === 'modernCity' || key === 'cyberpunk' ? 3 : 7), mat: SURF_MAT });
   const night = /night|Night/.test(w.time);
   const houses = [], towers = [], neon = [], windows = [];
   for (const [x, y, z, d] of blocks) {
@@ -130,13 +131,13 @@ function townLayout(w, r) {
     const sc = key === 'modernCity' || key === 'cyberpunk' ? 1 + (1 - d) * 1.6 : 1;
     for (const p of parts) houses.push(xf(p.mesh, [x, y, z], [0, ang + (r() < 0.5 ? 0 : Math.PI / 2), 0], [1, sc, 1]));
     const hgt = parts[0].windows?.h * sc || 1;
-    if ((night || key === 'cyberpunk') && parts[0].windows) {   // lit windows: thin emissive bands on two faces
+    if ((night || key === 'cyberpunk') && parts[0].windows && key !== 'modernCity' && key !== 'cyberpunk') {   // lit windows: thin emissive bands on two faces
       const ww = parts[0].windows.w;
       for (let k = 0.4; k < hgt - 0.2; k += 0.45) if (r() < 0.65) windows.push(xf(plank(ww * 0.8, 0.02, 0.12, col('#FFD9A0')), [x, y + k, z + ww / 2 + 0.01], [0, ang, 0]), xf(plank(0.02, ww * 0.8, 0.12, col('#FFD9A0')), [x + ww / 2 + 0.01, y + k, z], [0, ang, 0]));
     }
     if (key === 'cyberpunk' && r() < 0.5) neon.push(xf(plank(0.04, 0.9, 0.5 + r() * 1.5, col(['#FF3AC8', '#3AF0FF', '#FFE03A', '#8A3AFF'][Math.floor(r() * 4)])), [x + 0.55, y + 1 + r() * hgt * 0.6, z], [0, ang, 0]));
   }
-  for (let i = 0; i < houses.length; i += 300) out.push({ mesh: merge(houses.slice(i, i + 300)), mat: { color: '#FFFFFF', roughness: 0.7 } });
+  for (let i = 0; i < houses.length; i += 300) out.push({ mesh: merge(houses.slice(i, i + 300)), mat: SURF_MAT });
   if (windows.length) out.push({ mesh: merge(windows), mat: MAT.glow('#FFC880', night ? 3 : 0.8) });
   if (neon.length) out.push({ mesh: merge(neon), mat: { color: '#FFFFFF', emissive: '#FFFFFF', emissiveStrength: 6, castShadow: false, receiveShadow: false } });
   // landmarks per style
