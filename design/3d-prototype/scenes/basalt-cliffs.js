@@ -27,7 +27,7 @@ export const BASALT_PALETTE = {
   sand: '#3A3B40', wetSand: '#2A2B30', seabed: '#4E5560', deepBed: '#2C4656', grass: '#5E6B4A', rock: '#3A3C42', cut: '#2B2D33',
   basalt: '#3B3D44', basaltTop: '#565961', wet: '#24262B', algae: '#3E4A33', moss: '#55603F',
   soil: '#4A4236', grass: '#7C7F52', grassDry: '#A69A6C', grassDead: '#8A7A5E',   // sparse, wind-bleached steppe turf on top
-  glass: '#8FEBE2', glassDeep: '#22B8B4',
+  glass: '#8FEBE2', glassDeep: '#22B8B4', glassCore: '#2A8E8C',
   spray: '#EEF3F5',
 };
 
@@ -106,7 +106,8 @@ function buildColumns(shape, pal, seed, glassShare) {
     cells.set(q + ',' + r, { x, z, top: t, glass: isGlass });
     if (isGlass) {
       const m = E.extrude(shapeP, { depth: len, bevel: Math.min(0.006, rad * 0.12), bevelSegments: 2 });
-      glass.push({ mesh: E.transformMesh(m, M), rad, top: t, x, z, lone });
+      const core = E.extrude(shapeP.map(([a, b]) => [a * 0.8, b * 0.8]), { depth: Math.max(0.01, len - 0.012), bevel: 0.003, bevelSegments: 1 });
+      glass.push({ mesh: E.transformMesh(m, M), core: E.transformMesh(core, M), rad, top: t, x, z, lone });
       return;
     }
     const patch = rng.fbm2(x * 2.1 + 31, z * 2.1 - 9, { octaves: 2 });
@@ -162,13 +163,16 @@ function buildColumns(shape, pal, seed, glassShare) {
     const shapeP = Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + (rand() - 0.5) * 0.1, kk = rad * (0.93 + 0.1 * rand()); return [Math.cos(a) * kk, Math.sin(a) * kk]; });
     // broken ends: the extrude axis lies flat, a slight roll and pitch so the piece rests unevenly
     const M = E.mat4.trs([x, y, z], [(rand() - 0.5) * 0.25, rand() * 6.283, (rand() - 0.5) * 0.15]);
-    if (isG) { gDebris.push({ mesh: E.transformMesh(E.extrude(shapeP, { depth: len, bevel: 0.004, bevelSegments: 1 }), M), rad }); placed++; continue; }
+    if (isG) {
+      const core = E.extrude(shapeP.map(([a, b]) => [a * 0.8, b * 0.8]), { depth: len - 0.008, bevel: 0.002, bevelSegments: 1 });
+      gDebris.push({ mesh: E.transformMesh(E.extrude(shapeP, { depth: len, bevel: 0.004, bevelSegments: 1 }), M), core: E.transformMesh(core, M), rad }); placed++; continue;
+    }
     const tone = 0.7 + 0.3 * rand(), sideC = E.color(shadeHex(pal.basalt, tone)).map((v) => v * 0.85);
     const m = E.extrude(shapeP, { depth: len, bevel: 0.004, bevelSegments: 1,
       color: (p, nrm) => mix3(sideC, algae, 0.5 * cl(nrm[1] * 0 + 0.3 + 0.4 * rng.value2(p[0] * 60 + x * 9, p[2] * 60 + z * 9))) });
     debris.push(E.transformMesh(m, M)); placed++;
   }
-  for (const g of gDebris) glass.push({ mesh: g.mesh, rad: g.rad, top: 0, x: 0, z: 0, lone: true });
+  for (const g of gDebris) glass.push({ mesh: g.mesh, core: g.core, rad: g.rad, top: 0, x: 0, z: 0, lone: true });
   return { basalt: E.mergeMeshes(basalt), debris: debris.length ? E.mergeMeshes(debris) : null, glass, cells, R, grassCols };
 }
 
@@ -345,6 +349,10 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
     emissive: pal.glassDeep, emissiveStrength: 0.12, specular: 1, clearcoat: 0.6, clearcoatRoughness: 0.05,
   });
   for (const g of cols.glass) add(g.mesh, glassMat(g.rad), { position: [0, base, 0] });
+  // opaque aqua core inside every glass column: transmissive shells are not in the opaque buffer the water samples,
+  // so without it a submerged glass column vanishes (or leaves a hole) under the sea surface
+  if (cols.glass.length) add(E.mergeMeshes(cols.glass.map((g) => g.core)), { color: pal.glassCore, roughness: 0.12, specular: 1, clearcoat: 1, clearcoatRoughness: 0.05,
+    emissive: pal.glassDeep, emissiveStrength: 0.1, castShadow: false }, { position: [0, base, 0] });
   const prepassMesh = cols.glass.length ? E.transformMesh(E.mergeMeshes(cols.glass.map((g) => g.mesh)), E.mat4.translation([0, base, 0])) : null;
 
   // ── sim: the bed rises to the column tops wherever a column stands ──
@@ -358,7 +366,21 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
     bedS[c] = Math.max(-0.05, b); bed[c] = Math.max(0, b);
     wet[c] = inside[c] && b > 0.004 ? 1 : 0;
   }
-  const sim = new CoastSim({ nx, nz, dx, dz, bed, wet, damping: 0.35 });
+  const sim = new CoastSim({ nx, nz, dx, dz, bed, wet, damping: 0.25 });
+  // sponge layer along the glass sides: waves running into the rim are absorbed instead of reflecting into a standing slosh
+  {
+    const sp = (x, z) => Math.exp(-7 * sim.dtFixed * sm(-0.22, -0.02, rrSdf(x, z, hw, hd, geo.r)));
+    for (let j = 0; j < nz; j++) for (let i = 1; i < nx; i++) { const f = j * (nx + 1) + i; if (sim.Hx[f]) sim.Dx[f] *= sp(-hw + i * dx, -hd + (j + 0.5) * dz); }
+    for (let j = 1; j < nz; j++) for (let i = 0; i < nx; i++) { const f = j * nx + i; if (sim.Hz[f]) sim.Dz[f] *= sp(-hw + (i + 0.5) * dx, -hd + j * dz); }
+  }
+  // wave maker: a band on the open-sea side is relaxed toward a travelling swell (wave trains in sets, heading for the cliff)
+  const maker = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const c = j * nx + i; if (!wet[c]) continue;
+    const x = -hw + (i + 0.5) * dx, z = -hd + (j + 0.5) * dz, s = shape.coast(x, z), u = 0.447 * x + 0.894 * z;
+    const w = sm(0.5, 0.68, s) * sm(-0.02, -0.16, rrSdf(x, z, hw, hd, geo.r));
+    if (w > 0.01) maker.push(c, u, 0.894 * x - 0.447 * z, w);
+  }
   const ghosts = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const c = j * nx + i; if (inside[c]) continue;
@@ -503,14 +525,17 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
   let surf = opts.surf ?? 1;
   const along = V.norm([0.9, 0, -0.45]);
   const rnd = E.makeNoise(seed + 5).rand;
-  let nextSet = 0.6, setLeft = 0, nextWave = 0, slot = 0;
-  const launch = (amp) => {
-    const s0 = 0.62 + 0.1 * rnd(), off = (rnd() - 0.5) * 0.5;
-    // the line s = s0: point closest to the centre, then out along the shore direction
-    const c0 = [0.447 * (s0 + 0.1), 0, 0.894 * (s0 + 0.1)];
-    for (let k = -18; k <= 18; k++) {
-      const u = k * 0.065 + off, w = Math.exp(-(((u - off) / 1.1) ** 2));
-      sim.poke(c0[0] + along[0] * u, c0[2] + along[2] * u, -amp * w, 0.07, 0.2);
+  let slot = 0;
+  // swell: wavelength ~0.5, phase speed close to the sim's deep-water speed; sets of 3-5 big waves with lulls between
+  const K = 12.5, Wf = 10.4, setAmp = (t) => 0.004 + 0.016 * Math.pow(Math.max(0, Math.sin(t * 0.42 + 0.6 * Math.sin(t * 0.13))), 2);
+  const drive = (t, dt) => {
+    const A = setAmp(t) * surf, kk = 1 - Math.exp(-5 * dt), h = sim.h;
+    for (let m = 0; m < maker.length; m += 4) {
+      const c = maker[m], u = maker[m + 1], v = maker[m + 2], w = maker[m + 3];
+      // crests slightly oblique and bent, so the front is not a ruler line
+      const ph = K * u + Wf * t + 0.6 * Math.sin(v * 2.3 + t * 0.2);
+      const tgt = A * (Math.sin(ph) + 0.35 * Math.sin(2 * ph - 0.6));   // peaked crests, flat troughs
+      h[c] += (tgt - h[c]) * kk * w;
     }
   };
   const burst = (s, k) => {
@@ -524,10 +549,7 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
     if (disposed || t === lastT) return;
     if (dt == null) dt = lastT == null ? 1 / 60 : t - lastT;
     lastT = t;
-    if (surf > 0) {
-      if (t >= nextSet) { setLeft = 2 + Math.floor(rnd() * 3); nextSet = t + 5.5 + rnd() * 3; nextWave = t; }
-      if (setLeft > 0 && t >= nextWave) { launch(0.032 * surf * (0.75 + 0.5 * rnd())); setLeft--; nextWave = t + 1.1 + rnd() * 0.5; }
-    }
+    if (surf > 0) drive(t, Math.min(dt, 0.1));
     sim.advance(Math.min(dt, 0.1));
     upload();
     // breakers: where the water piles up against a column, throw spray (one burst per spot per second)
