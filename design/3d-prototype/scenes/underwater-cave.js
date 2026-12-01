@@ -42,13 +42,13 @@ export const UNDERWATER_CAVE_DIMS = {
 };
 
 // chamber: an ellipse in plan, cut open by the front (+z) face
-const CHAMBER = { x: 0.14, z: 0.42, rx: 1.1, rz: 1.06, floor: 0.3, ceil: 1.6 };
+const CHAMBER = { x: 0.3, z: 0.4, rx: 1.42, rz: 1.3, floor: 0.2, ceil: 1.86 };
 // cenote shaft: centre, hole radius at the roof and at the ground
-const SHAFT = { x: 0.2, z: -0.16, rb: 0.2, rt: 0.25 };
+const SHAFT = { x: 0.12, z: -0.22, rb: 0.42, rt: 0.5 };
 // winding side passages (plan polylines, half width, floor and roof heights)
 const TUNNELS = [
-  { pts: [[-0.36, 0.3], [-0.78, -0.06], [-0.58, -0.5], [-0.86, -0.86], [-1.55, -1.0]], w: 0.2, floor: 0.48, ceil: 1.02 },
-  { pts: [[0.5, 0.34], [0.86, 0.06], [1.0, -0.3], [1.55, -0.44]], w: 0.18, floor: 0.52, ceil: 1.2 },
+  { pts: [[-0.36, 0.3], [-0.78, -0.06], [-0.58, -0.5], [-0.86, -0.86], [-1.55, -1.0]], w: 0.3, floor: 0.36, ceil: 1.4 },
+  { pts: [[0.5, 0.34], [0.86, 0.06], [1.0, -0.3], [1.55, -0.44]], w: 0.28, floor: 0.4, ceil: 1.5 },
 ];
 // air pockets trapped in roof domes: centre, radius, dome rise, air depth below the dome top
 const POCKETS = [{ x: -0.12, z: 1.0, r: 0.27, h: 0.17, d: 0.1 }, { x: 1.0, z: -0.34, r: 0.13, h: 0.09, d: 0.055 }];
