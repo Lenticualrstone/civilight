@@ -97,7 +97,9 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         for (k in kinds) { targets.remove(k)?.delete(); shadows.remove(k)?.delete() }
     }
 
-    fun releaseScene(scene: Scene) { meshes.releaseScene(scene); updatedAt.remove(scene) }
+    private val dataTextures = DataTextures()
+
+    fun releaseScene(scene: Scene) { meshes.releaseScene(scene); dataTextures.release(scene, true); updatedAt.remove(scene) }
 
     /** Forget every GL name without deleting (context lost) or delete them (shutdown). */
     fun clear(deleteGl: Boolean) {
@@ -106,7 +108,7 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
             GLES30.glDeleteBuffers(3, intArrayOf(frameUbo, objUbo, hookUbo), 0)
             GLES30.glDeleteVertexArrays(1, intArrayOf(emptyVao), 0)
         } else { targets.clear(); shadows.clear() }
-        programs.clear(deleteGl); meshes.clear(deleteGl); updatedAt.clear()
+        programs.clear(deleteGl); meshes.clear(deleteGl); dataTextures.clear(deleteGl); updatedAt.clear()
         objCap = 0
     }
 
@@ -388,5 +390,20 @@ internal class Renderer(val features: GlFeatures, private var tier: RenderTier) 
         }
         override fun draw(mesh: Mesh, instances: Int) = drawMesh(mesh, scene, instances)
         override fun fullscreen() = this@Renderer.fullscreen()
+        override fun drawProcedural(mode: Int, count: Int, instances: Int) {
+            GLES30.glBindVertexArray(emptyVao)
+            GLES30.glDrawArraysInstanced(mode, 0, count, maxOf(1, instances))
+            GLES30.glBindVertexArray(0)
+        }
+        override fun dataTexture(key: String, width: Int, height: Int, channels: Int, data: FloatArray?): Int =
+            dataTextures.get(scene, key, width, height, channels, data)
+        override fun bindTexture(program: Int, uniform: String, unit: Int, texture: Int) {
+            require(unit >= UboBindings.FIRST_SCENE_UNIT) { "scene texture units start at ${UboBindings.FIRST_SCENE_UNIT}" }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            val loc = GLES30.glGetUniformLocation(program, uniform)
+            if (loc >= 0) { GLES30.glUseProgram(program); GLES30.glUniform1i(loc, unit) }
+        }
     }
 }

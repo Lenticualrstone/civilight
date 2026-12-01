@@ -55,6 +55,23 @@ interface SceneGl {
 
     /** Full-screen triangle (vertex shader `Glsl.FULLSCREEN_VS`). */
     fun fullscreen()
+
+    /**
+     * Attribute-less draw for procedural geometry (particles): `glDrawArraysInstanced(mode, 0, count, instances)` with
+     * an empty VAO. The vertex shader builds each vertex from `gl_VertexID` / `gl_InstanceID` and `texelFetch`.
+     */
+    fun drawProcedural(mode: Int, count: Int, instances: Int)
+
+    /**
+     * A float data texture owned by this scene (heightmap, crest mask, particle table, water sim), created on first
+     * use and freed with the scene. 32-bit float, NEAREST (`TextureTable.SCENE_DATA32F`): read it with `texelFetch`
+     * only and interpolate by hand. [channels] 1 = R32F, 2 = RG32F, 4 = RGBA32F. Pass [data] to (re)upload it
+     * (`glTexSubImage2D` when the size is unchanged); null keeps the contents. Returns the GL texture name.
+     */
+    fun dataTexture(key: String, width: Int, height: Int, channels: Int, data: FloatArray?): Int
+
+    /** Binds [texture] to [unit] (must be ≥ `UboBindings.FIRST_SCENE_UNIT`) and sets sampler [uniform] of [program]. */
+    fun bindTexture(program: Int, uniform: String, unit: Int, texture: Int)
 }
 
 class ShaderFailure(val key: String, val log: String) : RuntimeException("$key: $log")

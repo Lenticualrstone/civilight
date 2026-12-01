@@ -87,6 +87,9 @@ object Scene3dEngine {
 
     internal fun post(block: () -> Unit) { handler.post(block) }
 
+    /** Runs [block] on the scene3d render thread (for example `biome.tap(…)` with the camera's matrices). */
+    fun runOnRenderThread(block: () -> Unit) { post { block(); requestFrame() } }
+
     /** Starts the engine and its probe once (idempotent). */
     fun init(context: Context) {
         val app = context.applicationContext

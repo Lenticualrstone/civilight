@@ -168,3 +168,49 @@ internal class MeshCache {
         map.clear(); users.clear()
     }
 }
+
+/** Scene-owned float data textures ([io.github.lenticualrstone.civilight.scene3d.scene.SceneGl.dataTexture]). */
+internal class DataTextures {
+    private class Tex(val id: Int, val w: Int, val h: Int, val channels: Int) { val buf: FloatBuffer = floatBuffer(w * h * channels) }
+    private val map = IdentityHashMap<Scene, HashMap<String, Tex>>()
+
+    fun get(scene: Scene, key: String, w: Int, h: Int, channels: Int, data: FloatArray?): Int {
+        val (internal, format) = when (channels) {
+            1 -> GLES30.GL_R32F to GLES30.GL_RED
+            2 -> GLES30.GL_RG32F to GLES30.GL_RG
+            4 -> GLES30.GL_RGBA32F to GLES30.GL_RGBA
+            else -> throw IllegalArgumentException("channels must be 1, 2 or 4")
+        }
+        val m = map.getOrPut(scene) { HashMap() }
+        var t = m[key]
+        if (t != null && (t.w != w || t.h != h || t.channels != channels)) { GLES30.glDeleteTextures(1, intArrayOf(t.id), 0); m.remove(key); t = null }
+        val fresh = t == null
+        if (t == null) {
+            val id = gen(GLES30::glGenTextures)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, internal, w, h)
+            applySpec(io.github.lenticualrstone.civilight.scene3d.render.TextureTable.SCENE_DATA32F)
+            t = Tex(id, w, h, channels).also { m[key] = it }
+        }
+        if (data != null || fresh) {
+            val src = data ?: FloatArray(w * h * channels)
+            require(src.size >= w * h * channels) { "data texture $key: ${src.size} < ${w * h * channels}" }
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t.id)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, w, h, format, GLES30.GL_FLOAT,
+                t.buf.also { it.position(0); it.put(src, 0, w * h * channels); it.position(0) })
+        }
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        return t.id
+    }
+
+    fun release(scene: Scene, deleteGl: Boolean) {
+        val m = map.remove(scene) ?: return
+        if (deleteGl) m.values.forEach { GLES30.glDeleteTextures(1, intArrayOf(it.id), 0) }
+    }
+
+    fun clear(deleteGl: Boolean) {
+        if (deleteGl) map.values.flatMap { it.values }.forEach { GLES30.glDeleteTextures(1, intArrayOf(it.id), 0) }
+        map.clear()
+    }
+}

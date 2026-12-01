@@ -51,6 +51,7 @@ enum class Scene3dSurface {
  * - [camera] input: ORBIT takes horizontal drags only (vertical drags stay with the page scroll; no pinch), TILT
  *   follows the pointer without consuming it, so lists still scroll. Taps go to [onTap].
  * - [tilt] gives device tilt (x, y in −1..1) for a live TILT card.
+ * - [onTap] gets the tap in NDC (−1..1, y up); pass it to `Biome.tap` through `Scene3dEngine.runOnRenderThread`.
  * - [onStatus] reports LOADING → READY, or FAILED (no GL, shader or FBO failure): then draw the cover.
  */
 @Composable
@@ -64,7 +65,7 @@ fun Scene3dView(
     bloom: Float = 1f,
     backdrop: BackdropColors? = null,
     tilt: (() -> FloatArray?)? = null,
-    onTap: (() -> Unit)? = null,
+    onTap: ((ndcX: Float, ndcY: Float) -> Unit)? = null,
     onStatus: (Scene3dStatus) -> Unit = {},
 ) {
     val transparent = surface == Scene3dSurface.CARD
@@ -99,7 +100,7 @@ private fun Scene3dHost(
     bloom: Float,
     backdrop: BackdropColors?,
     tilt: (() -> FloatArray?)?,
-    onTap: (() -> Unit)?,
+    onTap: ((ndcX: Float, ndcY: Float) -> Unit)?,
     onStatus: (Scene3dStatus) -> Unit,
     input: Boolean,
 ) {
@@ -169,7 +170,7 @@ private fun Scene3dHost(
             }
             CameraMode.STATIC -> Modifier
         }
-        if (onTap != null) inputModifier = inputModifier.pointerInput(Unit) { detectTapGestures { tap?.invoke() } }
+        if (onTap != null) inputModifier = inputModifier.pointerInput(Unit) { detectTapGestures { o -> tap?.invoke(o.x / size.width * 2f - 1f, 1f - o.y / size.height * 2f) } }
     }
 
     Box(modifier.then(inputModifier)) {
