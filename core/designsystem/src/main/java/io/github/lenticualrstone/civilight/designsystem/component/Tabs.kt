@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -24,6 +26,8 @@ import io.github.lenticualrstone.civilight.designsystem.foundation.pressable
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.animatedColor
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** DS-37 fixed tab sets (copy from the spec). */
@@ -61,9 +65,22 @@ fun CivilightTabs(
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
     val indicator = rememberSlidingIndicator(selectedIndex)
+    val scroll = rememberScrollState()
+    // A row wider than its room (e.g. the script panel's six tabs) scrolls the selected tab into view.
+    LaunchedEffect(selectedIndex) {
+        val (x, w) = snapshotFlow { indicator.bounds[selectedIndex] }.filterNotNull().first()
+        val viewport = scroll.viewportSize.toFloat()
+        if (viewport <= 0f) return@LaunchedEffect
+        val target = when {
+            x < scroll.value -> x
+            x + w > scroll.value + viewport -> x + w - viewport
+            else -> return@LaunchedEffect
+        }
+        scroll.animateScrollTo(target.toInt().coerceIn(0, scroll.maxValue))
+    }
     Row(
         modifier = modifier
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .selectableGroup()
             .drawBehind {
                 val h = 2.dp.toPx()
