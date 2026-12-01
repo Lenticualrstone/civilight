@@ -2,6 +2,8 @@
 
 package io.github.lenticualrstone.civilight.feature.cast.list
 
+import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
+import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
 import io.github.lenticualrstone.civilight.ui.nav.SectionTabs
 import io.github.lenticualrstone.civilight.ui.nav.WorldviewTab
 import io.github.lenticualrstone.civilight.ui.nav.WorldviewTabs
@@ -238,6 +240,9 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                 projectKey = route.projectKey,
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = outer.calculateTopPadding()),
             )
+            // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs, the same on all five tabs.
+            val tags = remember(doc) { TagOverview.tags(doc) }
+            WorldviewTagRow(tags, route.projectKey, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (threeD) {
                     val shownCards = remember(doc, state) {

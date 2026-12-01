@@ -1,5 +1,7 @@
 package io.github.lenticualrstone.civilight.feature.world.list
 
+import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
+import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.updateTransition
@@ -432,6 +434,9 @@ private fun WorldListScreen(
                                     local != null
                                 },
                             )
+                            // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs, the same on all five tabs.
+                            val tags = remember(doc) { doc?.let(TagOverview::tags).orEmpty() }
+                            WorldviewTagRow(tags, projectKey, Modifier.fillMaxWidth().padding(top = 10.dp))
                         }
                     },
                     padding = padding,

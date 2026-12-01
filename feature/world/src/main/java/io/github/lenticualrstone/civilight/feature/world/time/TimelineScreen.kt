@@ -1,5 +1,7 @@
 package io.github.lenticualrstone.civilight.feature.world.time
 
+import io.github.lenticualrstone.civilight.domain.world.item.TagOverview
+import io.github.lenticualrstone.civilight.ui.tags.WorldviewTagRow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.lenticualrstone.civilight.designsystem.component.CreateKind
@@ -218,6 +220,9 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     WorldviewTabs(WorldviewTab.TIMELINE, from = route, projectKey = route.projectKey, modifier = Modifier.fillMaxWidth())
+                    // (0.9.3) 태그 모아보기: the tag row under the 세계관 tabs (the column's 10 dp gap above it).
+                    val tags = remember(doc) { doc?.let(TagOverview::tags).orEmpty() }
+                    WorldviewTagRow(tags, route.projectKey, Modifier.fillMaxWidth())
                     if (available) {
                         SegmentedControl(
                             options = listOf(WorldCopy.VIEW_LIST, WorldCopy.VIEW_TIMELINE),

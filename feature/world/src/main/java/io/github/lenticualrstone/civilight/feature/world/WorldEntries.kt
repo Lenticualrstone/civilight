@@ -42,6 +42,10 @@ fun EntryProviderScope<NavKey>.worldEntries(deps: FeatureDeps) {
     entry<World> { route -> WorldScreen(route, deps) }
     // (0.9.3) 지도 › 장소 (was the 세계 `장소` tab).
     entry<PlaceList> { route -> PlaceListScreen(route, deps) }
+    // (0.9.3) 태그 모아보기: from the 세계관 tag row and `#` search rows.
+    entry<io.github.lenticualrstone.civilight.navigation.TagItems> { route ->
+        io.github.lenticualrstone.civilight.feature.world.tag.TagItemsScreen(route, deps)
+    }
     entry<TermCard> { route -> TermCardScreen(route, deps) }
     entry<PlaceCard> { route -> PlaceCardScreen(route, deps) }
     entry<FactionCard> { route -> FactionCardScreen(route, deps) }
