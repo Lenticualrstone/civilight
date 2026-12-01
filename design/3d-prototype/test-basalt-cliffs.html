@@ -32,7 +32,7 @@ if (engine) {
   const scene = engine.createScene();
   const bc = createBasaltCliffs(engine, scene, {});
   window.__bc = bc;
-  const cam = new E.OrbitCamera({ target: [0, BASALT_DIMS.base + 0.45, 0], yaw: 0.62, pitch: 0.4, distance: 6.6, fov: 30, minDistance: 4.6, maxDistance: 15, minPitch: 0.08, maxPitch: 1.35 });
+  const cam = new E.OrbitCamera({ target: [0, BASALT_DIMS.base + 0.55, 0], yaw: 0.62, pitch: 0.36, distance: 7.4, fov: 30, minDistance: 4.6, maxDistance: 15, minPitch: 0.08, maxPitch: 1.35 });
   const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
   const own = new Set();
   stage.addEventListener('pointerdown', (e) => { if (own.size === 0 && bc.onPointer(e, vp)) { own.add(e.pointerId); e.stopImmediatePropagation(); try { stage.setPointerCapture(e.pointerId); } catch { } } }, { capture: true });

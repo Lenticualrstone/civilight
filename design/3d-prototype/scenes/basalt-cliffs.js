@@ -20,12 +20,13 @@ import { CoastSim, COAST_DIMS, _coastInternal } from './coast.js';
 const V = E.vec3;
 const { buildGeometry, WATER_WGSL, rrSdf } = _coastInternal;
 
-export const BASALT_DIMS = { ...COAST_DIMS, cliff: 0.86, col: 0.072 };
+export const BASALT_DIMS = { ...COAST_DIMS, cliff: 1.18, col: 0.072 };
 
 export const BASALT_PALETTE = {
   water: '#2A78A0', shallow: '#3C8FA8', foam: '#F4F6F6',
   sand: '#3A3B40', wetSand: '#2A2B30', seabed: '#4E5560', deepBed: '#2C4656', grass: '#5E6B4A', rock: '#3A3C42', cut: '#2B2D33',
   basalt: '#3B3D44', basaltTop: '#565961', wet: '#24262B', algae: '#3E4A33', moss: '#55603F',
+  soil: '#4A4236', grass: '#7C7F52', grassDry: '#A69A6C', grassDead: '#8A7A5E',   // sparse, wind-bleached steppe turf on top
   glass: '#8FEBE2', glassDeep: '#22B8B4',
   spray: '#EEF3F5',
 };
@@ -61,7 +62,7 @@ function makeShape(seed) {
     if (s < -0.42) return D.cliff + 0.035 * n.fbm2(x * 2.2, z * 2.2, { octaves: 2 }) + 0.02 * j;            // plateau
     if (s < -0.24) {                                                                                         // cliff face: sheer, ragged lip
       const u = sm(-0.24, -0.42, s);
-      return level + 0.2 + (D.cliff - level - 0.2) * Math.pow(u, 0.35) + 0.06 * j;
+      return level + 0.22 + (D.cliff - level - 0.22) * Math.pow(u, 0.3) + 0.07 * j;
     }
     if (s < 0.12) {                                                                                          // stepped platform down to the sea
       const u = (0.12 - s) / 0.36;
@@ -87,33 +88,36 @@ function buildColumns(shape, pal, seed, glassShare) {
   const D = BASALT_DIMS, R = D.col, { slab, level } = D;
   const hw = slab.width / 2, hd = slab.depth / 2, rr = slab.radius;
   const rng = E.makeNoise(seed + 211), rand = rng.rand;
-  const cells = new Map(), basalt = [], glass = [];
+  const cells = new Map(), basalt = [], glass = [], grassCols = [];
   const N = Math.ceil(hw / (R * 1.5)) + 3;
-  const top = E.color(pal.basaltTop), wet = E.color(pal.wet), algae = E.color(pal.algae), moss = E.color(pal.moss);
-  for (let r = -N; r <= N; r++) for (let q = -2 * N; q <= 2 * N; q++) {
-    const [x, z] = hexCentre(q, r, R);
-    if (rrSdf(x, z, hw, hd, rr) > -R * 0.55) continue;        // whole column inside the footprint (jagged hex rim)
-    const t = shape.columnTop(x, z, rand);
-    if (t == null) continue;
-    const sea = shape.coast(x, z);
-    // glass: clusters on the plateau and the platform, a few standing out of the surf
-    const patch = rng.fbm2(x * 2.1 + 31, z * 2.1 - 9, { octaves: 2 });
-    const isGlass = t > level - 0.02 && (patch > 0.62 - glassShare * 2 || rand() < glassShare * 0.15);
+  const top = E.color(pal.basaltTop), wet = E.color(pal.wet), algae = E.color(pal.algae), moss = E.color(pal.moss), soil = E.color(pal.soil);
+  // glass colonies: a few groves of glass columns (centre on the shore normal / along-shore axes, radius)
+  const nrmS = [0.447, 0.894], alongS = [0.894, -0.447];
+  const at = (s, u) => [nrmS[0] * (s + 0.1) + alongS[0] * u, nrmS[1] * (s + 0.1) + alongS[1] * u];
+  const k = Math.sqrt(Math.max(0.2, glassShare / 0.08));
+  const colonies = [[...at(-0.5, -0.3), 0.3 * k], [...at(-0.06, 0.42), 0.26 * k], [...at(-0.95, 0.55), 0.2 * k]];
+  const inColony = (x, z) => colonies.reduce((m, [cx, cz, cr]) => Math.max(m, 1 - Math.hypot(x - cx, z - cz) / cr), 0);
+  const column = (q, r, x, z, t, isGlass, lone) => {
     const rad = R * (0.9 + 0.04 * rand());
     // irregular hexagon: every corner a little in or out (real joints are never perfect)
-    const shapeP = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3 + (rand() - 0.5) * 0.08, k = rad * (0.94 + 0.1 * rand()); return [Math.cos(a) * k, Math.sin(a) * k]; });
+    const shapeP = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3 + (rand() - 0.5) * 0.08, kk = rad * (0.94 + 0.1 * rand()); return [Math.cos(a) * kk, Math.sin(a) * kk]; });
     const len = t, tilt = [(rand() - 0.5) * 0.03, (rand() - 0.5) * 0.03];
     const M = E.mat4.trs([x, len / 2, z], [-Math.PI / 2 + tilt[0], 0, tilt[1]]);
     cells.set(q + ',' + r, { x, z, top: t, glass: isGlass });
     if (isGlass) {
       const m = E.extrude(shapeP, { depth: len, bevel: Math.min(0.006, rad * 0.12), bevelSegments: 2 });
-      glass.push({ mesh: E.transformMesh(m, M), rad, top: t, x, z });
-      continue;
+      glass.push({ mesh: E.transformMesh(m, M), rad, top: t, x, z, lone });
+      return;
     }
+    const patch = rng.fbm2(x * 2.1 + 31, z * 2.1 - 9, { octaves: 2 });
+    const plateau = t > D.cliff - 0.12;
+    const steppe = plateau && rng.fbm2(x * 1.7 - 5, z * 1.7 + 3, { octaves: 3 }) > -0.12;
+    if (steppe) grassCols.push({ x, z, top: t, rad, dense: cl(0.5 + rng.fbm2(x * 3.1, z * 3.1, { octaves: 2 })) });
     const tone = 0.8 + 0.35 * rand();
     const side = E.color(shadeHex(pal.basalt, tone));
     const capTone = mix3(top, wet, cl((level + 0.07 - t) / 0.08)).map((v) => v * (0.85 + 0.25 * rand()));
-    const capC = mix3(capTone, t > D.cliff - 0.06 ? moss : algae, t > D.cliff - 0.06 ? 0.45 * cl(patch + 0.3) : 0.35 * sm(level + 0.08, level - 0.02, t));
+    let capC = mix3(capTone, plateau ? moss : algae, plateau ? 0.3 * cl(patch + 0.3) : 0.35 * sm(level + 0.08, level - 0.02, t));
+    if (steppe) capC = mix3(soil, moss, 0.25 * rand()).map((v) => v * (0.85 + 0.3 * rand()));
     const m = E.extrude(shapeP, { depth: len, bevel: Math.min(0.006, rad * 0.12), bevelSegments: 2,
       color: (p, nrm) => {
         if (Math.abs(nrm[2]) > 0.8) return p[2] > 0 ? capC : side;
@@ -123,11 +127,80 @@ function buildColumns(shape, pal, seed, glassShare) {
         let c = side.map((v) => v * band);
         c = mix3(c, wet, 0.7 * sm(level + 0.12, level, y));
         c = mix3(c, algae, 0.35 * sm(level + 0.08, level + 0.02, y) * sm(level - 0.04, level + 0.01, y));
+        if (steppe) c = mix3(c, soil, 0.6 * sm(t - 0.03, t, y));   // thin soil lip under the turf
         return c;
       } });
     basalt.push(E.transformMesh(m, M));
+  };
+  for (let r = -N; r <= N; r++) for (let q = -2 * N; q <= 2 * N; q++) {
+    const [x, z] = hexCentre(q, r, R);
+    if (rrSdf(x, z, hw, hd, rr) > -R * 0.55) continue;        // whole column inside the footprint (jagged hex rim)
+    const t = shape.columnTop(x, z, rand);
+    if (t == null) continue;
+    const c = inColony(x, z);
+    column(q, r, x, z, t, t > level - 0.02 && c > 0 && rand() < 0.7 + 0.6 * c, false);
   }
-  return { basalt: E.mergeMeshes(basalt), glass, cells, R };
+  // a few lone glass columns standing out of the open sea
+  for (let tries = 0, placed = 0; tries < 400 && placed < 4; tries++) {
+    const x = (rand() * 2 - 1) * hw, z = (rand() * 2 - 1) * hd, s = shape.coast(x, z);
+    if (s < 0.28 || s > 0.8) continue;
+    const [q, r] = hexCell(x, z, R), [cx, cz] = hexCentre(q, r, R);
+    if (cells.has(q + ',' + r) || rrSdf(cx, cz, hw, hd, rr) > -0.2) continue;
+    if ([...cells.values()].some((o) => o.glass && Math.hypot(o.x - cx, o.z - cz) < 0.3 && o.top > level)) continue;
+    column(q, r, cx, cz, level + 0.07 + 0.2 * rand(), true, true); placed++;
+  }
+  // broken columns rolled onto the sea floor (segments lying on their sides, half sunk in the bed)
+  const debris = [], gDebris = [];
+  for (let tries = 0, placed = 0; tries < 2000 && placed < 34; tries++) {
+    const x = (rand() * 2 - 1) * hw, z = (rand() * 2 - 1) * hd, s = shape.coast(x, z);
+    if (s < 0.04 || rrSdf(x, z, hw, hd, rr) > -0.12) continue;
+    if (cells.has(hexCell(x, z, R).join(','))) continue;
+    const rad = R * (0.75 + 0.2 * rand()), len = 0.06 + 0.2 * rand() ** 1.4;
+    const y = shape.floor(x, z) + rad * 0.62;
+    if (y + rad > level - 0.012) continue;
+    const isG = inColony(x, z) > -0.6 && rand() < 0.22;
+    const shapeP = Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + (rand() - 0.5) * 0.1, kk = rad * (0.93 + 0.1 * rand()); return [Math.cos(a) * kk, Math.sin(a) * kk]; });
+    // broken ends: the extrude axis lies flat, a slight roll and pitch so the piece rests unevenly
+    const M = E.mat4.trs([x, y, z], [(rand() - 0.5) * 0.25, rand() * 6.283, (rand() - 0.5) * 0.15]);
+    if (isG) { gDebris.push({ mesh: E.transformMesh(E.extrude(shapeP, { depth: len, bevel: 0.004, bevelSegments: 1 }), M), rad }); placed++; continue; }
+    const tone = 0.7 + 0.3 * rand(), sideC = E.color(shadeHex(pal.basalt, tone)).map((v) => v * 0.85);
+    const m = E.extrude(shapeP, { depth: len, bevel: 0.004, bevelSegments: 1,
+      color: (p, nrm) => mix3(sideC, algae, 0.5 * cl(nrm[1] * 0 + 0.3 + 0.4 * rng.value2(p[0] * 60 + x * 9, p[2] * 60 + z * 9))) });
+    debris.push(E.transformMesh(m, M)); placed++;
+  }
+  for (const g of gDebris) glass.push({ mesh: g.mesh, rad: g.rad, top: 0, x: 0, z: 0, lone: true });
+  return { basalt: E.mergeMeshes(basalt), debris: debris.length ? E.mergeMeshes(debris) : null, glass, cells, R, grassCols };
+}
+
+/** Sparse, dry steppe turf on the plateau: clumps of thin blades, both windings (no culling holes). */
+function buildSteppe(cols, pal, seed) {
+  const rng = E.makeNoise(seed + 151), rand = rng.rand;
+  const dry = E.color(pal.grassDry), green = E.color(pal.grass), dead = E.color(pal.grassDead);
+  const P = [], N = [], U = [], C = [], I = [];
+  for (const col of cols) {
+    const tufts = Math.round(2 + 7 * col.dense);
+    for (let k = 0; k < tufts; k++) {
+      const a0 = rand() * 6.283, d0 = Math.sqrt(rand()) * col.rad * 0.85;
+      const x = col.x + Math.cos(a0) * d0, z = col.z + Math.sin(a0) * d0, y = col.top - 0.002;
+      const blades = 5 + Math.floor(rand() * 6), tint = rand();
+      const baseC = mix3(mix3(green, dry, 0.55 + 0.45 * tint), dead, 0.3 * rand());
+      for (let b = 0; b < blades; b++) {
+        const ang = rand() * 6.283, lean = 0.2 + rand() * 0.6, h = (0.018 + rand() * 0.04) * (0.6 + 0.6 * col.dense), w = 0.0022 + rand() * 0.0015;
+        const ox = x + Math.cos(ang) * 0.004 * rand(), oz = z + Math.sin(ang) * 0.004 * rand();
+        const dx = Math.cos(ang), dz = Math.sin(ang), px = -dz, pz = dx;
+        const mid = [ox + dx * h * lean * 0.35, y + h * 0.55, oz + dz * h * lean * 0.35], tip = [ox + dx * h * lean, y + h, oz + dz * h * lean];
+        const nrm = V.norm([dx * 0.4, 1, dz * 0.4]);
+        const c0 = baseC.map((v) => v * 0.55), c1 = baseC.map((v) => v * 0.9), c2 = mix3(baseC, dry, 0.5).map((v) => v * 1.15);
+        const s = P.length / 3;
+        for (const [p, cc] of [[[ox + px * w, y, oz + pz * w], c0], [[ox - px * w, y, oz - pz * w], c0], [[mid[0] + px * w * 0.6, mid[1], mid[2] + pz * w * 0.6], c1], [[mid[0] - px * w * 0.6, mid[1], mid[2] - pz * w * 0.6], c1], [tip, c2]]) { P.push(...p); N.push(...nrm); U.push(0, 0); C.push(...cc); }
+        I.push(s, s + 1, s + 3, s, s + 3, s + 2, s + 2, s + 3, s + 4,  s, s + 3, s + 1, s, s + 2, s + 3, s + 2, s + 4, s + 3);
+      }
+    }
+  }
+  if (!I.length) return null;
+  const m = { positions: new Float32Array(P), normals: new Float32Array(N), uvs: new Float32Array(U), colors: new Float32Array(C), indices: new Uint32Array(I) };
+  m.bounds = E.computeBounds(m.positions);
+  return m;
 }
 
 // ───────────────────────────── spray (GPU particle bursts) ─────────────────────────────
@@ -261,6 +334,9 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
   add(geo.terrain, { color: '#FFFFFF', roughness: 0.8 }, { position: [0, base, 0] });
   add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
   add(cols.basalt, { color: '#FFFFFF', roughness: 0.58, specular: 0.8, clearcoat: 0.12, clearcoatRoughness: 0.35 }, { position: [0, base, 0] });
+  if (cols.debris) add(cols.debris, { color: '#FFFFFF', roughness: 0.7, specular: 0.6 }, { position: [0, base, 0] });
+  const steppe = buildSteppe(cols.grassCols, pal, seed);
+  if (steppe) add(steppe, { color: '#FFFFFF', roughness: 0.85, specular: 0.4, doubleSided: true }, { position: [0, base, 0] });
 
   // aqua glass columns: one transmissive item each (own origin for the back-to-front sort)
   const glassMat = (rad) => ({
@@ -533,4 +609,4 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _basaltInternal = { makeShape, buildColumns, hexCell, hexCentre, SPRAY_WGSL };
+export const _basaltInternal = { makeShape, buildColumns, buildSteppe, hexCell, hexCentre, SPRAY_WGSL };
