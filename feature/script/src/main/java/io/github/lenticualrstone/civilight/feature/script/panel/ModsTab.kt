@@ -19,7 +19,6 @@ import kotlin.math.roundToInt
 enum class ModCardId(val stored: String) {
     TODAY("today"),
     SCENE("scene"),
-    CHECKS("checks"),
     MEMO("memo"),
     ;
 
@@ -104,7 +103,7 @@ object PlayTimeEstimator {
     }
 }
 
-/** One card: `예상 플레이 타임` (replaces removed daily goal), `이 씬 분량 · …`, `점검 · ▲ …`, `씬 메모`. */
+/** One card: `예상 플레이 타임` (replaces removed daily goal), `이 씬 분량 · …`, `씬 메모`. */
 sealed interface ModCard {
     val id: ModCardId
 
@@ -115,11 +114,6 @@ sealed interface ModCard {
 
     data class SceneCount(val text: String) : ModCard {
         override val id: ModCardId get() = ModCardId.SCENE
-    }
-
-    /** [text] null = nothing to check in this scene. */
-    data class Checks(val text: String?) : ModCard {
-        override val id: ModCardId get() = ModCardId.CHECKS
     }
 
     /** [recorderLine]: `레코더 · 정리 안 됨 n ›` (LRC-24) → the inbox for this scene. */
@@ -158,28 +152,10 @@ object ModsTab {
             put(ModCardId.TODAY, playTimeCard)
             if (sceneKey != null) {
                 put(ModCardId.SCENE, ModCard.SceneCount(WritingCounts.sceneSpeakers(doc, sceneKey, unlocked)))
-                put(ModCardId.CHECKS, ModCard.Checks(checksLine(doc, sceneKey)))
                 put(ModCardId.MEMO, ModCard.Memo(sceneKey, SceneMemo.of(doc, sceneKey).orEmpty(), recorderLine(sceneKey), editable = !readOnly))
             }
         }
         val order = ModCardId.order(doc.app.view.script.moduleCardOrder)
         return ModsTabModel(sceneKey, order.mapNotNull(byId::get))
-    }
-
-    /**
-     * `▲ 공개 전 사용 1 · 화자 없음 1` (SCR-35 `[PROPOSED]`): this scene's `▲` items by kind; term
-     * links marked `맞음` do not count, `◇ 공개 전 후보` never does (rule 21 §8). Null when none.
-     */
-    fun checksLine(doc: ProjectDoc, sceneKey: Key): String? {
-        val blocks = doc.manuscript.liveBlocksOf(sceneKey)
-        val keys = blocks.mapTo(HashSet()) { it.key }
-        val intended = doc.checks.acknowledgements.filter { it.checkType == CheckType.TERM_BEFORE_REVEAL }.flatMap { it.subjectKeys }.toSet()
-        val preReveal = blocks.sumOf { b -> Panels.preRevealLinks(doc, b).count { it !in intended } }
-        val noSpeaker = ScriptChecks.speakerMissing(doc).count { item -> item.subjectKeys.any { it in keys } }
-        val parts = listOfNotNull(
-            ScriptCopy.checkPreReveal(preReveal).takeIf { preReveal > 0 },
-            ScriptCopy.checkNoSpeaker(noSpeaker).takeIf { noSpeaker > 0 },
-        )
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")?.let { "▲ $it" }
     }
 }

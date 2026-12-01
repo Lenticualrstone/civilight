@@ -100,13 +100,6 @@ data class PropsModel(
     val readOnly: Boolean = false,
     /** (0.2.0, N-43) `이 블록만 · 표시 이름` of a dialogue block ("" = none); null on other kinds. */
     val blockDisplayName: String? = null,
-    /** (0.2.0, N-41) `복선 · {name} · {열림|거둠}` lines of marks on this block. */
-    val marks: List<String> = emptyList(),
-    /** `복선 심기` (every kind but `작가 메모`). */
-    val canPlant: Boolean = false,
-    /** `할 일` of a memo block: null on other kinds; [todoDone] = `끝냄`. */
-    val todo: Boolean? = null,
-    val todoDone: Boolean = false,
 ) {
     companion object {
         fun of(doc: ProjectDoc, selected: Key?, readOnly: Boolean, unlocked: Boolean = false, zone: ZoneId = ZoneId.systemDefault()): PropsModel {
@@ -175,32 +168,7 @@ data class PropsModel(
                 sourceRecordKey = block.recorderSource?.recordKey.takeIf { source != null },
                 readOnly = readOnly,
                 blockDisplayName = if (dialogue) block.displayNameOverride.orEmpty() else null,
-                // Rule 19: a foreshadowing planted in a locked hidden scene is never named here (as in the pick sheet).
-                marks = io.github.lenticualrstone.civilight.model.marks.Marks.on(doc, block.key)
-                    .filter { m -> unlocked || !plantHidden(doc, m.foreshadow) }
-                    .map { m ->
-                    io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.markLine(
-                        m.foreshadow.name,
-                        if (m.foreshadow.payoff == null) io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.OPEN
-                        else io.github.lenticualrstone.civilight.feature.script.input.WriteCopy.PAID_OFF,
-                    )
-                },
-                canPlant = !readOnly && kind != null && kind != BlockKind.MEMO,
-                todo = if (kind == BlockKind.MEMO) block.todo != null else null,
-                todoDone = block.todo?.done == true,
             )
-        }
-
-        /**
-         * The foreshadowing's plant sits in a hidden scene (or under a hidden episode): the block it is drawn on
-         * now, else the stored one.
-         */
-        internal fun plantHidden(doc: ProjectDoc, f: io.github.lenticualrstone.civilight.model.marks.Foreshadow): Boolean {
-            val marks = io.github.lenticualrstone.civilight.model.marks.Marks
-            val blockKey = marks.resolve(doc, f.plant).blockKey ?: f.plant.blockKey
-            val sceneKey = (doc.index.block(blockKey) ?: doc.index.block(f.plant.blockKey))?.sceneKey ?: return false
-            val unit = doc.index.unit(sceneKey) ?: return false
-            return unit.hidden || doc.index.ancestors(unit).any { it.hidden }
         }
 
         /** Options with an ID (a speaker and a voice code, or a fixed ID), in option order. */

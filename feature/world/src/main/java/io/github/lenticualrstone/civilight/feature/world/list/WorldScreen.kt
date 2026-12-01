@@ -62,7 +62,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
 import io.github.lenticualrstone.civilight.designsystem.theme.civilightItem
-import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter
 import io.github.lenticualrstone.civilight.domain.world.item.WorldKind
 import io.github.lenticualrstone.civilight.feature.world.WorldCopy
 import io.github.lenticualrstone.civilight.feature.world.common.WorldCommandBar
@@ -78,7 +77,6 @@ import io.github.lenticualrstone.civilight.feature.world.time.PeopleTicks
 import io.github.lenticualrstone.civilight.model.story.PlaceRef
 import io.github.lenticualrstone.civilight.model.story.PlaceRefKind
 import io.github.lenticualrstone.civilight.model.world.FactionKind
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.EventDetail
 import io.github.lenticualrstone.civilight.navigation.LensSheet
 import io.github.lenticualrstone.civilight.navigation.SheetKey
@@ -98,6 +96,7 @@ import io.github.lenticualrstone.civilight.ui.picker.rememberHiddenGate
 import io.github.lenticualrstone.civilight.ui.scaffold.CivilightScreen
 import io.github.lenticualrstone.civilight.ui.scaffold.rememberSheetHost
 import io.github.lenticualrstone.civilight.ui.tour.TourHold
+import io.github.lenticualrstone.civilight.ui.tour.TourStepAbsent
 import io.github.lenticualrstone.civilight.ui.tour.tourTarget
 import io.github.lenticualrstone.civilight.ui.window.CenterColumn
 import io.github.lenticualrstone.civilight.ui.window.LocalWindowLayout
@@ -126,6 +125,8 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
     val scope = rememberCoroutineScope()
     val cardRows = remember(doc, ui) { val d = doc; val u = ui; if (d != null && u != null) WorldCardRows.build(d, u.items) else emptyList() }
     if (ui == null) TourHold()
+    // (0.9.3) The `용어` hint button is gone, so the `공개 시점` step has nothing to point at.
+    TourStepAbsent(WorldTourSteps.REVEAL)
 
     var createText by rememberSaveable { mutableStateOf<String?>(null) }
     val draft = WorldCreateDraft.decode(createText)
@@ -188,12 +189,7 @@ fun WorldScreen(route: World, deps: FeatureDeps) {
             // (2026-11-30) One fixed tool place for all five tabs: the tab's guidance link as an icon, then the
             // view toggle last (as on 인물), so nothing below the tabs changes height between tabs.
             when (tab) {
-                WorldTab.TERMS -> CivilightIconButton(
-                    IconId.Check,
-                    WorldCopy.TERM_HINT,
-                    onClick = { deps.navigator.push(CheckCenter(route.projectKey, CheckFilter.TERM.name)) },
-                    modifier = Modifier.tourTarget(WorldTourSteps.REVEAL),
-                )
+                WorldTab.TERMS -> Unit
                 WorldTab.EVENTS -> CivilightIconButton(
                     IconId.Clock,
                     WorldCopy.EVENT_HINT,

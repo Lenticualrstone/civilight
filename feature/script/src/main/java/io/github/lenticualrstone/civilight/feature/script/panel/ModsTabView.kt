@@ -66,17 +66,6 @@ fun ModsTabView(model: ModsTabModel, actions: PanelActions) {
                 is ModCard.SceneCount -> ModCardBox(ScriptCopy.MOD_SCENE) {
                     CivilightText(card.text.ifEmpty { ScriptCopy.MODS_SCENE_EMPTY }, type.command.merge(TextStyle(fontSize = 13.sp, lineHeight = 20.sp)), color = colors.ink)
                 }
-                is ModCard.Checks -> ModCardBox(
-                    ScriptCopy.MOD_CHECKS,
-                    Modifier.pressable(PressAction.Click(actions.openChecks), role = Role.Button, scaleOnPress = false),
-                ) {
-                    val text = card.text
-                    CivilightText(
-                        text ?: ScriptCopy.MODS_NO_CHECKS,
-                        type.command.merge(TextStyle(fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (text != null) FontWeight.SemiBold else FontWeight.Normal)),
-                        color = if (text != null) colors.warn else colors.ink3,
-                    )
-                }
                 is ModCard.Memo -> MemoCard(card, actions)
             }
         }

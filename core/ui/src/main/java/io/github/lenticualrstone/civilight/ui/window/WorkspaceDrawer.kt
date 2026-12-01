@@ -80,7 +80,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
 import io.github.lenticualrstone.civilight.navigation.CastList
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.ExampleTour
 import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
@@ -495,7 +494,7 @@ fun ProjectWorkspaceDrawerHost(
                                             active = topRoute is ProjectHome,
                                             onClick = { navigate(ProjectHome(activeProjectKey)) },
                                         )
-                                        val configured = settings.miniRailProject
+                                        val configured = settings.miniRailProject.filter { it != MiniRailProjectItem.CHECKS }
                                         val items = if (MiniRailProjectItem.SETTINGS in configured) {
                                             configured
                                         } else {
@@ -533,12 +532,8 @@ fun ProjectWorkspaceDrawerHost(
                                                     active = topRoute is Timeline,
                                                     onClick = { navigate(Timeline(activeProjectKey)) },
                                                 )
-                                                MiniRailProjectItem.CHECKS -> DrawerNavItem(
-                                                    icon = IconId.Check,
-                                                    label = "점검",
-                                                    active = topRoute is CheckCenter,
-                                                    onClick = { navigate(CheckCenter(activeProjectKey)) },
-                                                )
+                                                // 0.9.3: 점검 is gone; an old saved list may still hold it.
+                                                MiniRailProjectItem.CHECKS -> Unit
                                                 MiniRailProjectItem.GALLERY -> DrawerNavItem(
                                                     icon = IconId.Image,
                                                     label = "갤러리",

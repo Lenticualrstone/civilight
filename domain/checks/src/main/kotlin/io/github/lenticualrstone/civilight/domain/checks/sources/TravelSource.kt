@@ -55,7 +55,7 @@ internal object TravelSource {
         scope.hiding.place(scope.doc.index.unit(from)?.place) || scope.hiding.place(scope.doc.index.unit(to)?.place)
 
     /**
-     * `◇ 축척 없음 · 점검 못 함` once per scene pair (`ED`: the engine gives one per character on the
+     * `◇ 축척 없음 · 이동 시간 계산 못 함` once per scene pair (`ED`: the engine gives one per character on the
      * pair; the names go in [CheckResult.tag]).
      */
     fun noScale(scope: CheckScope): List<CheckResult> =

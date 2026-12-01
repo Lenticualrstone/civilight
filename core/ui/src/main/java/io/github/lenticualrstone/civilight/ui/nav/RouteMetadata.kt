@@ -4,7 +4,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.CharacterProfile
-import io.github.lenticualrstone.civilight.navigation.CheckCenter
 import io.github.lenticualrstone.civilight.navigation.EventDetail
 import io.github.lenticualrstone.civilight.navigation.FactionCard
 import io.github.lenticualrstone.civilight.model.app.PaneSplit
@@ -49,7 +48,6 @@ object ListDetailPairs {
         list is World -> PaneSplit.Modules.WORLD
         list is Timeline -> PaneSplit.Modules.TIMELINE
         list is RecorderInbox -> PaneSplit.Modules.RECORDER
-        list is CheckCenter -> PaneSplit.Modules.CHECKS
         else -> null
     }
 
@@ -60,7 +58,6 @@ object ListDetailPairs {
         is FactionCard -> list is World && list.projectKey == detail.projectKey
         is EventDetail -> list is Timeline && list.projectKey == detail.projectKey
         is RecorderRecordDetail -> list is RecorderInbox
-        is Script -> list is CheckCenter && list.projectKey == detail.projectKey
         else -> false
     }
 

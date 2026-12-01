@@ -86,7 +86,7 @@ object OnboardingCopy {
     const val EXPLORE_CAST = "인물"
     const val EXPLORE_CAST_SUB = "시점에 따라 바뀌는 필드와 관계"
     const val EXPLORE_WORLD = "세계"
-    const val EXPLORE_WORLD_SUB = "용어 공개 시점과 점검"
+    const val EXPLORE_WORLD_SUB = "용어 공개 시점"
     const val EPISODE_DONE = "완료"
     const val EPISODE_UNDECIDED = "미정"
     const val UNTITLED = "—"

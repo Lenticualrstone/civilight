@@ -27,7 +27,7 @@ data class CharacterDeleteResult(
     val entry: TrashEntry,
     /** The impact as it was before the delete (sheet and toast counts). */
     val impact: DeleteImpact,
-    /** `인물 노아 지움 · 참조 20 · 점검 센터` with `되돌리기`. */
+    /** `인물 노아 지움 · 참조 20` with `되돌리기`. */
     val toast: Toast,
     val relocations: List<Relocation>,
     val change: DocChange,

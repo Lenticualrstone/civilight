@@ -90,9 +90,9 @@ data class NoPlaceItem(val sceneKeys: List<Key>, val title: String, val detail: 
     val checkType: String get() = CheckType.TRAVEL_NO_PLACE
 }
 
-/** `◇ 축척 없음 · 점검 못 함` for a pair that could not be measured. */
+/** `◇ 축척 없음 · 이동 시간 계산 못 함` for a pair that could not be measured. */
 data class NoScaleItem(val characterKey: Key, val fromSceneKey: Key, val toSceneKey: Key, val mapKey: Key?, val detail: String) {
-    val title: String get() = "◇ 축척 없음 · 점검 못 함"
+    val title: String get() = "◇ 축척 없음 · 이동 시간 계산 못 함"
     val action: String get() = "축척 맞추기"
     val checkType: String get() = CheckType.TRAVEL_NO_SCALE
 }
@@ -135,7 +135,7 @@ class TravelCheck(
     /** Every `▲` (rows 10–12), in story order of the later scene. */
     val warnings: List<TravelWarning> by lazy { results.mapNotNull { it.warning } }
 
-    /** `◇ 축척 없음 · 점검 못 함` rows. */
+    /** `◇ 축척 없음 · 이동 시간 계산 못 함` rows. */
     val noScale: List<NoScaleItem> by lazy { results.mapNotNull { it.noScale } }
 
     /** `◇ 장소 없음 · 씬 n개` (row 13), or null when none or switched off. */

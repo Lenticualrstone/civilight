@@ -2,9 +2,6 @@ package io.github.lenticualrstone.civilight.feature.story.search
 
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
-import io.github.lenticualrstone.civilight.domain.checks.CheckInputs
-import io.github.lenticualrstone.civilight.domain.checks.WritingChecks
-import io.github.lenticualrstone.civilight.domain.story.checks.CheckFilter
 import io.github.lenticualrstone.civilight.domain.story.search.ProjectSearch
 import io.github.lenticualrstone.civilight.domain.story.search.SearchContext
 import io.github.lenticualrstone.civilight.domain.story.search.SearchFilter
@@ -93,29 +90,14 @@ class SearchViewModel(
         below.value = key
     }
 
-    /**
-     * `확인할 항목 N` for `› 점검 센터 열기`: open ▲ and ◇ of the current project state, with the same
-     * STO-42 switches and hidden-lock state as 점검 센터's `전체 N`.
-     */
-    private val openChecks: StateFlow<Int> = combine(state.map { (it as? ProjectLoad.Ready)?.doc }.filterNotNull(), settings, services.unlock) { doc, s, unlock ->
-        Triple(doc, s, !itemsLocked(unlock))
-    }
-        .distinctUntilChanged { a, b -> a.first === b.first && a.second == b.second && a.third == b.third }
-        .debounce(CHECK_DEBOUNCE_MS)
-        .mapLatest { (doc, s, open) ->
-            WritingChecks.run(doc, CheckInputs.of(s, services.clock.now(), services.clock.zone, hiddenUnlocked = open)).count(CheckFilter.ALL)
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
     private val inputs = combine(query.debounce(QUERY_DEBOUNCE_MS), filter, below, narrow) { q, f, b, n -> Inputs(q, f, b, n) }
 
     private data class Inputs(val query: String, val filter: SearchFilter, val below: NavKey?, val narrow: Narrow)
 
-    val ui: StateFlow<SearchUi?> = combine(state, services.unlock, openChecks, inputs) { load, unlock, checks, input ->
+    val ui: StateFlow<SearchUi?> = combine(state, services.unlock, inputs) { load, unlock, input ->
         val ready = load as? ProjectLoad.Ready ?: return@combine null
         val (q, f, b, n) = input
-        val context = SearchModel.context(ready.doc, b, itemsLocked(unlock), checks)
+        val context = SearchModel.context(ready.doc, b, itemsLocked(unlock))
         val scope = SearchModel.galleryScope(b)
         // (0.2.0 WLD-72) A term with no stored reveal reads its automatic one, as the world cards do.
         val search = ProjectSearch(ready.doc, context) { key -> io.github.lenticualrstone.civilight.domain.world.term.TermReveals.autoAnchor(ready.doc, key) }
@@ -139,6 +121,5 @@ class SearchViewModel(
 
     private companion object {
         const val QUERY_DEBOUNCE_MS = 120L
-        const val CHECK_DEBOUNCE_MS = 300L
     }
 }

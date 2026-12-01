@@ -56,7 +56,7 @@ object ModuleTours {
             TourStep("관계", "사이 · 양쪽 마음 · 호칭"),
         )
         TourModule.WORLD_TIMELINE -> listOf(
-            TourStep("공개 시점", "앞에서 쓰이면 ▲ 점검 센터"),
+            TourStep("공개 시점", "앞에서 쓰이면 ▲"),
             TourStep("용어 잇기", "원고 속 후보 · 잇기 · 아님"),
             // No `연표` step: the tour runs on 세계 (`World`), which has no 연표 control (the 연표 opens from
             // the project home and the `장소와 때` sheet), so that card pointed at nothing (emulator QA 2026-11-23).

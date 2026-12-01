@@ -20,7 +20,7 @@ import io.github.lenticualrstone.civilight.model.Trashable
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.recorder.RecorderLibrary
 
-/** The outcome of `지우기` (rule 20): the next document and the toast `장소 잿더미 시장 지움 · 참조 9 · 점검 센터 · 되돌리기`. */
+/** The outcome of `지우기` (rule 20): the next document and the toast `장소 잿더미 시장 지움 · 참조 9 · 되돌리기`. */
 data class Deleted(val doc: ProjectDoc, val toast: Toast)
 
 /** The outcome of `되살리기` from a card. */

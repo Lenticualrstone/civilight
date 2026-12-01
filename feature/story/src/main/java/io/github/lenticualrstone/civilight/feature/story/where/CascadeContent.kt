@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,45 +31,7 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.domain.story.time.CascadeMode
 import io.github.lenticualrstone.civilight.domain.story.time.TimeChangePreview
 import io.github.lenticualrstone.civilight.feature.story.common.StoryCopy
-import io.github.lenticualrstone.civilight.feature.story.menu.storyActions
 import io.github.lenticualrstone.civilight.model.Key
-import io.github.lenticualrstone.civilight.navigation.SheetKey
-import io.github.lenticualrstone.civilight.ui.feature.FeatureDeps
-import io.github.lenticualrstone.civilight.ui.feature.SheetScope
-import io.github.lenticualrstone.civilight.ui.project.currentProjectStore
-import kotlinx.serialization.Serializable
-
-/**
- * `때 바꾸기` preview as its own sheet (feature-local), for changes started outside the `장소와 때`
- * sheet: the 점검 센터 travel time chip (`씬 3 · +2일로`). [pendingTime] is the new stored 때 as JSON.
- */
-@Serializable
-data class CascadeSheet(val projectKey: Key, val sceneKey: Key, val pendingTime: String) : SheetKey
-
-/** [CascadeSheet] content: the preview recomputed on the current doc; nothing changes before `바꾸기`. */
-@Composable
-fun SheetScope.CascadeSheetContent(sheet: CascadeSheet, deps: FeatureDeps) {
-    val store = currentProjectStore
-    val doc by store.doc.collectAsState()
-    val actions = storyActions(sheet.projectKey, deps)
-    val time = remember(sheet.pendingTime) { WhereModel.decode(sheet.pendingTime) }
-    val step = remember(doc, sheet.sceneKey, time) { WhereModel.step(doc, sheet.sceneKey, time) }
-    when (step) {
-        is TimeStep.Preview -> CascadeBody(step.preview, store.readOnly, onCancel = ::close) { mode ->
-            actions.apply(WhereCopy.UNDO_LABEL) { d, ctx -> WhereModel.setTime(d, sheet.sceneKey, step.time, mode, ctx) }
-            close()
-        }
-        is TimeStep.Direct -> {
-            // No scene depends on it any more: the change is stored as is (R11 §4), after one confirm.
-            val preview = remember(doc, step) { io.github.lenticualrstone.civilight.domain.story.time.TimeChange.preview(doc, sheet.sceneKey, step.time) }
-            CascadeBody(preview, store.readOnly, onCancel = ::close) { mode ->
-                actions.apply(WhereCopy.UNDO_LABEL) { d, ctx -> WhereModel.setTime(d, sheet.sceneKey, step.time, mode, ctx) }
-                close()
-            }
-        }
-        TimeStep.NoChange -> SheetHeader(title = "", onClose = ::close)
-    }
-}
 
 /**
  * `RTCascade` body: title `씬 1 · 때 바꾸기`, scene line, before → after with `+2일 · 이야기 날`, the

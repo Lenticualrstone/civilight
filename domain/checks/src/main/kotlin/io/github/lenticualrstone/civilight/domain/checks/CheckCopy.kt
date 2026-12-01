@@ -17,7 +17,7 @@ object CheckCopy {
     const val VOICE_FORMAT = "◇ 형식과 다른 ID"
     const val VOICE_FORMAT_DETAIL = "보이스 ID가 화자 · 에피소드와 다름"
     const val ANCHOR_DELETED = "◇ 근거 지워진 변화"
-    const val NO_SCALE = "◇ 축척 없음 · 점검 못 함"
+    const val NO_SCALE = "◇ 축척 없음 · 이동 시간 계산 못 함"
     const val CLOCK_BAND = "◇ 시각과 시간대가 다름"
     const val ORDER = "◇ 순서와 때가 다름"
     const val HIDDEN_CHARACTER = "◇ 숨긴 인물이 보이는 씬에 나옴"

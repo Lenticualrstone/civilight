@@ -18,7 +18,6 @@ object WorldCopy {
     const val TAB_FACTIONS = "세력"
     const val TAB_EVENTS = "사건"
     const val TAB_MAPS = "지도"
-    const val TERM_HINT = "공개 시점 전 사용 → 점검 센터"
     const val EVENT_HINT = "시간 흐름으로 보기 → 연표"
     const val SEARCH_WORLD = "용어 · 국가 · 세력 · 장소 · 사건 찾기"
     const val SEARCH_CARD = "명령 또는 검색"
@@ -151,8 +150,8 @@ object WorldCopy {
     const val BULK_LINK_ALL = "모두 잇기"
     const val BULK_REJECT_ALL = "모두 아님"
 
-    /** `점검 중`: the first full scan is running (WLD-T72, check center wording). */
-    const val SCANNING = "점검 중"
+    /** `찾는 중`: the first full scan is running (WLD-T72). */
+    const val SCANNING = "찾는 중"
 
     /** The bulk sheet has no candidate left: pattern of `용어 없음` (to confirm). */
     const val NO_CANDIDATES = "후보 없음"

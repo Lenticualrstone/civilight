@@ -498,12 +498,8 @@ private fun rememberProjectMiniRailActions(
                 active = module == PaneSplit.Modules.TIMELINE,
                 onClick = { navigateKeepingCollapsed(PaneSplit.Modules.TIMELINE, io.github.lenticualrstone.civilight.navigation.Timeline(projectKey)) },
             )
-            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> MiniRailAction(
-                icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Check,
-                label = "점검",
-                active = module == PaneSplit.Modules.CHECKS,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.CHECKS, io.github.lenticualrstone.civilight.navigation.CheckCenter(projectKey)) },
-            )
+            // 0.9.3: 점검 is gone; an old saved list may still hold it.
+            io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.CHECKS -> null
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.GALLERY -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Image,
                 label = "갤러리",

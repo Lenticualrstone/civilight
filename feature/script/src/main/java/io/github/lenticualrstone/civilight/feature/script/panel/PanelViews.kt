@@ -86,7 +86,7 @@ fun TimeTabView(model: TimeTabModel, wide: Boolean, actions: PanelActions) {
             scene.travel.forEach { line ->
                 CivilightText(
                     line, type.small,
-                    Modifier.pressable(PressAction.Click(actions.openTravelChecks), role = Role.Button, hitTarget = HitTarget.SMALL, scaleOnPress = false),
+                    Modifier.pressable(PressAction.Click({ actions.openSceneWhere(scene.sceneKey) }), role = Role.Button, hitTarget = HitTarget.SMALL, scaleOnPress = false),
                     color = colors.warn,
                 )
             }

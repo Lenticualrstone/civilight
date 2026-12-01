@@ -42,7 +42,6 @@ data class ImpactSheet(
     val mergeAction: String?,
 ) {
     val ownedTitle: String get() = TrashCopy.SHEET_OWNED
-    val checkRow: Pair<String, String> get() = TrashCopy.SHEET_CHECK_ROW to TrashCopy.SHEET_CHECK_SUB
     val duplicateRow: Pair<String, String> get() = TrashCopy.SHEET_DUPLICATE to TrashCopy.SHEET_DUPLICATE_SUB
     val footnote: String get() = TrashCopy.SHEET_FOOTNOTE
     val buttons: List<String> get() = listOf(TrashCopy.CANCEL, TrashCopy.TO_TRASH)
@@ -114,7 +113,7 @@ object Messages {
         else -> Toast("이미지 ${titles.size}장 지움", TrashCopy.UNDO)
     }
 
-    /** After `휴지통으로` (CST-40): `인물 노아 지움 · 참조 20 · 점검 센터 · 되돌리기`; no references: `인물 노아 지움 · 되돌리기`. */
+    /** After `휴지통으로` (CST-40): `인물 노아 지움 · 참조 20 · 되돌리기`; no references: `인물 노아 지움 · 되돌리기`. */
     fun deleteToast(impact: DeleteImpact): Toast {
         val kind = impact.items.firstOrNull()?.kind ?: ItemKind.CHARACTER
         val word = TrashCopy.kindWord(kind)
@@ -125,7 +124,6 @@ object Messages {
                 subject,
                 "참조 ${impact.referenceTotal}".takeIf { impact.referenceTotal > 0 },
                 "▲ 공개 전 사용 ${impact.heldWarnings}".takeIf { impact.heldWarnings > 0 },
-                TrashCopy.CHECK_CENTER,
             ),
             TrashCopy.UNDO,
         )

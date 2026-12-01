@@ -124,7 +124,6 @@ private fun SheetScope.ImpactSheetBody(view: ImpactSheetView, onCancel: () -> Un
             }
             for (row in view.staying) ImpactRow(row)
         }
-        ListRow(view.checkRow.first, subtitle = view.checkRow.second, compact = true, divider = io.github.lenticualrstone.civilight.designsystem.component.RowDivider.NONE)
         ListRow(
             view.duplicateRow.first,
             subtitle = view.duplicateRow.second,

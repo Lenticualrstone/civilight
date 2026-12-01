@@ -830,7 +830,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeCont
     val previewIcons: List<IconId> = if (tab == 0) {
         settings.miniRailScript.map(::scriptRailIcon)
     } else {
-        settings.miniRailProject.map(::projectRailIcon)
+        settings.miniRailProject.filter { it != MiniRailProjectItem.CHECKS }.map(::projectRailIcon)
     }
     val railOnLeft = if (tab == 0) settings.miniRailSide == MiniRailSide.LEFT else true
 
@@ -898,7 +898,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeCont
                 )
             }
         } else {
-            MiniRailProjectItem.entries.forEach { item ->
+            // 0.9.3: 점검 is gone from the rail; a stored `checks` stays in the list, unread.
+            MiniRailProjectItem.entries.filter { it != MiniRailProjectItem.CHECKS }.forEach { item ->
                 CheckboxRow(
                     label = projectRailLabel(item),
                     checked = item in settings.miniRailProject,

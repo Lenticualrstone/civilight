@@ -29,7 +29,7 @@ enum class SearchSectionKind(val title: String) {
 }
 
 /** What a command row does (STO-38). */
-enum class SearchCommand { CHANGE_LENS, LENS_TO_SCENE, OPEN_CHECKS, RENUMBER }
+enum class SearchCommand { CHANGE_LENS, LENS_TO_SCENE, RENUMBER }
 
 /** One result row. Tap targets: term → card, character → profile, scene → script head, line → block, command → run. */
 sealed interface SearchItem {
@@ -118,7 +118,6 @@ data class SearchResult(
 data class SearchContext(
     val inScript: Boolean = false,
     val lens: LensPoint = LensPoint.Latest,
-    val openCheckCount: Int = 0,
     val currentEpisodeKey: Key? = null,
     val currentSceneKey: Key? = null,
     val locked: Boolean = true,
@@ -307,7 +306,6 @@ class ProjectSearch(
     private fun commandTriples(): List<Triple<SearchCommand, String, String?>> = buildList {
         if (!context.inScript) add(Triple(SearchCommand.CHANGE_LENS, "시점 바꾸기", "지금: ${lens.chip(context.lens).label}"))
         if (context.inScript && context.currentSceneKey != null) add(Triple(SearchCommand.LENS_TO_SCENE, "렌즈를 이 씬으로 맞추기", null))
-        add(Triple(SearchCommand.OPEN_CHECKS, "점검 센터 열기", "확인할 항목 ${context.openCheckCount}"))
         context.currentEpisodeKey?.let { codes.unitLabel(it) }?.let { add(Triple(SearchCommand.RENUMBER, "번호 다시 매기기 · $it", null)) }
     }
 

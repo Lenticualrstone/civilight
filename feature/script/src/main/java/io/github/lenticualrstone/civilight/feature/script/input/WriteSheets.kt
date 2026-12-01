@@ -51,7 +51,6 @@ import io.github.lenticualrstone.civilight.domain.script.Replace
 import io.github.lenticualrstone.civilight.domain.script.VersionDiff
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
-import io.github.lenticualrstone.civilight.model.marks.Marks
 import io.github.lenticualrstone.civilight.model.script.BlockKind
 import io.github.lenticualrstone.civilight.navigation.EpisodeVersionsSheet
 import io.github.lenticualrstone.civilight.navigation.SheetKey
@@ -76,14 +75,6 @@ data class DraftLinkSheetKey(val projectKey: Key) : SheetKey
 /** `찾기` (SCR-68) and its `바꾸기` mode (SCR-75). */
 @Serializable
 data class FindSheetKey(val projectKey: Key, val replace: Boolean = false, val query: String = "") : SheetKey
-
-/** `복선 심기` on a block (SCR-77). */
-@Serializable
-data class PlantSheetKey(val projectKey: Key, val blockKey: Key) : SheetKey
-
-/** `다시 언급 · 거두기` on a block (SCR-77). */
-@Serializable
-data class MarkPickSheetKey(val projectKey: Key, val blockKey: Key) : SheetKey
 
 /** One row of the kind menu: the kind, its subline (or the reason it is off) and whether it is the current one. */
 data class KindMenuRow(val kind: BlockKind, val name: String, val sub: String?, val current: Boolean, val enabled: Boolean)
@@ -404,74 +395,6 @@ fun SheetScope.VersionCompareSheetBody(
             }
         }
     }
-}
-
-/** `복선 심기` (SCR-77): `이름` (required) and an optional `거둘 곳` episode. */
-@Composable
-fun SheetScope.PlantSheet(key: PlantSheetKey, doc: ProjectDoc, onPlant: (name: String, payoff: Key?) -> Unit) {
-    val sheet = this
-    var name by rememberSaveable { mutableStateOf("") }
-    var payoff by rememberSaveable { mutableStateOf<String?>(null) }
-    val block = doc.index.block(key.blockKey)
-    SheetHeader(title = WriteCopy.PLANT, onClose = ::close, subtitle = block?.let { Labels.number(it.number) })
-    CivilightTextField(name, { name = it }, Modifier.padding(top = 8.dp), label = WriteCopy.MARK_NAME)
-    SectionLabel(WriteCopy.PAYOFF_AT, Modifier.padding(top = 12.dp))
-    SheetScrollBody {
-        val level = doc.project.structure.episodeLevel
-        val episodes = if (level == null) emptyList() else doc.units.filter { it.level == level && doc.manuscript.isLiveUnit(it.key) }
-            .sortedBy { Labels.ordinalPath(doc, it.key).joinToString(".") { n -> n.toString().padStart(4, '0') } }
-        RadioRow(WriteCopy.PAYOFF_NONE, payoff == null, { payoff = null })
-        episodes.forEach { e -> RadioRow(Labels.unitCode(doc, e.key), payoff == e.key, { payoff = e.key }) }
-    }
-    CivilightButton(
-        WriteCopy.PLANT_CONFIRM,
-        onClick = {
-            sheet.close()
-            onPlant(name.trim(), payoff)
-        },
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        enabled = name.isNotBlank(),
-    )
-}
-
-/** `다시 언급 · 거두기` (SCR-77): the project's foreshadowings, open ones first; each with the two actions. */
-@Composable
-fun SheetScope.MarkPickSheet(
-    key: MarkPickSheetKey,
-    doc: ProjectDoc,
-    unlocked: Boolean,
-    onMention: (Key) -> Unit,
-    onPayoff: (Key) -> Unit,
-) {
-    val sheet = this
-    SheetHeader(title = WriteCopy.MENTION_OR_PAYOFF, onClose = ::close)
-    SheetScrollBody(Modifier.padding(top = 8.dp)) {
-        val items = Marks.items(doc).filterIsInstance<io.github.lenticualrstone.civilight.model.marks.MarkItem.Plant>()
-            .filter { visible(doc, it.foreshadow.plant.blockKey, unlocked) }
-            .sortedBy { if (it.foreshadow.payoff == null) 0 else 1 }
-        if (items.isEmpty()) CivilightText(WriteCopy.NO_MARKS, CivilightTheme.type.small, color = CivilightTheme.colors.ink3)
-        items.forEach { item ->
-            val f = item.foreshadow
-            ListRow(
-                title = f.name,
-                subtitle = if (f.payoff == null) WriteCopy.OPEN else WriteCopy.PAID_OFF,
-                compact = true,
-                trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextAction(WriteCopy.MENTION, { sheet.close(); onMention(f.key) })
-                        TextAction(WriteCopy.PAYOFF, { sheet.close(); onPayoff(f.key) })
-                    }
-                },
-            )
-        }
-    }
-}
-
-/** A mark whose plant sits in a locked hidden scene is left out (rule 19). */
-fun visible(doc: ProjectDoc, blockKey: Key, unlocked: Boolean): Boolean {
-    if (unlocked) return true
-    val scene = doc.index.block(blockKey)?.sceneKey?.let { doc.index.unit(it) } ?: return true
-    return !scene.hidden
 }
 
 @Composable

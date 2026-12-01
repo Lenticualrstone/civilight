@@ -20,7 +20,6 @@ import io.github.lenticualrstone.civilight.designsystem.theme.ContentSwap
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberLastNonNull
 import io.github.lenticualrstone.civilight.domain.story.time.CascadeMode
 import io.github.lenticualrstone.civilight.domain.story.travel.TravelSettings
-import io.github.lenticualrstone.civilight.feature.story.check.TravelCard
 import io.github.lenticualrstone.civilight.feature.story.menu.storyActions
 import io.github.lenticualrstone.civilight.model.story.PlaceRef
 import io.github.lenticualrstone.civilight.model.story.SceneTime

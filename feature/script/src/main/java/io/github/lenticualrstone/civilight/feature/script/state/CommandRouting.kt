@@ -27,9 +27,6 @@ sealed interface CommandAction {
     /** `번호 다시 매기기 · 1-7` (SCR-22, SCR-68): the preview sheet of numbering unit [unitKey]. */
     data class Renumber(val unitKey: Key) : CommandAction
 
-    /** `점검 센터 열기` (SCR-68). */
-    data object OpenCheckCenter : CommandAction
-
     /** `블록 고르기` (SCR-68 `[PROPOSED]`, SCR-36). */
     data object SelectMode : CommandAction
 
@@ -59,7 +56,6 @@ object CommandRouting {
             null -> Unit
         }
         if (t == ScriptCopy.SET_LENS_TO_SCENE) return CommandAction.SetLens
-        if (t == ScriptCopy.OPEN_CHECK_CENTER) return CommandAction.OpenCheckCenter
         if (t == io.github.lenticualrstone.civilight.feature.script.select.MoveCopy.TITLE) return CommandAction.SelectMode
         if (t == io.github.lenticualrstone.civilight.feature.script.assets.AssetsCopy.TITLE) return CommandAction.OpenAssets
         renumberTarget(doc, numberingUnitKey, t)?.let { return CommandAction.Renumber(it) }

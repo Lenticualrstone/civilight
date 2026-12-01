@@ -40,7 +40,6 @@ data class ImpactSheetView(
     val staying: List<ImpactRowView>,
     /** The dotted sample at the right of the staying title (`노아 ◇`). */
     val dottedName: String,
-    val checkRow: Pair<String, String>,
     val duplicateRow: Pair<String, String>,
     /** `다른 인물과 합치기 ›` at the right of the `중복이면` row (CST-45); null for several items. */
     val mergeAction: String?,
@@ -49,7 +48,7 @@ data class ImpactSheetView(
     val confirmLabel: String,
 )
 
-/** What `휴지통으로` did: the next document, its toast (`… 지움 · 참조 20 · 점검 센터` + `되돌리기`) and the change to revert. */
+/** What `휴지통으로` did: the next document, its toast (`… 지움 · 참조 20` + `되돌리기`) and the change to revert. */
 data class ItemDeleted(val doc: ProjectDoc, val toast: Toast, val change: DocChange)
 
 /** What `되살리기` did, or why it did nothing ([needsAuth]: a hidden item, ask the biometric prompt first). */
@@ -104,7 +103,6 @@ object ItemTrash {
             stayingTitle = CastCopy.join("제자리에 남음", "지운 $word${CastImpact.directionParticle(word)} 보임"),
             staying = sheet.stayingRows.map(::split),
             dottedName = impact.names.firstOrNull().orEmpty(),
-            checkRow = sheet.checkRow,
             duplicateRow = sheet.duplicateRow,
             mergeAction = sheet.mergeAction,
             footnote = sheet.footnote,
