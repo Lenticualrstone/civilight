@@ -9,9 +9,9 @@ package io.github.lenticualrstone.civilight.feature.script.layout
  *   the side panel at the right edge, full height, [PANEL_LANDSCAPE] wide when the frame is wider than tall
  *   and [PANEL_PORTRAIT] otherwise. Header and bottom bar span the manuscript area only; the column narrows
  *   beside the panel, so no line sits under it.
- * - Panel closed by the writer (`LScriptShut` / `PScriptShut`): a [RAIL] dp rail with its 1 dp hairline stays
- *   at the right edge for the reopen buttons ([rail]), and the manuscript takes the rest. A panel hidden for a
- *   while (select mode, tabletop) leaves no rail: the manuscript takes the full width.
+ * - Panel closed by the writer (0.9.3): no rail any more. The manuscript takes the full width ([CLOSED_SPACE] = 0)
+ *   and only the panel toggle (`PanelSeamButton`, top right) stays to reopen it; [rail] still marks this
+ *   reopenable state. A panel hidden for a while (select mode, tabletop) leaves no toggle either.
  */
 data class ScriptLayout(
     val wide: Boolean,
@@ -25,7 +25,7 @@ data class ScriptLayout(
     val columnWidth: Float,
     /** Width of the side panel while [panel] (CNV-47: the writer's own ratio; the r3 width by default). */
     val panelWidth: Float = PANEL_PORTRAIT,
-    /** The closed panel's rail is drawn at the right edge ([RAIL] + 1 dp hairline). */
+    /** The panel is closed by the writer and can be reopened with the toggle (0.9.3: no rail is drawn). */
     val rail: Boolean = false,
 ) {
     /**
@@ -43,11 +43,8 @@ data class ScriptLayout(
         /** r3 `PScript`: the panel beside a portrait frame (704 × 933: editor 432 · panel 272). */
         const val PANEL_PORTRAIT = 272f
 
-        /** r3 closed panel: the rail that keeps the reopen buttons off the back-gesture edge. */
-        const val RAIL = 56f
-
-        /** Rail plus its hairline: what the manuscript gives up while the panel is closed (board `right: 57px`). */
-        const val RAIL_SPACE = RAIL + 1f
+        /** 0.9.3: what the manuscript gives up while the panel is closed: nothing (the script rail is gone). */
+        const val CLOSED_SPACE = 0f
 
         const val COLUMN_START = 40f
         const val COLUMN_MAX = 640f
@@ -94,7 +91,7 @@ data class ScriptLayout(
             val chosen = if (panel && area != null) area.coerceIn(COLUMN_START + PANEL_GAP, width - 1f) else null
             val areaWidth = chosen ?: when {
                 panel -> width - base
-                rail -> width - RAIL_SPACE
+                rail -> width - CLOSED_SPACE
                 else -> width
             }
             val room = areaWidth - COLUMN_START - (if (panel) PANEL_GAP else 0f)

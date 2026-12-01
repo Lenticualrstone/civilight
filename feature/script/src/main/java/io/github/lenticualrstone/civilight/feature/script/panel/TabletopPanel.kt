@@ -20,7 +20,7 @@ import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 
 /**
- * The lower half in tabletop posture (SCR-69): the panel tabs `시간 · 참고 · 속성 · 모듈` with the
+ * The lower half in tabletop posture (SCR-69): the panel tabs (`PanelTab.BUILT`, six since 0.9.3) with the
  * shown tab's body (same bodies and per-tab scroll as the side panel and the sheet), then the
  * script's command area ([commandArea]) at the bottom, where the keyboard comes up.
  */

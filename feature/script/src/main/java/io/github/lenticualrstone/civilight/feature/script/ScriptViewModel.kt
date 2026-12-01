@@ -263,6 +263,7 @@ class ScriptViewModel(
             recorderLine = { scene ->
                 TargetLines.line(recorder, c.doc, TargetRef(route.projectKey, RecorderTargetKind.UNIT, scene), recordsOpen)
             },
+            unitKey = c.unitKey,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

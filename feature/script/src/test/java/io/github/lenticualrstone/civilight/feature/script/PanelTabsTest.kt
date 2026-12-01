@@ -53,8 +53,17 @@ class PanelTabsTest {
 
     @Test
     fun `SCR-31 the panel shows the built tabs in order and opens at a remembered built tab`() {
-        assertEquals(listOf(PanelTab.TIME, PanelTab.REF, PanelTab.PROPS, PanelTab.MODS), PanelTab.BUILT)
-        assertEquals(listOf("시간", "참고", "속성", "모듈"), PanelTab.BUILT.map { it.label })
+        // 0.9.3 stage 3: the script's tools are all panel tabs, in this fixed order.
+        assertEquals(
+            listOf(PanelTab.TIME, PanelTab.REF, PanelTab.PROPS, PanelTab.MODS, PanelTab.OUTLINE, PanelTab.SPEAKER_FOCUS),
+            PanelTab.BUILT,
+        )
+        assertEquals(listOf("시간", "참고", "속성", "모듈", "씬 목차", "화자 포커스"), PanelTab.BUILT.map { it.label })
+        // Every tab is built and opens at itself when remembered (side panel, cover sheet and tabletop share BUILT).
+        assertEquals(PanelTab.entries.toList(), PanelTab.BUILT)
+        PanelTab.entries.forEach { assertEquals(it, PanelTab.fromStored(it.stored)) }
+        assertEquals(PanelTab.OUTLINE, PanelTab.fromStored(ScriptPanelTab.OUTLINE))
+        assertEquals(PanelTab.SPEAKER_FOCUS, PanelTab.fromStored(ScriptPanelTab.SPEAKER_FOCUS))
         // The swipe row and the command row keep three buttons (SCR-30).
         assertEquals(listOf("시간", "참고", "속성"), PanelTab.SWIPE.map { it.label })
         assertEquals(PanelTab.REF, PanelTab.fromStored(ScriptPanelTab.REF))

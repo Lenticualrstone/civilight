@@ -17,13 +17,21 @@ object ScriptCopy {
     /** The one row of the position-label menu (SCR-02), also the top row of `씬 목차`. */
     const val SET_LENS_TO_SCENE = "렌즈를 이 씬으로 맞추기"
 
-    // --- 씬 목차 (top-bar position chip, mini rail) ---
-
-    /** Title of the scene outline sheet. */
-    const val OUTLINE_TITLE = "씬 목차 · 페이싱"
+    // --- 씬 목차 (panel tab; the top-bar position label opens it) ---
 
     /** Second line of an outline row: `블록 12 · 340자 · 예상 약 2분`. */
     fun outlineStats(blocks: Int, chars: Int, playTime: String): String = "블록 $blocks · ${chars}자 · 예상 $playTime"
+
+    // --- 화자 포커스 (panel tab) ---
+
+    /** Section over the speaker rows. */
+    const val SPEAKER_SHARE_SECTION = "이 회차 화자별 대사 비중"
+
+    /** No dialogue in this episode. */
+    const val NO_DIALOGUE = "대사 없음"
+
+    /** A speaker row's line: `대사 12줄 (40%)`. */
+    fun speakerShare(lines: Int, percent: Int): String = "대사 ${lines}줄 (${percent}%)"
 
     /** Subtitle of the `블록 고르기` row in `표시`: what select mode does. */
     const val SELECT_BLOCKS_SUB = "지우기 · 옮기기 · 복사"
@@ -109,11 +117,16 @@ object ScriptCopy {
      */
     const val BLOCK_MENU = "블록 메뉴"
 
-    /** Panel tabs `시간 · 참고 · 속성 · 모듈` (SCR-31). */
+    /** The script header's drawer button (0.9.3: `Menu`, the way to other screens while the script has no rail). */
+    const val OPEN_MENU = "메뉴 열기"
+
+    /** Panel tabs `시간 · 참고 · 속성 · 모듈 · 씬 목차 · 화자 포커스` (SCR-31; 0.9.3 adds the last two). */
     const val TAB_TIME = "시간"
     const val TAB_REF = "참고"
     const val TAB_PROPS = "속성"
     const val TAB_MODS = "모듈"
+    const val TAB_OUTLINE = "씬 목차"
+    const val TAB_SPEAKER_FOCUS = "화자 포커스"
 
     /** No selected block (SCR-31 `[PROPOSED]`). */
     const val NO_SELECTED_BLOCK = "고른 블록 없음"
@@ -345,7 +358,8 @@ object ScriptCopy {
         ID_FORMAT, FORMAT_PATTERN, FORMAT_MANUAL, FIXED_ON_EXPORT, patternSub("HRT_0107_043"), MANUAL_SUB,
         RELINK, TRASH_RECORD, LINK_TO_BLOCK, RECORD_CHANGE_ROW, recordTrashed("◆ 관계 · 리엔 → 하르트"), blockRestored("#043"), UNDO_RELINK, MOD_TODAY, MOD_SCENE, MOD_CHECKS, MOD_MEMO, MODS_FOOTER,
         checkPreReveal(1), checkNoSpeaker(1), MODS_NO_CHECKS, MODS_SCENE_EMPTY, UNDO_TRASH_RECORD,
-        PANEL_NAME, BLOCK_MENU, OUTLINE_TITLE, outlineStats(12, 340, "약 2분"), SELECT_BLOCKS_SUB,
+        PANEL_NAME, BLOCK_MENU, OPEN_MENU, TAB_OUTLINE, TAB_SPEAKER_FOCUS, outlineStats(12, 340, "약 2분"),
+        SPEAKER_SHARE_SECTION, NO_DIALOGUE, speakerShare(12, 40), SELECT_BLOCKS_SUB,
     )
 
     /** Buttons (linted with the button rules). */

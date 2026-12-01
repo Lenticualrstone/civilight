@@ -68,9 +68,9 @@ import kotlinx.serialization.Serializable
 
 /**
  * The inner side panel (SCR-03, SCR-31; r3 boards `LScript` / `PScript`): glass, full height, a 1 dp `line`
- * on its start edge, padding 20 top and sides, the built tabs at the top (`시간 · 참고 · 속성 · 모듈`). It has no
- * `닫기` of its own any more (decision 0.2.3 · r3): the seam tab and the rail close and reopen it
- * (`layout/PanelSeam.kt`). System back does not close it (it is a pane, not a popup; the screen's own back
+ * on its start edge, padding 20 top and sides, the built tabs at the top (`시간 · 참고 · 속성 · 모듈 · 씬 목차 ·
+ * 화자 포커스`, 0.9.3). It has no `닫기` of its own: the toggle (`PanelSeamButton`) closes and reopens it; 0.9.3
+ * keeps it on the right and draws no rail when it is closed. System back does not close it (it is a pane, not a popup; the screen's own back
  * steps come first).
  */
 @Composable
@@ -116,7 +116,7 @@ fun ScriptSidePanel(
     }
 }
 
-/** The cover panel sheet (SCR-31): tabs `시간 · 참고 · 속성` and `닫기`, over the manuscript. */
+/** The cover panel sheet (SCR-31): the same six tabs and `닫기`, over the manuscript; the position label opens it. */
 @Serializable
 data class PanelSheetKey(val projectKey: Key) : SheetKey
 

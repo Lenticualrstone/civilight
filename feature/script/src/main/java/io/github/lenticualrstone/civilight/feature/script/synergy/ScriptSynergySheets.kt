@@ -56,14 +56,6 @@ data class MentionPreviewSheetKey(
     val targetKey: Key,
 ) : SheetKey
 
-/** (0.5.0) Quick in-script scene outline with estimated play time and 1-tap scene jump. */
-@Serializable
-data class ScriptOutlineSheetKey(val projectKey: Key, val unitKey: Key) : SheetKey
-
-/** (0.5.0) Speaker focus & dialogue share statistics sheet for 1-minute voice consistency review. */
-@Serializable
-data class SpeakerFocusSheetKey(val projectKey: Key, val unitKey: Key) : SheetKey
-
 private fun List<TextRun>.flatText(): String = joinToString("") { run ->
     when (run) {
         is TextRun.Plain -> run.text
@@ -162,7 +154,7 @@ internal fun MentionPreviewSheetContent(
  * One row of `씬 목차`: the real scene code (`씬 3`, as the scene head, so hiding a scene leaves a
  * gap instead of renumbering), the title (`미정` without one) and the pacing line.
  */
-internal data class OutlineRow(
+data class OutlineRow(
     val sceneKey: Key,
     val ordinal: Int,
     val title: String,
@@ -199,138 +191,8 @@ internal object ScriptOutline {
             }
 }
 
-/**
- * `씬 목차` sheet: `렌즈를 이 씬으로 맞추기` for the scene in view (opens the position sheet), then
- * one row per scene. Tap a row → scroll to its head in this screen; `⋯` → the scene menu (`지우기` …).
- */
-@Composable
-internal fun ScriptOutlineSheetContent(
-    doc: ProjectDoc,
-    unitKey: Key,
-    hiddenUnlocked: Boolean,
-    /** The scene in view, for the lens row; null hides the row. */
-    lensScene: Key?,
-    onSetLens: (sceneKey: Key, label: String) -> Unit,
-    onJumpScene: (OutlineRow) -> Unit,
-    onSceneMenu: (Key) -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
-    val rows = remember(doc, unitKey, hiddenUnlocked) { ScriptOutline.rows(doc, unitKey, hiddenUnlocked) }
-    val lensRow = lensScene?.let { k -> rows.firstOrNull { it.sceneKey == k } }
-
-    Column(Modifier.fillMaxWidth()) {
-        SheetHeader(title = ScriptCopy.OUTLINE_TITLE, closeLabel = ScriptCopy.CLOSE, onClose = onClose)
-        SheetScrollBody {
-            if (lensRow != null) {
-                ListRow(
-                    title = ScriptCopy.SET_LENS_TO_SCENE,
-                    subtitle = lensRow.label,
-                    compact = true,
-                    leading = { CivilightIcon(IconId.Clock, contentDescription = null, size = 18.dp, tint = colors.acc) },
-                    onClick = { onSetLens(lensRow.sceneKey, lensRow.label) },
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            if (rows.isEmpty()) {
-                EmptyBlock(title = ScriptCopy.NO_SCENES, icon = IconId.Outline)
-            } else {
-                rows.forEach { row ->
-                    val shape = RoundedCornerShape(14.dp)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .clip(shape)
-                            .background(colors.tint.copy(alpha = 0.55f))
-                            .insetOutline(colors.line, 1.dp, shape)
-                            .pressable(onClick = { onClose(); onJumpScene(row) }, scaleOnPress = false, shape = shape)
-                            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            CivilightText("${row.label} · ${row.title}", type.itemTitleCompact, color = colors.ink, maxLines = 1)
-                            CivilightText(ScriptCopy.outlineStats(row.blocks, row.chars, row.playTime), type.small, color = colors.ink3, maxLines = 1)
-                        }
-                        CivilightIconButton(
-                            IconId.More,
-                            ScriptCopy.sceneMenuLabel(row.ordinal),
-                            { onSceneMenu(row.sceneKey) },
-                            tint = colors.ink2,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SpeakerFocusSheetContent(
-    doc: ProjectDoc,
-    hiddenUnlocked: Boolean,
-    unitKey: Key,
-    focusedSpeakerKey: Key?,
-    onSelectSpeaker: (Key?) -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = CivilightTheme.colors
-    val type = CivilightTheme.type
-    val stats = remember(doc, unitKey, hiddenUnlocked) { SpeakerFocus.stats(doc, unitKey, hiddenUnlocked) }
-
-    Column(Modifier.fillMaxWidth()) {
-        SheetHeader(title = "화자 포커스 · 대사 비중", closeLabel = "닫기", onClose = onClose)
-        SheetScrollBody {
-            if (focusedSpeakerKey != null) {
-                CivilightButton(
-                    "포커스 해제 (전체 보기)",
-                    onClick = { onSelectSpeaker(null); onClose() },
-                    variant = ButtonVariant.GHOST,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                )
-            }
-            if (stats.isEmpty()) {
-                EmptyBlock(title = "대사 없음", icon = IconId.User)
-            } else {
-                SectionLabel("이 회차 화자별 대사 비중")
-                Spacer(Modifier.height(6.dp))
-                stats.forEach { (ch, count, pct) ->
-                    val selected = ch.key == focusedSpeakerKey
-                    ListRow(
-                        title = ch.name,
-                        subtitle = buildString {
-                            append("대사 ${count}줄 (${pct}%)")
-                            ch.speechSummary?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-                        },
-                        leading = {
-                            Avatar(
-                                name = ch.name,
-                                size = AvatarSize.List,
-                                image = io.github.lenticualrstone.civilight.ui.image.rememberCharacterAvatarPainter(doc, ch.key),
-                            )
-                        },
-                        trailing = {
-                            if (selected) {
-                                CivilightIcon(IconId.Check, contentDescription = null, size = 18.dp, tint = colors.acc)
-                            } else {
-                                CivilightText("${pct}%", type.small, color = colors.ink3)
-                            }
-                        },
-                        onClick = {
-                            onSelectSpeaker(if (selected) null else ch.key)
-                            onClose()
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** One row of the speaker focus sheet. */
-internal data class SpeakerShare(val character: io.github.lenticualrstone.civilight.model.cast.Character, val lines: Int, val percent: Int)
+/** One row of the `화자 포커스` panel tab. */
+data class SpeakerShare(val character: io.github.lenticualrstone.civilight.model.cast.Character, val lines: Int, val percent: Int)
 
 /**
  * (0.5.0) Dialogue share per speaker in the live scenes directly under [unitKey] (or [unitKey] itself).

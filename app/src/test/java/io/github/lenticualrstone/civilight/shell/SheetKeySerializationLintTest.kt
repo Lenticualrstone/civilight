@@ -58,7 +58,7 @@ class SheetKeySerializationLintTest {
         // Keys the old pattern skipped; each must be checked now.
         val formerlySkipped = listOf(
             "ProfileTabsSheet", "ProjectOneLinerSheet", "RenameSheet", "KindEditSheet", "CustomFieldsEditorSheet",
-            "CondPositionSheet", "BasisPickSheet", "EventChangeSheet", "SpeakerFocusSheetKey", "LibrarySearch",
+            "CondPositionSheet", "BasisPickSheet", "EventChangeSheet", "LibrarySearch",
         )
         val missed = formerlySkipped.filter { it !in checked }
         assertTrue("Declarations not checked: $missed", missed.isEmpty())

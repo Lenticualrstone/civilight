@@ -39,16 +39,18 @@ class ScriptLayoutTest {
     }
 
     @Test
-    fun `r3 Shut - a panel the writer closed leaves the 56 rail and its hairline`() {
+    fun `093 Shut - a panel the writer closed gives the manuscript the full width (no rail)`() {
         val l = ScriptLayout.of(933f, panelOpen = false, height = 704f)
         assertFalse(l.panel)
+        // Still reopenable (the toggle stays), but nothing is drawn beside the manuscript.
         assertTrue(l.rail)
-        assertEquals(933f - 57f, l.areaWidth)
+        assertEquals(0f, ScriptLayout.CLOSED_SPACE)
+        assertEquals(933f, l.areaWidth)
         assertEquals(640f, l.columnWidth)
-        assertEquals((876f - 640f) / 2f, l.columnStart)
+        assertEquals((933f - 640f) / 2f, l.columnStart)
         val p = ScriptLayout.of(704f, panelOpen = false, height = 933f)
         assertTrue(p.rail)
-        assertEquals(647f, p.areaWidth)
+        assertEquals(704f, p.areaWidth)
     }
 
     @Test
@@ -98,7 +100,7 @@ class ScriptLayoutTest {
         assertEquals(320f, ScriptLayout.of(1000f, panelOpen = true, height = 700f).panelWidth)
         // The choice counts only while the panel is drawn.
         val closed = ScriptLayout.of(1000f, panelOpen = false, area = 600f)
-        assertEquals(1000f - ScriptLayout.RAIL_SPACE, closed.areaWidth)
+        assertEquals(1000f, closed.areaWidth)
         assertEquals(640f, closed.columnWidth)
         assertEquals((closed.areaWidth - 640f) / 2f, closed.columnStart)
     }

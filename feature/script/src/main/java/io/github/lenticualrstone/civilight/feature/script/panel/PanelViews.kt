@@ -48,6 +48,8 @@ fun PanelTabBody(content: PanelContent, wide: Boolean, actions: PanelActions) {
             PanelTab.REF -> c.ref?.let { RefTabView(it) }
             PanelTab.PROPS -> c.props?.let { PropsTab(it, actions, wide) }
             PanelTab.MODS -> c.mods?.let { ModsTabView(it, actions) }
+            // Drawn by the screen (they need the episode and the manuscript rows), not per block.
+            PanelTab.OUTLINE, PanelTab.SPEAKER_FOCUS -> Unit
         }
     }
 }

@@ -1,6 +1,10 @@
 package io.github.lenticualrstone.civilight.feature.script.panel
 
 import io.github.lenticualrstone.civilight.domain.script.SceneTimeSource
+import io.github.lenticualrstone.civilight.feature.script.synergy.OutlineRow
+import io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutline
+import io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerFocus
+import io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerShare
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.script.ScriptLayers
@@ -23,6 +27,11 @@ data class PanelContent(
     val ref: RefTabModel? = null,
     val props: PropsModel? = null,
     val mods: ModsTabModel? = null,
+    /** `씬 목차` (0.9.3): the episode's scene rows, and the scene in view for the lens row. */
+    val outline: List<OutlineRow>? = null,
+    val lensScene: Key? = null,
+    /** `화자 포커스` (0.9.3): the episode's dialogue share per speaker. */
+    val speakers: List<SpeakerShare>? = null,
 )
 
 object PanelBuild {
@@ -39,11 +48,20 @@ object PanelBuild {
         zone: ZoneId,
         today: LocalDate = LocalDate.now(zone),
         recorderLine: (sceneKey: Key) -> String? = { null },
+        /** The episode the screen shows (the numbering unit): `씬 목차` and `화자 포커스` are built over it. */
+        unitKey: Key? = null,
     ): PanelContent = when (tab) {
         PanelTab.TIME -> PanelContent(tab, selected, time = TimeTab.of(doc, selected, headerScene, time, layers, unlocked, readOnly))
         PanelTab.REF -> PanelContent(tab, selected, ref = RefTab.of(doc, selected, unlocked))
         PanelTab.PROPS -> PanelContent(tab, selected, props = PropsModel.of(doc, selected, readOnly, unlocked, zone))
         PanelTab.MODS -> PanelContent(tab, selected, mods = ModsTab.of(doc, selected, headerScene, today, zone, readOnly, unlocked, recorderLine))
+        // Episode-wide, not per block (0.9.3, were sheets).
+        PanelTab.OUTLINE -> PanelContent(
+            tab, selected,
+            outline = unitKey?.let { ScriptOutline.rows(doc, it, unlocked) }.orEmpty(),
+            lensScene = headerScene,
+        )
+        PanelTab.SPEAKER_FOCUS -> PanelContent(tab, selected, speakers = unitKey?.let { SpeakerFocus.stats(doc, it, unlocked) }.orEmpty())
     }
 }
 
