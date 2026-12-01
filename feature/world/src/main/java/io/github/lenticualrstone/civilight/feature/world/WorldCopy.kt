@@ -19,7 +19,8 @@ object WorldCopy {
     const val TAB_EVENTS = "사건"
     const val TAB_MAPS = "지도"
     const val VIEW_TIMELINE = "타임라인"
-    const val SEARCH_WORLD = "용어 · 국가 · 세력 · 장소 · 사건 찾기"
+    const val SEARCH_WORLD = "용어 · 국가 · 세력 찾기"
+    const val SEARCH_PLACES = "장소 찾기"
     const val SEARCH_CARD = "명령 또는 검색"
     const val BACK = "뒤로"
     const val READ_ONLY = "읽기 전용"
@@ -41,10 +42,10 @@ object WorldCopy {
     const val NO_EVENTS = "사건 없음"
 
     // --- 카드 공통 (WLD-06, WLD-08 … WLD-10) ---
-    const val SMALL_TERM = "세계 · 용어"
-    const val SMALL_NATION = "세계 · 국가"
-    const val SMALL_PLACE = "세계 · 장소"
-    const val SMALL_FACTION = "세계 · 세력"
+    const val SMALL_TERM = "세계관 · 설정집"
+    const val SMALL_NATION = "세계관 · 국가"
+    const val SMALL_PLACE = "지도 · 장소"
+    const val SMALL_FACTION = "세계관 · 세력"
     const val EYEBROW_TERM = "용어"
     const val EYEBROW_NATION = "국가"
     const val EYEBROW_FACTION = "세력"
@@ -221,7 +222,7 @@ object WorldCopy {
 
     // --- 연표 + 지도 (WLD-64, board `TimelineMap`) ---
     const val TIMELINE_MAP = "지도에서 보기"
-    const val SMALL_TIMELINE_MAP = "세계 · 연표 + 지도"
+    const val SMALL_TIMELINE_MAP = "세계관 · 연표"
     const val COMPARE = "비교"
     const val LATEST = "최신"
 

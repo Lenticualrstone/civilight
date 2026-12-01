@@ -256,7 +256,7 @@ private fun WorldListScreen(
                 },
             )
         },
-        commandBar = { WorldCommandBar(deps, projectKey, WorldCopy.SEARCH_WORLD) },
+        commandBar = { WorldCommandBar(deps, projectKey, if (placesOnly) WorldCopy.SEARCH_PLACES else WorldCopy.SEARCH_WORLD) },
         // (2026-11-30) The add button sits right of the shortened command bar (not inside it); no floating `+`.
         commandTrailing = if (readOnly) null else ({
             CommandAddButton(onClick = { createText = WorldCreateDraft.forTab(tab).encode() }, contentDescription = WorldCopy.FAB_CREATE_WORLD)

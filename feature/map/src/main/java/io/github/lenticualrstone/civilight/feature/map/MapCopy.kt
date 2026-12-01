@@ -48,7 +48,7 @@ object MapCopy {
     const val TRACE = "덧그리기"
 
     // --- WLD-37 지도 보기 (boards Map, MapC, MapSoft, MapSoftC) ---
-    const val VIEW_SMALL = "세계 · 지도"
+    const val VIEW_SMALL = "지도"
     const val ALL_PINS = "전체 핀"
     const val BTN_REPLACE_BASE = "지도 이미지 바꾸기"
     const val BTN_EDIT = "편집"
@@ -313,7 +313,7 @@ object MapCopy {
     /** `잿빛 새벽의 등불 · 세계`. */
     fun listSmall(projectName: String): String = "$projectName$SEP$WORLD"
 
-    /** `세계 · 지도 · 색면`, or `세계 · 지도`. */
+    /** `지도 · 색면`, or `지도`. */
     fun viewSmall(styleName: String?): String = if (styleName == null) VIEW_SMALL else "$VIEW_SMALL$SEP$styleName"
 
     /** `하층 구역 지도 · 편집`. */

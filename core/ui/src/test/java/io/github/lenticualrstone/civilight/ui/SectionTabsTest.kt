@@ -60,6 +60,23 @@ class SectionTabsTest {
     }
 
     @Test
+    fun `the drawer 세계관 and 지도 items return to the tab already open`() {
+        val stack = mutableListOf<NavKey>(ProjectHome(p), World(p, WorldTab.NATIONS, tabExplicit = true), TermCard(p, "T"))
+        val nav = BackStackNavigator(stack)
+        SectionTabs.openWorldview(nav, p)
+        assertEquals(listOf<NavKey>(ProjectHome(p), World(p, WorldTab.NATIONS, tabExplicit = true)), stack)
+        stack[1] = Timeline(p)
+        SectionTabs.openWorldview(nav, p)
+        assertEquals(2, stack.size)
+        SectionTabs.openMapSection(nav, p)
+        assertEquals(listOf<NavKey>(ProjectHome(p), Timeline(p), MapList(p)), stack)
+        stack[2] = PlaceList(p)
+        SectionTabs.openMapSection(nav, p)
+        assertEquals(PlaceList(p), stack.last())
+        assertEquals(3, stack.size)
+    }
+
+    @Test
     fun `cast to lore opens lore whatever tab was remembered`() {
         val to = SectionTabs.route(WorldviewTab.LORE, p)
         assertEquals(World(p, WorldTab.TERMS, tabExplicit = true), to)

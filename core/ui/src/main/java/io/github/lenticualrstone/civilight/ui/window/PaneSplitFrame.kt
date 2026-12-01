@@ -481,13 +481,16 @@ private fun rememberProjectMiniRailActions(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Book,
                 label = "세계관",
                 active = module == PaneSplit.Modules.WORLD || module == PaneSplit.Modules.CAST || module == PaneSplit.Modules.TIMELINE,
-                onClick = { navigateKeepingCollapsed(PaneSplit.Modules.WORLD, io.github.lenticualrstone.civilight.navigation.World(projectKey)) },
+                onClick = {
+                    if (panel.closed) paneSplits.setPanelClosed(PaneSplit.Modules.WORLD, true)
+                    io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, projectKey)
+                },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.MAP -> MiniRailAction(
                 icon = io.github.lenticualrstone.civilight.designsystem.icon.IconId.Map,
                 label = "지도",
                 active = module == PaneSplit.Modules.PLACES,
-                onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(projectKey)) },
+                onClick = { io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, projectKey) },
             )
             io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem.TIMELINE -> null
             // 0.9.3: 점검 is gone; an old saved list may still hold it.

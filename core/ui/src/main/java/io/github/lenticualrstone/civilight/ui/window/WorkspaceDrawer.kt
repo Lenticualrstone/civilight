@@ -516,13 +516,19 @@ fun ProjectWorkspaceDrawerHost(
                                                     icon = IconId.Book,
                                                     label = "세계관",
                                                     active = isWorldviewRoute(topRoute),
-                                                    onClick = { navigate(World(activeProjectKey)) },
+                                                    onClick = {
+                                                        drawerState.close()
+                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, activeProjectKey)
+                                                    },
                                                 )
                                                 MiniRailProjectItem.MAP -> DrawerNavItem(
                                                     icon = IconId.Map,
                                                     label = "지도",
                                                     active = isMapSectionRoute(topRoute),
-                                                    onClick = { navigate(MapList(activeProjectKey)) },
+                                                    onClick = {
+                                                        drawerState.close()
+                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, activeProjectKey)
+                                                    },
                                                 )
                                                 MiniRailProjectItem.GALLERY -> DrawerNavItem(
                                                     icon = IconId.Image,

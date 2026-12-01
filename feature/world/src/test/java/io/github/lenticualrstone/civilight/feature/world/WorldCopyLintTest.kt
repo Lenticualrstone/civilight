@@ -86,7 +86,7 @@ class WorldCopyLintTest {
     @Test
     fun `formatted copy reads as the specs and boards`() {
         assertEquals("용어 만들기", WorldCopy.createLabel(WorldKind.TERM))
-        assertEquals("세계 · 장소", WorldCopy.smallLine(WorldKind.PLACE))
+        assertEquals("지도 · 장소", WorldCopy.smallLine(WorldKind.PLACE))
         assertEquals("숨긴 세력 2", WorldCopy.hiddenRow(WorldKind.FACTION, 2))
         assertEquals("빈 항목 3 · 보기", WorldCopy.emptyFields(3))
         assertEquals("1-5 시점 값 고치는 중", WorldCopy.lensEditTitle("1-5"))

@@ -21,7 +21,7 @@ class MapViewStateTest {
     fun `header, breadcrumb and scale bar of 하층 구역 지도`() {
         val ui = build()
         assertEquals("하층 구역 지도", ui.title)
-        assertEquals("세계 · 지도 · 먹선", ui.small)
+        assertEquals("지도 · 먹선", ui.small)
         assertEquals(listOf("세계 지도", "하층 구역 지도"), ui.crumbs.map { it.text })
         assertEquals("1일 · 15 km", ui.scale) // (0.3.0) the scale bar is back
         assertEquals(listOf("전체 핀", "길"), ui.chips.map { it.label })
@@ -34,7 +34,7 @@ class MapViewStateTest {
     fun `a top-level map has no breadcrumb`() {
         val ui = build(mapKey = K.MAP_WORLD)
         assertTrue(ui.crumbs.isEmpty())
-        assertEquals("세계 · 지도 · 양피지", ui.small)
+        assertEquals("지도 · 양피지", ui.small)
     }
 
     @Test

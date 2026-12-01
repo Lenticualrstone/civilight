@@ -8,6 +8,7 @@ import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.Navigator
 import io.github.lenticualrstone.civilight.navigation.PlaceList
+import io.github.lenticualrstone.civilight.navigation.ProjectRoute
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Timeline
 import io.github.lenticualrstone.civilight.navigation.World
@@ -67,6 +68,19 @@ object SectionTabs {
     fun route(tab: MapTab, projectKey: Key): Route = when (tab) {
         MapTab.MAPS -> MapList(projectKey)
         MapTab.PLACES -> PlaceList(projectKey)
+    }
+
+    /**
+     * Opens 세계관 from the drawer or rail: back to the 세계관 tab already in the stack (whichever tab), else
+     * `World`. A tab route is never equal to `World(projectKey)`, so a plain push would stack a second one.
+     */
+    fun openWorldview(navigator: Navigator, projectKey: Key) {
+        if (!navigator.popTo { isWorldviewRoute(it) && (it as? ProjectRoute)?.projectKey == projectKey }) navigator.push(World(projectKey))
+    }
+
+    /** Opens 지도 from the drawer or rail: back to `지도` or `장소` already in the stack, else `MapList`. */
+    fun openMapSection(navigator: Navigator, projectKey: Key) {
+        if (!navigator.popTo { isMapSectionRoute(it) && (it as? ProjectRoute)?.projectKey == projectKey }) navigator.push(MapList(projectKey))
     }
 
     /**
