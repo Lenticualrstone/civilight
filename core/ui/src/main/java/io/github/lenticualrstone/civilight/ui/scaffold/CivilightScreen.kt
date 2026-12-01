@@ -139,8 +139,10 @@ private fun ScreenFrame(
     val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
     val paneRole = LocalPaneRole.current
     val topRoute = deps?.navigator?.backStack?.lastOrNull()
+    // 0.9.3: unfolded, the rail's own `메뉴 열기` opens the drawer; the bar draws its button only without the rail.
     val canShowWorkspaceDrawer = deps != null &&
         workspaceDrawer != null &&
+        !io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceRailShown.current &&
         paneRole == io.github.lenticualrstone.civilight.ui.nav.PaneRole.SINGLE &&
         topRoute is io.github.lenticualrstone.civilight.navigation.ProjectRoute &&
         topRoute !is io.github.lenticualrstone.civilight.navigation.ProjectHome
@@ -156,8 +158,8 @@ private fun ScreenFrame(
                     actions()
                     if (canShowWorkspaceDrawer) {
                         io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
-                            io.github.lenticualrstone.civilight.designsystem.icon.IconId.Panel,
-                            io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN,
+                            io.github.lenticualrstone.civilight.designsystem.icon.IconId.Menu,
+                            io.github.lenticualrstone.civilight.ui.window.WorkspaceNav.MENU_OPEN,
                             onClick = { workspaceDrawer!!.open() },
                             tint = io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme.colors.ink2,
                         )

@@ -1,7 +1,5 @@
 package io.github.lenticualrstone.civilight.ui.window
 
-import io.github.lenticualrstone.civilight.ui.nav.isMapSectionRoute
-import io.github.lenticualrstone.civilight.ui.nav.isWorldviewRoute
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,10 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,43 +79,25 @@ import io.github.lenticualrstone.civilight.designsystem.theme.LocalGlassMode
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalLabsConfig
 import io.github.lenticualrstone.civilight.designsystem.theme.LocalMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics
-import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
 import io.github.lenticualrstone.civilight.navigation.CanvasBoard
-import io.github.lenticualrstone.civilight.navigation.CastList
 import io.github.lenticualrstone.civilight.navigation.ExampleTour
-import io.github.lenticualrstone.civilight.navigation.Gallery
 import io.github.lenticualrstone.civilight.navigation.HiddenProjectLock
 import io.github.lenticualrstone.civilight.navigation.HoloExperiment
 import io.github.lenticualrstone.civilight.navigation.ImageCrop
-import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.MapRoute
 import io.github.lenticualrstone.civilight.navigation.NewProject
 import io.github.lenticualrstone.civilight.navigation.Onboarding
 import io.github.lenticualrstone.civilight.navigation.OpenFile
 import io.github.lenticualrstone.civilight.navigation.OverlayRoute
-import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.ProjectRoute
-import io.github.lenticualrstone.civilight.navigation.ProjectSettings
-import io.github.lenticualrstone.civilight.navigation.RecorderInbox
-import io.github.lenticualrstone.civilight.navigation.Recording
 import io.github.lenticualrstone.civilight.navigation.RelationMap
 import io.github.lenticualrstone.civilight.navigation.RestoreBackup
 import io.github.lenticualrstone.civilight.navigation.Restoring
 import io.github.lenticualrstone.civilight.navigation.Route
 import io.github.lenticualrstone.civilight.navigation.Script
-import io.github.lenticualrstone.civilight.navigation.Settings
-import io.github.lenticualrstone.civilight.navigation.SettingsBackup
-import io.github.lenticualrstone.civilight.navigation.SettingsHiddenProjects
-import io.github.lenticualrstone.civilight.navigation.StoryStructure
-import io.github.lenticualrstone.civilight.navigation.TemplateList
-import io.github.lenticualrstone.civilight.navigation.Timeline
 import io.github.lenticualrstone.civilight.navigation.TimelineMap
-import io.github.lenticualrstone.civilight.navigation.Trash
 import io.github.lenticualrstone.civilight.navigation.Walkthrough
-import io.github.lenticualrstone.civilight.navigation.World
-import io.github.lenticualrstone.civilight.navigation.popTo
-import io.github.lenticualrstone.civilight.navigation.resetTo
 import io.github.lenticualrstone.civilight.ui.feature.LocalFeatureDeps
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -187,16 +169,17 @@ object WorkspaceDrawerGesturePolicy {
     }
 }
 
+/** (0.9.3) True while the unfolded screen shows the workspace rail: screens then draw no `메뉴 열기` button of their own. */
+val LocalWorkspaceRailShown = compositionLocalOf { false }
+
 /**
- * (0.9.1 / 0.9.2) Unified side navigation drawer for both:
- * 1) **Home (`서재`) mode** (`activeProjectKey == null`): 1-tap navigation to `서재`, `새 프로젝트`, `가린 항목`,
- *    `인물 · 속성 템플릿`, `빠른 메모`, `라이프 레코더`, `백업 · 복원`, `휴지통`, and `앱 설정`.
- * 2) **Project Workspace mode** (`activeProjectKey != null`): project workspace tools (`작품 홈 · 원고 · 인물 · 세계 · 지도 · 연표 · 점검 · 갤러리 · 프로젝트 설정`)
- *    plus 1-tap `서재로 이동`, `가린 항목`, `다시 잠그기`, and `앱 설정`.
+ * (0.9.1 … 0.9.3) The side navigation drawer, and on the unfolded screen the rail: the drawer collapsed to its icons.
+ * Both draw [WorkspaceNav.items]: 서재 mode with no project on the stack, 작품 mode inside one.
  *
- * When Labs `swipePushDrawer` is ON (default in 0.9.2), swiping left-to-right anywhere on eligible screens
- * (including inside project sub-screens and character detail) pushes the main content aside X-style to reveal
- * the drawer; when OFF, falls back to the classic frosted-glass overlay drawer.
+ * - Cover: no rail. Swiping left-to-right on eligible screens pushes the content aside X-style (Labs
+ *   `swipePushDrawer`, on by default) or opens the frosted overlay drawer; the screens' `메뉴 열기` opens it too.
+ * - Unfolded: a 56 dp rail is always at the start (not on the one-way flows, [WorkspaceNav.showsRail]); the content
+ *   starts right of it. Its `메뉴 열기` button, or a swipe, widens it into the labelled drawer over the content.
  */
 @Composable
 fun ProjectWorkspaceDrawerHost(
@@ -209,7 +192,10 @@ fun ProjectWorkspaceDrawerHost(
     val motion = LocalMotion.current
     val labs = LocalLabsConfig.current
     val fluidSprings = labs.fluidSprings
-    val pushSwipeMode = labs.swipePushDrawer
+    val inner = LocalWindowLayout.current.isInner
+    // Unfolded, the drawer widens over the content from the rail; it never pushes the content.
+    val pushSwipeMode = labs.swipePushDrawer && !inner
+    val swipeEnabled = labs.swipePushDrawer || inner
     val glassMode = LocalGlassMode.current
     val haptics = rememberHaptics()
     val colors = CivilightTheme.colors
@@ -220,12 +206,15 @@ fun ProjectWorkspaceDrawerHost(
     val drawerWidthPx = with(density) { drawerWidth.toPx() }
     val flingThresholdPx = with(density) { 420.dp.toPx() }
 
-    val topRoute = deps?.navigator?.backStack?.lastOrNull() as? Route
-    val activeProjectKey = deps?.navigator?.backStack
+    val backStack = deps?.navigator?.backStack
+    val topRoute = backStack?.lastOrNull() as? Route
+    val baseRoute = backStack?.let { WorkspaceNav.baseRoute(it) }
+    val activeProjectKey = backStack
         ?.filterIsInstance<ProjectRoute>()
         ?.lastOrNull()?.projectKey
+    val showRail = inner && deps != null && WorkspaceNav.showsRail(baseRoute)
 
-    // Close automatically whenever the top route changes while open.
+    // Close automatically whenever the top route changes while open, and on fold / unfold.
     var lastObservedRoute by remember { mutableStateOf(topRoute) }
     LaunchedEffect(topRoute) {
         if (topRoute != lastObservedRoute) {
@@ -235,6 +224,7 @@ fun ProjectWorkspaceDrawerHost(
             }
         }
     }
+    LaunchedEffect(inner) { if (drawerState.isOpen) drawerState.close() }
 
     val progress = remember { Animatable(0f) }
     var composed by remember { mutableStateOf(false) }
@@ -264,14 +254,20 @@ fun ProjectWorkspaceDrawerHost(
 
     val latestTopRoute by rememberUpdatedState(topRoute)
     val latestOpenLayerCount by rememberUpdatedState(openLayerCount)
-    val latestPushSwipeMode by rememberUpdatedState(pushSwipeMode)
+    val latestSwipeEnabled by rememberUpdatedState(swipeEnabled)
     val latestDrawerWidthPx by rememberUpdatedState(drawerWidthPx)
     val latestFlingThresholdPx by rememberUpdatedState(flingThresholdPx)
 
     val glassSource = rememberGlassSource()
-    val recordBackdrop = !pushSwipeMode && composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
+    val recordBackdrop = !pushSwipeMode && !inner && composed && (glassMode == GlassMode.BLUR || glassMode == GlassMode.BLUR_COSTLY)
 
-    val gestureModifier = if (pushSwipeMode && deps != null) {
+    fun go(item: NavItemId) {
+        val d = deps ?: return
+        drawerState.close()
+        WorkspaceNav.open(item, d.navigator, activeProjectKey, topRoute, relock = { d.unlock.relockNow() })
+    }
+
+    val gestureModifier = if (swipeEnabled && deps != null) {
         Modifier.pointerInput(drawerState) {
             val touchSlop = viewConfiguration.touchSlop
             awaitEachGesture {
@@ -279,7 +275,7 @@ fun ProjectWorkspaceDrawerHost(
                 val pointerId = down.id
                 val wasOpen = drawerState.isOpen || progress.value > 0.5f
                 val otherLayersOpen = latestOpenLayerCount() > (if (drawerState.isOpen) 1 else 0)
-                val canSwipeOpen = latestPushSwipeMode &&
+                val canSwipeOpen = latestSwipeEnabled &&
                     WorkspaceDrawerGesturePolicy.allowSwipeOpen(latestTopRoute, otherLayersOpen)
 
                 if (!wasOpen && !canSwipeOpen) return@awaitEachGesture
@@ -358,27 +354,43 @@ fun ProjectWorkspaceDrawerHost(
         Modifier
     }
 
-    CompositionLocalProvider(LocalWorkspaceDrawer provides drawerState) {
+    CompositionLocalProvider(LocalWorkspaceDrawer provides drawerState, LocalWorkspaceRailShown provides showRail) {
         Box(modifier.fillMaxSize().then(gestureModifier)) {
-            // Main content: pushed right 1:1 in X-style push mode; static underneath in classic overlay mode.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        if (pushSwipeMode && !motion.reduced) {
-                            translationX = progress.value * drawerWidth.toPx()
+            Row(Modifier.fillMaxSize()) {
+                if (showRail && deps != null) {
+                    val unlock by deps.unlock.state.collectAsState()
+                    // Sheets and overlays are drawn inside the content and do not cover the rail: it waits for them.
+                    val railFree = { latestOpenLayerCount() == 0 && latestTopRoute !is OverlayRoute }
+                    WorkspaceRail(
+                        sections = WorkspaceNav.items(activeProjectKey, unlock.hiddenGroupOpen, unlock.anythingOpen),
+                        activeRoute = baseRoute,
+                        onMenu = { if (railFree()) drawerState.open() },
+                        onItem = { if (railFree()) go(it) },
+                    )
+                }
+                // Main content: pushed right 1:1 in X-style push mode; static underneath otherwise.
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        // Scene transitions slide inside the content and never over the rail.
+                        .then(if (showRail) Modifier.clipToBounds() else Modifier)
+                        .graphicsLayer {
+                            if (pushSwipeMode && !motion.reduced) {
+                                translationX = progress.value * drawerWidth.toPx()
+                            }
                         }
-                    }
-                    .glassSource(glassSource, enabled = recordBackdrop),
-            ) {
-                content()
+                        .glassSource(glassSource, enabled = recordBackdrop),
+                ) {
+                    content()
+                }
             }
 
             if (composed && deps != null) {
-                val settings by deps.settings.collectAsState()
                 val unlock by deps.unlock.state.collectAsState()
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val sections = WorkspaceNav.items(activeProjectKey, unlock.hiddenGroupOpen, unlock.anythingOpen)
 
                 // Shade scrim: moves with the pushed content in push mode, covers full screen in overlay mode.
                 Box(
@@ -415,7 +427,7 @@ fun ProjectWorkspaceDrawerHost(
                                 alpha = if (motion.reduced) p else 1f
                             },
                     ) {
-                        if (pushSwipeMode) {
+                        if (pushSwipeMode || inner) {
                             Box(Modifier.matchParentSize().background(colors.raise))
                         } else {
                             GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
@@ -451,7 +463,7 @@ fun ProjectWorkspaceDrawerHost(
                                             .size(36.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .pressable(PressAction.Click(drawerState::close), role = Role.Button, hitTarget = HitTarget.SMALL)
-                                            .semantics { contentDescription = PanelCopy.CLOSE },
+                                            .semantics { contentDescription = WorkspaceNav.MENU_CLOSE },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         CivilightIcon(IconId.X, contentDescription = null, size = 18.dp, tint = colors.ink2)
@@ -459,207 +471,132 @@ fun ProjectWorkspaceDrawerHost(
                                 }
 
                                 Spacer(Modifier.height(8.dp))
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(colors.line))
+                                DrawerDivider()
                                 Spacer(Modifier.height(10.dp))
 
-                                fun navigate(route: Route) {
-                                    drawerState.close()
-                                    if (topRoute == route) return
-                                    when (route) {
-                                        is Library -> {
-                                            if (!deps.navigator.popTo(Library)) deps.navigator.resetTo(Library)
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    sections.main.forEachIndexed { index, group ->
+                                        if (index > 0) {
+                                            Spacer(Modifier.height(6.dp))
+                                            DrawerDivider()
+                                            Spacer(Modifier.height(6.dp))
                                         }
-                                        is ProjectHome -> {
-                                            if (!deps.navigator.popTo { it == route }) deps.navigator.push(route)
+                                        group.forEach { item ->
+                                            DrawerNavItem(item.icon, item.label, WorkspaceNav.isActive(item.id, baseRoute)) { go(item.id) }
                                         }
-                                        else -> deps.navigator.push(route)
                                     }
                                 }
 
-                                if (activeProjectKey != null) {
-                                    // Project Workspace Mode
-                                    Column(
-                                        Modifier
-                                            .weight(1f)
-                                            .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        DrawerNavItem(
-                                            icon = IconId.Folder,
-                                            label = "서재로 이동",
-                                            active = false,
-                                            onClick = { navigate(Library) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Book,
-                                            label = "작품 홈",
-                                            active = topRoute is ProjectHome,
-                                            onClick = { navigate(ProjectHome(activeProjectKey)) },
-                                        )
-                                        val configured = MiniRailProjectItem.shown(settings.miniRailProject)
-                                        val items = if (MiniRailProjectItem.SETTINGS in configured) {
-                                            configured
-                                        } else {
-                                            configured + MiniRailProjectItem.SETTINGS
-                                        }
-                                        items.forEach { item ->
-                                            when (item) {
-                                                MiniRailProjectItem.SCRIPT -> DrawerNavItem(
-                                                    icon = IconId.Edit,
-                                                    label = "원고",
-                                                    active = topRoute is StoryStructure || topRoute?.let { it::class.simpleName == "Script" } == true,
-                                                    onClick = { navigate(StoryStructure(activeProjectKey)) },
-                                                )
-                                                // 0.9.3: 인물 · 연표 are tabs of 세계관 and 점검 is gone; an old saved list may still hold them.
-                                                MiniRailProjectItem.CAST, MiniRailProjectItem.TIMELINE, MiniRailProjectItem.CHECKS -> Unit
-                                                MiniRailProjectItem.WORLD -> DrawerNavItem(
-                                                    icon = IconId.Book,
-                                                    label = "세계관",
-                                                    active = isWorldviewRoute(topRoute),
-                                                    onClick = {
-                                                        drawerState.close()
-                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openWorldview(deps.navigator, activeProjectKey)
-                                                    },
-                                                )
-                                                MiniRailProjectItem.MAP -> DrawerNavItem(
-                                                    icon = IconId.Map,
-                                                    label = "지도",
-                                                    active = isMapSectionRoute(topRoute),
-                                                    onClick = {
-                                                        drawerState.close()
-                                                        io.github.lenticualrstone.civilight.ui.nav.SectionTabs.openMapSection(deps.navigator, activeProjectKey)
-                                                    },
-                                                )
-                                                MiniRailProjectItem.GALLERY -> DrawerNavItem(
-                                                    icon = IconId.Image,
-                                                    label = "갤러리",
-                                                    active = topRoute is Gallery,
-                                                    onClick = { navigate(Gallery.ofProject(activeProjectKey)) },
-                                                )
-                                                MiniRailProjectItem.SETTINGS -> {
-                                                    Spacer(Modifier.height(6.dp))
-                                                    Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(colors.line))
-                                                    Spacer(Modifier.height(6.dp))
-                                                    DrawerNavItem(
-                                                        icon = IconId.Sliders,
-                                                        label = "프로젝트 설정",
-                                                        active = topRoute is ProjectSettings,
-                                                        onClick = { navigate(ProjectSettings(activeProjectKey)) },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        DrawerNavItem(
-                                            icon = IconId.Text,
-                                            label = "빠른 메모",
-                                            active = false,
-                                            onClick = { navigate(Recording(surface = "commandBar", projectKey = activeProjectKey, startTyped = true)) },
-                                        )
-                                    }
-                                } else {
-                                    // Home (`서재`) Global Navigation Mode
-                                    Column(
-                                        Modifier
-                                            .weight(1f)
-                                            .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        DrawerNavItem(
-                                            icon = IconId.Book,
-                                            label = "서재",
-                                            active = topRoute is Library,
-                                            onClick = { navigate(Library) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Plus,
-                                            label = "새 프로젝트",
-                                            active = topRoute is NewProject,
-                                            onClick = { navigate(NewProject()) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = if (unlock.hiddenGroupOpen) IconId.Unlock else IconId.EyeOff,
-                                            label = if (unlock.hiddenGroupOpen) "가린 항목 · 열림" else "가린 항목",
-                                            active = topRoute is SettingsHiddenProjects,
-                                            onClick = { navigate(SettingsHiddenProjects) },
-                                        )
-
-                                        Spacer(Modifier.height(6.dp))
-                                        Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(colors.line))
-                                        Spacer(Modifier.height(6.dp))
-
-                                        DrawerNavItem(
-                                            icon = IconId.User,
-                                            label = "인물 · 속성 템플릿",
-                                            active = topRoute is TemplateList,
-                                            onClick = { navigate(TemplateList()) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Text,
-                                            label = "빠른 메모",
-                                            active = false,
-                                            onClick = { navigate(Recording(surface = "inbox", startTyped = true)) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Mic,
-                                            label = "라이프 레코더",
-                                            active = topRoute is RecorderInbox,
-                                            onClick = { navigate(RecorderInbox()) },
-                                        )
-
-                                        Spacer(Modifier.height(6.dp))
-                                        Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(colors.line))
-                                        Spacer(Modifier.height(6.dp))
-
-                                        DrawerNavItem(
-                                            icon = IconId.Download,
-                                            label = "백업 · 복원",
-                                            active = topRoute is SettingsBackup,
-                                            onClick = { navigate(SettingsBackup) },
-                                        )
-                                        DrawerNavItem(
-                                            icon = IconId.Trash,
-                                            label = "휴지통",
-                                            active = topRoute is Trash,
-                                            onClick = { navigate(Trash()) },
-                                        )
-                                    }
-                                }
-
-                                // Pinned bottom footer: always-accessible Hidden Vault (in project mode), Relock, and App Settings.
+                                // Pinned bottom group.
                                 Spacer(Modifier.height(8.dp))
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(colors.line))
+                                DrawerDivider()
                                 Spacer(Modifier.height(8.dp))
-                                if (activeProjectKey != null) {
-                                    DrawerNavItem(
-                                        icon = if (unlock.hiddenGroupOpen) IconId.Unlock else IconId.EyeOff,
-                                        label = if (unlock.hiddenGroupOpen) "가린 항목 · 열림" else "가린 항목",
-                                        active = topRoute is SettingsHiddenProjects,
-                                        onClick = { navigate(SettingsHiddenProjects) },
-                                    )
+                                sections.footer.forEach { item ->
+                                    DrawerNavItem(item.icon, item.label, WorkspaceNav.isActive(item.id, baseRoute)) { go(item.id) }
                                 }
-                                if (unlock.anythingOpen) {
-                                    DrawerNavItem(
-                                        icon = IconId.Lock,
-                                        label = "다시 잠그기",
-                                        active = false,
-                                        onClick = {
-                                            drawerState.close()
-                                            deps.unlock.relockNow()
-                                        },
-                                    )
-                                }
-                                DrawerNavItem(
-                                    icon = IconId.Settings,
-                                    label = "설정",
-                                    active = topRoute is Settings,
-                                    onClick = { navigate(Settings) },
-                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerDivider() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(1.dp).background(CivilightTheme.colors.line))
+}
+
+/**
+ * (0.9.3) The drawer collapsed: 56 dp of the same items as icons, with `메뉴 열기` on top (it widens into the
+ * drawer) and the bottom group pinned to the bottom. A hairline on its end edge, as the r3 `.rail`.
+ */
+@Composable
+private fun WorkspaceRail(
+    sections: NavSections,
+    activeRoute: Route?,
+    onMenu: () -> Unit,
+    onItem: (NavItemId) -> Unit,
+) {
+    val colors = CivilightTheme.colors
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .width(PanelRules.RAIL_SPACE.dp)
+            .endHairline(colors.line),
+    ) {
+        GlassBackground(GlassSurface.PANEL, Modifier.matchParentSize())
+        OnGlass {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .width(PanelRules.RAIL.dp)
+                    .padding(top = statusTop + 16.dp, bottom = navBottom + 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RailButton(IconId.Menu, WorkspaceNav.MENU_OPEN, active = false, size = PanelRules.REOPEN_SIZE.dp, onClick = onMenu)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    sections.main.forEach { group ->
+                        Spacer(Modifier.height(2.dp))
+                        Box(Modifier.width(24.dp).height(1.dp).background(colors.line))
+                        Spacer(Modifier.height(2.dp))
+                        group.forEach { item ->
+                            RailButton(item.icon, item.label, WorkspaceNav.isActive(item.id, activeRoute)) { onItem(item.id) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(24.dp).height(1.dp).background(colors.line))
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    sections.footer.forEach { item ->
+                        RailButton(item.icon, item.label, WorkspaceNav.isActive(item.id, activeRoute)) { onItem(item.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailButton(
+    icon: IconId,
+    label: String,
+    active: Boolean,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+    onClick: () -> Unit,
+) {
+    val colors = CivilightTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .pressable(onClick = onClick, scaleOnPress = true, shape = shape, hitTarget = HitTarget.ICON_BUTTON)
+            .size(size)
+            .background(if (active) colors.sel else androidx.compose.ui.graphics.Color.Transparent, shape)
+            .semantics {
+                contentDescription = label
+                selected = active
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        CivilightIcon(icon, contentDescription = null, size = 19.dp, tint = if (active) colors.acc else colors.ink2)
     }
 }
 

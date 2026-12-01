@@ -257,12 +257,14 @@ internal fun LibraryScreen(services: LibraryServices) {
     if (!ui.loaded) TourHold() else LibraryTourSteps.absent(tourMenuRow).forEach { step -> key(step) { TourStepAbsent(step) } }
     // While the view picker is open the 서재 behind it leaves the accessibility tree (touch is already blocked by
     // the scrim): TalkBack cannot open a project or push a screen under the picker.
+    // 0.9.3: unfolded, the rail's own `메뉴 열기` opens the drawer.
     val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
+        ?.takeUnless { io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceRailShown.current }
     CenterColumn {
         CivilightScreen(
             title = ShelfCopy.TITLE,
             smallLine = ShelfCopy.SMALL,
-            back = workspaceDrawer?.let { d -> IconAction("메뉴 열기", d::open, IconId.Menu) },
+            back = workspaceDrawer?.let { d -> IconAction(io.github.lenticualrstone.civilight.ui.window.WorkspaceNav.MENU_OPEN, d::open, IconId.Menu) },
             modifier = if (picking) Modifier.clearAndSetSemantics { } else Modifier,
             actions = {
                 // (0.4.0) Clean 3-action top bar: [View Picker ▾] [+] [Settings ⚙]

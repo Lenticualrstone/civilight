@@ -23,6 +23,7 @@ import io.github.lenticualrstone.civilight.navigation.Library
 import io.github.lenticualrstone.civilight.navigation.MapEdit
 import io.github.lenticualrstone.civilight.navigation.MapList
 import io.github.lenticualrstone.civilight.navigation.MapView
+import io.github.lenticualrstone.civilight.navigation.PlaceList
 import io.github.lenticualrstone.civilight.navigation.ProjectHome
 import io.github.lenticualrstone.civilight.navigation.Recording
 import io.github.lenticualrstone.civilight.navigation.RelationMap
@@ -44,6 +45,8 @@ class WorkspaceDrawerGesturePolicyTest {
         assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(CastList(projectKey), otherLayersOpen = false))
         assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(CharacterProfile(projectKey, itemKey), otherLayersOpen = false))
         assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(MapList(projectKey), otherLayersOpen = false))
+        // 0.9.3: 지도 › 장소 is a list, not a map canvas.
+        assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(PlaceList(projectKey), otherLayersOpen = false))
         assertTrue(WorkspaceDrawerGesturePolicy.allowSwipeOpen(Settings, otherLayersOpen = false))
     }
 
