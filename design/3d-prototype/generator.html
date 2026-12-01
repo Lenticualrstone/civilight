@@ -4,10 +4,11 @@
 <style>
   :root {
     --bg: #0B0C0E; --fg: #ECEEF2; --fg2: #A9AFBA; --fg3: #6E7583; --line: rgba(255,255,255,0.12);
-    --glass: rgba(18, 20, 26, 0.58); --glass2: rgba(30, 33, 42, 0.72); --accent: #8FD0FF; --accent2: #3D7FB0; --warn: #F2B07A;
+    --glass: rgba(18, 20, 26, 0.58); --glass2: rgba(30, 33, 42, 0.72); --accent: #8FD0FF; --accent2: #3D7FB0; --warn: #F2B07A; --seedbg: rgba(0,0,0,0.25); --scrim: rgba(8,9,12,0.55); --white: #FFFFFF;
     color-scheme: dark;
   }
-  :root[data-theme="light"] { --bg: #EEF0F3; --fg: #15171B; --fg2: #4A505C; --fg3: #7A808C; --line: rgba(0,0,0,0.12); --glass: rgba(250,251,253,0.62); --glass2: rgba(255,255,255,0.8); --accent: #1F6FA8; --accent2: #1F6FA8; color-scheme: light; }
+   @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #EEF0F3; --fg: #15171B; --fg2: #4A505C; --fg3: #6A707C; --line: rgba(0,0,0,0.12); --glass: rgba(250,251,253,0.66); --glass2: rgba(255,255,255,0.82); --accent: #1F6FA8; --accent2: #1F6FA8; --seedbg: rgba(255,255,255,0.7); color-scheme: light; } }
+  :root[data-theme="light"] { --bg: #EEF0F3; --fg: #15171B; --fg2: #4A505C; --fg3: #6A707C; --line: rgba(0,0,0,0.12); --glass: rgba(250,251,253,0.66); --glass2: rgba(255,255,255,0.82); --accent: #1F6FA8; --accent2: #1F6FA8; --seedbg: rgba(255,255,255,0.7); color-scheme: light; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
   canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -19,22 +20,21 @@
   button[disabled] { opacity: 0.4; cursor: default; }
   .icon { width: 44px; padding: 0; display: inline-grid; place-items: center; }
   .icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #top { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; border-radius: 16px; padding: 6px; z-index: 5; }
+  #top { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; border-radius: 16px; padding: 6px; z-index: 5; }
   #top h1 { font-size: 15px; font-weight: 600; margin: 0 6px 0 8px; white-space: nowrap; }
   .seg { display: flex; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin-left: auto; }
   .seg button { border: 0; border-radius: 0; background: transparent; min-width: 56px; }
-  .seg button[aria-pressed="true"] { background: var(--accent2); color: #fff; }
-  #sheet { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); border-radius: 20px; padding: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; max-height: 62vh; }
+  .seg button[aria-pressed="true"] { background: var(--accent2); color: var(--white); }
+  #sheet { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 20px; padding: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; max-height: 62vh; }
   .row { display: flex; gap: 8px; align-items: center; }
-  #seed { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); padding: 0 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 15px; letter-spacing: 0.02em; }
-  :root[data-theme="light"] #seed { background: rgba(255,255,255,0.7); }
+  #seed { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--seedbg); padding: 0 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 15px; letter-spacing: 0.02em; }
   #seedMsg { font-size: 12px; color: var(--warn); min-height: 0; }
   #seedMsg button { min-height: 32px; margin-left: 6px; }
   #info { font-size: 12px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass2); display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; }
-  .chip[aria-pressed="true"] { background: var(--accent2); color: #fff; border-color: transparent; }
+  .chip[aria-pressed="true"] { background: var(--accent2); color: var(--white); border-color: transparent; }
   .chip.fam { background: transparent; color: var(--fg3); border-style: dashed; cursor: default; }
   #sheet > * { flex: none; }
   #sheet > #adv { flex: 1 1 auto; min-height: 0; }
@@ -51,15 +51,15 @@
   details summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--fg2); }
   .allow { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0 6px; }
   .allow label { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; min-height: 28px; }
-  #grid { position: fixed; inset: 0; z-index: 8; display: none; padding: calc(70px + env(safe-area-inset-top)) 12px 12px; background: rgba(8,9,12,0.55); backdrop-filter: blur(6px); }
+  #grid { position: fixed; inset: 0; z-index: 8; display: none; padding: calc(70px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: var(--scrim); backdrop-filter: blur(6px); }
   #grid.open { display: block; }
   #gridIn { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; height: calc(100% - 60px); }
   @media (min-width: 640px) { #gridIn { grid-template-columns: repeat(3, 1fr); } }
   .cand { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; min-height: 120px; }
-  .cand span { position: absolute; left: 8px; bottom: 6px; font: 12px ui-monospace, Menlo, monospace; text-shadow: 0 1px 3px #000; color: #fff; }
+  .cand span { position: absolute; left: 8px; bottom: 6px; font: 12px ui-monospace, Menlo, monospace; text-shadow: 0 1px 3px rgba(0,0,0,0.9); color: var(--white); }
   .cand.pick { outline: 2px solid var(--accent); }
   #gridBar { display: flex; gap: 8px; margin-top: 10px; }
-  #toast { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 14px; border-radius: 12px; z-index: 9; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 12px; z-index: 9; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
   #hist { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
   #hist .chip { font: 12px ui-monospace, Menlo, monospace; min-height: 32px; }
@@ -115,8 +115,7 @@ import { createAmbience } from './worldgen/sound.js';
 
 const $ = (s) => document.querySelector(s);
 const store = { get(k, d) { try { const v = localStorage.getItem('civ-gen:' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('civ-gen:' + k, JSON.stringify(v)); } catch { } } };
-const settings = Object.assign({ sound: true, haptics: false, clock: false, dblFocus: false, theme: 'dark' }, store.get('settings', {}));
-document.documentElement.dataset.theme = settings.theme;
+const settings = Object.assign({ sound: true, haptics: false, clock: false, dblFocus: false }, store.get('settings', {}));
 
 const engine = await E.createEngine($('#c'), { fallbackParent: document.body, background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0B0C0E' });
 if (!engine) throw new Error('no webgpu');
@@ -237,18 +236,21 @@ function copyMenu() {
 }
 function settingsMenu() {
   const t = (k, label) => [`${settings[k] ? '✓ ' : '　'}${label}`, () => { settings[k] = !settings[k]; store.set('settings', settings); if (k === 'sound') audio.set(view?.world, state.mode, settings.sound); if (k === 'clock') rebuild(); toast(`${label} ${settings[k] ? '켬' : '끔'}`); }];
-  popMenu([t('sound', '환경음'), t('haptics', '진동'), t('clock', '시간대를 기기 시계에 맞추기'), t('dblFocus', '두 번 눌러 초점 옮기기'),
-    [`밝은 화면 ${settings.theme === 'light' ? '✓' : ''}`, () => { settings.theme = settings.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = settings.theme; store.set('settings', settings); }]]);
+  popMenu([t('sound', '환경음'), t('haptics', '진동'), t('clock', '시간대를 기기 시계에 맞추기'), t('dblFocus', '두 번 눌러 초점 옮기기')]);
 }
 async function saveImage() {
-  // render one frame and read it back through a 2D canvas
+  engine.invalidateAll();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  try {
-    const url = engine.canvas.toDataURL('image/png');
-    const a = document.createElement('a'); a.href = url; a.download = state.seed + '.png'; a.click(); toast('이미지를 저장했어요');
-  } catch { toast('이 브라우저에서는 이미지를 저장할 수 없어요'); }
+  let url = '';
+  try { url = engine.canvas.toDataURL('image/png'); } catch { }
+  if (!url || url.length < 2000) { toast('이 브라우저에서는 이미지를 만들 수 없어요'); return; }
+  const o = document.createElement('div'); o.className = 'glass'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', '이미지');
+  Object.assign(o.style, { position: 'fixed', inset: '0', zIndex: 12, display: 'grid', placeItems: 'center', padding: '24px', gap: '12px' });
+  const img = new Image(); img.src = url; img.alt = state.seed; Object.assign(img.style, { maxWidth: '100%', maxHeight: '75vh', borderRadius: '16px' });
+  const note = document.createElement('div'); note.textContent = '이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요'; note.style.color = 'var(--fg2)';
+  const b = document.createElement('button'); b.textContent = '닫기'; b.onclick = () => o.remove();
+  o.append(img, note, b); document.body.append(o); b.focus();
 }
-
 // ── info, biome chips, history ──
 function renderInfo(w) {
   const r = w.recipe, L = (list, id) => (list.find(([x]) => x === id) || [, id])[1];

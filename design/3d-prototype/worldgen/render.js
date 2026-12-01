@@ -9,7 +9,7 @@ import { WORLD, T } from './terrain.js';
 import { buildProp, buildRare, MAT, _geo } from './props.js';
 import { hash32, rng } from './seed.js';
 import { worldPipelines, LIQUID_KIND } from './gpu.js';
-import { CoastSim } from '../scenes/coast.js';
+import { WaterSim as CoastSim } from './sim.js';
 
 const { sstep, clamp, lerp } = T;
 const V = E.vec3, M4 = E.mat4;
