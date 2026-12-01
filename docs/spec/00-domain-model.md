@@ -1245,3 +1245,12 @@ Additive only: every new property is optional, omitted while at its default, and
   - **Purge** drops the key from `factionOrder`, `memberOrder` and `looseOrder`, and clears a basis slot whose field definition is purged. `거점` keeps the key and shows the place's name tag. A purged place's children take its parent as their `지역` (or none when it had none), so places under them stay in the `하위 지역` chain.
   - **Tags**: a trashed tag's key stays on terms like on characters (N-44); a merge gives the target term the union of both terms' tag keys, in tag order; a purged tag leaves every holder.
 - A character whose `소속` or `거주` basis field is a `비밀` field with a locked secret tab (CST-73) is neither listed in a faction nor `무소속`, and gets no `국적` fallback; when the readable values point at the place, they are counted in `숨긴 인물` instead.
+
+## 15. Addendum (0.9.3) · 설정집 카테고리 · format 1.1
+
+Additive only. **Format 1.1**, `minReaderVersion` stays **1.0**, so a 1.0 reader (0.9.2) opens the file and keeps the new properties in `ext._unknown` through its own save. No upgrade step (1.0 → 1.1 adds optional content only).
+
+- **`Project.termCategories: TermCategory[]`** (`project.json`): `{ key, name, order, updatedAt, updatedBy, ext? }`, absent = none. Names unique among categories (NFC, trimmed). No trash: a delete removes the row and, in the same edit, its key from every term (trashed terms too); one undo brings both back.
+- **`Term.categoryKeys: Key[]`** (`world.json › terms[]`): ordered by category order, absent = none, many per term. A key with no category row is ignored on read and kept on write.
+- Merge of terms: the target gets the union, in category order. Re-keying a project keeps both (item keys).
+- Manifest feature id (§7.3): `terms.categories` · optional · present when the project has any category. Readers never gate on it (a 0.9.2 save rewrites the manifest as 1.0 without it while the properties survive).

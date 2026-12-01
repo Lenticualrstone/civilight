@@ -220,6 +220,8 @@ private fun WorldListScreen(
             val k = d.worldKind ?: return@launch
             val newKey = vm.createInPlace(k, WorldCreateCards.item(d)) ?: return@launch
             createText = null
+            // (0.9.3) A new term holds no category yet: a picked chip would hide it.
+            if (k == WorldKind.TERM) vm.setCategoryFilter(null)
             vm.selectTab(d.targetTab)
             if (open) deps.navigator.openDetail(WorldTargets.card(projectKey, k, newKey)) else highlightKey = newKey
         }

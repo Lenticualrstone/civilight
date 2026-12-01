@@ -76,7 +76,8 @@ class FormatRegressionTest {
                 ),
             )
             val stored = ZipCodec.read(bytes)
-            if (version == FormatVersion.CURRENT) {
+            // Every file no upgrade step touches (1.0 and 1.1 alike) writes back to the same units.
+            if (pkg.appliedUpgrades.isEmpty()) {
                 assertEquals("$file", stored.paths, again.paths)
                 for (path in stored.paths.filter { it != PackagePaths.MANIFEST && it != PackagePaths.PROJECT }) assertArrayEquals("$file $path", stored[path], again[path])
                 // (0.2.0, G-3) A file without `gameTools` gets it decided on read; nothing else of project.json changes.
