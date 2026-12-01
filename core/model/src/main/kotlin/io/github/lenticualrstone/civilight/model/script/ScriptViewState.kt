@@ -52,10 +52,13 @@ data class ScriptPanelState(
     val scroll: Map<String, Int> = emptyMap(),
 )
 
-/** `시간 · 참고 · 속성 · 모듈`. */
+/**
+ * `시간 · 참고 · 속성 · 모듈 · 씬 목차 · 화자 포커스` (0.9.3: the last two moved from sheets into the panel).
+ * New values go at the end only; an unknown value (an older app reading a newer file) reads as [TIME].
+ */
 @Serializable(with = ScriptPanelTab.Codec::class)
 enum class ScriptPanelTab {
-    TIME, REF, PROPS, MODULES;
+    TIME, REF, PROPS, MODULES, OUTLINE, SPEAKER_FOCUS;
 
     object Codec : LowerCamelEnumSerializer<ScriptPanelTab>("ScriptPanelTab", entries, TIME)
 }
