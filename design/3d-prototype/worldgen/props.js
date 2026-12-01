@@ -75,7 +75,8 @@ const tubeOf = (pts, rad, c, seg0 = 8) => E.loft(pts, { radius: rad, radialSegme
 
 // ───────────── builders ─────────────
 const B = {};
-B.rock = (r, o) => [{ mesh: rockMesh(r, { squash: 0.7 + r() * 0.45, color: o.pal?.rock || '#77716A', mossy: o.spec?.mossy, ice: o.spec?.ice, metal: o.spec?.metal }), mat: o.spec?.metal ? { ...MAT.metal, roughness: 0.3 } : MAT.base }];
+B.rock = (r, o) => { const fam = Math.floor(r() * 4), m = fam === 0 ? rockMesh(r, { squash: 0.75 + r() * 0.35, color: o.pal?.rock || '#77716A', mossy: o.spec?.mossy }) : fam === 1 ? xf(rockMesh(r, { squash: 0.35 + r() * 0.15, rough: 0.18, color: o.pal?.rock || '#77716A', mossy: o.spec?.mossy }), [0, 0, 0], [0, 0, 0], [1.6, 1, 1.2]) : fam === 2 ? xf(rockMesh(r, { squash: 1, rough: 0.42, color: o.pal?.rock || '#77716A' }), [0, 0, 0], [0.3, 0, 0.2], [0.8, 1.5, 0.9]) : merge([0, 1, 2].map((i) => xf(rockMesh(r, { color: o.pal?.rock || '#77716A', mossy: o.spec?.mossy }), [(r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5], [r(), r() * 6, r()], 0.45 + r() * 0.4))); return [{ mesh: m, mat: MAT.base }]; };
+B.rockOld = (r, o) => [{ mesh: rockMesh(r, { squash: 0.7 + r() * 0.45, color: o.pal?.rock || '#77716A', mossy: o.spec?.mossy, ice: o.spec?.ice, metal: o.spec?.metal }), mat: o.spec?.metal ? { ...MAT.metal, roughness: 0.3 } : MAT.base }];
 B.pebbles = (r, o) => [{ mesh: merge(Array.from({ length: 10 }, () => xf(rockMesh(r, { detail: 2, color: o.pal?.rock }), [r() * 1.2 - 0.6, 0.02, r() * 1.2 - 0.6], [r() * 3, r() * 3, 0], 0.12 + r() * 0.15))), mat: MAT.base }];
 B.grassTuft = (r, o) => {
   const g = o.dry ? col('#B8A46A') : col(o.pal?.grass || '#6E8F45');
@@ -266,6 +267,8 @@ B.building = (r, o) => {
 B.stationModule = (r) => [{ mesh: merge([xf(cyl(1, 1, 6, 16, col('#D8DCE0')), [0, 0, -3], [Math.PI / 2, 0, 0]), xf(plank(8, 0.05, 2, col('#2A3A6A')), [0, 0, 0]), xf(E.loft(Array.from({ length: 33 }, (_, i) => [Math.cos(i / 32 * 6.28) * 5, Math.sin(i / 32 * 6.28) * 5, 0]), { radius: 0.4, closed: true, radialSegments: 16, segments: 192, color: col('#C8CCD0') }), [0, 0, 0])]), mat: { color: '#FFFFFF', roughness: 0.3, metal: 0.6 } }];
 B.paddy = (r) => [];   // fields are painted into the terrain colours
 B.logPile = B.log;
+B.stump = (r) => [{ mesh: tagSurf(merge([E.lathe([[0.26, 0], [0.2, 0.06], [0.16, 0.18 + r() * 0.15], [0.001, 0.2 + r() * 0.15]], { segments: 28, color: col('#5A4636') }), ...Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * 6.28 + r(); return tubeOf([[Math.cos(a) * 0.12, 0.08, Math.sin(a) * 0.12], [Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3], [Math.cos(a) * 0.45, -0.04, Math.sin(a) * 0.45]], 0.035, col('#5A4636'), 8); })]), 10), mat: SURF_MAT }];
+B.fallenLog = (r) => { const L = 1.2 + r() * 1.6; return [{ mesh: tagSurf(merge([E.loft([[-L / 2, 0.12, 0], [0, 0.14, (r() - 0.5) * 0.2], [L / 2, 0.1, 0]], { radius: (u) => 0.13 * (1 - u * 0.3), radialSegments: 20, segments: 20, color: col('#5A4636') }), ...Array.from({ length: 3 }, () => { const u = r() - 0.5; return tubeOf([[u * L, 0.18, 0], [u * L + 0.2, 0.35, 0.1], [u * L + 0.3, 0.42, 0.25]], 0.025, col('#5A4636'), 6); })]), 10), mat: SURF_MAT }]; };
 
 // ───────────── rare features ─────────────
 const R = {};

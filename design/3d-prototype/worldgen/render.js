@@ -305,7 +305,7 @@ export async function createWorldView(engine, world, o = {}) {
     if (r.underwater && (/^(coral|anemone|sponge|kelp)$/.test(p.b) || p.spec?.sea)) continue;   // drawn by the reef generator
     const sp = speciesFor(p.b);
     if (sp) {   // branching tree: trunk item (sways) + leaf instances
-      const key = sp + ':' + (k % 3);
+      const key = sp + ':' + Math.floor(p.rnd * 8);
       if (!trees.has(key)) trees.set(key, buildTree(hash32(w.seed + key), sp, { season: w.season, snowy: P.snowCover, leafColor: r.sky?.alien ? P.foliage : null }));
       const T = trees.get(key), sc = p.s * (sp === 'jungle' ? 1.1 : 0.9), y0 = p.y - 0.05;
       if (!T.tagged) { tagSurf(T.trunk, 10, sp === 'birch' || sp === 'crystal' ? 1 : 0); T.tagged = true; }
@@ -366,6 +366,10 @@ export async function createWorldView(engine, world, o = {}) {
     const gC = srgb(P.grass), fC = srgb(P.foliage), dryC = srgb('#B8A46A');
     const dryness = (w.season === 'autumn' ? 0.35 : 0) + (w.climate === 'arid' ? 0.8 : 0) + (dev.dead || 0) + (dev.burnt || 0);
     const rs = rng(hash32(w.seed + '#cs'));
+    // canopy cover: little grass in deep shade under the trees (leaf litter instead)
+    const CG = 64, cov = new Float32Array(CG * CG), cs = S / CG;
+    for (const [tx, tz, ts] of w.trees || []) { const R = 1.1 * ts + 0.5; for (let j = Math.max(0, Math.floor((tz - R + half) / cs)); j <= Math.min(CG - 1, Math.floor((tz + R + half) / cs)); j++) for (let i = Math.max(0, Math.floor((tx - R + half) / cs)); i <= Math.min(CG - 1, Math.floor((tx + R + half) / cs)); i++) { const d = Math.hypot(-half + (i + 0.5) * cs - tx, -half + (j + 0.5) * cs - tz) / R; if (d < 1) cov[j * CG + i] = Math.min(1, cov[j * CG + i] + (1 - d)); } }
+    const covAt = (x, z) => { const i = Math.floor((x + half) / cs), j = Math.floor((z + half) / cs); return i < 0 || j < 0 || i >= CG || j >= CG ? 0 : cov[j * CG + i]; };
     const sample = (x, z) => {
       if (!inScope(x, z)) return null;
       const y = ter.h(x, z), lv = levelFn ? levelFn(x, z) : -99, above = y - lv;
@@ -373,7 +377,7 @@ export async function createWorldView(engine, world, o = {}) {
       const n = [-(ter.h(x + e, z) - ter.h(x - e, z)) / (2 * e), 1, -(ter.h(x, z + e) - ter.h(x, z - e)) / (2 * e)];
       const patch = nz.fbm2(x * 0.18, z * 0.18, { octaves: 3 }) * 0.5 + 0.5;
       if (above < 0.1) { if ((r.kind === 'wetland' || r.kind === 'river') && above > -0.3 && rs() < 0.5) return { y, n, kind: 'reed', c: mixc(srgb('#7C8A4A'), srgb('#9A9A5A'), rs()), h: 0.9 }; return null; }
-      if (sl > 0.8 || rs() > vegKind * (0.35 + patch)) return null;
+      if (sl > 0.8 || rs() > vegKind * (0.35 + patch) * (1 - covAt(x, z) * 0.85)) return null;
       if (r.kind === 'mountains' && y > 5 + patch) return null;
       if (P.snowCover && rs() > 0.08) return null;
       if ((r.kind === 'shore' || r.kind === 'island' || r.kind === 'cliffs') && above < 0.5) { if (rs() > 0.18) return null; return { y, n, kind: 'dry', c: mixc(gC, dryC, 0.55), h: 0.3 }; }
@@ -382,7 +386,7 @@ export async function createWorldView(engine, world, o = {}) {
       if (u < fernP) return { y, n, kind: 'fern', c: fC, h: 0.4 };
       if (u < fernP + flowerP) return { y, n, kind: 'flower', c: gC, h: 0.22 };
       const c = mixc(mixc(gC, fC, patch * 0.6), dryC, Math.min(0.9, dryness * (0.6 + patch * 0.6)));
-      return { y, n, kind: 'grass', c, h: tall * (0.7 + patch * 0.6) };
+      return { y, n, kind: 'grass', c, h: tall * (0.7 + patch * 0.6) * (above < 1.2 && levelFn ? 1.15 : 1) };
     };
     const dens = (opt.density ?? 0.6) / 0.6;
     const base = { flowerColor: P.flowers, sample };
@@ -391,6 +395,25 @@ export async function createWorldView(engine, world, o = {}) {
     else if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; lists.push(scatterCover(hash32(w.seed + 'c2'), { ...base, ring: { cx: v.eye[0], cz: v.eye[2], radius: 11 }, count: 22000 * dens }), scatterCover(hash32(w.seed + 'c3'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: 9000 * dens })); }
     else lists.push(scatterCover(hash32(w.seed + 'c4'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: (low ? 2600 : 20000) * dens }));
     for (const L of lists) { const A = L.a; for (let i = 0; i < A.length; i += 12) (A[i + 7] === 0 || A[i + 7] === 4 ? folStrip : folCard).push([A[i], A[i + 1], A[i + 2]], A[i + 3], [A[i + 4], A[i + 5], A[i + 6]], A[i + 7], [A[i + 8], A[i + 9], A[i + 10]], A[i + 11]); }
+  }
+  // ── canopy shade on the ground + leaf litter under the trees ──
+  if (!block && surfMeshes.length && (w.trees || []).length) {
+    const T0 = surfMeshes[0], N1 = NEAR + 1, step = S / NEAR, C = T0.colors;
+    const shadeK = w.season === 'winter' ? 0.15 : 0.42;
+    for (const [tx, tz, ts] of w.trees) {
+      const R = 1.1 * ts + 0.6, i0 = Math.max(0, Math.floor((tx - R + half) / step)), i1 = Math.min(NEAR, Math.ceil((tx + R + half) / step));
+      const j0 = Math.max(0, Math.floor((tz - R + half) / step)), j1 = Math.min(NEAR, Math.ceil((tz + R + half) / step));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(-half + i * step - tx, -half + j * step - tz) / R; if (d >= 1) continue; const k = (j * N1 + i) * 3, f = 1 - shadeK * Math.pow(1 - d, 1.4); C[k] *= f; C[k + 1] *= f * 0.97; C[k + 2] *= f * 0.95; }
+    }
+    if (!P.snowCover && /Forest|forest|rainforest|river|wetland|worldTree|alienMeadow/.test(r.key)) {
+      const lr = rng(hash32(w.seed + '#litter'));
+      const lc = (w.season === 'autumn' ? ['#B8682E', '#D8A03A', '#8A4A2A', '#C8902E'] : ['#6A5A3A', '#7A6A42', '#5A6A32', '#8A7A4A']).map((h) => E.color(h));
+      for (const [tx, tz, ts] of w.trees) for (let k = 0; k < (w.season === 'autumn' ? 70 : 28) * ts; k++) {
+        const a = lr() * 6.28, d = Math.pow(lr(), 0.6) * (1.2 * ts + 0.4), x = tx + Math.cos(a) * d, z = tz + Math.sin(a) * d;
+        const c = lc[Math.floor(lr() * lc.length)].map((v) => v * (0.75 + lr() * 0.4));
+        folCard.push([x, ter.h(x, z) + 0.012, z], 0.045 + lr() * 0.03, V.norm([(lr() - 0.5) * 0.5, 1, (lr() - 0.5) * 0.5]), 1, c, 0);
+      }
+    }
   }
   // ── underwater life: reefs, kelp, seagrass ──
   if (underwater) {
@@ -501,6 +524,7 @@ export async function createWorldView(engine, world, o = {}) {
   };
 
   // ── animation ──
+  let leafT = 0;
   let wind = [1, 0.3], gust = 0, gustT = 0, flashT = 3 + Math.random() * 5, lastT = null, pulse = 0;
   const stopMotion = mode === 'toy' && opt.toyCamera?.stopMotion;
   const update = (t0, dt) => {
@@ -553,6 +577,16 @@ export async function createWorldView(engine, world, o = {}) {
     if (flash) { flashT -= dt; if (flashT < 0) { flash.intensity = 60; flashT = 4 + Math.random() * 7; } else flash.intensity *= Math.exp(-dt * 12); }
     for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.age += dt; if (b.age > b.life) { bursts.splice(i, 1); continue; } b.v[1] += b.gravity * dt; b.p = V.add(b.p, V.scale(b.v, dt)); }
     tap[2] += dt;
+    if ((w.trees || []).length && !underwater) {
+      leafT -= dt;
+      if (leafT < 0) {
+        leafT = w.season === 'autumn' ? 0.12 : 0.6;
+        const [tx, tz, ts] = w.trees[Math.floor(Math.random() * w.trees.length)];
+        const lcol = w.season === 'autumn' ? ['#D8782E', '#E8B040', '#B84A2A'][Math.floor(Math.random() * 3)] : '#7A9A3A';
+        if (w.season !== 'winter') emit([tx + (Math.random() - 0.5) * ts, ter.h(tx, tz) + 2.4 * ts, tz + (Math.random() - 0.5) * ts], 1, { color: lcol, size: 0.035, speed: 0.25, up: 0.1, gravity: -0.18, life: 9, additive: false, alpha: 0.95, spread: 2 });
+        if (!night && Math.random() < 0.5) emit([focus3[0] + (Math.random() - 0.5) * 8, focus3[1] + 0.4 + Math.random(), focus3[2] + (Math.random() - 0.5) * 8], 1, { color: '#FFE8A0', size: 0.012, speed: 0.06, up: 0.2, gravity: 0.01, life: 6, additive: true, alpha: 0.7 });
+      }
+    }
     folData.set([wind[0], wind[1], 0.35 + gust * 1.2 + (wx.wave ?? 0.4) * 0.4, t, tap[0], tap[1], tap[2], tap[3], P.snowCover ? 0.6 : 0, 1, 0, 0]);
     engine.device.queue.writeBuffer(folU, 0, folData);
     if (tap[2] < 2.5) scene.wantsFrame = true;

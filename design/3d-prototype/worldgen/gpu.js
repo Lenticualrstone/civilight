@@ -460,6 +460,7 @@ fn windAt(p: vec3f, ph: f32) -> vec3f {
   let across = q.x * 2.0 - 1.0;
   let base = I.a.xyz; let size = I.a.w; let kind = i32(I.b.w + 0.5);
   let ph = fh(base);
+  let wf = max(length(I.b.xyz), 0.2);
   var up = normalize(I.b.xyz);
   var side = normalize(cross(up, vec3f(sin(ph * 6.28), 0.0, cos(ph * 6.28))));
   var fwd = cross(side, up);
@@ -475,7 +476,7 @@ fn windAt(p: vec3f, ph: f32) -> vec3f {
     p += windAt(base, ph) * t * t * size * 0.08 * I.c.w;
   } else {
     let bend = 0.15 + ph * 0.35;
-    width = size * 0.045 * (1.0 - t * 0.85);
+    width = size * 0.045 * wf * (1.0 - t * 0.85);
     p = base + up * size * t + fwd * bend * size * t * t + side * across * width;
     p += windAt(base, ph) * t * t * size * 0.35 * I.c.w;
     n = normalize(fwd + side * across * 0.45 - up * bend * t);

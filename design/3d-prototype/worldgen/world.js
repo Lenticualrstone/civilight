@@ -6,6 +6,8 @@
 import { BIOME_BY_KEY, COMMON_OPTIONS } from './biomes.js';
 import { parseSeed, stream, rnd, hash32 } from './seed.js';
 import { makeTerrain, WORLD, T } from './terrain.js';
+import { makeNoise } from '../engine.js';
+let w_trees = [];
 
 const { sstep, clamp, lerp } = T;
 export const GENERATOR_VERSION = 1;   // big shapes (terrain skeleton, placement) stay stable across versions (WORLDGEN.md 호환)
@@ -274,18 +276,49 @@ export function generateWorld(seedText, userOpts = {}) {
   }[recipe.key];
   const treeList = Array.isArray(TREES) ? TREES : TREES ? (TREES[type] || TREES.default || []) : [];
   const rTree = R('trees'), dens2 = lerp(0.35, 1.6, density);
+  const BB = { conifer: 'conifer', broadleaf: 'broadleaf', willow: 'willow', birch: 'birch', jungle: 'jungleTree', palm: 'palm', acacia: 'acacia', crystalTree: 'crystalTree' };
+  // ecology: a grove field (forest masses and clearings) + a moisture bonus near water
+  const gN = makeNoise(hash32(seed + '#grove'));
+  const grove = (x, z) => { const g = gN.fbm2(x * 0.075, z * 0.075, { octaves: 3 }) * 0.5 + 0.5; let v = sstep(0.36, 0.62, g); if (terrain.level) { const d = terrain.h(x, z) - terrain.level(x, z); if (d > 0 && d < 1.2) v = Math.min(1, v + 0.25); } return type === 'clearing' && Math.hypot(x - focus[0], z - focus[1]) < 5 ? 0 : v; };
+  const allTrees = [];
+  const mixPool = treeList.map(([b]) => b);
   for (const [b, n] of treeList) {
-    const bb = { conifer: 'conifer', broadleaf: 'broadleaf', willow: 'willow', birch: 'birch', jungle: 'jungleTree', palm: 'palm', acacia: 'acacia', crystalTree: 'crystalTree' }[b];
-    const cnt = Math.round(n * dens2);
+    const cnt = Math.round(n * dens2 * 1.35);
     for (let k = 0; k < cnt; k++) {
-      const at = sampleWhere(b === 'palm' ? 'shore' : b === 'willow' ? 'shore' : 'land', terrain, rTree, focus, opts);
+      const at = sampleWhere(b === 'palm' || b === 'willow' ? 'shore' : 'land', terrain, rTree, focus, opts);
       if (!at) continue;
-      if (recipe.kind === 'mountains' && at[1] > 5.5) continue;
-      if (type === 'clearing' && Math.hypot(at[0] - focus[0], at[2] - focus[1]) < 5) continue;
-      if (at[3] > 0.7) continue;
-      props.push({ cat: 'trees', b: bb, x: at[0], y: at[1], z: at[2], slope: at[3], s: rTree.f(0.75, 1.25), rot: rTree.f(0, 6.28), group: 'sway', spec: {}, rnd: rTree.raw() });
+      if (recipe.kind === 'mountains' && at[1] > 5.5 - rTree.f(0, 1.5)) continue;
+      if (at[3] > 0.7 || rTree.raw() > grove(at[0], at[2]) * 0.95 + 0.05) continue;
+      const near = allTrees.some((t) => Math.hypot(t[0] - at[0], t[1] - at[2]) < 0.55);
+      if (near) continue;
+      // size: few giants, many young trees; some trees of the minor species mixed in
+      const u = rTree.raw(), s = u < 0.25 ? rTree.f(0.35, 0.6) : u < 0.85 ? rTree.f(0.7, 1.1) : rTree.f(1.15, 1.5);
+      const sp = rTree.chance(0.15) && mixPool.length > 1 ? rTree.pick(mixPool) : b;
+      const dead = recipe.climate !== 'tropical' && rTree.chance(0.03);
+      allTrees.push([at[0], at[2], s]);
+      props.push({ cat: 'trees', b: dead ? 'deadTree' : BB[sp], x: at[0], y: at[1], z: at[2], slope: at[3], s, rot: rTree.f(0, 6.28), group: 'sway', spec: {}, rnd: rTree.raw() });
     }
   }
+  // forest floor and edges: stumps, fallen logs, mushrooms at the trunks, shrubs where the grove thins out, leaf litter
+  if (allTrees.length > 8) {
+    const fl = R('floor');
+    for (const [x, z, s] of allTrees) {
+      const y = terrain.h(x, z);
+      if (fl.chance(0.06)) props.push({ cat: 'floor', b: 'fallenLog', x: x + fl.f(-1.5, 1.5), y: terrain.h(x + 1, z), z: z + fl.f(-1.5, 1.5), s: fl.f(0.7, 1.2), rot: fl.f(0, 6.28), group: 'static', spec: {}, rnd: fl.raw() });
+      if (fl.chance(0.05)) props.push({ cat: 'floor', b: 'stump', x: x + fl.f(-2, 2), y, z: z + fl.f(-2, 2), s: fl.f(0.6, 1.2), rot: fl.f(0, 6.28), group: 'static', spec: {}, rnd: fl.raw() });
+      if (fl.chance(0.12) && recipe.climate !== 'arid') for (let m = 0; m < 4; m++) { const a = fl.f(0, 6.28), d = 0.18 * s + fl.f(0, 0.2); props.push({ cat: 'floor', b: 'mushroom', x: x + Math.cos(a) * d, y: terrain.h(x + Math.cos(a) * d, z + Math.sin(a) * d), z: z + Math.sin(a) * d, s: fl.f(0.6, 1.3), rot: fl.f(0, 6.28), group: 'static', spec: {}, rnd: fl.raw() }); }
+    }
+    for (let k = 0; k < 120 * dens2; k++) {   // edge shrubs: where the grove field is in between
+      const at = sampleWhere('land', terrain, fl, focus, opts); if (!at) continue;
+      const g = grove(at[0], at[2]); if (g < 0.15 || g > 0.6) continue;
+      props.push({ cat: 'floor', b: 'bush', x: at[0], y: at[1], z: at[2], s: fl.f(0.8, 1.8), rot: fl.f(0, 6.28), group: 'static', spec: {}, rnd: fl.raw() });
+    }
+  }
+  // rocks come in clusters (a big one with a scree of small ones), not evenly sprinkled
+  const rockP = props.filter((p) => p.b === 'rock');
+  const rc = R('rockcluster');
+  for (const p of rockP) if (rc.chance(0.5)) for (let m = 0; m < rc.i(2, 6); m++) { const a = rc.f(0, 6.28), d = p.s * rc.f(0.5, 1.4), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; props.push({ ...p, x, z, y: terrain.h(x, z), s: p.s * rc.f(0.2, 0.55), rot: rc.f(0, 6.28), rnd: rc.raw() }); }
+  w_trees = allTrees;
   // views: detail viewpoints (seed picks one, user can change)
   const vlist = allowed(recipe.views, A.views);
   const viewId = opts.view || rV.pick(vlist.length ? vlist : recipe.views)[0];
@@ -300,7 +333,7 @@ export function generateWorld(seedText, userOpts = {}) {
     version: GENERATOR_VERSION, seed, biome: recipe.key, recipe, type, climate, season, time: timeId, weather: weatherId,
     timePreset: TIME_PRESETS[timeAlias(timeId, recipe)] || TIME_PRESETS.day, timeAlias: timeAlias(timeId, recipe),
     weatherPreset: WEATHER_PRESETS[weatherId] || WEATHER_PRESETS.clear,
-    rare, rareAt, palette: pal, terrain, props, focus, focusY: fy(focus[0], focus[1]), views, view: viewId, block, toy, options: opts,
+    rare, rareAt, palette: pal, terrain, props, trees: w_trees, focus, focusY: fy(focus[0], focus[1]), views, view: viewId, block, toy, options: opts,
     sunAz: R('sun').f(0, Math.PI * 2),
   };
 }
@@ -310,18 +343,25 @@ function viewpoint(id, ter, focus, sea, recipe) {
   const low = /low|water|ground|floor|surface|grass|eye|deck|skiff|canoe|street|alley|square|dock|shore|bank|beach|meadow|field|inside|among|in[a-z]/.test(k);
   const high = /hill|ridge|top|above|cliff|canopy|crown|roof|over|far|sky|plateau|rim|tower|mount|onwall|lighthouse/.test(k);
   const up = /valley|below|under|up|base|front|farup/.test(k);
-  const dist = high ? 9 : up ? 6 : 3.6;
-  const ang = Math.atan2(sea[1], sea[0]) + (/offshore|fromsea|seafront|acrossriver|acrosslake/.test(k) ? 0 : Math.PI) + (/side|slope|edge/.test(k) ? 0.9 : 0);
-  const ex = focus[0] + Math.cos(ang) * dist, ez = focus[1] + Math.sin(ang) * dist;
-  const g = ter.void ? 0 : Math.max(ter.h(ex, ez), ter.level ? ter.level(ex, ez) : -99);
-  const eyeH = ter.cave ? 1.2 : recipe.underwater ? 1.5 : high ? 3.5 : low ? 0.55 : 1.0;
-  let ey = g + eyeH;
+  const dist = high ? 9 : up ? 6 : 4.2;
+  const pref = Math.atan2(sea[1], sea[0]) + (/offshore|fromsea|seafront|acrossriver|acrosslake/.test(k) ? 0 : Math.PI) + (/side|slope|edge/.test(k) ? 0.9 : 0);
+  const eyeH = ter.cave ? 1.2 : recipe.underwater ? 1.5 : high ? 3.5 : low ? 0.8 : 1.15;
   const ty = (ter.void ? 0 : ter.h(focus[0], focus[1])) + (up ? 2 : 0.3);
-  if (!ter.void) for (let k = 1; k < 24; k++) {   // keep the line of sight to the focus clear of hills
-    const u = k / 24, x = ex + (focus[0] - ex) * u, z = ez + (focus[1] - ez) * u;
-    const need = ter.h(x, z) + 0.25 - (ty - ey) * u;
-    if (need > ey) ey = need;
+  // try 16 directions around the preferred one; keep the one whose sight line needs the least lifting
+  let best = null;
+  for (let c = 0; c < 16; c++) {
+    const ang = pref + (c % 2 ? 1 : -1) * Math.ceil(c / 2) * (Math.PI / 8);
+    const ex = focus[0] + Math.cos(ang) * dist, ez = focus[1] + Math.sin(ang) * dist;
+    const g = ter.void ? 0 : Math.max(ter.h(ex, ez), ter.level ? ter.level(ex, ez) : -99);
+    let ey = g + eyeH, lift = 0;
+    if (!ter.void) for (let s = 1; s < 24; s++) {
+      const u = s / 24, x = ex + (focus[0] - ex) * u, z = ez + (focus[1] - ez) * u;
+      const need = ter.h(x, z) + 0.35 - (ty - ey) * u;
+      if (need > ey) { lift = Math.max(lift, need - ey); }
+    }
+    const score = lift * 3 + Math.max(0, ty - ey) * 2.5 + c * 0.05;
+    if (!best || score < best.score) best = { score, eye: [ex, ey + lift, ez] };
   }
-  if (ter.ceil) ey = Math.min(ey, ter.ceil(ex, ez) - 0.6);
-  return { eye: [ex, ey, ez], target: [focus[0], ty, focus[1]] };
+  if (ter.ceil) best.eye[1] = Math.min(best.eye[1], ter.ceil(best.eye[0], best.eye[2]) - 0.6);
+  return { eye: best.eye, target: [focus[0], up ? ty : Math.max(ty, best.eye[1] - (high ? 2.5 : 0.25)), focus[1]] };
 }

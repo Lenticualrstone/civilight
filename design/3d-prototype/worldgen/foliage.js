@@ -38,12 +38,16 @@ export function speciesFor(b) {
 
 /** One tree at the origin: { trunk: Mesh, leaves: InstanceList (local coords) }. */
 export function buildTree(seed, speciesKey, o = {}) {
-  const r = rng(seed), S = SPECIES[speciesKey] || SPECIES.broadleaf;
+  const r = rng(seed), S0 = SPECIES[speciesKey] || SPECIES.broadleaf;
   const season = o.season, snowy = o.snowy;
-  const H = S.h[0] + r() * (S.h[1] - S.h[0]);
+  // individual character: crown width, upward habit, density, lean, branch count
+  const S = { ...S0, spread: S0.spread * (0.65 + r() * 0.75), lean: S0.lean * (0.5 + r() * 2.2), leafPer: Math.round((S0.leafPer || 0) * (0.75 + r() * 0.5)),
+    leafSize: (S0.leafSize || 0.1) * (0.85 + r() * 0.3), branches: S0.branches.map((b, i) => Math.max(0, b + (r() < 0.3 ? (i ? 1 : -1) : 0))), upK: 0.7 + r() * 0.6 };
+  const H = (S.h[0] + r() * (S.h[1] - S.h[0])) * (o.young ? 0.45 : 1);
   const tubes = [], leaves = new InstanceList();
   let leafC = S.leaf ? S.leaf.map(col) : null;
-  if (leafC && season === 'autumn' && speciesKey !== 'conifer' && speciesKey !== 'palm') leafC = ['#C8682E', '#D8A03A', '#B84A2A', '#E0B850'].map(col);
+  if (leafC && season === 'autumn' && speciesKey !== 'conifer' && speciesKey !== 'palm') { const turn = r(); leafC = (turn < 0.2 ? ['#6A8A3A', '#8A9A3A', '#B8A040'] : turn < 0.6 ? ['#C8682E', '#D8A03A', '#B84A2A', '#E0B850'] : ['#D8A83A', '#E8C850', '#C89A30']).map(col); }
+  if (leafC) { const hue = (r() - 0.5) * 0.18, val = 0.85 + r() * 0.3; leafC = leafC.map((c) => [c[0] * val * (1 + hue), c[1] * val, c[2] * val * (1 - hue)]); }
   if (leafC && o.leafColor) leafC = [col(o.leafColor)];
   const bareWinter = season === 'winter' && (speciesKey === 'broadleaf' || speciesKey === 'birch' || speciesKey === 'willow');
   const addLeafCluster = (p, dir, n, rad) => {
@@ -94,14 +98,14 @@ export function buildTree(seed, speciesKey, o = {}) {
       if (lvl >= S.levels || rad < 0.008) { addLeafCluster(p1, dir, S.leafPer, len * 0.9 + 0.12); return; }
       const nb = S.branches[0] + Math.floor(r() * (S.branches[1] - S.branches[0] + 1));
       for (let i = 0; i < nb; i++) {
-        const a = r() * 6.28, up = S.crown === 'flat' ? 0.05 : S.crown === 'tall' ? 0.75 : S.crown === 'weep' ? 0.35 : 0.45;
+        const a = r() * 6.28, up = (S.crown === 'flat' ? 0.05 : S.crown === 'tall' ? 0.75 : S.crown === 'weep' ? 0.35 : 0.45) * S.upK;
         const nd = V.norm(V.add(V.scale(dir, 0.55), [Math.cos(a) * S.spread, up + (r() - 0.5) * 0.3, Math.sin(a) * S.spread]));
         grow(V.add(p0, V.scale(dir, len * (0.55 + r() * 0.45))), nd, len * (0.62 + r() * 0.2), rad * 0.62, lvl + 1);
       }
       if (lvl >= 2) addLeafCluster(p1, dir, Math.round(S.leafPer * 0.35), len * 0.6);
     };
-    const start = S.crown === 'flat' ? 0.55 : 0.4;
-    const k = 3 + Math.floor(r() * 2);
+    const start = (S.crown === 'flat' ? 0.55 : 0.4) + (r() - 0.5) * 0.2;
+    const k = 2 + Math.floor(r() * 4);
     for (let i = 0; i < k; i++) {
       const t = start + (i / k) * (1 - start), a = (i / k) * 6.28 + r(), p0 = [lean[0] * t, H * t, lean[2] * t];
       const nd = V.norm([Math.cos(a) * S.spread, S.crown === 'flat' ? 0.35 : 0.8, Math.sin(a) * S.spread]);
@@ -127,7 +131,10 @@ export function scatterCover(seed, { cx = 0, cz = 0, half = 16, count = 30000, s
     else { x = cx + (r() * 2 - 1) * half; z = cz + (r() * 2 - 1) * half; }
     const s = sample(x, z);
     if (!s) continue;
-    const blades = s.kind === 'fern' ? 1 : s.kind === 'flower' ? 3 : 8 + Math.floor(r() * 8);
+    const species = s.kind === 'grass' ? (r() < 0.55 ? 'fine' : r() < 0.7 ? 'broad' : 'clover') : s.kind;
+    if (species === 'clover') { for (let i = 0; i < 14; i++) out.push([x + (r() - 0.5) * 0.3, s.y + 0.02 + r() * 0.03, z + (r() - 0.5) * 0.3], 0.022 + r() * 0.01, V.norm([(r() - 0.5) * 0.6, 1, (r() - 0.5) * 0.6]), 1, lin(jitter(s.c.map((v) => v * 0.85), r, 0.1)), 0.2); if (r() < 0.3) out.push([x, s.y + 0.06, z], 0.018, [0, 1, 0], 3, lin([0.95, 0.95, 0.9]), 0.3); continue; }
+    const wf = species === 'broad' ? 1.9 : species === 'fine' ? 0.65 : 1;
+    const blades = s.kind === 'fern' ? 1 : s.kind === 'flower' ? 3 : species === 'broad' ? 5 + Math.floor(r() * 4) : 10 + Math.floor(r() * 10);
     const base = s.c;
     for (let i = 0; i < blades; i++) {
       const ox = x + (r() - 0.5) * 0.22, oz = z + (r() - 0.5) * 0.22;
@@ -137,7 +144,7 @@ export function scatterCover(seed, { cx = 0, cz = 0, half = 16, count = 30000, s
       if (s.kind === 'flower' && i === 0) { out.push([ox, y + s.h * (0.8 + r() * 0.3), oz], 0.035 + r() * 0.02, [0, 1, 0], 3, lin(jitter(col(flowerColor), r, 0.1)), 1); }
       const h = s.h * (0.6 + r() * 0.7);
       const tipC = s.kind === 'dry' ? base.map((v) => Math.min(1, v * 1.25)) : base.map((v, k) => Math.min(1, v * 1.18 + (k === 0 ? 0.04 : 0)));
-      out.push([ox, y, oz], h, V.norm(tilt), s.kind === 'reed' ? 0 : 0, lin(jitter(i % 2 ? tipC : base, r, 0.1)), s.kind === 'reed' ? 0.5 : 1);
+      out.push([ox, y, oz], h * (species === 'broad' ? 0.8 : 1), V.scale(V.norm(tilt), wf), 0, lin(jitter(i % 2 ? tipC : base, r, 0.1)), s.kind === 'reed' ? 0.5 : 1);
     }
   }
   return out;
