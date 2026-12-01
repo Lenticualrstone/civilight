@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Civilight 풍경 블록</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: one-screen viewer — title bar, a scrolling row of landscape chips, a square stage that fills the rest */
+:root {
+  --bg: #0B0C0E; --panel: #15171B; --line: #262A31; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; gap: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 16px; }
+header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; flex: none; }
+header h1 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: .01em; }
+header p { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink3); }
+.chips { display: flex; gap: 6px; overflow-x: auto; flex: none; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink2); font: 500 13px/1 var(--font); cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chips button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; max-width: 100%; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+.stage .busy { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--ink2); pointer-events: none; }
+.gear { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--ink2); display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.gear:hover { color: var(--ink); }
+.gear:focus-visible, .sheet button:focus-visible, .sheet input:focus-visible, .sheet summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 20; }
+.sheet { position: fixed; z-index: 21; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; color: var(--ink);
+  left: 0; right: 0; bottom: 0; max-height: 78vh; border-radius: 18px 18px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@media (min-width: 760px) { .sheet { left: auto; top: 12px; bottom: 12px; right: max(12px, env(safe-area-inset-right, 0px)); width: 380px; max-height: none; border-radius: 16px; padding: 0; } }
+.sheet .top { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.sheet .top h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; min-width: 0; }
+.sheet .top button, .sheet .foot button { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink2); font: 500 13px/1 var(--font); cursor: pointer; }
+.sheet .foot button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sheet .body { overflow-y: auto; padding: 6px 16px 12px; flex: 1; min-height: 0; }
+.sheet details { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.sheet summary { font-size: 13px; font-weight: 600; color: var(--ink2); cursor: pointer; padding: 6px 0; list-style-position: outside; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 0; }
+.row label { font-size: 13px; color: var(--ink); min-width: 0; }
+.row output { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--acc); }
+.row.color input { width: 44px; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0; cursor: pointer; }
+.row.check input { width: 18px; height: 18px; accent-color: var(--acc); }
+.sheet .note { font-size: 12px; color: var(--ink3); margin: 8px 0 0; line-height: 1.5; }
+.sheet .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.err { max-width: 420px; padding: 20px; border-radius: 16px; background: var(--panel); color: var(--ink2); font-size: 14px; line-height: 1.6; }
+</style>
+
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>풍경 블록</h1><p>손으로 만든 장면들 · 새로 만든 것은 뒤쪽</p></header>
+  <nav class="chips" id="chips" aria-label="풍경 고르기"></nav>
+  <main id="main">
+    <div class="stage" id="stage"><span class="hint" id="hint"></span><span class="busy" id="busy">불러오는 중</span>
+      <button class="gear" id="gear" type="button" aria-label="이 풍경 세부 조절" title="세부 조절"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  </main>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="top"><h2 id="sheetTitle">세부 조절</h2><button type="button" id="sheetClose">닫기</button></div>
+  <div class="body" id="sheetBody"></div>
+  <div class="foot"><button type="button" id="sheetReset">기본값으로</button><button type="button" class="primary" id="sheetApply">적용</button></div>
+</section>
+
+<script type="module">
+import * as E from './engine.js';
+
+// label, module, factory, DIMS export, camera (target lift above the block bottom, pitch, distance) — numbers from each scene's test page
+const BIOMES = [
+  { id: 'coast',     label: '해안',        file: 'coast',        fn: 'createCoast',       dims: 'COAST_DIMS',        lift: 0.22 },
+  { id: 'cave',      label: '크리스탈 동굴', file: 'crystal-cave', fn: 'createCrystalCave', dims: 'CAVE_DIMS',         lift: 1.12, pitch: 0.16, dist: 9.4 },
+  { id: 'island',    label: '섬',          file: 'island',       fn: 'createIsland',      dims: 'ISLAND_DIMS',       lift: 0.30 },
+  { id: 'mountains', label: '산맥',        file: 'mountains',    fn: 'createMountains',   dims: 'MOUNTAIN_DIMS',     lift: 0.50 },
+  { id: 'river',     label: '강',          file: 'river',        fn: 'createRiver',       dims: 'RIVER_DIMS',        lift: 0.22 },
+  { id: 'resort',    label: '휴양지',       file: 'resort',       fn: 'createResort',      dims: 'RESORT_DIMS',       lift: 0.34 },
+  { id: 'glacier',   label: '빙하',        file: 'glacier',      fn: 'createGlacier',     dims: 'GLACIER_DIMS',      lift: 0.30 },
+  { id: 'snowfield', label: '빙원',        file: 'snowfield',    fn: 'createSnowfield',   dims: 'SNOWFIELD_DIMS',    lift: 0.30 },
+  { id: 'aquarium',  label: '아쿠아리움',    file: 'aquarium',     fn: 'createAquarium',    dims: 'AQUARIUM_DIMS',     lift: 1.15, pitch: 0.38, dist: 10.2 },
+  { id: 'deep',      label: '심해',        file: 'deep-sea',     fn: 'createDeepSea',     dims: 'DEEP_SEA_DIMS',     lift: 1.15, pitch: 0.38, dist: 10.2 },
+  { id: 'gold',      label: '황금사막',     file: 'desert-gold',  fn: 'createDesertGold',  dims: 'DESERT_GOLD_DIMS',  lift: 0.26 },
+  { id: 'black',     label: '검은사막',     file: 'desert-black', fn: 'createBlackDesert', dims: 'BLACK_DESERT_DIMS', lift: 0.30 },
+  { id: 'basalt',    label: '주상절리 절벽', file: 'basalt-cliffs', fn: 'createBasaltCliffs', dims: 'BASALT_DIMS',     lift: 0.55, pitch: 0.36, dist: 7.4 },
+  { id: 'cforest',   label: '크리스탈 숲',  file: 'crystal-forest', fn: 'createCrystalForest', dims: 'CRYSTAL_FOREST_DIMS', tap: true, hint: '짧게 누르기 · 수정 울림 / 끌기 · 돌리기', lift: 0.68, pitch: 0.38, dist: 7.4 },
+  { id: 'coral',     label: '산호초 지대',  file: 'coral-reef', fn: 'createCoralReef', dims: 'CORAL_REEF_DIMS', hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기', lift: 0.95, pitch: 0.36, dist: 8.6 },
+  { id: 'ruinsO',    label: '폐허 · 자연잠식', file: 'ruins', fn: 'createRuins', dims: 'RUINS_DIMS', opts: { kind: 'overgrown' }, hint: '누르기 · 바람 / 끌기 · 돌리기', lift: 0.72, pitch: 0.50, dist: 7.4 },
+  { id: 'ruinsF',    label: '폐허 · 침수',   file: 'ruins', fn: 'createRuins', dims: 'RUINS_DIMS', opts: { kind: 'flooded' }, lift: 0.74, pitch: 0.52, dist: 7.4 },
+  { id: 'ruinsS',    label: '폐허 · 초자연', file: 'ruins', fn: 'createRuins', dims: 'RUINS_DIMS', opts: { kind: 'supernatural' }, hint: '누르기 · 시간 흔들림 / 끌기 · 돌리기', lift: 0.78, pitch: 0.46, dist: 7.6 },
+];
+
+// per-landscape options: [key, label, min, max, step, default] (number) or [key, label, 'bool', default]
+const N = (k, l, a, b, st, d) => ({ k, l, a, b, st, d });
+const T = (k, l, d) => ({ k, l, bool: true, d });
+const SEED = (d) => N('seed', '시드(배치 바꾸기)', 0, 99, 1, d);
+const WATER = (abs, ca, sw) => [N('absorption', '물 흡수(탁도)', 0, abs * 3, 0.01, abs), N('refraction', '굴절', 0, 2, 0.05, 1), N('caustics', '물빛 무늬', 0, 3, 0.05, ca), N('swell', '너울 세기', 0, sw * 4, 0.0001, sw)];
+const OPTS = {
+  coast: [SEED(7), ...WATER(0.95, 1.1, 0.0035), T('pier', '나무 부두', true)],
+  cave: [SEED(11), N('glow', '수정 발광', 0, 8, 0.1, 3.2), N('light', '빛 세기', 0, 3, 0.05, 1), N('haze', '빛 번짐', 0, 1, 0.05, 0.3), N('pulse', '숨쉬기 세기', 0, 0.3, 0.01, 0.05), N('caustics', '물빛 무늬', 0, 3, 0.05, 1), N('ripple', '수면 잔물결', 0, 0.5, 0.01, 0.12), N('mirror', '물 반사', 0, 2, 0.05, 1)],
+  island: [SEED(11), ...WATER(0.95, 1.15, 0.003), N('sway', '야자수 흔들림', 0, 3, 0.05, 1), T('palms', '야자수', true)],
+  mountains: [SEED(5), N('relief', '산 높이', 0.3, 1.5, 0.05, 1), N('snowLine', '눈 높이(낮을수록 눈 많음)', 0, 1, 0.01, 0.46), N('trees', '침엽수 수', 0, 120, 1, 24), N('stones', '돌 수', 0, 500, 5, 150), N('mist', '골짜기 안개', 0, 3, 0.05, 1)],
+  river: [SEED(5), N('flow', '물살 빠르기', 0, 3, 0.05, 1), N('ripples', '잔물결', 0, 3, 0.05, 1), N('foam', '거품', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 3, 0.01, 0.9), N('caustics', '물빛 무늬', 0, 3, 0.05, 1.1), T('bridge', '다리', true), T('grass', '풀', true)],
+  resort: [SEED(11), ...WATER(1.9, 1.1, 0.0025), N('sway', '야자수 흔들림', 0, 3, 0.05, 1)],
+  glacier: [SEED(23), N('drift', '유빙 흐름', 0, 3, 0.05, 1), ...WATER(5, 0.45, 0.0016), N('iceDepth', '얼음 푸른 정도(작을수록 진함)', 0.03, 0.5, 0.01, 0.13), N('slush', '살얼음', 0, 3, 0.05, 1)],
+  snowfield: [SEED(4), N('blizzard', '눈보라', 0, 2, 0.05, 1), N('drift', '땅 날림눈', 0, 2, 0.05, 1), N('speed', '바람 속도', 0, 3, 0.05, 1), N('haze', '화이트아웃', 0, 2, 0.05, 1), N('iceDepth', '얼음 푸른 정도', 0.03, 0.6, 0.01, 0.2), T('ice', '얼음 능선·덩어리', true)],
+  aquarium: [SEED(11), N('fish', '물고기 수', 0, 32, 1, 22), N('caustics', '물빛 무늬', 0, 3, 0.05, 1.2), N('shafts', '빛줄기', 0, 3, 0.05, 1), N('sway', '수초 흔들림', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 1, 0.01, 0.18), N('waves', '수면 물결', 0, 0.01, 0.0001, 0.0022)],
+  deep: [SEED(11), N('jellies', '해파리 수', 0, 4, 1, 4), N('glow', '발광', 0, 3, 0.05, 1), N('plume', '열수 연기', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 1.5, 0.01, 0.42), N('caustics', '물빛 무늬', 0, 2, 0.05, 0.25), T('specks', '떠다니는 입자', true)],
+  gold: [SEED(5), N('wind', '바람 방향', -3.14, 3.14, 0.01, -0.35), N('haze', '날리는 모래', 0, 2, 0.05, 1), N('sparkle', '모래 반짝임', 0, 3, 0.05, 1), N('subsurface', '모래 속 빛', 0, 3, 0.05, 1), N('ripples', '바람 물결무늬', 0, 3, 0.05, 1), T('rocks', '사암 바위', true)],
+  black: [SEED(3), N('relief', '사구 높이', 0.3, 1.1, 0.05, 1), N('glint', '반짝임', 0, 3, 0.05, 1), N('sheen', '보랏빛 광택', 0, 3, 0.05, 1), N('haze', '날리는 모래', 0, 2, 0.05, 1), N('drift', '모래 속도', 0, 3, 0.05, 1), N('rocks', '용암석 조각 수', 0, 400, 5, 110), T('outcrops', '주상절리 기둥', true)],
+  basalt: [SEED(17), N('glass', '유리 기둥 비율', 0, 0.4, 0.01, 0.08), N('surf', '파도 세기', 0, 3, 0.05, 1), N('spray', '물보라', 0, 3, 0.05, 1), ...WATER(1.1, 0.7, 0.0055)],
+  cforest: [SEED(5), N('glow', '수정 발광', 0, 3, 0.05, 1), N('pulse', '숨쉬기 세기', 0, 0.5, 0.01, 0.12), N('wind', '풀 흔들림', 0, 1.5, 0.01, 0.3), N('sparkle', '반짝임', 0, 3, 0.05, 1), N('chime', '울림 빛 세기', 0, 3, 0.05, 1), N('light', '수관 빛', 0, 3, 0.05, 1), N('haze', '빛 번짐', 0, 1, 0.05, 0.25), N('grass', '풀 밀도', 0.2, 2, 0.05, 1), N('butterflies', '나비 수', 0, 8, 1, 6)],
+  coral: [SEED(7), N('density', '산호 밀도', 0.2, 2, 0.05, 1), N('fish', '물고기 양', 0, 2, 0.05, 1), N('caustics', '물빛 무늬', 0, 3, 0.05, 1.3), N('shafts', '빛줄기', 0, 3, 0.05, 1.15), N('sway', '흔들림', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 1, 0.01, 0.2), N('depthDarken', '깊이 어두움', 0, 1, 0.01, 0.32)],
+  ruinsO: [SEED(5), N('wind', '바람', 0, 3, 0.05, 1), N('particles', '낙엽·꽃가루', 0, 2, 0.05, 1)],
+  ruinsF: [SEED(5), N('fish', '물고기', 0, 1, 1, 1), N('particles', '물안개', 0, 2, 0.05, 1), ...WATER(1.25, 1.3, 0.002)],
+  ruinsS: [SEED(5), N('particles', '파편·비', 0, 2, 0.05, 1)],
+};
+const NO_PALETTE = new Set(['ruinsO', 'ruinsF', 'ruinsS']);
+// readable names for palette keys (anything not listed keeps its key)
+const PAL_NAMES = { water: '물', shallow: '얕은 물빛', foam: '거품', sand: '모래', wetSand: '젖은 모래', seabed: '바닥', deepBed: '깊은 바닥', rock: '바위', grass: '풀', wood: '나무', post: '기둥', cut: '블록 옆면', crystal: '수정', accent: '보조 수정', top: '윗면', moss: '이끼', ceil: '천장', floor: '바닥', wet: '젖은 면', bed: '바닥', druse: '결정 껍질', flow: '유석', snow: '눈', ice: '얼음', iceDeep: '깊은 얼음', fish: '물고기', kelp: '켈프', glass: '유리', basalt: '현무암', basaltTop: '현무암 윗면', soil: '흙', leaf: '잎', trunk: '줄기', meadow: '초원', mist: '안개', sky: '하늘', silt: '침전물', ember: '불씨', haze: '먼지', sheen: '광택', glint: '반짝임', grit: '날리는 모래', coral: '산호', algae: '조류', pool: '수영장 물', stucco: '벽', paving: '포장', tile: '타일', canopy: '파라솔', stripe: '파라솔 줄무늬', spray: '물보라', frost: '서리', vein: '석영 맥', quartz: '석영', aqua: '물빛 수정', violet: '보라 수정', rose: '장미 수정', amber: '호박 수정', lilac: '라일락 수정' };
+const ENV_COLORS = [['skyTop', '하늘 위'], ['skyHorizon', '지평선'], ['ground', '땅 반사'], ['sunColor', '햇빛 색'], ['fogColor', '안개 색']];
+const ENV_NUMS = [['sunIntensity', '햇빛 세기', 0, 8, 0.05], ['ambient', '주변광', 0, 3, 0.05], ['softbox', '하늘 조명', 0, 2, 0.05], ['fog', '안개 짙기', 0, 0.15, 0.001]];
+const cfgKey = (id) => 'old3d-cfg-' + id;
+const loadCfg = (id) => { try { return JSON.parse(localStorage.getItem(cfgKey(id))) || {}; } catch { return {}; } };
+const saveCfg = (id, c) => { try { localStorage.setItem(cfgKey(id), JSON.stringify(c)); } catch { } };
+const toHex = (c) => { if (typeof c === 'string') return c.length === 4 ? '#' + [...c.slice(1)].map((h) => h + h).join('') : c.slice(0, 7); const f = (v) => Math.round(Math.max(0, Math.min(1, Math.pow(Math.max(v, 0), 1 / 2.2))) * 255).toString(16).padStart(2, '0'); return '#' + f(c[0]) + f(c[1]) + f(c[2]); };
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), busy = $('#busy'), hint = $('#hint'), chips = $('#chips');
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+const engine = await E.createEngine($('#gl'), { fallbackParent: $('#main'), background: '#0B0C0E' });
+if (!engine) {
+  stage.hidden = true; chips.hidden = true;
+} else {
+  // Track which scene uploaded each mesh (items and the meshes the water / sand hooks upload while drawing),
+  // so a swapped-out landscape gives its vertex and index buffers back.
+  const owned = new Map();   // scene -> Set<mesh>
+  let uploading = null;
+  const up = engine._upload, rv = engine._renderViewport;
+  engine._upload = function (mesh) {
+    if (uploading) { let s = owned.get(uploading); if (!s) owned.set(uploading, s = new Set()); s.add(mesh); }
+    return up.call(this, mesh);
+  };
+  engine._renderViewport = function (enc, vp, dt) { uploading = vp.scene; try { return rv.call(this, enc, vp, dt); } finally { uploading = null; } };
+
+  const mods = {};
+  let cur = null, token = 0, yaw = 0.62;
+
+  function free(c) {
+    if (!c) return;
+    yaw = c.cam.yaw ?? yaw;
+    engine.removeViewport(c.vp);
+    try { c.obj.dispose(); } catch (err) { console.warn('dispose', err); }
+    for (const m of owned.get(c.scene) || []) {
+      const g = engine._meshes.get(m);
+      if (g) { engine._meshes.delete(m); g.vb.destroy(); g.ib.destroy(); }
+    }
+    owned.delete(c.scene);
+    c.scene._buf?.destroy();
+  }
+
+  async function show(b, keepCam = false) {
+    const my = ++token;
+    const prevCam = keepCam && cur ? { pitch: cur.cam.pitch, distance: cur.cam.distance } : null;
+    for (const el of chips.children) el.setAttribute('aria-pressed', String(el.dataset.id === b.id));
+    busy.hidden = false; busy.textContent = b.label + ' 만드는 중';
+    hint.textContent = '';
+    store.set('old3d-biome', b.id);
+    const m = await (mods[b.file] ||= import(`./scenes/${b.file}.js`));
+    await nextFrame(); await nextFrame();   // let the label paint before the heavy build
+    if (my !== token) return;
+    free(cur); cur = null;
+    const scene = engine.createScene();
+    uploading = scene;
+    let obj;
+    const cfg = loadCfg(b.id);
+    const o = { ...(b.opts || {}), ...(cfg.opts || {}) };
+    if (cfg.palette && Object.keys(cfg.palette).length && !NO_PALETTE.has(b.id)) o.palette = { ...cfg.palette };
+    try { obj = m[b.fn](engine, scene, o); }
+    catch (err) { busy.textContent = '이 장면을 만들지 못했어요: ' + (err.message || err); uploading = null; return; }
+    finally { uploading = null; }
+    const D = m[b.dims];
+    const envDefault = { ...scene.env };
+    if (cfg.env && Object.keys(cfg.env).length) scene.setEnvironment(envFromCfg(cfg.env, envDefault));
+    const cam = new E.OrbitCamera({ target: [0, D.base + b.lift, 0], yaw, pitch: b.pitch ?? 0.5, distance: b.dist ?? 7.2, fov: 30,
+      minDistance: (b.dist ?? 7.2) * 0.7, maxDistance: (b.dist ?? 7.2) * 2.2, minPitch: Math.min(0.08, (b.pitch ?? 0.5) - 0.1), maxPitch: 1.35 });
+    if (prevCam) cam.set({ pitch: prevCam.pitch, distance: prevCam.distance, immediate: true });
+    const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+    cur = { b, scene, obj, cam, vp, mod: m, envDefault };
+    hint.textContent = b.hint || (typeof obj.onPointer === 'function' && (obj.sim || b.id === 'basalt') ? '물 누르기 · 물결 / 물 밖 끌기 · 돌리기 / 두 손가락 · 확대' : '끌기 · 돌리기 / 두 손가락 · 확대');
+    try { await obj.ready; } catch { }
+    if (my === token) busy.hidden = true;
+  }
+
+  // water press: the scene's handler runs before the camera's, so a press on water ripples instead of orbiting
+  const own = new Set();
+  // tap-only scenes (the press would otherwise capture every drag): fire on a short, still release
+  let tapStart = null;
+  stage.addEventListener('pointerdown', (e) => { tapStart = cur?.b.tap ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, { capture: true });
+  stage.addEventListener('pointerup', (e) => {
+    if (!tapStart || !cur?.b.tap) return;
+    const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y), quick = performance.now() - tapStart.t < 450;
+    tapStart = null;
+    if (moved < 8 && quick) cur.obj.onPointer?.({ type: 'pointerdown', clientX: e.clientX, clientY: e.clientY }, cur.vp);
+  }, { capture: true });
+  stage.addEventListener('pointerdown', (e) => {
+    const o = cur?.obj;
+    if (cur?.b.tap) return;
+    if (own.size === 0 && typeof o?.onPointer === 'function' && o.onPointer(e, cur.vp)) {
+      own.add(e.pointerId); e.stopImmediatePropagation();
+      try { stage.setPointerCapture(e.pointerId); } catch { }
+    }
+  }, { capture: true });
+  stage.addEventListener('pointermove', (e) => { if (own.has(e.pointerId)) cur?.obj.onPointer?.(e, cur.vp); }, { capture: true });
+  const end = (e) => { if (own.delete(e.pointerId)) cur?.obj.onPointer?.(e, cur.vp); };
+  stage.addEventListener('pointerup', end, { capture: true });
+  stage.addEventListener('pointercancel', end, { capture: true });
+
+  // ── settings sheet ──
+  function envFromCfg(e, def) {
+    const out = { ...e };
+    if ('sunAz' in e || 'sunEl' in e) {
+      const d = def.sunDir || [0.5, 0.7, 0.5], L = Math.hypot(...d);
+      const az = e.sunAz ?? Math.atan2(d[2], d[0]), el = e.sunEl ?? Math.asin(d[1] / L);
+      out.sunDir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+    }
+    delete out.sunAz; delete out.sunEl;
+    return out;
+  }
+  const sheet = $('#sheet'), scrim = $('#scrim'), body = $('#sheetBody');
+  let draft = null, lastFocus = null;
+  const fmt = (v, st) => (st >= 1 ? String(Math.round(v)) : st >= 0.01 ? (+v).toFixed(2) : (+v).toFixed(4));
+  function rowNum(id, label, a, b, st, val, onIn) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<label for="${id}"></label><output></output><input type="range" id="${id}">`;
+    r.querySelector('label').textContent = label;
+    const inp = r.querySelector('input'), out = r.querySelector('output');
+    Object.assign(inp, { min: a, max: b, step: st, value: val });
+    out.textContent = fmt(val, st);
+    inp.addEventListener('input', () => { out.textContent = fmt(inp.value, st); onIn(+inp.value); });
+    return r;
+  }
+  function rowColor(id, label, val, onIn) {
+    const r = document.createElement('div'); r.className = 'row color';
+    r.innerHTML = `<label for="${id}"></label><input type="color" id="${id}">`;
+    r.querySelector('label').textContent = label;
+    const inp = r.querySelector('input'); inp.value = toHex(val);
+    inp.addEventListener('input', () => onIn(inp.value));
+    return r;
+  }
+  function rowBool(id, label, val, onIn) {
+    const r = document.createElement('div'); r.className = 'row check';
+    r.innerHTML = `<label for="${id}"></label><input type="checkbox" id="${id}">`;
+    r.querySelector('label').textContent = label;
+    const inp = r.querySelector('input'); inp.checked = !!val;
+    inp.addEventListener('change', () => onIn(inp.checked));
+    return r;
+  }
+  function section(title, open = false) { const d = document.createElement('details'); d.open = open; const s = document.createElement('summary'); s.textContent = title; d.append(s); body.append(d); return d; }
+  function buildSheet() {
+    const b = cur.b, saved = loadCfg(b.id);
+    draft = { opts: { ...(saved.opts || {}) }, palette: { ...(saved.palette || {}) }, env: { ...(saved.env || {}) } };
+    body.textContent = '';
+    $('#sheetTitle').textContent = b.label + ' 세부 조절';
+    // scene options
+    const so = section('장면', true);
+    for (const f of OPTS[b.id] || []) {
+      const v = draft.opts[f.k] ?? (b.opts && b.opts[f.k]) ?? f.d, id = 'o-' + f.k;
+      so.append(f.bool ? rowBool(id, f.l, v !== false, (x) => { draft.opts[f.k] = x; }) : rowNum(id, f.l, f.a, f.b, f.st, v, (x) => { draft.opts[f.k] = x; }));
+    }
+    // sky and light (live)
+    const de = cur.envDefault, env = section('하늘·빛', true);
+    const liveEnv = () => cur.scene.setEnvironment(envFromCfg({ ...de, ...draft.env }, de));
+    const d = de.sunDir || [0.5, 0.7, 0.5], L = Math.hypot(...d);
+    env.append(rowNum('e-az', '해 방향', -3.14, 3.14, 0.01, draft.env.sunAz ?? Math.atan2(d[2], d[0]), (x) => { draft.env.sunAz = x; liveEnv(); }));
+    env.append(rowNum('e-el', '해 높이', 0.03, 1.55, 0.01, draft.env.sunEl ?? Math.asin(d[1] / L), (x) => { draft.env.sunEl = x; liveEnv(); }));
+    for (const [k, l, a, bb, st] of ENV_NUMS) env.append(rowNum('e-' + k, l, a, bb, st, draft.env[k] ?? de[k] ?? (k === 'fog' ? 0.03 : 1), (x) => { draft.env[k] = x; liveEnv(); }));
+    for (const [k, l] of ENV_COLORS) if (de[k] != null || k === 'sunColor') env.append(rowColor('e-' + k, l, draft.env[k] ?? de[k] ?? '#FFFFFF', (x) => { draft.env[k] = x; liveEnv(); }));
+    // colours (rebuild)
+    if (!NO_PALETTE.has(b.id)) {
+      const pname = Object.keys(cur.mod).find((k) => /_PALETTE$/.test(k));
+      const pal = pname ? cur.mod[pname] : null;
+      if (pal) {
+        const sc = section('색상');
+        for (const [k, v] of Object.entries(pal)) {
+          if (typeof v !== 'string' || v[0] !== '#') continue;
+          sc.append(rowColor('p-' + k, PAL_NAMES[k] || k, draft.palette[k] ?? v, (x) => { draft.palette[k] = x; }));
+        }
+      }
+    }
+    const note = document.createElement('p'); note.className = 'note';
+    note.textContent = '하늘·빛은 바로 바뀌어요. 장면과 색상은 적용을 누르면 다시 만들어요(몇 초 걸려요). 설정은 이 기기에 풍경별로 저장돼요.';
+    body.append(note);
+  }
+  function openSheet() {
+    if (!cur) return;
+    lastFocus = document.activeElement;
+    buildSheet();
+    sheet.hidden = false; scrim.hidden = false;
+    $('#sheetClose').focus();
+  }
+  function closeSheet(revertEnv = true) {
+    if (sheet.hidden) return;
+    if (revertEnv && cur) {   // closing without applying: back to the saved sky
+      const saved = loadCfg(cur.b.id);
+      cur.scene.setEnvironment(envFromCfg({ ...cur.envDefault, ...(saved.env || {}) }, cur.envDefault));
+    }
+    sheet.hidden = true; scrim.hidden = true;
+    lastFocus?.focus?.();
+  }
+  $('#gear').addEventListener('click', openSheet);
+  $('#gear').addEventListener('pointerdown', (e) => e.stopPropagation(), { capture: true });
+  $('#sheetClose').addEventListener('click', () => closeSheet());
+  scrim.addEventListener('click', () => closeSheet());
+  $('#sheetApply').addEventListener('click', () => {
+    const b = cur.b;
+    saveCfg(b.id, draft);
+    closeSheet(false);
+    show(b, true);
+  });
+  $('#sheetReset').addEventListener('click', () => {
+    const b = cur.b;
+    saveCfg(b.id, {});
+    closeSheet(false);
+    show(b, true);
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...sheet.querySelectorAll('button, input, summary')].filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+
+  for (const b of BIOMES) {
+    const el = document.createElement('button');
+    el.type = 'button'; el.dataset.id = b.id; el.textContent = b.label; el.setAttribute('aria-pressed', 'false');
+    el.onclick = () => { show(b); el.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
+    chips.append(el);
+  }
+  chips.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = BIOMES.findIndex((b) => b.id === cur?.b.id), n = BIOMES.length;
+    const b = BIOMES[(i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n];
+    show(b); chips.querySelector(`[data-id="${b.id}"]`)?.focus();
+  });
+  show(BIOMES.find((b) => b.id === store.get('old3d-biome')) || BIOMES[0]);
+}
+</script>
+
+</html>
