@@ -125,10 +125,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.lenticualrstone.civilight.navigation.TermCard as TermCardRoute
+import io.github.lenticualrstone.civilight.feature.world.common.CardRow
 
 /** What the open card's tab bodies call back (kept in one place so the three tabs stay small). */
 private class TermActions(
     val onTags: () -> Unit,
+    val onCategories: () -> Unit,
     val onReveal: () -> Unit,
     val onRelated: () -> Unit,
     val onField: (String) -> Unit,
@@ -190,6 +192,7 @@ fun TermCardScreen(route: TermCardRoute, deps: FeatureDeps) {
 
     val actions = TermActions(
         onTags = { sheets.open(TermTagSheet(route.termKey)) },
+        onCategories = { sheets.open(TermCategorySheet(route.termKey)) },
         onReveal = { sheets.open(RevealSheet(route.termKey)) },
         onRelated = { sheets.open(RelatedSheet(route.termKey)) },
         onField = { def -> sheets.open(FieldValueEditSheet(route.projectKey, EntityKind.TERM, route.termKey, def)) },
@@ -387,6 +390,16 @@ private fun OverviewTab(card: TermCardUi, meta: String, readOnly: Boolean, a: Te
             onTags = a.onTags.takeIf { card.canAddTag },
             settingsLabel = WorldCopy.FIELD_SETTINGS,
             onSettings = a.onFieldSettings,
+            extra = {
+                // (0.9.3) 설정집 카테고리 after 태그: many per term, picked in the category sheet.
+                if (card.categories.isNotEmpty() || card.canAddTag) {
+                    CardRow(
+                        io.github.lenticualrstone.civilight.domain.world.term.TermCategoryCopy.ROW,
+                        card.categories.joinToString(WorldCopy.SEP),
+                        onClick = a.onCategories.takeIf { card.canAddTag },
+                    )
+                }
+            },
         )
     }
 }

@@ -105,6 +105,7 @@ fun termSheet(
         is RejectionsSheet -> { { RejectionsContent(key.termKey, doc, readOnly, gate, vm) } }
         is TermMenuSheet -> { { TermMenuContent(key.termKey, doc, readOnly, vm) } }
         is TermTagSheet -> { { TermTagContent(key.termKey, doc, readOnly, vm) } }
+        is TermCategorySheet -> { { TermCategoryContent(key.termKey, doc, readOnly, vm) } }
         else -> null
     }
 }

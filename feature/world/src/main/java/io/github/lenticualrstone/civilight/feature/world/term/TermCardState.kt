@@ -135,6 +135,8 @@ data class TermCardUi(
     val tags: List<TermTagUi> = emptyList(),
     /** (2026-11-26) `+ 태그` is offered (editable project, live term). */
     val canAddTag: Boolean = false,
+    /** (0.9.3) The `카테고리` row: the term's 설정집 카테고리 names, in category order. */
+    val categories: List<String> = emptyList(),
     /** (2026-11-26) The immersive subtitle `처음 나옴 1-7 씬 3` (first reveal, masked like `첫 공개`); null without one. */
     val subtitle: String? = null,
     /** (2026-11-26) The aliases as chips (`별칭`). */
@@ -215,6 +217,7 @@ object TermCardState {
             bulkActions = if (card.candidates.rows.isEmpty() || !index.complete) emptyList() else card.candidates.action.split(WorldCopy.SEP),
             tags = TermTags.tags(doc, termKey).map { TermTagUi(it.key, it.name, it.color) },
             canAddTag = TermTags.canAdd(doc, termKey, editable),
+            categories = io.github.lenticualrstone.civilight.domain.world.term.TermCategories.of(doc, term).map { it.name },
             subtitle = subtitle(queries, termKey),
             aliasChips = term.aliases,
             flow = TermFlow.of(queries, card),
