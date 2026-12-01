@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>생성기 시험</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0B0C0E; color: #E8EAEE; font: 13px system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #view { position: fixed; inset: 0; }
+  #hud { position: fixed; left: 12px; top: 10px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+</style></head>
+<body>
+<div id="view"></div><canvas id="c"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as E from './engine.js';
+import { generateWorld } from './worldgen/world.js';
+import { createWorldView } from './worldgen/render.js';
+const q = new URLSearchParams(location.search);
+const seed = q.get('seed') || 'coast-48213', mode = q.get('mode') || 'toy';
+const opts = q.get('opts') ? JSON.parse(q.get('opts')) : {};
+const engine = await E.createEngine(document.getElementById('c'), { fallbackParent: document.body });
+window.__ready = false;
+if (engine) {
+  const t0 = performance.now();
+  const world = generateWorld(seed, opts);
+  const t1 = performance.now();
+  const view = await createWorldView(engine, world, { mode });
+  const t2 = performance.now();
+  const el = document.getElementById('view');
+  const vp = engine.addViewport({ element: el, scene: view.scene, camera: view.camera(), radius: 0, live: true, ...view.viewportOptions });
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) el.addEventListener(ev, (e) => view.onPointer(e, vp));
+  document.getElementById('hud').textContent = `${seed} · ${world.recipe.label} · ${world.type} · ${world.time}/${world.weather}${world.rare ? ' · 희귀 ' + world.rare : ''} · ${mode} · gen ${(t1 - t0) | 0}ms build ${(t2 - t1) | 0}ms`;
+  window.__view = view; window.__world = world; window.__vp = vp; window.__engine = engine;
+  window.__ready = true;
+}
+</script>
+</body></html>

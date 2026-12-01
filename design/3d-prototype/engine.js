@@ -1533,7 +1533,8 @@ class Engine {
       }
     }
     if (min[0] === Infinity) { min.fill(-1); max.fill(1); }
-    const ctr = V.scale(V.add(min, max), 0.5), R = Math.max(0.5, V.len(V.sub(max, min)) * 0.5);
+    let ctr = V.scale(V.add(min, max), 0.5), R = Math.max(0.5, V.len(V.sub(max, min)) * 0.5);
+    if (sc.shadow.fit) { const f = typeof sc.shadow.fit === 'function' ? sc.shadow.fit(vp) : sc.shadow.fit; ctr = f.center; R = f.radius; }   // big worlds: fit the map to the area that matters
     const lview = mat4.lookAt(V.add(ctr, V.scale(sun, R * 2)), ctr, Math.abs(sun[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0]);
     const lvp = mat4.multiply(mat4.ortho(-R, R, -R, R, 0.01, R * 4), lview);
     const F = vp._data;

@@ -35,7 +35,7 @@ export const BIOMES = [
     interact: 'ripple:물결·물 자국|creatures:생물 반응|sandTrail:모래 자국|glowRipple:생물발광 반응',
     weather: 'clear:맑음|overcast:흐림|fog:안개|rain:비|storm:폭풍',
     views: 'beachEye:해변 눈높이|hill:언덕 위|lowWater:물가 낮게|headland:바위 곶 위|pierEnd:부두 끝',
-    palette: { water: ['#1E9CA8', '#2C8AC0', '#1F6FA8', '#174E86'], sand: ['#EFE6D2', '#E6D4AE', '#D9C08A', '#CFAE6E'] },
+    palette: { water: ['#1E9CA8', '#2C8AC0', '#1F6FA8', '#174E86'], sand: ['#D8C9A8', '#D2BC92', '#C9AC7E', '#BFA06C'] },
   }),
   B('tropicalIsland', 'A', '열대 섬', {
     kind: 'island', climate: 'tropical',
@@ -45,7 +45,7 @@ export const BIOMES = [
     interact: 'ripple:물결·물 자국|creatures:생물 반응|sandTrail:모래 자국|palmShake:야자수 흔들기|volcanoSmoke:화산 연기',
     weather: 'clear:맑음|overcast:흐림|fog:안개|squall:스콜|storm:폭풍',
     views: 'beachEye:해변 눈높이|hill:섬 위 언덕|lagoon:석호 수면 위|offshore:바다에서 섬 쪽',
-    palette: { water: ['#18B5B0', '#1CA6C4', '#2B9BD4'], sand: ['#F6F0DF', '#EFE4C6'] },
+    palette: { water: ['#18B5B0', '#1CA6C4', '#2B9BD4'], sand: ['#E4DAC2', '#DDD0B0'] },
   }),
   B('polarIsland', 'A', '극지 섬', {
     kind: 'island', climate: 'polar',
