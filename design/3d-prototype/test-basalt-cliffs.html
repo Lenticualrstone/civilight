@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>주상절리 절벽 시험</title>
+<style>
+:root { --bg: #0B0C0E; --ink2: #B4B6BD; --ink3: #8E9099; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink2); font-family: system-ui, sans-serif; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; font-size: 13px; font-weight: 600; }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; color: var(--ink3); pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header>주상절리 절벽</header>
+  <main id="main"><div class="stage" id="stage"><span class="lab">물 누르기 · 물결 / 물 밖 끌기 · 돌리기</span></div></main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createBasaltCliffs, BASALT_DIMS } from './scenes/basalt-cliffs.js';
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { fallbackParent: document.getElementById('main') });
+if (engine) {
+  const scene = engine.createScene();
+  const bc = createBasaltCliffs(engine, scene, {});
+  window.__bc = bc;
+  const cam = new E.OrbitCamera({ target: [0, BASALT_DIMS.base + 0.45, 0], yaw: 0.62, pitch: 0.4, distance: 6.6, fov: 30, minDistance: 4.6, maxDistance: 15, minPitch: 0.08, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  const own = new Set();
+  stage.addEventListener('pointerdown', (e) => { if (own.size === 0 && bc.onPointer(e, vp)) { own.add(e.pointerId); e.stopImmediatePropagation(); try { stage.setPointerCapture(e.pointerId); } catch { } } }, { capture: true });
+  stage.addEventListener('pointermove', (e) => { if (own.has(e.pointerId)) bc.onPointer(e, vp); }, { capture: true });
+  const end = (e) => { if (own.delete(e.pointerId)) bc.onPointer(e, vp); };
+  stage.addEventListener('pointerup', end, { capture: true });
+  stage.addEventListener('pointercancel', end, { capture: true });
+  bc.ready.then((ok) => { window.__ready = ok; });
+}
+</script>
+</body>
+</html>
