@@ -10,7 +10,6 @@ import io.github.lenticualrstone.civilight.model.app.BlockSpacing
 import io.github.lenticualrstone.civilight.model.app.DragResistance
 import io.github.lenticualrstone.civilight.model.app.ManuscriptFont
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
-import io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem
 import io.github.lenticualrstone.civilight.model.app.ProfileShape
 import io.github.lenticualrstone.civilight.model.app.RelockPolicy
 import io.github.lenticualrstone.civilight.model.app.ThemeMode
@@ -191,18 +190,6 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
         viewModelScope.launch { settingsStore.setLifeRecorderEnabled(on) }
     }
 
-    fun toggleMiniRailScript(item: MiniRailScriptItem) {
-        viewModelScope.launch {
-            val cur = deps.settings.value.miniRailScript
-            val next = if (item in cur) {
-                if (cur.size <= 1) cur else cur - item
-            } else {
-                MiniRailScriptItem.entries.filter { it in cur || it == item }
-            }
-            settingsStore.setMiniRailScript(next)
-        }
-    }
-
     fun toggleMiniRailProject(item: MiniRailProjectItem) {
         viewModelScope.launch {
             val cur = deps.settings.value.miniRailProject
@@ -217,10 +204,6 @@ internal class SettingsViewModel(private val services: LibraryServices) : ViewMo
 
     fun setPortraitAmbientBlur(on: Boolean) {
         viewModelScope.launch { settingsStore.setPortraitAmbientBlur(on) }
-    }
-
-    fun setMiniRailSide(side: io.github.lenticualrstone.civilight.model.app.MiniRailSide) {
-        viewModelScope.launch { settingsStore.setMiniRailSide(side) }
     }
 
     fun setProfileTabPreset(preset: io.github.lenticualrstone.civilight.model.app.ProfileTabPreset) {

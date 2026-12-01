@@ -90,7 +90,7 @@ data class AppSettings(
     val smartSpeakerSwap: Boolean = false,
     /** (0.4.0, Experimental) Show Life Recorder entry points (off by default for pure writing focus). */
     val lifeRecorderEnabled: Boolean = false,
-    /** (0.4.0) Customized icon slots on collapsed mini rail in Script Editor. */
+    /** (0.4.0) Customized icon slots on collapsed mini rail in Script Editor. Retired (0.9.3: the script has no rail; its tools are panel tabs): read by nothing; kept so older settings files still decode. */
     val miniRailScript: List<MiniRailScriptItem> = MiniRailScriptItem.DEFAULT,
     /** (0.4.0) Customized icon slots on collapsed mini rail in Project workspace. */
     val miniRailProject: List<MiniRailProjectItem> = MiniRailProjectItem.DEFAULT,
@@ -99,7 +99,7 @@ data class AppSettings(
      * with the faded edge blur, fully blurred behind its own card. Off: no back layer; the portrait shows as the card.
      */
     val portraitAmbientBlur: Boolean = true,
-    /** (0.5.0) Side placement of the collapsed mini icon rail & script side panel (default LEFT). */
+    /** (0.5.0) Side placement of the collapsed mini icon rail & script side panel (default LEFT). Retired (0.9.3: the script panel is always on the right): read by nothing; kept so older settings files still decode. */
     val miniRailSide: MiniRailSide = MiniRailSide.LEFT,
     /** (0.5.0) Active character profile tab preset (`표준 창작`, `현대극`, `게임/VN`, `미니멀`). */
     val profileTabPreset: ProfileTabPreset = ProfileTabPreset.STANDARD,

@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,8 +82,6 @@ import io.github.lenticualrstone.civilight.model.app.AppSettings
 import io.github.lenticualrstone.civilight.model.app.BlockSpacing
 import io.github.lenticualrstone.civilight.model.app.DragResistance
 import io.github.lenticualrstone.civilight.model.app.MiniRailProjectItem
-import io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem
-import io.github.lenticualrstone.civilight.model.app.MiniRailSide
 import io.github.lenticualrstone.civilight.model.app.ProfileShape
 import io.github.lenticualrstone.civilight.model.app.ProfileTabPreset
 import io.github.lenticualrstone.civilight.ui.profile.ProfileTabSetupContent
@@ -183,7 +180,7 @@ internal fun SettingsScreen(services: LibraryServices) {
             SettingsSearchHit(ProfileTabSetupCopy.TITLE, ProfileTabSetupCopy.SUB, SettingsCategory.WRITING, "인물 카드 탭 구성 프리셋", { searchQuery = ""; sheets.open(ProfileTabsSheet) }),
             SettingsSearchHit(SettingsCopy.MORE, SettingsCopy.MORE_SUB, SettingsCategory.WRITING, "지도 이미지 연표 홀로", { searchQuery = ""; open(SettingsRootRow.MORE) }),
             SettingsSearchHit(SettingsCopy.TEMPLATES_TITLE, ui.templates.value, SettingsCategory.WRITING, "인물 템플릿 항목", { searchQuery = ""; open(SettingsRootRow.TEMPLATES) }),
-            SettingsSearchHit(SettingsCopy.MINI_RAIL, SettingsCopy.MINI_RAIL_SUB, SettingsCategory.FOLDABLE, "미니 아이콘 레일 좌측 우측 폴드", { searchQuery = ""; sheets.open(MiniRailSheet) }),
+            SettingsSearchHit(SettingsCopy.MINI_RAIL, SettingsCopy.MINI_RAIL_SUB, SettingsCategory.FOLDABLE, "미니 아이콘 레일 폴드", { searchQuery = ""; sheets.open(MiniRailSheet) }),
             SettingsSearchHit(SettingsCopy.DRAG_RESISTANCE, SettingsCopy.DRAG_RESISTANCE_SUB, SettingsCategory.FOLDABLE, "스크롤 저항감 서재 넘김", { jumpToCategory(SettingsCategory.FOLDABLE) }),
             SettingsSearchHit(SettingsCopy.VIEW_TILT, null, SettingsCategory.FOLDABLE, "기울이면 따라옴 자이로 센서", { jumpToCategory(SettingsCategory.FOLDABLE) }),
             SettingsSearchHit(SettingsCopy.DRIVE, ui.drive.sub, SettingsCategory.SECURITY, "구글 드라이브 백업 자동 동기화", { searchQuery = ""; open(SettingsRootRow.DRIVE) }),
@@ -235,8 +232,6 @@ internal fun SettingsScreen(services: LibraryServices) {
                 MiniRailSheet -> sheetBody {
                     MiniRailCustomizeContent(
                         settings = settings,
-                        onSideChange = vm::setMiniRailSide,
-                        onToggleScript = vm::toggleMiniRailScript,
                         onToggleProject = vm::toggleMiniRailProject,
                         onClose = { close() },
                     )
@@ -612,7 +607,8 @@ private fun CategoryDetailBody(
                 SettingsValueRow(
                     title = SettingsCopy.MINI_RAIL,
                     subtitle = SettingsCopy.MINI_RAIL_SUB,
-                    value = "${if (settings.miniRailSide == MiniRailSide.LEFT) SettingsCopy.SIDE_LEFT else SettingsCopy.SIDE_RIGHT} · ${settings.miniRailScript.size}/${settings.miniRailProject.size}",
+                    // 0.9.3: the script has no rail and its tools sit on the right, so only the project rail is set here.
+                    value = "${settings.miniRailProject.size}",
                     leadingIcon = IconId.Panel,
                     divider = RowDivider.NONE,
                     onClick = openMiniRail,
@@ -820,38 +816,16 @@ private fun SettingsSegmentedBlock(
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeContent(
     settings: AppSettings,
-    onSideChange: (MiniRailSide) -> Unit,
-    onToggleScript: (MiniRailScriptItem) -> Unit,
     onToggleProject: (MiniRailProjectItem) -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = CivilightTheme.colors
-    var tab by remember { mutableIntStateOf(0) }
-    val previewIcons: List<IconId> = if (tab == 0) {
-        settings.miniRailScript.map(::scriptRailIcon)
-    } else {
-        settings.miniRailProject.map(::projectRailIcon)
-    }
-    val railOnLeft = if (tab == 0) settings.miniRailSide == MiniRailSide.LEFT else true
+    // 0.9.3: the script rail (and its side) is gone; only the project rail's icons are chosen here.
+    val previewIcons: List<IconId> = settings.miniRailProject.map(::projectRailIcon)
+    val railOnLeft = true
 
     SheetHeader(title = SettingsCopy.MINI_RAIL, closeLabel = "닫기", onClose = onClose)
     SheetScrollBody {
-        SegmentedControl(
-            options = listOf(SettingsCopy.MINI_RAIL_SCRIPT, SettingsCopy.MINI_RAIL_PROJECT),
-            selectedIndex = tab,
-            onSelect = { tab = it },
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        if (tab == 0) {
-            CivilightText(SettingsCopy.MINI_RAIL_SIDE, CivilightTheme.type.sec, color = colors.ink3, modifier = Modifier.padding(bottom = 6.dp))
-            SegmentedControl(
-                options = listOf(SettingsCopy.SIDE_LEFT, SettingsCopy.SIDE_RIGHT),
-                selectedIndex = if (settings.miniRailSide == MiniRailSide.LEFT) 0 else 1,
-                onSelect = { idx -> onSideChange(if (idx == 0) MiniRailSide.LEFT else MiniRailSide.RIGHT) },
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-
         // Live Z Fold unfolded mini-rail preview
         CivilightText(SettingsCopy.MINI_RAIL_PREVIEW, CivilightTheme.type.sec, color = colors.ink3, modifier = Modifier.padding(bottom = 6.dp))
         val frameShape = RoundedCornerShape(16.dp)
@@ -889,22 +863,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.MiniRailCustomizeCont
 
         Spacer(Modifier.height(14.dp))
 
-        if (tab == 0) {
-            MiniRailScriptItem.entries.forEach { item ->
-                CheckboxRow(
-                    label = scriptRailLabel(item),
-                    checked = item in settings.miniRailScript,
-                    onCheckedChange = { onToggleScript(item) },
-                )
-            }
-        } else {
-            MiniRailProjectItem.entries.forEach { item ->
-                CheckboxRow(
-                    label = projectRailLabel(item),
-                    checked = item in settings.miniRailProject,
-                    onCheckedChange = { onToggleProject(item) },
-                )
-            }
+        MiniRailProjectItem.entries.forEach { item ->
+            CheckboxRow(
+                label = projectRailLabel(item),
+                checked = item in settings.miniRailProject,
+                onCheckedChange = { onToggleProject(item) },
+            )
         }
     }
 }
@@ -929,24 +893,6 @@ private fun MiniRailPreviewStrip(
             CivilightIcon(icon, contentDescription = null, size = 13.dp, tint = colors.ink2)
         }
     }
-}
-
-private fun scriptRailIcon(item: MiniRailScriptItem): IconId = when (item) {
-    MiniRailScriptItem.TIME -> IconId.Clock
-    MiniRailScriptItem.REF -> IconId.Book
-    MiniRailScriptItem.PROPS -> IconId.Sliders
-    MiniRailScriptItem.MODS -> IconId.Grid
-    MiniRailScriptItem.OUTLINE -> IconId.Outline
-    MiniRailScriptItem.SPEAKER_FOCUS -> IconId.User
-}
-
-private fun scriptRailLabel(item: MiniRailScriptItem): String = when (item) {
-    MiniRailScriptItem.TIME -> "시간"
-    MiniRailScriptItem.REF -> "참고"
-    MiniRailScriptItem.PROPS -> "속성"
-    MiniRailScriptItem.MODS -> "모듈"
-    MiniRailScriptItem.OUTLINE -> "씬 목차"
-    MiniRailScriptItem.SPEAKER_FOCUS -> "화자 포커스"
 }
 
 private fun projectRailIcon(item: MiniRailProjectItem): IconId = when (item) {

@@ -157,8 +157,6 @@ object SettingsCopy {
 
     const val MINI_RAIL = "미니 아이콘 레일"
     const val MINI_RAIL_SUB = "펼친 화면 패널 접힘 시 아이콘 구성 · 미리 보기"
-    const val MINI_RAIL_SCRIPT = "스크립트"
-    const val MINI_RAIL_PROJECT = "작품 작업"
     const val MINI_RAIL_PREVIEW = "펼친 화면 미리 보기"
 
     const val SMART_SPEAKER_SWAP = "화자 자동 교대"
@@ -241,9 +239,6 @@ object SettingsCopy {
 
     const val PORTRAIT_AMBIENT_BLUR = "초상 앰비언트 블러"
     const val PORTRAIT_AMBIENT_BLUR_SUB = "인물 카드 초상 뒤 은은한 배경 흐림 효과"
-    const val MINI_RAIL_SIDE = "레일 · 패널 위치"
-    const val SIDE_LEFT = "좌측"
-    const val SIDE_RIGHT = "우측"
     const val PROFILE_TABS = "인물 카드 탭 구성"
     const val PROFILE_TABS_SUB = "기본 탭 프리셋 · 모듈형 탭 추가 및 순서"
     const val PRESET_STANDARD = "표준 창작"
