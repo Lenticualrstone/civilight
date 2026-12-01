@@ -9,6 +9,7 @@ import { WORLD, T } from './terrain.js';
 import { buildProp, buildRare, MAT, _geo } from './props.js';
 import { hash32, rng } from './seed.js';
 import { worldPipelines, LIQUID_KIND } from './gpu.js';
+import { buildLandmarks } from './landmarks.js';
 import { WaterSim as CoastSim } from './sim.js';
 
 const { sstep, clamp, lerp } = T;
@@ -75,9 +76,9 @@ function groundColorFn(w) {
     const above = lv == null ? 99 : y - lv;
     const nn = n.fbm2(x * 0.3, z * 0.3, { octaves: 3 }) * 0.5 + 0.5;
     let c;
-    if (K === 'dunes' || K === 'saltflat') c = K === 'saltflat' ? mixc(srgb('#F2F0EA'), srgb('#D8D2C8'), nn * 0.4) : mixc(sand, sand.map((v) => v * 0.86), nn * 0.6);
+    if (K === 'dunes' || K === 'saltflat') c = K === 'saltflat' ? mixc(srgb('#CFC9BE'), srgb('#B8B2A8'), nn * 0.4) : mixc(sand, sand.map((v) => v * 0.86), nn * 0.6);
     else if (K === 'seabed' || K === 'tank') c = mixc(srgb(r.key === 'deepSea' ? '#3A4048' : r.key === 'hydrothermal' ? '#2E2824' : '#D6C8A6'), rock, sstep(0.6, 1.4, slope));
-    else if (K === 'cave') c = mixc(srgb(r.key === 'lavaCave' ? '#2A2422' : '#6A6056'), srgb('#8A7E70'), nn);
+    else if (K === 'cave') c = mixc(srgb(r.key === 'lavaCave' ? '#3A3230' : '#8A7E70'), srgb('#A89A88'), nn);
     else if (K === 'volcano') c = mixc(srgb('#2A2624'), srgb('#4A3E36'), nn * 0.7);
     else if (K === 'glacier' || K === 'snowfield') c = mixc(snow, rock, sstep(0.9, 1.6, slope) * 0.8);
     else {
@@ -150,6 +151,7 @@ export async function createWorldView(engine, world, o = {}) {
   const liquidKindName = opt.liquid?.kind || (r.liquid === 'none' ? null : r.liquid);
   const levelFn = ter.level ? (x, z) => ter.level(x, z) + (dev.flooded ? dev.flooded * 1.2 : 0) : (dev.flooded ? () => -0.2 + dev.flooded * 1.2 : null);
 
+  const landmarks = buildLandmarks(w, mode);   // may move the focus (world tree, floating isles)
   // ── environment ──
   const sunEl = Math.max(0.03, tp.sunEl), az = w.sunAz;
   const sunDir = V.norm([Math.cos(az) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(az) * Math.cos(sunEl)]);
@@ -158,14 +160,15 @@ export async function createWorldView(engine, world, o = {}) {
   if (wx.cloud > 0.6) { skyTop = mixHex(skyTop, '#5A6470', (wx.cloud - 0.6) * 1.6); horizon = mixHex(horizon, '#8A949C', (wx.cloud - 0.6) * 1.4); }
   if (wx.tintFog) horizon = mixHex(horizon, P.sand, 0.6);
   if (underwater) { const deep = r.key === 'deepSea' || r.key === 'deepCrystalCave' ? 0.15 : r.key === 'hydrothermal' || r.key === 'brineRiver' ? 0.3 : 1; skyTop = mixHex('#0A3A5A', '#010508', 1 - deep); horizon = mixHex(P.water, '#02080C', 1 - deep * 0.9); ground = '#031018'; }
-  if (cave) { skyTop = '#05060A'; horizon = '#0C0E14'; ground = '#040406'; }
+  if (cave) { skyTop = r.key === 'lavaCave' ? '#3A1A10' : '#1A2030'; horizon = r.key === 'lavaCave' ? '#4A2214' : '#262C3C'; ground = '#0E1016'; }
+  if (r.space || r.key === 'spaceStation') { skyTop = '#010208'; horizon = '#06081A'; ground = '#000004'; }
   if (dev.toxic) horizon = mixHex(horizon, '#8AA040', dev.toxic * 0.5);
   if (dev.burnt) horizon = mixHex(horizon, '#7A5A48', dev.burnt * 0.5);
   if (dev.supernatural) skyTop = mixHex(skyTop, '#3A1E5A', dev.supernatural * 0.6);
   const fogDensity = (underwater ? (r.key === 'aquarium' ? 0.015 : 0.045) : cave ? 0.035 : wx.fog ?? 0.008) * (mode === 'detail' ? 1 : 0.6);
   scene.setEnvironment({
-    skyTop, skyHorizon: horizon, ground, sunDir, sunColor: tp.sunCol, sunIntensity: tp.I * dim * (underwater ? 0.7 : cave ? 0.15 : 1),
-    ambient: (tp.amb ?? 1) * (cave ? 0.5 : 1) * Math.max(0.5, dim), softbox: 0.25, fog: fogDensity, fogColor: underwater ? horizon : cave ? '#0A0C12' : mixHex(horizon, '#FFFFFF', wx.fog > 0.03 ? 0.25 : 0),
+    skyTop, skyHorizon: horizon, ground, sunDir, sunColor: tp.sunCol, sunIntensity: tp.I * dim * (underwater ? 0.7 : cave ? 0.25 : 1),
+    ambient: cave ? (r.key === 'lavaCave' ? '#A86A50' : '#8E96B0') : (tp.amb ?? 1) * Math.max(0.5, dim), envIntensity: cave ? 0.8 : undefined, softbox: 0.25, fog: fogDensity, fogColor: underwater ? horizon : cave ? horizon : mixHex(horizon, '#FFFFFF', wx.fog > 0.03 ? 0.25 : 0),
   });
   const focus3 = [w.focus[0], w.focusY, w.focus[1]];
   scene.shadow = { ...scene.shadow, softness: 2.6, bias: 0.0008, fit: mode === 'block' ? { center: [block.cx, w.focusY, block.cz], radius: block.size * 0.9 } : (vp) => {
@@ -235,6 +238,12 @@ export async function createWorldView(engine, world, o = {}) {
     add(gridMesh(ig, 120, S, 0, 0, (x, y, z, sl) => [0.75, 0.88, 0.95].map((v) => v * (0.85 + 0.15 * Math.sin(x * 3) * Math.sin(z * 2.7)))), { color: '#FFFFFF', roughness: 0.25, clearcoat: 0.7 });
   }
 
+  // ── landmarks (void worlds, world tree, towns) ──
+  const lmAnim = [];
+  for (const L of landmarks) {
+    const it = add(L.mesh, L.mat, { position: L.at ? [...L.at] : [0, 0, 0], scale: L.scale ?? 1 });
+    if (L.anim) lmAnim.push({ it, base: L.at ? [...L.at] : [0, 0, 0], ...L.anim });
+  }
   // ── liquid surface ──
   let liquid = null;
   if (levelFn && liquidKindName && !(underwater && mode !== 'block')) {
@@ -280,6 +289,7 @@ export async function createWorldView(engine, world, o = {}) {
     const k = Math.floor(p.rnd * 4);
     const parts = p.b === 'ruinBlock' ? buildRare('ruins', hash32(w.seed + k), ctx) : p.b === 'mineCart' || p.b === 'rails' || p.b === 'pickaxe' || p.b === 'skeleton' ? mineProp(p.b, k) : getVariant(p.b, k, p.spec);
     if (!parts || !parts.length) continue;
+    if ((parts[0].hang || p.spec?.where === 'ceiling') && mode !== 'detail') continue;   // the ceiling is cut away outside the detail view
     let y = p.y;
     const scale = (parts[0].scale || 1) * p.s;
     if (p.b === 'pier') {   // run from the shore out to sea
@@ -323,7 +333,8 @@ export async function createWorldView(engine, world, o = {}) {
   // ── local lights (max 8): rare + nearest glowing props, campfires, lighthouse ──
   lightsWanted.sort((a, b) => V.len(V.sub(a.pos, focus3)) - V.len(V.sub(b.pos, focus3)));
   const lights = [];
-  for (const l of lightsWanted.slice(0, 7)) lights.push({ l: scene.addLight({ position: l.pos, color: l.color, intensity: l.i * (night ? 2 : 0.8), radius: 4, size: 0.1, haze: night ? 0.4 : 0 }), base: l.i * (night ? 2 : 0.8), flicker: l.flicker });
+  const lk = cave || underwater ? 2.6 : night ? 2 : 0.8;
+  for (const l of lightsWanted.slice(0, 7)) lights.push({ l: scene.addLight({ position: l.pos, color: l.color, intensity: l.i * lk, radius: cave || underwater ? 7 : 4, size: 0.1, haze: night || cave ? 0.5 : 0 }), base: l.i * lk, flicker: l.flicker });
   let flash = null;
   if (wx.lightning) flash = scene.addLight({ position: [focus3[0], focus3[1] + 30, focus3[2]], color: '#C8D8FF', intensity: 0, radius: 120, size: 2 });
 
@@ -432,6 +443,12 @@ export async function createWorldView(engine, world, o = {}) {
       if (a.push) { a.base[0] += a.push[0] * dt; a.base[2] += a.push[1] * dt; a.push = a.push.map((v) => v * Math.exp(-dt * 0.7)); }
       for (const it of a.items) { it.position = [a.base[0], lv + h, a.base[2]]; it.rotation = [Math.sin(t * 1.1 + a.phase) * 0.06, a.rot, Math.cos(t * 0.9 + a.phase) * 0.06]; }
     }
+    for (const a of lmAnim) {
+      if (a.bob != null) a.it.position = [a.base[0], a.base[1] + Math.sin(t * 0.45 + a.phase) * a.bob, a.base[2]];
+      if (a.spin) a.it.rotation = a.axis === 'z' ? [0, 0, t * a.spin] : [t * a.spin * 0.7, t * a.spin, 0];
+      if (a.drift) a.it.position = a.base.map((v, k) => v + Math.sin(t * 0.05 + a.phase) * a.drift[k] * 40);
+      if (a.orbit) { const ang = t * a.speed + a.phase; a.it.position = [Math.cos(ang) * a.orbit, a.base[1], Math.sin(ang) * a.orbit]; a.it.rotation = [0, -ang, 0]; }
+    }
     for (const L of lights) { L.l.intensity = L.base * (1 + pulse * 2) * (L.flicker ? 0.85 + 0.15 * Math.sin(t * 17 + Math.sin(t * 5) * 3) : 1); }
     pulse *= Math.exp(-dt * 2);
     if (flash) { flashT -= dt; if (flashT < 0) { flash.intensity = 60; flashT = 4 + Math.random() * 7; } else flash.intensity *= Math.exp(-dt * 12); }
@@ -502,9 +519,11 @@ export async function createWorldView(engine, world, o = {}) {
   const camera = () => {
     if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; return new LookCamera({ eye: v.eye, target: v.target, fov: 58, far: 900 }); }
     if (mode === 'block') return new E.OrbitCamera({ target: [block.cx, (block._bottom + w.focusY) / 2 + 0.2, block.cz], yaw: block.rot + 0.75, pitch: 0.55, distance: block.size * 2.6, fov: 30, minDistance: block.size, maxDistance: block.size * 6, far: 400 });
-    const T = w.toy;
+    const T = { ...w.toy };
+    const far = { worldTree: [48, 9], floatingIslands: [36, 0], cloudSea: [34, 0], spaceStation: [36, 2], asteroidField: [40, 0], modernCity: [34, 0], cyberpunk: [34, 0], castle: [28, 0] }[r.key];
+    if (far && !opt.toyCam) { T.distance = far[0]; }
     if (underwater) { const top = (ter.surface ?? 8) - 0.6, dist = Math.min(T.distance * 0.55, (top - w.focusY) / Math.sin(0.55)); return new E.OrbitCamera({ target: [w.focus[0], w.focusY + 0.4, w.focus[1]], yaw: T.yaw, pitch: 0.5, distance: Math.max(4, dist), fov: 34, minDistance: 3, maxDistance: 30, minPitch: 0.1, maxPitch: 1.2, far: 400 }); }
-    return new E.OrbitCamera({ target: [w.focus[0], w.focusY + (cave ? 0.6 : 0.2), w.focus[1]], yaw: T.yaw, pitch: T.pitch, distance: T.distance, fov: 26, minDistance: 5, maxDistance: 45, minPitch: 0.2, maxPitch: 1.35, far: 900 });
+    return new E.OrbitCamera({ target: [w.focus[0], w.focusY + (cave ? 0.6 : 0.2) + (far ? far[1] : 0), w.focus[1]], yaw: T.yaw, pitch: T.pitch, distance: T.distance, fov: 26, minDistance: 5, maxDistance: 45, minPitch: 0.2, maxPitch: 1.35, far: 900 });
   };
   const toyCam = opt.toyCamera || {};
   const viewportOptions = mode === 'toy' ? {

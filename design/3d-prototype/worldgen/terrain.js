@@ -179,7 +179,7 @@ export function makeTerrain(o) {
       for (const [cx, cz, cr] of craters) { const d = Math.hypot(x - cx, z - cz) / cr; if (d < 1.5) y += (d < 1 ? -(1 - d * d) * cr * 0.25 : 0) + Math.exp(-Math.pow((d - 1) / 0.18, 2)) * cr * 0.12; }
       return y;
     };
-    res.level = K === 'saltflat' ? () => 0.012 : (K === 'wetland' || pondR || ty === 'riverJungle' || ty === 'riverTown' || ty === 'canalCity' || ty === 'riverside') ? flat0 : null;
+    res.level = K === 'saltflat' ? (ty === 'mirror' || ty === 'lakeEdge' ? () => 0.012 : () => -0.02) : (K === 'wetland' || pondR || ty === 'riverJungle' || ty === 'riverTown' || ty === 'canalCity' || ty === 'riverside') ? flat0 : null;
     if (ty === 'riverJungle' || ty === 'riverTown' || ty === 'canalCity' || ty === 'riverside') {
       const hh = res.h; const ph = r.f(0, 6);
       res.h = (x, z) => { const a = across(x, z) - Math.sin(along(x, z) * 0.1 + ph) * 3; const d = Math.abs(a); return d < 1.6 ? -0.5 + d * 0.05 : lerp(0.15, hh(x, z), sstep(1.6, 4, d)); };

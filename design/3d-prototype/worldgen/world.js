@@ -96,6 +96,17 @@ function palette(recipe, climate, season, R, opts) {
     snowCover: (!!st.snow && climate !== 'tropical' && climate !== 'arid') || climate === 'polar', season,
     strata: !!recipe.palette.strata,
   };
+  const ALIEN = {
+    alienMeadow: { grass: ['#3AB0A0', '#8A5AD0', '#D07A3A'], foliage: ['#5A3AA0', '#2A8A9A', '#C05A80'], water: '#3A7AB0' },
+    toxicWorld: { grass: '#8A9A2A', foliage: '#6A7A1A', water: '#5A8A1A', sand: '#7A7040' },
+    radioactiveWorld: { grass: '#3A4A3A', foliage: '#2A3A2A', rock: '#4A4A44', sand: '#5A5848' },
+    iceWorld: { grass: '#C8C0E8', foliage: '#9A8AD0', rock: '#8A84A8' },
+    barrenWorld: { grass: '#8A7A6A', foliage: '#6A5A4A', rock: '#7A6E62', sand: '#9A8A78' },
+    megaflora: { grass: '#2A7A5A', foliage: '#1E6A6A', water: '#2A6A8A' },
+    glowOceanWorld: { grass: '#2A3A5A', foliage: '#3A2A6A', water: '#0A2A4A', sand: '#C8B8E0' },
+    crystalForest: { grass: '#9AB8D0', foliage: '#B8D0E8' },
+  }[recipe.key];
+  if (ALIEN) for (const k in ALIEN) p[k] = pick(ALIEN[k]);
   if (opts.liquid?.color) p.water = opts.liquid.color;
   if (opts.tint) { /* applied in render as hue/warmth shift */ p.tint = opts.tint; }
   return p;

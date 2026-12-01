@@ -173,7 +173,7 @@ B.crystal = (r, o) => {
   const cc = o.spec?.green ? '#7CFF8A' : o.spec?.mineral ? '#E8C86A' : o.crystalColor || ['#9AD8FF', '#C8A0FF', '#7FF0E0', '#FFB0E0'][Math.floor(r() * 4)];
   const n = 3 + Math.floor(r() * 4);
   const m = merge(Array.from({ length: n }, (_, i) => xf(hexPrism(0.05 + r() * 0.07, 0.25 + r() * 0.6, col('#FFFFFF'), 0.12), [r() * 0.2 - 0.1, 0, r() * 0.2 - 0.1], [(r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9])));
-  return [{ mesh: m, mat: { ...MAT.glass(cc), emissive: cc, emissiveStrength: o.spec?.glow === false ? 0 : 0.9 }, light: { y: 0.4, color: cc, i: 0.6 } }];
+  return [{ mesh: m, mat: { ...MAT.glass(cc), emissive: cc, emissiveStrength: o.spec?.glow === false ? 0 : 2.4 }, light: { y: 0.4, color: cc, i: 0.8 } }];
 };
 B.stalagmite = (r) => [{ mesh: E.lathe([[0.18, 0], [0.12, 0.4], [0.04, 0.9 + r() * 0.8], [0.001, 1.1 + r() * 0.9]], { segments: 8, color: tint('#B8A890', r) }), mat: MAT.wet }];
 B.stalactite = (r) => [{ mesh: xf(E.lathe([[0.15, 0], [0.08, 0.4], [0.001, 0.8 + r() * 0.8]], { segments: 8, color: tint('#B8A890', r) }), [0, 0, 0], [Math.PI, 0, 0]), mat: MAT.wet, hang: true }];
