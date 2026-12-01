@@ -2,11 +2,11 @@
 // Meshes keep the engine vertex layout; uv.x = material id + 0.5, uv.y = material parameter (terrain: sand weight).
 // Per-pixel detail: 3D noise bump mapping (finite differences in the tangent plane), material patterns, glints.
 //   0 ground (sand / soil / rock by slope / snow by albedo)  1 rock  2 brick  3 plaster  4 roof tiles
-//   5 wood planks  6 glass facade (window grid, lit at night)  7 stone blocks (ashlar)  8 ice  9 metal panels
+//   5 wood planks  6 glass facade (window grid, lit at night)  7 stone blocks (ashlar)  8 ice  9 metal panels  10 bark
 
 import * as E from '../engine.js';
 
-export const SURF = { ground: 0, rock: 1, brick: 2, plaster: 3, roof: 4, wood: 5, facade: 6, stone: 7, ice: 8, metal: 9 };
+export const SURF = { ground: 0, rock: 1, brick: 2, plaster: 3, roof: 4, wood: 5, facade: 6, stone: 7, ice: 8, metal: 9, bark: 10 };
 export const SURF_MAT = { surf: true, color: '#FFFFFF' };
 /** Tag every vertex of a mesh with a surface material. */
 export function tagSurf(mesh, id, param = 0) { const U = mesh.uvs; for (let i = 0; i < U.length; i += 2) { U[i] = id + 0.5; U[i + 1] = param; } return mesh; }
@@ -41,7 +41,7 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
     let rip = sin(dot(p.xz, wd) * 22.0 + vn3(p * 1.7) * 7.0) * 0.0045 * prm * smoothstep(0.55, 0.9, N.y);
     let grain = (vn3(p * 140.0) - 0.5) * 0.0016 * fade;
     let clump = (fb3(p * 7.0, 3) - 0.5) * 0.02 * (1.0 - prm);
-    let peb = -smoothstep(0.0, 0.08, vor2(p.xz * 18.0).y) * 0.004 * (1.0 - prm) * fade;
+    let peb = (fb3(p * 24.0, 3) - 0.5) * 0.004 * (1.0 - prm) * fade;
     let rockB = (fb3(p * 2.6, 4) - 0.5) * 0.08 * (1.0 - smoothstep(0.55, 0.8, N.y));
     return rip + grain + clump + peb + rockB;
   }
@@ -71,6 +71,13 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
   if (m == 5) { let pl = fract(v * 9.0); return -0.004 * (1.0 - smoothstep(0.0, 0.08, min(pl, 1.0 - pl))) + (vn3(vec3f(u * 3.0, v * 60.0, 0.0)) - 0.5) * 0.002; }
   if (m == 6) { let fu = fract(u / 0.32); let fv = fract(v / 0.36); return select(0.0, -0.01, fu > 0.14 && fu < 0.9 && fv > 0.22 && fv < 0.92); }
   if (m == 8) { return (fb3(p * 5.0, 3) - 0.5) * 0.01; }
+  if (m == 10) {   // bark: vertical furrows that wander, plates between them (prm = smooth bark, e.g. birch)
+    let ang = atan2(p.z - floor(p.z), p.x - floor(p.x));
+    let q = vec3f(u * 1.0, v * 0.18, 0.0);
+    let fur = abs(sin(u * 55.0 + fb3(vec3f(u * 4.0, v * 1.2, 1.0), 3) * 7.0));
+    let plates = fb3(vec3f(u * 18.0, v * 4.0, 2.0), 3);
+    return mix(-(1.0 - smoothstep(0.0, 0.45, fur)) * 0.006 + (plates - 0.5) * 0.003, (vn3(p * 30.0) - 0.5) * 0.0008, prm);
+  }
   if (m == 9) { let fu = fract(u / 0.5); let fv = fract(v / 0.5); return -0.003 * (1.0 - smoothstep(0.0, 0.02, min(min(fu, 1.0 - fu), min(fv, 1.0 - fv)))); }
   return 0.0;
 }
@@ -135,6 +142,13 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
     } else { rough = 0.45; metal = 0.3; }
   } else if (m == 8) { rough = 0.12; spec = 1.4; }
   else if (m == 9) { metal = 0.7; rough = 0.35; }
+  else if (m == 10) {
+    let furrow = smoothstep(-0.005, 0.0005, h0);
+    base *= mix(0.45, 1.0, furrow) * (0.85 + 0.3 * fb3(p * vec3f(6.0, 1.5, 6.0), 3));
+    let moss = smoothstep(0.55, 0.75, fb3(p * 2.0 + 3.0, 3)) * smoothstep(0.0, 0.6, -N0.x * 0.5 + 0.5) * (1.0 - smoothstep(0.0, 1.2, p.y - SU.b.w)) * (1.0 - prm);
+    base = mix(base, vec3f(0.12, 0.17, 0.06), moss * 0.7);
+    rough = 0.9;
+  }
   var s: Surf; s.base = base; s.rough = rough; s.metal = metal; s.cc = 0.0; s.ccr = 0.1; s.spec = spec;
   let sh = shadowAt(v.wp, N, v.pos.xy);
   var c = shadeLit(v.wp, N, Vd, s, sh) + emis;

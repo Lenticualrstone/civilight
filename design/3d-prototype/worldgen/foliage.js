@@ -62,7 +62,7 @@ export function buildTree(seed, speciesKey, o = {}) {
   const lean = [(r() - 0.5) * S.lean, 0, (r() - 0.5) * S.lean];
   const trunkPts = [[0, 0, 0], [lean[0] * 0.3, H * 0.35, lean[2] * 0.3], [lean[0] * 0.7, H * 0.7, lean[2] * 0.7], [lean[0], H, lean[2]]];
   const r0 = H * (speciesKey === 'palm' ? 0.035 : speciesKey === 'conifer' ? 0.04 : 0.05);
-  tubes.push(E.loft(trunkPts, { radius: (u) => r0 * (1.25 - u * 0.75) * (u < 0.06 ? 1.4 - u * 6 : 1), radialSegments: 9, segments: 18, color: speciesKey === 'birch' ? (p) => (Math.sin(p[1] * 23 + p[0] * 40) > 0.85 ? col('#2A2622') : tc) : tc }));
+  tubes.push(E.loft(trunkPts, { radius: (u) => r0 * (1.25 - u * 0.75) * (u < 0.06 ? 1.4 - u * 6 : 1), radialSegments: 24, segments: 36, color: speciesKey === 'birch' ? (p) => (Math.sin(p[1] * 23 + p[0] * 40) > 0.85 ? col('#2A2622') : tc) : tc }));
   if (speciesKey === 'conifer') {
     // whorls of drooping branches, each covered in needle clusters
     const whorls = 9 + Math.floor(r() * 4);
@@ -71,7 +71,7 @@ export function buildTree(seed, speciesKey, o = {}) {
       for (let b = 0; b < k; b++) {
         const a = (b / k) * 6.28 + w * 0.7 + r() * 0.4, d = [Math.cos(a), -0.25 - r() * 0.15, Math.sin(a)];
         const p0 = [lean[0] * t, y, lean[2] * t], p1 = V.add(p0, V.scale(d, len));
-        if (len > 0.25) tubes.push(tubeOf([p0, V.add(p0, V.scale(d, len * 0.5)), p1], 0.012 + len * 0.012, tc, 4));
+        if (len > 0.25) tubes.push(E.loft([p0, V.add(p0, V.scale(d, len * 0.5)), p1], { radius: (u) => (0.012 + len * 0.012) * (1 - u * 0.6), radialSegments: 10, segments: 10, caps: false, color: tc }));
         const nn = Math.round(len * 18);
         for (let i = 0; i < nn; i++) { const u = (i + r()) / nn; addLeafCluster(V.add(p0, V.scale(d, len * u)), d, 1, 0.09 + 0.06 * (1 - u)); }
       }
@@ -90,7 +90,7 @@ export function buildTree(seed, speciesKey, o = {}) {
     const grow = (p0, dir, len, rad, lvl) => {
       const p1 = V.add(p0, V.scale(dir, len));
       const mid = V.add(V.add(p0, V.scale(dir, len * 0.5)), [(r() - 0.5) * len * 0.15, (r() - 0.5) * len * 0.1, (r() - 0.5) * len * 0.15]);
-      tubes.push(E.loft([p0, mid, p1], { radius: (u) => rad * (1 - u * 0.45), radialSegments: lvl > 2 ? 4 : 6, segments: 6, caps: false, color: tc }));
+      tubes.push(E.loft([p0, mid, p1], { radius: (u) => rad * (1 - u * 0.45), radialSegments: lvl > 2 ? 10 : 16, segments: 14, caps: false, color: tc }));
       if (lvl >= S.levels || rad < 0.008) { addLeafCluster(p1, dir, S.leafPer, len * 0.9 + 0.12); return; }
       const nb = S.branches[0] + Math.floor(r() * (S.branches[1] - S.branches[0] + 1));
       for (let i = 0; i < nb; i++) {

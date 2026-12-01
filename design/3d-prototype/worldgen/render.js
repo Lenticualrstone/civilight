@@ -306,8 +306,8 @@ export async function createWorldView(engine, world, o = {}) {
       const key = sp + ':' + (k % 3);
       if (!trees.has(key)) trees.set(key, buildTree(hash32(w.seed + key), sp, { season: w.season, snowy: P.snowCover, leafColor: r.sky?.alien ? P.foliage : null }));
       const T = trees.get(key), sc = p.s * (sp === 'jungle' ? 1.1 : 0.9), y0 = p.y - 0.05;
-      const it = add(T.trunk, { color: '#FFFFFF', roughness: 0.85 }, { position: [p.x, y0, p.z], rotation: [0, p.rot, 0], scale: sc });
-      anim.sway.push({ items: [it], base: [p.x, y0, p.z], rot: p.rot, s: sc, phase: p.rnd * 100, vel: [0, 0, 0], spec: p.spec, b: p.b, scatter: 0, trunk: true });
+      if (!T.tagged) { tagSurf(T.trunk, 10, sp === 'birch' || sp === 'crystal' ? 1 : 0); T.tagged = true; }
+      add(T.trunk, { surf: true }, { position: [p.x, y0, p.z], rotation: [0, p.rot, 0], scale: sc });   // bark surface (static; leaves sway in their shader)
       pushInst(T.leaves, [p.x, y0, p.z], p.rot, sc);
       continue;
     }
