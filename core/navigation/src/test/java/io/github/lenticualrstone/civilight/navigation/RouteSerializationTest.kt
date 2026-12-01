@@ -78,6 +78,8 @@ class RouteSerializationTest {
         assertTrue(PlaceList("P").hasLens)
         assertEquals(TagItems("P", "T"), RouteCodec.decode(RouteCodec.encode(TagItems("P", "T"))))
         assertEquals(FeatureModule.WORLD, TagItems("P", "T").owner)
+        assertEquals(TermCategorySettings("P"), RouteCodec.decode(RouteCodec.encode(TermCategorySettings("P"))))
+        assertEquals(FeatureModule.WORLD, TermCategorySettings("P").owner)
         val inbox = RouteCodec.decode(RouteCodec.encode(RecorderInbox("unsorted")))
         assertEquals(RecorderInbox("unsorted"), inbox)
         assertNull((inbox as RecorderInbox).projectKey)

@@ -70,6 +70,7 @@ object RouteSamples {
         World(P, WorldTab.NATIONS, tabExplicit = true),
         PlaceList(P, createPlace = true),
         TagItems(P, K),
+        TermCategorySettings(P),
         TermCard(P, K),
         PlaceCard(P, K, PlaceTab.TIME_HERE),
         FactionCard(P, K),

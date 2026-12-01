@@ -59,6 +59,10 @@ fun EntryProviderScope<NavKey>.worldEntries(deps: FeatureDeps) {
     entry<io.github.lenticualrstone.civilight.navigation.AffiliationBasisSettings> { route ->
         io.github.lenticualrstone.civilight.feature.world.place.BasisSettingsScreen(route, deps)
     }
+    // (0.9.3) 프로젝트 설정 › 설정집 카테고리.
+    entry<io.github.lenticualrstone.civilight.navigation.TermCategorySettings> { route ->
+        io.github.lenticualrstone.civilight.feature.world.term.TermCategorySettingsScreen(route, deps)
+    }
     deps.sheets.register<EventCreateSheet> { sheet -> EventCreateSheetContent(sheet) }
     deps.sheets.register<LinkCandidatesSheet> { sheet -> LinkCandidatesSheetContent(sheet) }
     // `공개 시점 옮기기` and its steps read the open project, so they also show over other areas'

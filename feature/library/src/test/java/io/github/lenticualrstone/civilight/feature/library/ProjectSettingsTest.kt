@@ -58,7 +58,7 @@ class ProjectSettingsTest {
 
     @Test
     fun `LIB-69 인물 and 스크립트 추가 칸 rows`() {
-        assertEquals(listOf("인물 항목", "묶음 기준", "관계 종류", "태그"), ui.cast.map { it.title })
+        assertEquals(listOf("인물 항목", "묶음 기준", "관계 종류", "태그", "설정집 카테고리"), ui.cast.map { it.title })
         assertEquals("고치기", row(ProjectSettingsTarget.FIELDS).value)
         // (2026-11-26) `묶음 기준` beside `인물 항목`: each slot's field or `고르기` (board `ImmPlaceRules`).
         row(ProjectSettingsTarget.AFFILIATION_BASIS).let {
@@ -129,5 +129,16 @@ class ProjectSettingsTest {
         assertEquals(11, ui.kindFieldCounts[io.github.lenticualrstone.civilight.model.cast.EntityKind.CHARACTER])
         assertTrue(ui.kindFieldCounts.containsKey(io.github.lenticualrstone.civilight.model.cast.EntityKind.FACTION))
         assertTrue(ui.kindFieldCounts.containsKey(io.github.lenticualrstone.civilight.model.cast.EntityKind.EVENT))
+    }
+
+    @Test
+    fun `설정집 카테고리 row lists the categories and opens the world screen`() {
+        assertEquals(null, row(ProjectSettingsTarget.TERM_CATEGORIES).sub)
+        val made = io.github.lenticualrstone.civilight.domain.world.term.TermCategories.create(
+            ashen, "지명", io.github.lenticualrstone.civilight.domain.world.common.EditContext(newKey = { "CAT-1" }),
+        ) as io.github.lenticualrstone.civilight.domain.world.term.CategoryCreate.Created
+        val row = io.github.lenticualrstone.civilight.feature.library.projectsettings.ProjectSettingsRows.termCategories(made.doc)
+        assertEquals("설정집 카테고리" to "지명", row.title to row.sub)
+        assertEquals(io.github.lenticualrstone.civilight.navigation.TermCategorySettings("P"), routeOf(ProjectSettingsTarget.TERM_CATEGORIES, "P"))
     }
 }

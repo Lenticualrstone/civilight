@@ -90,3 +90,7 @@ data class AffiliationBasisSettings(override val projectKey: Key) : WorldRoute, 
  */
 @Serializable
 data class TagItems(override val projectKey: Key, val tagKey: Key) : WorldRoute, ProjectRoute
+
+/** (0.9.3) 프로젝트 설정 › 설정집 카테고리: make, rename, order and delete the term categories. */
+@Serializable
+data class TermCategorySettings(override val projectKey: Key) : WorldRoute, ProjectRoute
