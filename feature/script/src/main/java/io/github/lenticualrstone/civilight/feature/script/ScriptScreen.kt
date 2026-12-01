@@ -135,7 +135,6 @@ import io.github.lenticualrstone.civilight.feature.script.layers.LayersSheetKey
 import io.github.lenticualrstone.civilight.feature.script.layout.ScriptLayout
 import io.github.lenticualrstone.civilight.feature.script.layout.panelToggleEnter
 import io.github.lenticualrstone.civilight.feature.script.layout.panelToggleExit
-import io.github.lenticualrstone.civilight.ui.window.PanelRail
 import io.github.lenticualrstone.civilight.ui.window.PanelSeamButton
 import io.github.lenticualrstone.civilight.ui.window.PanelSide
 import io.github.lenticualrstone.civilight.ui.window.rememberPanelCollapseState
@@ -154,7 +153,9 @@ import io.github.lenticualrstone.civilight.feature.script.panel.PanelActions
 import io.github.lenticualrstone.civilight.feature.script.panel.PanelContent
 import io.github.lenticualrstone.civilight.feature.script.panel.PanelSheet
 import io.github.lenticualrstone.civilight.feature.script.panel.PanelSheetKey
+import io.github.lenticualrstone.civilight.feature.script.panel.OutlineTab
 import io.github.lenticualrstone.civilight.feature.script.panel.PanelTab
+import io.github.lenticualrstone.civilight.feature.script.panel.SpeakerFocusTab
 import io.github.lenticualrstone.civilight.feature.script.panel.PanelTabBody
 import io.github.lenticualrstone.civilight.feature.script.panel.ScriptSidePanel
 import io.github.lenticualrstone.civilight.feature.script.panel.TabletopPanel
@@ -319,8 +320,12 @@ private fun scriptSheet(
                 val tab by vm.panelTab.collectAsState()
                 val panel by vm.panel.collectAsState()
                 val actions = panelActions(::open, ::close)
+                val openSheet: (SheetKey) -> Unit = ::open
+                val leaveSheet: () -> Unit = ::close
                 PanelSheet(tab, vm::setPanelTab, scrollOf = panelScroll::state) { shown ->
-                    panel?.takeIf { it.tab == shown }?.let { PanelBody(it, wide = false, actions = actions, c = c, vm = vm) }
+                    panel?.takeIf { it.tab == shown }?.let {
+                        PanelBody(it, wide = false, actions = actions, c = c, vm = vm, open = openSheet, leave = leaveSheet)
+                    }
                 }
             }
         }
@@ -499,43 +504,6 @@ private fun scriptSheet(
                 )
             }
         }
-        is io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey -> {
-            {
-                val open = rememberHiddenGate(key.projectKey).open
-                io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetContent(
-                    doc = doc,
-                    unitKey = key.unitKey,
-                    hiddenUnlocked = open,
-                    lensScene = vm.sceneInViewKey,
-                    // Rules-time 4: the position sheet's `렌즈를 이 씬으로 맞추기`, reached from here.
-                    onSetLens = { scene, _ ->
-                        open(PositionSheetKey(route.projectKey, scene, Labels.sceneLocation(doc, scene)))
-                    },
-                    // Scroll within this screen (as `/씬 3`), no new Script route; blank scenes land on their head.
-                    // The scene's first drawn block sits above the input bar (its head shows above it); blank → the head.
-                    onJumpScene = { row ->
-                        vm.aboveInput.tryEmit(c.rows.firstOrNull { it is BlockRow && it.sceneKey == row.sceneKey }?.key ?: row.jumpRowKey)
-                    },
-                    // The scene head's `⋯` menu (STO-07 · SCR-47): `지우기` and the rest.
-                    onSceneMenu = { scene -> open(UnitMenuSheet(route.projectKey, scene)) },
-                    onClose = { close() },
-                )
-            }
-        }
-        is io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerFocusSheetKey -> {
-            {
-                io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerFocusSheetContent(
-                    doc = doc,
-                    hiddenUnlocked = rememberHiddenGate(key.projectKey).open,
-                    unitKey = key.unitKey,
-                    focusedSpeakerKey = null,
-                    onSelectSpeaker = { speakerKey ->
-                        if (speakerKey != null) vm.pickChipSpeaker(speakerKey)
-                    },
-                    onClose = { close() },
-                )
-            }
-        }
         else -> null
     }
 }
@@ -545,9 +513,47 @@ private fun scriptSheet(
  * setting `용어 후보` is on (SCR-33, S-5): `용어 후보 · 등불 · 잇기 · 아님`.
  */
 @Composable
-private fun PanelBody(content: PanelContent, wide: Boolean, actions: PanelActions, c: ScriptContent, vm: ScriptViewModel) {
+private fun PanelBody(
+    content: PanelContent,
+    wide: Boolean,
+    actions: PanelActions,
+    c: ScriptContent,
+    vm: ScriptViewModel,
+    /** Opens a sheet over the screen (the position sheet, the scene menu). */
+    open: (SheetKey) -> Unit,
+    /** Leaves the cover sheet after a jump; nothing for the side panel and the tabletop half. */
+    leave: () -> Unit,
+) {
     val colors = CivilightTheme.colors
     val type = CivilightTheme.type
+    when (content.tab) {
+        // 0.9.3: `씬 목차` and `화자 포커스` (were sheets) are built from the episode, not the selected block.
+        PanelTab.OUTLINE -> {
+            OutlineTab(
+                rows = content.outline.orEmpty(),
+                lensScene = content.lensScene,
+                // Rules-time 4: the position sheet's `렌즈를 이 씬으로 맞추기`, reached from here.
+                onSetLens = { scene -> open(PositionSheetKey(c.doc.project.key, scene, Labels.sceneLocation(c.doc, scene))) },
+                // Scroll within this screen (as `/씬 3`): the scene's first drawn block sits above the input bar; blank → its head.
+                onJumpScene = { row ->
+                    leave()
+                    val rows = vm.content.value?.rows ?: c.rows
+                    vm.aboveInput.tryEmit(rows.firstOrNull { it is BlockRow && it.sceneKey == row.sceneKey }?.key ?: row.jumpRowKey)
+                },
+                // The scene head's `⋯` menu (STO-07 · SCR-47): `지우기` and the rest.
+                onSceneMenu = { scene -> open(UnitMenuSheet(c.doc.project.key, scene)) },
+            )
+            return
+        }
+        PanelTab.SPEAKER_FOCUS -> {
+            SpeakerFocusTab(c.doc, content.speakers.orEmpty()) { speaker ->
+                leave()
+                vm.pickChipSpeaker(speaker)
+            }
+            return
+        }
+        else -> Unit
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (content.tab == PanelTab.REF && c.doc.project.termCandidates) {
             val row = content.selected?.let { key -> c.rows.firstOrNull { it.key == ScriptRowKeys.block(key) } as? BlockRow }
@@ -647,7 +653,8 @@ private fun ScriptFrame(
     // (0.8.0) Continuous physics-driven manuscript layout in 1:1 lockstep with panelState.open (zero 360 ms snap jump).
     val liveOpen = if (seamShown) panelState.open else 0f
     val liveAreaWidth = if (seamShown) {
-        val closedArea = widthDp - ScriptLayout.RAIL_SPACE
+        // 0.9.3: no rail; the closed panel gives the manuscript the full width (the seam button reopens it).
+        val closedArea = widthDp
         val openArea = (widthDp - openPanelWidth).coerceAtLeast(ScriptLayout.COLUMN_MIN)
         closedArea + (openArea - closedArea) * liveOpen
     } else {
@@ -841,6 +848,15 @@ private fun ScriptFrame(
             split != null -> Unit
             ScriptLayout.of(widthDp, panelOpen = true, height = heightDp).panel -> if (!panelOpen) setPanelByWriter(true)
             else -> sheets.open(PanelSheetKey(route.projectKey))
+        }
+    }
+    /** Shows [tab] wherever the panel lives now: the tabletop half, the side panel (reopened), or the cover sheet. */
+    fun openPanelTab(tab: PanelTab) {
+        vm.setPanelTab(tab)
+        when {
+            split != null -> Unit
+            ScriptLayout.of(widthDp, panelOpen = true, height = heightDp).panel -> if (!panelOpen) setPanelByWriter(true)
+            sheets.top !is PanelSheetKey -> sheets.open(PanelSheetKey(route.projectKey))
         }
     }
     fun openFind(replace: Boolean = false) {
@@ -1130,8 +1146,8 @@ private fun ScriptFrame(
         }
     }
 
-    val railOnLeft = scriptSettings.miniRailSide == io.github.lenticualrstone.civilight.model.app.MiniRailSide.LEFT
-    val panelSide = if (railOnLeft) PanelSide.START else PanelSide.END
+    // 0.9.3: tools on the right, navigation on the left (the drawer); the stored rail side is no longer read.
+    val panelSide = PanelSide.END
     Box(
         Modifier
             .fillMaxSize()
@@ -1139,7 +1155,7 @@ private fun ScriptFrame(
     ) {
         Box(
             Modifier
-                .align(if (railOnLeft) Alignment.TopEnd else Alignment.TopStart)
+                .align(Alignment.TopStart)
                 .then(if (upperSettled) Modifier.fillMaxHeight() else Modifier.height(upperHeight.dp))
                 .width(layout.areaWidth.dp),
         ) {
@@ -1169,9 +1185,8 @@ private fun ScriptFrame(
                                     line = if (c.readOnly) WriteCopy.READ_ONLY_LINE else header.line,
                                     positionLabel = header.positionLabel,
                                     wide = wide,
-                                    onPositionLabel = {
-                                        sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey(route.projectKey, c.unitKey))
-                                    },
+                                    // 0.9.3: the position label opens the tools' `씬 목차` tab (cover: the panel sheet).
+                                    onPositionLabel = { openPanelTab(PanelTab.OUTLINE) },
                                     onLayers = ::openLayers,
                                     onFind = { openFind() },
                                     back = if (io.github.lenticualrstone.civilight.ui.nav.LocalPaneRole.current == io.github.lenticualrstone.civilight.ui.nav.PaneRole.DETAIL) null
@@ -1183,9 +1198,12 @@ private fun ScriptFrame(
                                     },
                                     onTimelineToggle = if (!wide && (hasExplicitPlotScenes || branches.isNotEmpty())) ({ coverTimelineOpen = !coverTimelineOpen }) else null,
                                     timelineShown = showTimeline,
-                                    onWorkspaceDrawer = if (!seamShown) {
-                                        io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current?.let { d -> { d.open() } }
-                                    } else null,
+                                    // 0.9.3: the script has no own rail. Unfolded, the workspace rail (the collapsed drawer) sits on the left;
+                                    // the header's drawer button is only for screens without it (the cover screen).
+                                    onWorkspaceDrawer = if (io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceRailShown.current) null
+                                    else io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current?.let { d -> { d.open() } },
+                                    // Keeps the bar's buttons clear of the panel toggle while the panel is closed.
+                                    endInset = if (seamShown) (io.github.lenticualrstone.civilight.ui.window.PanelRules.REOPEN_SIZE * (1f - liveOpen)).dp else 0.dp,
                                     soundscapeActive = soundscape.anyActive,
                                     onSoundscapeToggle = if (scriptSettings.labSoundscape) ({ soundscapeOpen = !soundscapeOpen }) else null,
                                     sprintProgress = if (scriptSettings.labSprintLightBar) sprintProgress else null,
@@ -1245,7 +1263,11 @@ private fun ScriptFrame(
                                 onOpenLinkPicker = { sheets.open(DraftLinkSheetKey(route.projectKey)) },
                                 onQuickNewScene = { vm.nextScene(sceneKey) },
                                 onEditCurrentSceneWhere = { sceneKey?.let { sheets.open(SceneWhereSheet(route.projectKey, it)) } },
-                                onOpenOutline = { sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey(route.projectKey, c.unitKey)) },
+                                onOpenOutline = {
+                                    leadingPopupOpen = false
+                                    keyboard?.hide()
+                                    openPanelTab(PanelTab.OUTLINE)
+                                },
                                 onDismiss = { leadingPopupOpen = false },
                             )
                         }
@@ -1549,127 +1571,16 @@ private fun ScriptFrame(
             }
         }
         val panelWidth = openPanelWidth
-        if (seamShown) {
-            val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            val paneSplits = io.github.lenticualrstone.civilight.ui.window.LocalPaneSplits.current
-            fun openProjectModuleKeepingCollapsed(destModule: String?, destRoute: io.github.lenticualrstone.civilight.navigation.Route) {
-                if (destModule != null && panelState.closed) {
-                    paneSplits.setPanelClosed(destModule, true)
-                }
-                deps.navigator.push(destRoute)
-            }
-            // (0.8.0) Unified workspace backbone shared with SplitPanes so switching between Script and World/Cast feels continuous.
-            val workspaceActions = listOf(
-                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                    icon = IconId.User,
-                    label = "인물",
-                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.CAST, io.github.lenticualrstone.civilight.navigation.CastList(route.projectKey)) },
-                ),
-                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                    icon = IconId.Book,
-                    label = "세계",
-                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.WORLD, io.github.lenticualrstone.civilight.navigation.World(route.projectKey)) },
-                ),
-                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                    icon = IconId.Map,
-                    label = "지도",
-                    onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.MapList(route.projectKey)) },
-                ),
-                io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                    icon = IconId.Clock,
-                    label = "연표",
-                    onClick = { openProjectModuleKeepingCollapsed(PaneSplit.Modules.TIMELINE, io.github.lenticualrstone.civilight.navigation.Timeline(route.projectKey)) },
-                ),
-            )
-            // Contextual script tools separated cleanly below the workspace backbone.
-            val scriptContextActions = scriptSettings.miniRailScript.mapNotNull { item ->
-                when (item) {
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.TIME ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Clock,
-                            label = "시간",
-                            active = !panelState.closed && panelTab == PanelTab.TIME,
-                            onClick = { vm.setPanelTab(PanelTab.TIME); panelState.setClosed(false) },
-                        )
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.REF ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Paper,
-                            label = "참고",
-                            active = !panelState.closed && panelTab == PanelTab.REF,
-                            onClick = { vm.setPanelTab(PanelTab.REF); panelState.setClosed(false) },
-                        )
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.PROPS ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Sliders,
-                            label = "속성",
-                            active = !panelState.closed && panelTab == PanelTab.PROPS,
-                            onClick = { vm.setPanelTab(PanelTab.PROPS); panelState.setClosed(false) },
-                        )
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.MODS ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Grid,
-                            label = "모듈",
-                            active = !panelState.closed && panelTab == PanelTab.MODS,
-                            onClick = { vm.setPanelTab(PanelTab.MODS); panelState.setClosed(false) },
-                        )
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.OUTLINE ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Outline,
-                            label = "씬 목차",
-                            onClick = {
-                                sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.ScriptOutlineSheetKey(route.projectKey, c.unitKey))
-                            },
-                        )
-                    io.github.lenticualrstone.civilight.model.app.MiniRailScriptItem.SPEAKER_FOCUS ->
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Spark,
-                            label = "화자 포커스",
-                            onClick = {
-                                sheets.open(io.github.lenticualrstone.civilight.feature.script.synergy.SpeakerFocusSheetKey(route.projectKey, c.unitKey))
-                            },
-                        )
-                }
-            }
-            val unlockState by deps.unlock.state.collectAsState()
-            val footerActions = buildList {
-                if (unlockState.anythingOpen) {
-                    add(
-                        io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                            icon = IconId.Lock,
-                            label = "다시 잠그기",
-                            onClick = { deps.unlock.relockNow() },
-                        ),
-                    )
-                }
-                add(
-                    io.github.lenticualrstone.civilight.ui.window.MiniRailAction(
-                        icon = IconId.Settings,
-                        label = "앱 설정",
-                        onClick = { deps.navigator.push(io.github.lenticualrstone.civilight.navigation.Settings) },
-                    ),
-                )
-            }
-            PanelRail(
-                state = panelState,
-                side = panelSide,
-                modifier = Modifier.align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd),
-                topInset = statusTop,
-                actions = workspaceActions,
-                contextActions = scriptContextActions,
-                footerActions = footerActions,
-            )
-        }
         // (0.8.0) Continuous spring-driven side panel slide with accurate edge direction & dynamic seam depth shadow.
         if (seamShown && !panelState.gone) {
             val actions = scriptPanelActions(route, deps, vm, gate.open, open = { sheets.open(it) }, leave = {})
-            val shiftSign = if (railOnLeft) -1f else 1f
             Box(
                 Modifier
-                    .align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd)
+                    .align(Alignment.TopEnd)
                     .fillMaxHeight()
                     .graphicsLayer {
                         val shiftDp = io.github.lenticualrstone.civilight.ui.window.PanelRules.panelShift(panelWidth, panelState.panelIn)
-                        translationX = shiftSign * shiftDp.dp.toPx()
+                        translationX = shiftDp.dp.toPx()
                         alpha = panelState.panelAlpha
                     },
             ) {
@@ -1678,9 +1589,8 @@ private fun ScriptFrame(
                     onSelectTab = vm::setPanelTab,
                     scrollOf = panelScroll::state,
                     width = panelWidth.dp,
-                    onStartEdge = railOnLeft,
                 ) { tab ->
-                    panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm) }
+                    panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm, open = { k -> sheets.open(k) }, leave = {}) }
                 }
             }
         }
@@ -1689,7 +1599,7 @@ private fun ScriptFrame(
                 panelState,
                 panelSide,
                 panelDp = { panelWidth },
-                modifier = Modifier.align(if (railOnLeft) Alignment.TopStart else Alignment.TopEnd).fillMaxSize(),
+                modifier = Modifier.align(Alignment.TopEnd).fillMaxSize(),
                 topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             )
         }
@@ -1708,7 +1618,7 @@ private fun ScriptFrame(
                     modifier = Modifier.padding(top = (lastSplit.upper + lastSplit.gap).dp).height(lastSplit.lower.dp).fillMaxWidth(),
                     commandArea = bottomContent,
                 ) { tab ->
-                    panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm) }
+                    panel?.takeIf { it.tab == tab }?.let { PanelBody(it, wide = true, actions = actions, c = c, vm = vm, open = { k -> sheets.open(k) }, leave = {}) }
                 }
             }
         }

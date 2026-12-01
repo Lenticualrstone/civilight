@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import io.github.lenticualrstone.civilight.designsystem.theme.animatedFraction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -109,6 +110,8 @@ fun ScriptTopBar(
     onSoundscapeToggle: (() -> Unit)? = null,
     /** (0.8.0, Labs) Optional silent sprint progress hairline (0f..1f) along the bottom edge of the top bar. */
     sprintProgress: Float? = null,
+    /** (0.9.3) Room kept after the last button for the side panel's toggle while the panel is closed. */
+    endInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val colors = CivilightTheme.colors
     // (0.7.3) Slim 68 dp top bar height eliminates the dead vertical gap above the Plot Timeline strip.
@@ -145,12 +148,14 @@ fun ScriptTopBar(
             if (onLayers != null) io.github.lenticualrstone.civilight.designsystem.component.CivilightIconButton(
                 io.github.lenticualrstone.civilight.designsystem.icon.IconButtonSpec.DISPLAY_LAYERS, onLayers,
             )
+            // 0.9.3: the drawer is `Menu` (as on Home); `Panel` stays the tool panel's own toggle beside it.
             if (onWorkspaceDrawer != null) CivilightIconButton(
-                IconId.Panel,
-                io.github.lenticualrstone.civilight.ui.window.PanelCopy.OPEN,
+                IconId.Menu,
+                ScriptCopy.OPEN_MENU,
                 onWorkspaceDrawer,
                 tint = colors.ink2,
             )
+            if (endInset > 0.dp) androidx.compose.foundation.layout.Spacer(Modifier.width(endInset))
         }
         if (sprintProgress != null) {
             val clamped = sprintProgress.coerceIn(0f, 1f)

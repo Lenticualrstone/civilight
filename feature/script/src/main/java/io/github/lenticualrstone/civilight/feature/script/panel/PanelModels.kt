@@ -16,17 +16,22 @@ import io.github.lenticualrstone.civilight.model.script.ScriptPanelTab
 import io.github.lenticualrstone.civilight.model.script.StagePosition
 import java.time.ZoneId
 
-/** Tabs of the side panel and the cover panel sheet (SCR-31): `시간 · 참고 · 속성 · 모듈`. */
+/**
+ * Tabs of the side panel, the cover panel sheet and the tabletop half (SCR-31):
+ * `시간 · 참고 · 속성 · 모듈 · 씬 목차 · 화자 포커스` (0.9.3: the script's tools all live here, on the right).
+ */
 enum class PanelTab(val label: String, val stored: ScriptPanelTab) {
     TIME(ScriptCopy.TAB_TIME, ScriptPanelTab.TIME),
     REF(ScriptCopy.TAB_REF, ScriptPanelTab.REF),
     PROPS(ScriptCopy.TAB_PROPS, ScriptPanelTab.PROPS),
     MODS(ScriptCopy.TAB_MODS, ScriptPanelTab.MODULES),
+    OUTLINE(ScriptCopy.TAB_OUTLINE, ScriptPanelTab.OUTLINE),
+    SPEAKER_FOCUS(ScriptCopy.TAB_SPEAKER_FOCUS, ScriptPanelTab.SPEAKER_FOCUS),
     ;
 
     companion object {
-        /** Tabs with content, in the drawn order `시간 · 참고 · 속성 · 모듈` (SCR-31, SCR-35). */
-        val BUILT: List<PanelTab> = listOf(TIME, REF, PROPS, MODS)
+        /** Tabs with content, in the drawn order (SCR-31, SCR-35; 0.9.3 fixed order). */
+        val BUILT: List<PanelTab> = listOf(TIME, REF, PROPS, MODS, OUTLINE, SPEAKER_FOCUS)
 
         /** The swipe row's buttons (SCR-30), also drawn in the command row: `◆ 시간 · 참고 · 속성`. */
         val SWIPE: List<PanelTab> = listOf(TIME, REF, PROPS)
