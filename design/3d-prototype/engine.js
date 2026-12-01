@@ -948,11 +948,25 @@ fn hazeOne(eye: vec3f, dir: vec3f, t1: f32, lp: vec3f, size: f32, reach: f32) ->
 }
 `;
 const WGSL_COMPOSITE = WGSL_POST + /* wgsl */`
-struct Comp { size: vec4f, bg: vec4f, info: vec4f, rects: array<vec4f, ${MAX_VP}>, prm: array<vec4f, ${MAX_VP}> };
+struct Comp { size: vec4f, bg: vec4f, info: vec4f, rects: array<vec4f, ${MAX_VP}>, prm: array<vec4f, ${MAX_VP}>, ts: array<vec4f, ${MAX_VP}>, ts2: array<vec4f, ${MAX_VP}>, cg: array<vec4f, ${MAX_VP}> };
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var blm: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var<uniform> C: Comp;
+@group(0) @binding(4) var tsT: texture_2d<f32>;   // tilt-shift blur pyramid (level 0 = half res)
+// tilt-shift: ts = (focus y 0..1 in the viewport, band half width (viewport heights), angle rad, max blur lod)
+//             ts2 = (edge softness, upper-side scale, lower-side scale, focus x 0..1)
+fn tsSample(uv: vec2f, lod: f32, r: vec4f) -> vec3f {
+  let lo = r.xy / C.size.xy; let hi = (r.xy + r.zw) / C.size.xy;
+  let tx = exp2(lod + 1.0) / C.size.xy;
+  let o = tx * 0.75;
+  var c = vec3f(0.0);
+  c += textureSampleLevel(tsT, smp, clamp(uv + vec2f(o.x, o.y * 0.35), lo + tx, hi - tx), lod).rgb;
+  c += textureSampleLevel(tsT, smp, clamp(uv + vec2f(-o.x * 0.35, o.y), lo + tx, hi - tx), lod).rgb;
+  c += textureSampleLevel(tsT, smp, clamp(uv + vec2f(-o.x, -o.y * 0.35), lo + tx, hi - tx), lod).rgb;
+  c += textureSampleLevel(tsT, smp, clamp(uv + vec2f(o.x * 0.35, -o.y), lo + tx, hi - tx), lod).rgb;
+  return c * 0.25;
+}
 fn neutral(cin: vec3f) -> vec3f {   // Khronos PBR Neutral
   let sc = 0.76; let des = 0.15;
   let x = min(cin.r, min(cin.g, cin.b));
@@ -975,20 +989,45 @@ fn toSrgb(c: vec3f) -> vec3f {
   let p = fc.xy;
   var cov = 0.0;
   var prm = vec4f(0.0, 1.0, 1.0, 0.0);
+  var vi = -1;
   let n = i32(C.info.x);
   for (var i = 0; i < n; i++) {
     let r = C.rects[i]; let rad = C.prm[i].x; let hs = r.zw * 0.5;
     let q = abs(p - (r.xy + hs)) - (hs - vec2f(rad));
     let d = length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - rad;
     let c = clamp(0.5 - d, 0.0, 1.0);
-    if (c > cov) { cov = c; prm = C.prm[i]; }
+    if (c > cov) { cov = c; prm = C.prm[i]; vi = i; }
   }
   let bg = C.bg.rgb;
   if (cov <= 0.0) { return vec4f(bg, 1.0); }
-  var h = textureLoad(hdr, vec2i(clamp(p, vec2f(0.0), C.size.xy - 1.0)), 0).rgb * prm.y;
+  var h = textureLoad(hdr, vec2i(clamp(p, vec2f(0.0), C.size.xy - 1.0)), 0).rgb;
+  var ts = vec4f(0.0); var ts2 = vec4f(0.0); var cg = vec4f(1.0, 1.0, 0.0, 0.0);
+  var r = vec4f(0.0, 0.0, C.size.xy);
+  if (vi >= 0) { ts = C.ts[vi]; ts2 = C.ts2[vi]; cg = C.cg[vi]; r = C.rects[vi]; }
+  let lp = (p - r.xy) / max(r.zw, vec2f(1.0));
+  if (ts.w > 0.0 && C.info.y > 0.5) {
+    let q = vec2f((lp.x - ts2.w) * r.z / max(r.w, 1.0), lp.y - ts.x);
+    let dl = -sin(ts.z) * q.x + cos(ts.z) * q.y;
+    let side = select(ts2.z, ts2.y, dl < 0.0);
+    let a = smoothstep(ts.y, ts.y + max(ts2.x, 1e-3), abs(dl)) * side;
+    let lod = clamp(a, 0.0, 1.0) * ts.w;
+    if (lod > 0.02) {
+      let b = tsSample(p / C.size.xy, max(lod - 1.0, 0.0), r);
+      h = mix(h, b, clamp(lod, 0.0, 1.0));
+    }
+  }
+  h *= prm.y;
   h += textureSampleLevel(blm, smp, p / C.size.xy, 0.0).rgb * C.size.z * prm.z;
   var m: vec3f;
   if (C.size.w > 0.5) { m = aces(h); } else { m = neutral(h); }
+  m = clamp(m, vec3f(0.0), vec3f(1.0));
+  // grade (miniature look): cg = (saturation, contrast, vignette, warmth)
+  let l = dot(m, vec3f(0.2126, 0.7152, 0.0722));
+  m = max(mix(vec3f(l), m, cg.x), vec3f(0.0));
+  m = clamp((m - 0.18) * cg.y + 0.18, vec3f(0.0), vec3f(1.0));
+  m *= vec3f(1.0 + cg.w * 0.06, 1.0, 1.0 - cg.w * 0.06);
+  let vd = length((lp - 0.5) * vec2f(1.0, r.w / max(r.z, 1.0)) * 1.25);
+  m *= 1.0 - cg.z * smoothstep(0.35, 0.95, vd);
   var s = toSrgb(clamp(m, vec3f(0.0), vec3f(1.0))) + (ign(p) - 0.5) / 255.0;
   return vec4f(mix(bg, s, cov), 1.0);
 }
@@ -1180,6 +1219,7 @@ class Viewport {
     this.radius = o.radius ?? 16; this.exposure = o.exposure ?? 1; this.bloom = o.bloom ?? 1;
     this.bloomThreshold = o.bloomThreshold ?? null; this.bloomKnee = o.bloomKnee ?? null;
     this.live = !!o.live; this.dirty = true; this.renders = 0; this.visible = false;
+    this.tiltShift = o.tiltShift || null; this.grade = o.grade || null;   // ENGINE_API.md 'Tilt-shift (v3)'
     this.px = { x: 0, y: 0, w: 0, h: 0 }; this._key = '';
     this._data = new Float32Array(FRAME_FLOATS);
     const d = engine.device;
@@ -1309,8 +1349,8 @@ class Engine {
     this.pipelines = { opaque: opq, opaqueDouble: opq2, transBack: back, sky, trans: tr, transDouble: tr2, shadow: sh, bloomDown: pre, bloomUp: blur, composite: comp, haze };
     this._bloomRectBuf = d.createBuffer({ size: (4 + MAX_VP * 8) * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this._bloomRectData = new Float32Array(4 + MAX_VP * 8);
-    this._compBuf = d.createBuffer({ size: (12 + MAX_VP * 8) * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this._compData = new Float32Array(12 + MAX_VP * 8);
+    this._compBuf = d.createBuffer({ size: (12 + MAX_VP * 20) * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this._compData = new Float32Array(12 + MAX_VP * 20);
     const err = await d.popErrorScope();
     if (err) { reportError('init', err.message); this._failed = true; }
     if (this.o.deviceTilt && 'DeviceOrientationEvent' in window) {
@@ -1395,9 +1435,21 @@ class Engine {
       const b = pbuf([1 / dims[i + 1][0], 1 / dims[i + 1][1], 0, this.o.bloom.radius]); this._bloomPassBufs.push(b);
       this._bgUp.push(bg(P.bloomUp, this._bloomViews[i + 1], b));
     }
+    // tilt-shift blur pyramid: one texture with mips (level 0 = half res), built with the bloom down shader (no prefilter)
+    this._tsTex?.destroy();
+    const tsLv = Math.max(1, Math.min(6, Math.floor(Math.log2(Math.max(2, Math.min(W, H) / 8)))));
+    this._tsTex = d.createTexture({ label: 'tiltshift', size: [Math.max(1, W >> 1), Math.max(1, H >> 1)], mipLevelCount: tsLv, format: 'rgba16float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    this._tsViews = []; this._bgTs = [];
+    for (let i = 0; i < tsLv; i++) {
+      this._tsViews.push(this._tsTex.createView({ baseMipLevel: i, mipLevelCount: 1 }));
+      const sw = i ? Math.max(1, (W >> 1) >> (i - 1)) : W, sh2 = i ? Math.max(1, (H >> 1) >> (i - 1)) : H;
+      const b = pbuf([1 / sw, 1 / sh2, 0, 1]); this._bloomPassBufs.push(b);
+      this._bgTs.push(bg(P.bloomDown, i ? this._tsViews[i - 1] : hv, b));
+    }
     this._bgComp = d.createBindGroup({ layout: P.composite.getBindGroupLayout(0), entries: [
       { binding: 0, resource: hv }, { binding: 1, resource: this._bloomViews[0] },
-      { binding: 2, resource: this._linSmp }, { binding: 3, resource: { buffer: this._compBuf } }] });
+      { binding: 2, resource: this._linSmp }, { binding: 3, resource: { buffer: this._compBuf } },
+      { binding: 4, resource: this._tsTex.createView() }] });
     this.invalidateAll();
   }
   _ensureScratch(w, h) {
@@ -1575,17 +1627,31 @@ class Engine {
     C.set([W, H, this.o.bloom.strength / nLv, this.o.toneMapping === 'aces' ? 1 : 0], 0);
     C.set(hexToSrgb(this.o.background), 4);
     C[8] = vis.length;
-    vis.forEach((v, i) => { C.set([v.px.x, v.px.y, v.px.w, v.px.h], 12 + i * 4); C.set([v.radius * dpr, v.exposure, v.bloom, 0], 12 + MAX_VP * 4 + i * 4); });
+    let anyTs = false;
+    vis.forEach((v, i) => {
+      C.set([v.px.x, v.px.y, v.px.w, v.px.h], 12 + i * 4); C.set([v.radius * dpr, v.exposure, v.bloom, 0], 12 + MAX_VP * 4 + i * 4);
+      const t = v.tiltShift, g = v.grade;
+      if (t && (t.strength ?? 4) > 0) {
+        anyTs = true;
+        C.set([t.focus ?? 0.55, t.width ?? 0.1, t.angle ?? 0, Math.min(this._tsViews.length, t.strength ?? 4)], 12 + MAX_VP * 8 + i * 4);
+        C.set([t.soft ?? 0.22, t.upper ?? 1, t.lower ?? 1, t.focusX ?? 0.5], 12 + MAX_VP * 12 + i * 4);
+      }
+      C.set(g ? [g.saturation ?? 1, g.contrast ?? 1, g.vignette ?? 0, g.warmth ?? 0] : [1, 1, 0, 0], 12 + MAX_VP * 16 + i * 4);
+    });
+    C[9] = anyTs ? 1 : 0;
     d.queue.writeBuffer(this._compBuf, 0, C);
     const full = (pipe, bg, view) => {
       const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
       p.setPipeline(pipe); p.setBindGroup(0, bg); p.draw(3); p.end();
     };
-    if (this.o.bloom.strength > 0) {
+    if (this.o.bloom.strength > 0 || anyTs) {
       const B = this._bloomRectData, ob = this.o.bloom;
       B.fill(0); B.set([W, H, vis.length, 0], 0);
       vis.forEach((v, i) => { B.set([v.px.x, v.px.y, v.px.w, v.px.h], 4 + i * 4); B.set([v.bloomThreshold ?? ob.threshold, v.bloomKnee ?? ob.knee, 0, 0], 4 + MAX_VP * 4 + i * 4); });
       d.queue.writeBuffer(this._bloomRectBuf, 0, B);
+    }
+    if (anyTs) for (let i = 0; i < this._tsViews.length; i++) full(P.bloomDown, this._bgTs[i], this._tsViews[i]);
+    if (this.o.bloom.strength > 0) {
       for (let i = 0; i < nLv; i++) full(P.bloomDown, this._bgDown[i], this._bloomViews[i]);
       for (let i = nLv - 2; i >= 0; i--) {
         const p = enc.beginRenderPass({ colorAttachments: [{ view: this._bloomViews[i], loadOp: 'load', storeOp: 'store' }] });
