@@ -27,7 +27,7 @@ export const BASALT_PALETTE = {
   sand: '#3A3B40', wetSand: '#2A2B30', seabed: '#4E5560', deepBed: '#2C4656', grass: '#5E6B4A', rock: '#3A3C42', cut: '#2B2D33',
   basalt: '#3B3D44', basaltTop: '#565961', wet: '#24262B', algae: '#3E4A33', moss: '#55603F',
   soil: '#4A4236', grass: '#7C7F52', grassDry: '#A69A6C', grassDead: '#8A7A5E',   // sparse, wind-bleached steppe turf on top
-  glass: '#8FEBE2', glassDeep: '#22B8B4', glassCore: '#2A8E8C',
+  glass: '#D2FBF6', glassDeep: '#38CFC6', glassCore: '#2A8E8C',
   spray: '#EEF3F5',
 };
 
@@ -106,8 +106,11 @@ function buildColumns(shape, pal, seed, glassShare) {
     cells.set(q + ',' + r, { x, z, top: t, glass: isGlass });
     if (isGlass) {
       const m = E.extrude(shapeP, { depth: len, bevel: Math.min(0.006, rad * 0.12), bevelSegments: 2 });
-      const core = E.extrude(shapeP.map(([a, b]) => [a * 0.8, b * 0.8]), { depth: Math.max(0.01, len - 0.012), bevel: 0.003, bevelSegments: 1 });
-      glass.push({ mesh: E.transformMesh(m, M), core: E.transformMesh(core, M), rad, top: t, x, z, lone });
+      // opaque core only below the waterline (the water shader sees only opaque surfaces); above it the column stays clear glass
+      const cl = Math.min(len, level - 0.012);
+      const core = cl > 0.02 ? E.transformMesh(E.extrude(shapeP.map(([a, b]) => [a * 0.82, b * 0.82]), { depth: cl, bevel: 0.003, bevelSegments: 1 }),
+        E.mat4.trs([x, cl / 2, z], [-Math.PI / 2 + tilt[0], 0, tilt[1]])) : null;
+      glass.push({ mesh: E.transformMesh(m, M), core, rad, top: t, x, z, lone });
       return;
     }
     const patch = rng.fbm2(x * 2.1 + 31, z * 2.1 - 9, { octaves: 2 });
@@ -343,15 +346,17 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
   if (steppe) add(steppe, { color: '#FFFFFF', roughness: 0.85, specular: 0.4, doubleSided: true }, { position: [0, base, 0] });
 
   // aqua glass columns: one transmissive item each (own origin for the back-to-front sort)
+  // clear aqua glass: light tint (long absorption distance), no inner glow, sharp reflections, back faces refract too
   const glassMat = (rad) => ({
-    color: pal.glass, transmission: 1, ior: 1.52, roughness: 0.04, thickness: rad * 2.2, refraction: 0.6,
-    attenuationColor: pal.glassDeep, attenuationDistance: rad * 4.5, scatter: 0.5, dispersion: 0.02,
-    emissive: pal.glassDeep, emissiveStrength: 0.12, specular: 1, clearcoat: 0.6, clearcoatRoughness: 0.05,
+    color: pal.glass, transmission: 1, ior: 1.52, roughness: 0.02, thickness: rad * 2.2, refraction: 1.0,
+    attenuationColor: pal.glassDeep, attenuationDistance: rad * 7, scatter: 0.45, dispersion: 0.04, emissive: pal.glassDeep, emissiveStrength: 0.18,
+    specular: 1, clearcoat: 1, clearcoatRoughness: 0.02, innerFaces: true,
   });
   for (const g of cols.glass) add(g.mesh, glassMat(g.rad), { position: [0, base, 0] });
   // opaque aqua core inside every glass column: transmissive shells are not in the opaque buffer the water samples,
   // so without it a submerged glass column vanishes (or leaves a hole) under the sea surface
-  if (cols.glass.length) add(E.mergeMeshes(cols.glass.map((g) => g.core)), { color: pal.glassCore, roughness: 0.12, specular: 1, clearcoat: 1, clearcoatRoughness: 0.05,
+  const cores = cols.glass.map((g) => g.core).filter(Boolean);
+  if (cores.length) add(E.mergeMeshes(cores), { color: pal.glassCore, roughness: 0.12, specular: 1, clearcoat: 1, clearcoatRoughness: 0.05,
     emissive: pal.glassDeep, emissiveStrength: 0.1, castShadow: false }, { position: [0, base, 0] });
   const prepassMesh = cols.glass.length ? E.transformMesh(E.mergeMeshes(cols.glass.map((g) => g.mesh)), E.mat4.translation([0, base, 0])) : null;
 
