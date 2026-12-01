@@ -175,7 +175,8 @@ export async function createWorldView(engine, world, o = {}) {
 
   // ── terrain ──
   const colorFn = groundColorFn(w);
-  const NEAR = mode === 'detail' ? 200 : 168;
+  const low = o.quality === 'low';
+  const NEAR = low ? 84 : mode === 'detail' ? 200 : 168;
   let hGrid = null;
   if (!ter.void) {
     if (block) {
@@ -216,7 +217,7 @@ export async function createWorldView(engine, world, o = {}) {
       hGrid = sampleGrid(ter.h, NEAR, S, 0, 0);
       add(gridMesh(hGrid, NEAR, S, 0, 0, colorFn, { lvFn: levelFn }), { color: '#FFFFFF', roughness: 0.9 });
       if (!cave && r.kind !== 'tank') {   // far terrain to the horizon (no shadows), sunk under the near patch
-        const FN = 150, far = sampleGrid((x, z) => ter.h(x, z) * (1 + Math.max(0, Math.hypot(x, z) - 60) * 0.004), FN, WORLD.far, 0, 0);
+        const FN = low ? 64 : 150, far = sampleGrid((x, z) => ter.h(x, z) * (1 + Math.max(0, Math.hypot(x, z) - 60) * 0.004), FN, WORLD.far, 0, 0);
         add(gridMesh(far, FN, WORLD.far, 0, 0, colorFn, { lvFn: levelFn, holeHalf: half - 1.5, sink: 0.6 }), { color: '#FFFFFF', roughness: 0.95, castShadow: false });
       }
       if (cave && ter.ceil && mode === 'detail') {
@@ -236,8 +237,8 @@ export async function createWorldView(engine, world, o = {}) {
 
   // ── liquid surface ──
   let liquid = null;
-  if (levelFn && liquidKindName && !(underwater && mode !== 'block' && r.kind !== 'tank' && false)) {
-    liquid = buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind: liquidKindName, hGrid });
+  if (levelFn && liquidKindName && !(underwater && mode !== 'block')) {
+    liquid = buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind: liquidKindName, hGrid, low });
     disposers.push(liquid.dispose);
   }
   if (ter.frozen) add(E.plane({ width: S * 2, depth: S * 2 }), { color: '#CFE6F2', roughness: 0.15, clearcoat: 0.8, castShadow: false }, { position: [0, 0.01, 0] });
@@ -249,7 +250,7 @@ export async function createWorldView(engine, world, o = {}) {
   const lightsWanted = [];
   const variants = new Map();
   const getVariant = (b, k, spec) => { const key = b + ':' + k + ':' + (spec?.glow ? 'g' : '') + (spec?.snowy ? 's' : '') + (spec?.big ? 'b' : ''); if (!variants.has(key)) variants.set(key, buildProp(b, hash32(w.seed + key), { ...ctx, spec, snowy: P.snowCover })); return variants.get(key); };
-  let props = w.props.slice();
+  let props = low ? w.props.filter((p, i) => p.group !== 'static' || /grassTuft|flowerPatch|fern|reeds|shells|pebbles|mossClump|crystalTuft/.test(p.b) ? i % 3 === 0 : true) : w.props.slice();
   // devastation / options add or swap props
   if (dev.dead > 0.3) props = props.map((p) => (/palm|conifer|broadleaf|birch|willow|acacia|jungleTree/.test(p.b) && p.rnd < dev.dead ? { ...p, b: 'deadTree' } : p)).filter((p) => !(/grassTuft|flowerPatch|fern|bush/.test(p.b) && p.rnd < dev.dead * 0.8));
   if (dev.burnt > 0.3) props = props.map((p) => (/palm|conifer|broadleaf|birch|willow|acacia|jungleTree|bush/.test(p.b) && p.rnd < dev.burnt ? { ...p, b: 'deadTree' } : p)).filter((p) => !(/grassTuft|flowerPatch|fern/.test(p.b) && p.rnd < dev.burnt));
@@ -374,9 +375,9 @@ export async function createWorldView(engine, world, o = {}) {
     if (liquid) liquid.draw(ctx);
     if (useOverlay) { p.setPipeline(pipes.overlay); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, ovBG); p.setBindGroup(2, ctx.bindGroups.trans); p.draw(3); }
     if (wCount) {
-      const cam = ctx.camera.eye, hs = underwater ? 8 : 9;
-      dev2.queue.writeBuffer(wBuf, 0, new Float32Array([cam[0], cam[1] + (wkind === 2 ? -hs * 0.6 : 0), cam[2], hs, wCount, wkind, 1, wSize * (mode === 'toy' ? 3 : 1), wind[0], wind[1], 1 + gust * 3, -99, ...lin(wCol[0]), wCol[1]]));
-      p.setPipeline(pipes.weather[additiveW ? 0 : 1]); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, wBG); p.draw(6, wCount);
+      const cam = mode === 'toy' ? [focus3[0], focus3[1] + (underwater ? 2 : 3), focus3[2]] : ctx.camera.eye, hs = mode === 'toy' ? 9 : underwater ? 8 : 9;
+      dev2.queue.writeBuffer(wBuf, 0, new Float32Array([cam[0], cam[1] + (wkind === 2 ? -hs * 0.6 : 0), cam[2], hs, wCount, wkind, 1, wSize * (mode === 'toy' ? 1.6 : 1), wind[0], wind[1], 1 + gust * 3, -99, ...lin(wCol[0]), wCol[1]]));
+      p.setPipeline(pipes.weather[additiveW ? 0 : 1]); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, wBG); p.draw(6, mode === 'toy' ? Math.round(wCount * 0.35) : wCount);
     }
     if (bursts.length) {
       for (const add of [true, false]) {
@@ -502,6 +503,7 @@ export async function createWorldView(engine, world, o = {}) {
     if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; return new LookCamera({ eye: v.eye, target: v.target, fov: 58, far: 900 }); }
     if (mode === 'block') return new E.OrbitCamera({ target: [block.cx, (block._bottom + w.focusY) / 2 + 0.2, block.cz], yaw: block.rot + 0.75, pitch: 0.55, distance: block.size * 2.6, fov: 30, minDistance: block.size, maxDistance: block.size * 6, far: 400 });
     const T = w.toy;
+    if (underwater) { const top = (ter.surface ?? 8) - 0.6, dist = Math.min(T.distance * 0.55, (top - w.focusY) / Math.sin(0.55)); return new E.OrbitCamera({ target: [w.focus[0], w.focusY + 0.4, w.focus[1]], yaw: T.yaw, pitch: 0.5, distance: Math.max(4, dist), fov: 34, minDistance: 3, maxDistance: 30, minPitch: 0.1, maxPitch: 1.2, far: 400 }); }
     return new E.OrbitCamera({ target: [w.focus[0], w.focusY + (cave ? 0.6 : 0.2), w.focus[1]], yaw: T.yaw, pitch: T.pitch, distance: T.distance, fov: 26, minDistance: 5, maxDistance: 45, minPitch: 0.2, maxPitch: 1.35, far: 900 });
   };
   const toyCam = opt.toyCamera || {};
@@ -518,7 +520,7 @@ export async function createWorldView(engine, world, o = {}) {
     scene.changed();
   };
   // warm-up so resting cards show settled water
-  for (let i = 0; i < 30; i++) liquid?.update(i / 60, 1 / 60);
+  for (let i = 0; i < (low ? 4 : 30); i++) liquid?.update(i / 60, 1 / 60);
   return { scene, camera, viewportOptions, update, onPointer, dispose, world: w, emit, stats: { items: items.length, lights: lights.length, props: props.length } };
 }
 
@@ -534,14 +536,14 @@ function mineProp(b, k) {
 }
 
 // ───────────────────────────── liquid ─────────────────────────────
-function buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind, hGrid }) {
+function buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind, hGrid, low }) {
   const d = engine.device, ter = w.terrain, P = w.palette, S = WORLD.size;
   const kindId = LIQUID_KIND[kind] ?? 0;
   const color = kind === 'lava' ? '#FF5A1A' : kind === 'brine' ? '#0E2A2A' : kind === 'toxic' ? '#5A8A1A' : kind === 'acid' ? '#9AD82A' : kind === 'mercury' ? '#B8BCC2' : kind === 'blood' ? '#5A0A0A' : kind === 'glow' ? '#0E3A5A' : P.water;
   // mesh: a grid over the near region (or the block footprint) + far ocean ring
   const meshes = [];
   const flatLevel = levelFn(0, 0) === levelFn(7, -5) && levelFn(0, 0) === levelFn(-9, 11);
-  const N = block ? 96 : 128;
+  const N = low ? 64 : block ? 96 : 128;
   if (block) {
     const B = block, bh = B.size / 2, rr = B._rr, P0 = [], C0 = [], I0 = [], N0 = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { let lx = -bh + (i / N) * B.size, lz = -bh + (j / N) * B.size; [lx, lz] = rrProject(lx, lz, bh, rr); const [x, z] = B._toW(lx, lz); P0.push(x, levelFn(x, z), z); N0.push(0, 1, 0); C0.push(1, 0, 0); }
@@ -568,7 +570,7 @@ function buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind, hGri
   }
   // sim around the focus (or block centre)
   const simC = block ? [block.cx, block.cz] : [w.focus[0], w.focus[1]];
-  const simHalf = block ? block.size / 2 : 7, nx = block ? 112 : 140, dx = (simHalf * 2) / nx;
+  const simHalf = block ? block.size / 2 : 7, nx = low ? 48 : block ? 112 : 140, dx = (simHalf * 2) / nx;
   const bed = new Float32Array(nx * nx), wet = new Uint8Array(nx * nx);
   for (let j = 0; j < nx; j++) for (let i = 0; i < nx; i++) { const x = simC[0] - simHalf + (i + 0.5) * dx, z = simC[1] - simHalf + (j + 0.5) * dx; const b = levelFn(x, z) - ter.h(x, z); bed[j * nx + i] = Math.max(0, b) * 0.35; wet[j * nx + i] = b > 0.01 && !w.recipe.underwater ? 1 : 0; }
   const sim = new CoastSim({ nx, nz: nx, dx, dz: dx, bed, wet });
@@ -576,7 +578,7 @@ function buildLiquid(engine, scene, w, pipes, { levelFn, block, mode, kind, hGri
   const tex = new Float32Array(nx * nx * 4);
   const upload = () => { for (let c = 0; c < nx * nx; c++) { tex[c * 4] = sim.h[c] * 2.2; tex[c * 4 + 1] = sim.foam[c]; } d.queue.writeTexture({ texture: simTex }, tex, { bytesPerRow: nx * 16, rowsPerImage: nx }, [nx, nx, 1]); };
   upload();
-  const HN = 257, hm = new Float32Array(HN * HN);
+  const HN = low ? 129 : 257, hm = new Float32Array(HN * HN);
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) hm[j * HN + i] = ter.void ? -50 : ter.h(-S / 2 + (i / (HN - 1)) * S, -S / 2 + (j / (HN - 1)) * S);
   const hmTex = d.createTexture({ label: 'wg-hm', size: [HN, HN], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   d.queue.writeTexture({ texture: hmTex }, hm, { bytesPerRow: HN * 4, rowsPerImage: HN }, [HN, HN, 1]);

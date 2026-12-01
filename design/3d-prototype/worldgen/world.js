@@ -31,7 +31,7 @@ const SEASON_TINT = {
   winter: { grass: '#D9DEE2', foliage: '#4A5A4E', flowers: '#FFFFFF', snow: true },
 };
 export const TIME_PRESETS = {
-  dawn: { sunEl: 0.14, sunCol: '#FFC9A0', I: 2.3, skyTop: '#4A6290', horizon: '#F2B894', ground: '#5A5058', amb: 1.0 },
+  dawn: { sunEl: 0.16, sunCol: '#FFCCA6', I: 2.5, skyTop: '#5A72A0', horizon: '#F4C2A0', ground: '#6A6068', amb: 1.2 },
   day: { sunEl: 0.85, sunCol: '#FFF2E2', I: 2.6, skyTop: '#5B8CC8', horizon: '#C8DCEA', ground: '#7A8078', amb: 1.15 },
   dusk: { sunEl: 0.1, sunCol: '#FF9A5A', I: 2.4, skyTop: '#4A4878', horizon: '#F09A6A', ground: '#5A4848', amb: 0.95 },
   night: { sunEl: 0.6, sunCol: '#9FB8FF', I: 0.35, skyTop: '#040812', horizon: '#14213A', ground: '#05070C', amb: 0.35, stars: 1, moon: 1 },
@@ -59,7 +59,7 @@ const timeAlias = (id, recipe) => {
 };
 export const WEATHER_PRESETS = {
   clear: { fog: 0.006, cloud: 0.1, particles: null, wave: 0.4 },
-  overcast: { fog: 0.014, cloud: 0.85, particles: null, wave: 0.55, dim: 0.65 },
+  overcast: { fog: 0.014, cloud: 0.85, particles: null, wave: 0.55, dim: 0.8 },
   fog: { fog: 0.06, cloud: 0.6, particles: null, wave: 0.35, dim: 0.75 },
   mist: { fog: 0.04, cloud: 0.3, particles: null, wave: 0.3, dim: 0.9 },
   rain: { fog: 0.025, cloud: 0.9, particles: 'rain', wave: 0.7, dim: 0.55, wet: 1 },
@@ -93,7 +93,7 @@ function palette(recipe, climate, season, R, opts) {
     sand: pick(recipe.palette.sand, '#E6D4AE'),
     grass: st.grass || ct.grass, foliage: st.foliage || ct.foliage, soil: ct.soil, flowers: st.flowers || '#F2D24A',
     rock: pick(['#6F6B65', '#7A746C', '#5E5B58', '#86807A']), snow: '#EEF3F6', ice: '#9FD4EE', wood: '#8A6E52',
-    snowCover: !!st.snow || climate === 'polar',
+    snowCover: (!!st.snow && climate !== 'tropical' && climate !== 'arid') || climate === 'polar', season,
     strata: !!recipe.palette.strata,
   };
   if (opts.liquid?.color) p.water = opts.liquid.color;
@@ -209,7 +209,8 @@ export function generateWorld(seedText, userOpts = {}) {
   const types = allowed(recipe.types, A.types);
   const type = (opts.type && recipe.types.find(([id]) => id === opts.type)) ? opts.type : rT.pick(types.length ? types : recipe.types)[0];
   const climate = opts.climate || recipe.climate;
-  const season = opts.season || (recipe.climate && !recipe.underwater && !recipe.enclosed ? rC.pick(['spring', 'summer', 'summer', 'autumn', 'winter']) : 'summer');
+  const seasonPool = { temperate: ['spring', 'summer', 'summer', 'autumn', 'autumn', 'winter'], cold: ['spring', 'summer', 'autumn', 'winter', 'winter'], polar: ['winter'], tropical: ['summer'], arid: ['summer'] }[climate] || ['summer'];
+  const season = opts.season || (recipe.climate && !recipe.underwater && !recipe.enclosed && !/desert|mesa|volcano|glacier|snowfield/.test(recipe.key) ? rC.pick(seasonPool) : climate === 'polar' ? 'winter' : 'summer');
   const timeList = allowed(recipe.time, A.time), wxList = allowed(recipe.weather, A.weather);
   const timeId = opts.time || rW.weighted(timeList.map(([id], i) => [id, i === 0 || /day|한낮/.test(id) ? 2 : 1]));
   const weatherId = opts.weather || rW.weighted(wxList.map(([id], i) => [id, i === 0 ? 4 : 1]));

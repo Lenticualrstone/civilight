@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>풍경 생성기</title>
+<style>
+  :root {
+    --bg: #0B0C0E; --fg: #ECEEF2; --fg2: #A9AFBA; --fg3: #6E7583; --line: rgba(255,255,255,0.12);
+    --glass: rgba(18, 20, 26, 0.58); --glass2: rgba(30, 33, 42, 0.72); --accent: #8FD0FF; --accent2: #3D7FB0; --warn: #F2B07A;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] { --bg: #EEF0F3; --fg: #15171B; --fg2: #4A505C; --fg3: #7A808C; --line: rgba(0,0,0,0.12); --glass: rgba(250,251,253,0.62); --glass2: rgba(255,255,255,0.8); --accent: #1F6FA8; --accent2: #1F6FA8; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #stage { position: fixed; inset: 0; }
+  .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); border: 1px solid var(--line); }
+  button, .chip, input, select { font: inherit; color: inherit; }
+  button { min-height: 44px; min-width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass2); cursor: pointer; padding: 0 14px; }
+  button:focus-visible, input:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button[disabled] { opacity: 0.4; cursor: default; }
+  .icon { width: 44px; padding: 0; display: inline-grid; place-items: center; }
+  .icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #top { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; border-radius: 16px; padding: 6px; z-index: 5; }
+  #top h1 { font-size: 15px; font-weight: 600; margin: 0 6px 0 8px; white-space: nowrap; }
+  .seg { display: flex; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin-left: auto; }
+  .seg button { border: 0; border-radius: 0; background: transparent; min-width: 56px; }
+  .seg button[aria-pressed="true"] { background: var(--accent2); color: #fff; }
+  #sheet { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); border-radius: 20px; padding: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; max-height: 62vh; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  #seed { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); padding: 0 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 15px; letter-spacing: 0.02em; }
+  :root[data-theme="light"] #seed { background: rgba(255,255,255,0.7); }
+  #seedMsg { font-size: 12px; color: var(--warn); min-height: 0; }
+  #seedMsg button { min-height: 32px; margin-left: 6px; }
+  #info { font-size: 12px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass2); display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--accent2); color: #fff; border-color: transparent; }
+  .chip.fam { background: transparent; color: var(--fg3); border-style: dashed; cursor: default; }
+  #sheet > * { flex: none; }
+  #sheet > #adv { flex: 1 1 auto; min-height: 0; }
+  #adv { overflow-y: auto; display: none; flex-direction: column; gap: 14px; padding: 4px 2px 2px; border-top: 1px solid var(--line); }
+  #adv.open { display: flex; }
+  #adv h3 { font-size: 13px; margin: 6px 0 2px; color: var(--fg2); font-weight: 600; }
+  .ctl { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
+  .ctl output { text-align: right; color: var(--fg3); font-variant-numeric: tabular-nums; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent2); }
+  .ctl label, .toggle { color: var(--fg2); }
+  .toggle { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; }
+  .toggle input { width: 20px; height: 20px; accent-color: var(--accent2); }
+  details { border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+  details summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--fg2); }
+  .allow { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0 6px; }
+  .allow label { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; min-height: 28px; }
+  #grid { position: fixed; inset: 0; z-index: 8; display: none; padding: calc(70px + env(safe-area-inset-top)) 12px 12px; background: rgba(8,9,12,0.55); backdrop-filter: blur(6px); }
+  #grid.open { display: block; }
+  #gridIn { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; height: calc(100% - 60px); }
+  @media (min-width: 640px) { #gridIn { grid-template-columns: repeat(3, 1fr); } }
+  .cand { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; min-height: 120px; }
+  .cand span { position: absolute; left: 8px; bottom: 6px; font: 12px ui-monospace, Menlo, monospace; text-shadow: 0 1px 3px #000; color: #fff; }
+  .cand.pick { outline: 2px solid var(--accent); }
+  #gridBar { display: flex; gap: 8px; margin-top: 10px; }
+  #toast { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 14px; border-radius: 12px; z-index: 9; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #hist { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #hist .chip { font: 12px ui-monospace, Menlo, monospace; min-height: 32px; }
+  #loading { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 14px; z-index: 4; font-size: 13px; color: var(--fg2); display: none; }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style></head>
+<body>
+<div id="stage" aria-label="풍경 미리보기"></div>
+<canvas id="c"></canvas>
+<div id="loading" class="glass">만드는 중…</div>
+
+<header id="top" class="glass">
+  <h1>풍경 생성기</h1>
+  <div class="seg" role="group" aria-label="보기">
+    <button data-mode="toy" aria-pressed="true">토이</button><button data-mode="block" aria-pressed="false">블록</button><button data-mode="detail" aria-pressed="false">상세</button>
+  </div>
+  <button class="icon" id="btnSettings" aria-label="설정" title="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<section id="sheet" class="glass" aria-label="생성기">
+  <div class="row">
+    <button class="icon" id="btnUndo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="icon" id="btnRedo" aria-label="다시 하기" title="다시 하기 (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+    <input id="seed" aria-label="시드" spellcheck="false" autocomplete="off" inputmode="text">
+    <button class="icon" id="btnFav" aria-label="즐겨찾기" aria-pressed="false" title="즐겨찾기"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
+    <button class="icon" id="btnCopy" aria-label="복사" title="복사"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+  </div>
+  <div id="seedMsg" role="status"></div>
+  <div class="row">
+    <button id="btnRoll" style="flex:1">다시 뽑기</button>
+    <button id="btnGrid">후보 보기</button>
+    <button id="btnAdv" aria-expanded="false">고급 옵션</button>
+  </div>
+  <div id="info"></div>
+  <div class="chips" id="biomes" role="group" aria-label="바이옴"></div>
+  <div id="hist" aria-label="이번 기록"></div>
+  <div id="adv"></div>
+</section>
+
+<div id="grid" role="dialog" aria-label="후보">
+  <div id="gridIn"></div>
+  <div id="gridBar"><button id="gridMore" style="flex:1">다른 후보</button><button id="gridClose">닫기</button></div>
+</div>
+<div id="toast" class="glass" role="status"></div>
+
+<script type="module">
+import * as E from './engine.js';
+import { BIOMES, BIOME_BY_KEY, FAMILIES, CLIMATES, SEASONS, LIQUIDS, DEVASTATION } from './worldgen/biomes.js';
+import { parseSeed, randomSeed, formatSeed, seedFromKey, encodeShare, decodeShare, SEED_MAX } from './worldgen/seed.js';
+import { generateWorld, defaultOptions } from './worldgen/world.js';
+import { createWorldView } from './worldgen/render.js';
+import { createAmbience } from './worldgen/sound.js';
+
+const $ = (s) => document.querySelector(s);
+const store = { get(k, d) { try { const v = localStorage.getItem('civ-gen:' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('civ-gen:' + k, JSON.stringify(v)); } catch { } } };
+const settings = Object.assign({ sound: true, haptics: false, clock: false, dblFocus: false, theme: 'dark' }, store.get('settings', {}));
+document.documentElement.dataset.theme = settings.theme;
+
+const engine = await E.createEngine($('#c'), { fallbackParent: document.body, background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0B0C0E' });
+if (!engine) throw new Error('no webgpu');
+const audio = createAmbience();
+
+// ── state ──
+const q = new URLSearchParams(location.search);
+let state = {
+  seed: q.get('seed') || store.get('last', null) || seedFromKey('demo-project', 'coast'),
+  mode: q.get('mode') || 'toy',
+  opts: store.get('opts', {}),
+};
+const undo = [], redo = [];
+const history = store.get('history', []);
+const favs = new Set(store.get('favs', []));
+let view = null, vp = null, building = 0;
+
+function clockTime(recipe) {
+  if (!settings.clock) return null;
+  const h = new Date().getHours(), ids = recipe.time.map(([id]) => id);
+  const want = h < 5 || h >= 21 ? ['night', 'polarNight', 'moonNight', 'glow'] : h < 8 ? ['dawn'] : h >= 17 ? ['dusk', 'goldenHour', 'alpenglow'] : ['day', 'alienDay'];
+  return want.find((x) => ids.includes(x)) || null;
+}
+function effectiveOpts() {
+  const o = JSON.parse(JSON.stringify(state.opts || {}));
+  const b = parseSeed(state.seed); const recipe = BIOME_BY_KEY[b.biome];
+  if (!o.time) { const ct = clockTime(recipe); if (ct) o.time = ct; }
+  return o;
+}
+
+async function rebuild() {
+  const my = ++building;
+  $('#loading').style.display = 'block';
+  await new Promise((r) => setTimeout(r, 16));
+  let world;
+  try { world = generateWorld(state.seed, effectiveOpts()); } catch (e) { $('#loading').style.display = 'none'; toast('만들 수 없는 시드예요'); return; }
+  const next = await createWorldView(engine, world, { mode: state.mode });
+  if (my !== building) { next.dispose(); return; }
+  if (vp) { engine.removeViewport(vp); view.dispose(); }
+  view = next;
+  vp = engine.addViewport({ element: $('#stage'), scene: view.scene, camera: view.camera(), radius: 0, live: true, ...view.viewportOptions });
+  engine.focus(vp);
+  $('#loading').style.display = 'none';
+  renderInfo(world); renderBiomes(); renderAdv(world);
+  audio.set(world, state.mode, settings.sound);
+  store.set('last', state.seed); store.set('opts', state.opts);
+  $('#btnFav').setAttribute('aria-pressed', favs.has(state.seed));
+  $('#btnUndo').disabled = !undo.length; $('#btnRedo').disabled = !redo.length;
+}
+function setSeed(seed, { push = true } = {}) {
+  if (seed === state.seed) return rebuild();
+  if (push) { undo.push(state.seed); redo.length = 0; }
+  state.seed = seed;
+  if (!history.includes(seed)) { history.unshift(seed); history.length = Math.min(history.length, 24); store.set('history', history); }
+  $('#seed').value = seed; $('#seedMsg').textContent = '';
+  renderHist();
+  return rebuild();
+}
+
+// ── pointer: interactions + double-tap focus ──
+let lastTap = 0;
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('#stage').addEventListener(ev, (e) => {
+  audio.unlock();
+  if (!view || !vp) return;
+  if (ev === 'pointerdown' && settings.dblFocus && state.mode !== 'block') {
+    const now = performance.now();
+    if (now - lastTap < 300 && vp.tiltShift) { const r = $('#stage').getBoundingClientRect(); vp.tiltShift.focus = (e.clientY - r.top) / r.height; vp.tiltShift.focusX = (e.clientX - r.left) / r.width; vp.invalidate(); }
+    lastTap = now;
+  }
+  const hit = view.onPointer(e, vp);
+  if (hit && ev === 'pointerdown') { audio.poke(); if (settings.haptics && navigator.vibrate) navigator.vibrate(8); }
+});
+
+// ── seed field ──
+const seedIn = $('#seed');
+seedIn.value = state.seed;
+function tryText(text) {
+  const share = text.includes('~') ? decodeShare(text) : null;
+  if (share) { state.opts = share.settings || {}; return setSeed(share.seed); }
+  const p = parseSeed(text, { currentBiome: parseSeed(state.seed).biome });
+  if (p.ok) return setSeed(p.seed);
+  const msg = $('#seedMsg'); msg.textContent = p.message;
+  if (p.suggestion) { const b = document.createElement('button'); b.textContent = `${BIOME_BY_KEY[p.suggestion].label}(${p.suggestion})로`; b.onclick = () => setSeed(randomSeed(p.suggestion)); msg.append(b); }
+}
+seedIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryText(seedIn.value); seedIn.blur(); } });
+seedIn.addEventListener('blur', () => { if (seedIn.value !== state.seed && seedIn.value.trim()) tryText(seedIn.value); });
+seedIn.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') || ''; if (t.includes('~') || parseSeed(t).ok) { e.preventDefault(); seedIn.value = t.split('~')[0]; tryText(t); } });
+
+// ── buttons ──
+$('#btnRoll').onclick = () => setSeed(randomSeed(parseSeed(state.seed).biome));
+$('#btnUndo').onclick = () => { if (!undo.length) return; redo.push(state.seed); setSeed(undo.pop(), { push: false }); };
+$('#btnRedo').onclick = () => { if (!redo.length) return; undo.push(state.seed); setSeed(redo.pop(), { push: false }); };
+window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && document.activeElement !== seedIn) { e.preventDefault(); (e.shiftKey ? $('#btnRedo') : $('#btnUndo')).click(); } });
+$('#btnFav').onclick = () => { favs.has(state.seed) ? favs.delete(state.seed) : favs.add(state.seed); store.set('favs', [...favs]); $('#btnFav').setAttribute('aria-pressed', favs.has(state.seed)); renderHist(); toast(favs.has(state.seed) ? '즐겨찾기에 넣었어요' : '즐겨찾기에서 뺐어요'); };
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => { state.mode = b.dataset.mode; for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', x === b); rebuild(); };
+$('#btnAdv').onclick = () => { const open = !$('#adv').classList.contains('open'); $('#adv').classList.toggle('open', open); $('#btnAdv').setAttribute('aria-expanded', open); };
+$('#btnCopy').onclick = () => copyMenu();
+$('#btnSettings').onclick = () => settingsMenu();
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
+async function copyText(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch { seedIn.value = t; seedIn.select(); toast('복사할 수 없어요. 선택된 글자를 직접 복사하세요'); } }
+function settingsPayload() { return { ...state.opts, block: view?.world.block ? pick(view.world.block, ['cx', 'cz', 'size', 'rot', 'height']) : undefined, mode: state.mode }; }
+const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
+function popMenu(items) {
+  const m = document.createElement('div'); m.className = 'glass'; m.setAttribute('role', 'menu');
+  Object.assign(m.style, { position: 'fixed', right: '12px', bottom: 'calc(' + ($('#sheet').offsetHeight + 24) + 'px)', zIndex: 10, borderRadius: '14px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '220px' });
+  for (const [label, fn] of items) { const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.textContent = label; b.style.textAlign = 'left'; b.onclick = () => { m.remove(); fn(); }; m.append(b); }
+  const close = (e) => { if (!m.contains(e.target)) { m.remove(); window.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => window.addEventListener('pointerdown', close, true));
+  document.body.append(m); m.querySelector('button').focus();
+}
+function copyMenu() {
+  popMenu([
+    ['시드만 복사', () => copyText(state.seed, '시드를 복사했어요')],
+    ['설정 포함 복사', () => copyText(encodeShare(state.seed, settingsPayload()), '설정까지 복사했어요')],
+    ['이미지로 저장', () => saveImage()],
+  ]);
+}
+function settingsMenu() {
+  const t = (k, label) => [`${settings[k] ? '✓ ' : '　'}${label}`, () => { settings[k] = !settings[k]; store.set('settings', settings); if (k === 'sound') audio.set(view?.world, state.mode, settings.sound); if (k === 'clock') rebuild(); toast(`${label} ${settings[k] ? '켬' : '끔'}`); }];
+  popMenu([t('sound', '환경음'), t('haptics', '진동'), t('clock', '시간대를 기기 시계에 맞추기'), t('dblFocus', '두 번 눌러 초점 옮기기'),
+    [`밝은 화면 ${settings.theme === 'light' ? '✓' : ''}`, () => { settings.theme = settings.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = settings.theme; store.set('settings', settings); }]]);
+}
+async function saveImage() {
+  // render one frame and read it back through a 2D canvas
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  try {
+    const url = engine.canvas.toDataURL('image/png');
+    const a = document.createElement('a'); a.href = url; a.download = state.seed + '.png'; a.click(); toast('이미지를 저장했어요');
+  } catch { toast('이 브라우저에서는 이미지를 저장할 수 없어요'); }
+}
+
+// ── info, biome chips, history ──
+function renderInfo(w) {
+  const r = w.recipe, L = (list, id) => (list.find(([x]) => x === id) || [, id])[1];
+  const season = (SEASONS.find(([x]) => x === w.season) || [])[1];
+  $('#info').textContent = [r.label, L(r.types, w.type), L(r.time, w.time), L(r.weather, w.weather), r.climate && season && !r.underwater && !r.enclosed ? season : null].filter(Boolean).join(' · ');
+}
+function renderBiomes() {
+  const el = $('#biomes'), cur = parseSeed(state.seed).biome;
+  el.innerHTML = '';
+  let fam = '';
+  for (const b of BIOMES) {
+    if (b.family !== fam) { fam = b.family; const f = document.createElement('span'); f.className = 'chip fam'; f.textContent = FAMILIES[fam]; f.setAttribute('aria-hidden', 'true'); el.append(f); }
+    const c = document.createElement('button'); c.className = 'chip'; c.textContent = b.label; c.setAttribute('aria-pressed', b.key === cur);
+    c.onclick = () => setSeed(randomSeed(b.key)); el.append(c);
+    if (b.key === cur) requestAnimationFrame(() => c.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  }
+}
+function renderHist() {
+  const el = $('#hist'); el.innerHTML = '';
+  const list = [...[...favs].map((s) => [s, true]), ...history.filter((s) => !favs.has(s)).slice(0, 12).map((s) => [s, false])];
+  for (const [s, f] of list) { const c = document.createElement('button'); c.className = 'chip'; c.textContent = (f ? '★ ' : '') + s; c.setAttribute('aria-pressed', s === state.seed); c.onclick = () => setSeed(s); el.append(c); }
+}
+
+// ── advanced options ──
+function renderAdv(w) {
+  const el = $('#adv'), r = w.recipe, o = state.opts;
+  const set = (path, v) => { const ks = path.split('.'); let t = state.opts; for (const k of ks.slice(0, -1)) t = t[k] ||= {}; if (v === null || v === undefined) delete t[ks.at(-1)]; else t[ks.at(-1)] = v; schedule(); };
+  const get = (path, d) => path.split('.').reduce((t, k) => (t == null ? undefined : t[k]), o) ?? d;
+  let deb; const schedule = () => { clearTimeout(deb); deb = setTimeout(rebuild, 250); };
+  const h = [];
+  const slider = (path, label, min, max, step, dflt, fmt = (v) => (+v).toFixed(2)) => {
+    const v = get(path, dflt); const id = 'o-' + path.replace(/\./g, '-');
+    h.push(`<div class="ctl"><label for="${id}">${label}</label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v ?? dflt}" data-path="${path}"><output for="${id}">${v == null ? '자동' : fmt(v)}</output></div>`);
+  };
+  const chipsRow = (path, label, list, auto = true) => {
+    const v = get(path, null);
+    h.push(`<h3>${label}</h3><div class="chips">${auto ? `<button class="chip" data-set="${path}" data-val="" aria-pressed="${v == null}">자동</button>` : ''}${list.map(([id, l]) => `<button class="chip" data-set="${path}" data-val="${id}" aria-pressed="${v === id}">${l}</button>`).join('')}</div>`);
+  };
+  const toggle = (path, label, dflt = false) => { h.push(`<label class="toggle"><input type="checkbox" data-path="${path}" ${get(path, dflt) ? 'checked' : ''}>${label}</label>`); };
+  h.push('<h3>지형</h3>');
+  slider('terrain.height', '높이', 0, 1, 0.01, null); slider('terrain.relief', '기복', 0, 1, 0.01, null); slider('terrain.waterRatio', '물 비율', 0, 1, 0.01, null);
+  toggle('strata.on', '지층 무늬', !!r.palette.strata); slider('strata.strength', '지층 세기', 0, 1, 0.01, 0.6); slider('strata.bands', '색 띠 수', 2, 8, 1, 5, (v) => v);
+  slider('density', '배치물 밀도', 0, 1, 0.01, 0.6);
+  chipsRow('type', '유형', r.types);
+  chipsRow('time', '시간대', r.time); chipsRow('weather', '날씨', r.weather);
+  if (r.climate) { chipsRow('climate', '기후', CLIMATES); chipsRow('season', '계절', SEASONS); }
+  slider('tint', '색조(차갑게–따뜻하게)', -1, 1, 0.01, 0);
+  chipsRow('liquid.kind', '액체 종류', LIQUIDS);
+  h.push(`<div class="ctl"><label for="o-liq-c">액체 색</label><input id="o-liq-c" type="color" value="${get('liquid.color', '#2C8AC0')}" data-path="liquid.color"><button class="chip" data-set="liquid.color" data-val="">자동</button></div>`);
+  h.push('<h3>황폐화</h3>');
+  for (const [id, label] of DEVASTATION) slider('devastation.' + id, label, 0, 1, 0.01, 0);
+  h.push('<h3>지형지물</h3>');
+  toggle('columns.on', '주상절리', r.key === 'basaltCliffs'); slider('columns.glass', '유리기둥 군집', 0, 1, 0.01, r.key === 'basaltCliffs' ? 0.5 : 0);
+  h.push(`<div class="ctl"><label for="o-gc">유리기둥 색</label><input id="o-gc" type="color" value="${get('columns.glassColor', '#3FE0C0')}" data-path="columns.glassColor"><span></span></div>`);
+  toggle('mine', '버려진 광산');
+  if (state.mode === 'toy') {
+    h.push('<h3>토이 카메라</h3>');
+    slider('toyCamera.focus', '초점 위치', 0.1, 0.9, 0.01, 0.52); slider('toyCamera.width', '초점 폭', 0.02, 0.4, 0.01, 0.13); slider('toyCamera.angle', '기울기', -0.8, 0.8, 0.01, 0);
+    slider('toyCamera.soft', '가장자리', 0.02, 0.6, 0.01, 0.28); slider('toyCamera.blur', '흐림 세기', 0, 6, 0.1, 4); slider('toyCamera.upper', '위쪽 흐림', 0, 1, 0.01, 1); slider('toyCamera.lower', '아래쪽 흐림', 0, 1, 0.01, 0.85);
+    slider('toyCamera.saturation', '채도', 0.5, 2, 0.01, 1.28); slider('toyCamera.contrast', '대비', 0.7, 1.5, 0.01, 1.1); slider('toyCamera.vignette', '비네트', 0, 0.8, 0.01, 0.28);
+    toggle('toyCamera.stopMotion', '장난감처럼 끊기는 움직임');
+  }
+  if (state.mode === 'block') {
+    h.push('<h3>블록 조절</h3>');
+    const B = w.block;
+    slider('block.cx', '좌우 위치', -12, 12, 0.1, B.cx); slider('block.cz', '앞뒤 위치', -12, 12, 0.1, B.cz); slider('block.rot', '회전', -3.14, 3.14, 0.01, B.rot);
+    slider('block.size', '크기(축척)', 3, 16, 0.1, B.size); slider('block.height', '밑면 깊이', 0, 1, 0.01, B.height);
+  }
+  if (state.mode === 'detail') chipsRow('view', '상세 시점', r.views);
+  h.push('<h3>후보 허용</h3>');
+  for (const [k, label] of [['types', '유형'], ['props', '배치물'], ['rare', '희귀 지형지물'], ['interact', '상호작용'], ['time', '빛·시간'], ['weather', '날씨'], ['views', '시점']]) {
+    const allow = get('allow.' + k, {}) || {};
+    h.push(`<details><summary>${label} (${r[k].length})</summary><div class="allow">${r[k].map(([id, l]) => `<label><input type="checkbox" data-allow="${k}.${id}" ${allow[id] === false ? '' : 'checked'}>${l}</label>`).join('')}</div></details>`);
+  }
+  h.push('<button id="advReset">전부 기본값</button>');
+  el.innerHTML = h.join('');
+  for (const inp of el.querySelectorAll('input[type=range]')) inp.oninput = () => { inp.nextElementSibling.textContent = (+inp.value).toFixed(inp.step >= 1 ? 0 : 2); set(inp.dataset.path, +inp.value); };
+  for (const inp of el.querySelectorAll('input[type=checkbox][data-path]')) inp.onchange = () => set(inp.dataset.path, inp.checked);
+  for (const inp of el.querySelectorAll('input[type=color]')) inp.oninput = () => set(inp.dataset.path, inp.value);
+  for (const b of el.querySelectorAll('[data-set]')) b.onclick = () => set(b.dataset.set, b.dataset.val || null);
+  for (const inp of el.querySelectorAll('[data-allow]')) inp.onchange = () => { const [k, id] = inp.dataset.allow.split('.'); set(`allow.${k}.${id}`, inp.checked ? null : false); };
+  $('#advReset').onclick = () => { state.opts = {}; rebuild(); toast('기본값으로 돌렸어요'); };
+}
+
+// ── candidate grid ──
+let gridViews = [];
+async function openGrid() {
+  $('#grid').classList.add('open');
+  for (const g of gridViews) { engine.removeViewport(g.vp); g.view.dispose(); }
+  gridViews = [];
+  const box = $('#gridIn'); box.innerHTML = '';
+  const biome = parseSeed(state.seed).biome;
+  const n = innerWidth >= 640 ? 6 : 4;
+  if (vp) vp.visible = false;
+  for (let i = 0; i < n; i++) {
+    const seed = randomSeed(biome);
+    const cell = document.createElement('button'); cell.className = 'cand'; cell.setAttribute('aria-label', '후보 ' + seed);
+    const lab = document.createElement('span'); lab.textContent = seed; cell.append(lab); box.append(cell);
+    cell.onclick = () => { closeGrid(); setSeed(seed); };
+    const world = generateWorld(seed, effectiveOpts());
+    const v = await createWorldView(engine, world, { mode: 'toy', quality: 'low' });
+    if (!$('#grid').classList.contains('open')) { v.dispose(); return; }
+    const gvp = engine.addViewport({ element: cell, scene: v.scene, camera: v.camera(), radius: 16, ...v.viewportOptions });
+    gridViews.push({ view: v, vp: gvp });
+  }
+}
+function closeGrid() { $('#grid').classList.remove('open'); for (const g of gridViews) { engine.removeViewport(g.vp); g.view.dispose(); } gridViews = []; if (vp) engine.focus(vp); }
+$('#btnGrid').onclick = openGrid; $('#gridMore').onclick = openGrid; $('#gridClose').onclick = closeGrid;
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#grid').classList.contains('open')) closeGrid(); });
+
+renderHist();
+setSeed(state.seed, { push: false });
+window.__gen = { get view() { return view; }, get state() { return state; }, rebuild, setSeed };
+</script>
+</body></html>
