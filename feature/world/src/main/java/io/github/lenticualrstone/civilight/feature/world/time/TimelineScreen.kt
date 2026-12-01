@@ -138,7 +138,8 @@ fun TimelineScreen(route: Timeline, deps: FeatureDeps) {
     }
 
     CivilightScreen(
-        title = timeline?.title ?: WorldCopy.TIMELINE_TITLE,
+        // (0.9.3) 연표 is a tab of 세계관: the head says 세계관, the tab row says 연표.
+        title = WorldCopy.WORLD_TITLE,
         smallLine = timeline?.smallLine,
         back = worldBack(route, deps),
         lens = doc?.let { io.github.lenticualrstone.civilight.ui.lens.lensChipLabel(it) },

@@ -52,6 +52,9 @@ enum class MapTab(val label: String) {
  * replaces the screen instead of stacking it, so moving between tabs grows the back stack by nothing.
  */
 object SectionTabs {
+    /** The head title of every 세계관 tab. */
+    const val WORLDVIEW_TITLE = "세계관"
+
     /** Where [tab] goes. A `World` tab is explicit, so it never opens the tab remembered for the project. */
     fun route(tab: WorldviewTab, projectKey: Key): Route = when (tab) {
         WorldviewTab.LORE -> World(projectKey, WorldTab.TERMS, tabExplicit = true)

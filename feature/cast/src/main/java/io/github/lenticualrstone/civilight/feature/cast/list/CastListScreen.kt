@@ -2,6 +2,9 @@
 
 package io.github.lenticualrstone.civilight.feature.cast.list
 
+import io.github.lenticualrstone.civilight.ui.nav.SectionTabs
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTab
+import io.github.lenticualrstone.civilight.ui.nav.WorldviewTabs
 import io.github.lenticualrstone.civilight.designsystem.component.createdHighlight
 import io.github.lenticualrstone.civilight.feature.cast.common.castLens
 import io.github.lenticualrstone.civilight.feature.cast.common.CastViewModeRow
@@ -175,7 +178,8 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
 
     CenterColumn {
         CivilightScreen(
-            title = view.title,
+            // (0.9.3) 인물 is a tab of 세계관.
+            title = SectionTabs.WORLDVIEW_TITLE,
             smallLine = view.projectName,
             back = IconAction(CastUiCopy.BACK) {
                 if (!deps.navigator.popTo(inclusive = true) { it == route }) deps.navigator.pop()
@@ -221,11 +225,20 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                     else -> null
                 }
             },
-        ) { padding ->
+        ) { outer ->
             val inner = LocalWindowLayout.current.isInner
             val galleryCounts = remember(doc, gate.open) { CastGallery.counts(doc, doc.cast.characters.filter { it.deletedAt == null }.map { it.key }, gate.open) }
             val hiddenKeys = remember(doc, gate.open) { if (gate.open) doc.cast.characters.filter { it.hidden }.mapTo(HashSet()) { it.key } else emptySet() }
-            Box(Modifier.fillMaxSize()) {
+            // (0.9.3) The 세계관 tab row on top, as on 설정집 · 국가 · 세력 · 연표; the list keeps its own `목록 | 관계도` row.
+            val padding = PaddingValues(top = 14.dp, bottom = outer.calculateBottomPadding())
+            Column(Modifier.fillMaxSize()) {
+            WorldviewTabs(
+                WorldviewTab.CAST,
+                from = route,
+                projectKey = route.projectKey,
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = outer.calculateTopPadding()),
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (threeD) {
                     val shownCards = remember(doc, state) {
                         state.view.rows.distinctBy { it.key }.mapNotNull { r ->
@@ -290,6 +303,7 @@ fun CastListScreen(route: CastList, deps: FeatureDeps) {
                         }),
                     )
                 }
+            }
             }
         }
         creating?.takeIf { !state.readOnly }?.let { card ->
