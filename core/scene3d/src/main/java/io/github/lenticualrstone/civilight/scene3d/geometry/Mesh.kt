@@ -14,7 +14,8 @@ class Bounds(val min: DoubleArray, val max: DoubleArray)
  * is interleaved, stride 44 bytes: pos f32×3 @0, normal f32×3 @12, uv f32×2 @24, colour f32×3 @32
  * (attribute locations 0..3, see `Glsl.VERTEX_INPUTS`).
  *
- * A mesh is immutable once handed to a scene: the GPU cache keys on identity. Build a new mesh to change it.
+ * The GPU cache keys on identity. To change a mesh already in a scene (CPU-animated geometry), change its arrays
+ * on the render thread (inside `Scene.update`) and call [touch]; the engine re-uploads it before the next draw.
  */
 class Mesh(
     var positions: FloatArray,
@@ -24,6 +25,14 @@ class Mesh(
     var indices: IntArray,
 ) {
     var bounds: Bounds = computeBounds(positions)
+
+    /** Bumped by [touch]; the GPU cache re-uploads when it differs from the uploaded one. */
+    @Volatile var revision: Int = 0
+        private set
+
+    /** Marks the arrays changed (recomputes [bounds] when [rebound]). */
+    fun touch(rebound: Boolean = false) { if (rebound) bounds = computeBounds(positions); revision++ }
+
     val vertexCount: Int get() = positions.size / 3
 
     /** Interleaved vertex data (11 floats per vertex). */

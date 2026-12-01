@@ -48,7 +48,7 @@ object ObjLayout {
 object UboBindings {
     const val FRAME = 0
     const val OBJECT = 1
-    const val SCENE = 2 // free for a scene's own uniform block
+    const val SCENE = 2 // a scene's own block, which must be named `SceneU` (bound by name after link)
 
     const val UNIT_SHADOW_A = 0
     const val UNIT_SHADOW_B = 1
