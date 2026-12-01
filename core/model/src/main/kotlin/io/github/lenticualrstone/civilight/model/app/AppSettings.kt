@@ -92,7 +92,7 @@ data class AppSettings(
     val lifeRecorderEnabled: Boolean = false,
     /** (0.4.0) Customized icon slots on collapsed mini rail in Script Editor. */
     val miniRailScript: List<MiniRailScriptItem> = MiniRailScriptItem.DEFAULT,
-    /** (0.4.0) Customized icon slots on collapsed mini rail in Project workspace. */
+    /** (0.4.0) Customized icon slots on collapsed mini rail in Project workspace. Retired (0.9.3: the drawer and the rail draw one fixed list, `WorkspaceNav`): read by nothing; kept so older settings files still decode. */
     val miniRailProject: List<MiniRailProjectItem> = MiniRailProjectItem.DEFAULT,
     /**
      * (0.5.0) The portrait as the record hero's back layer when there is no background image (default ON): full-bleed

@@ -33,6 +33,15 @@ class V092SettingsTest {
     }
 
     @Test
+    fun `a rail list with removed or unknown items still decodes and keeps the rest`() {
+        val s = AppSettingsCodec.decode(
+            """{"miniRailProject":["checks","cast","timeline","someRemovedItem"],"panelClosed":{"world":true}}""",
+        )
+        assertEquals(4, s.miniRailProject.size)
+        assertEquals(mapOf("world" to true), s.panelClosed)
+    }
+
+    @Test
     fun `0_9_2 settings are written back unchanged`() {
         val s = AppSettingsCodec.decode(text)
         assertEquals(
