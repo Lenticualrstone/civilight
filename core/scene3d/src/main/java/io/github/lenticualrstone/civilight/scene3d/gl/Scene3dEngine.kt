@@ -258,6 +258,7 @@ object Scene3dEngine {
                 else -> { detachSurface(v); attachSurface(v); again = true; continue }
             }
             v.first = false; v.sizeChanged = false; v.seenVersion = scene.version
+            if (scene.wantsFrame) again = true // update() asked for one more frame (ripples settling)
             if (v.status.value != Scene3dStatus.READY) v.status.value = Scene3dStatus.READY
         }
         core.makeCurrent(null)
