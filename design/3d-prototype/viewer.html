@@ -105,6 +105,9 @@ const BIOMES = [
   { id: 'uwcave',    label: '수중동굴',    file: 'underwater-cave', fn: 'createUnderwaterCave', dims: 'UNDERWATER_CAVE_DIMS', hint: '누르기 · 거품 / 바닥 누르기 · 실트 / 끌기 · 돌리기', lift: 1.08, pitch: 0.16, dist: 8.2 },
   { id: 'cavelake',  label: '동굴 속 깊은 호수', file: 'cave-lake', fn: 'createCaveLake', dims: 'CAVE_LAKE_DIMS', hint: '물 누르기 · 물결 / 끌기 · 돌리기', lift: 1.0, pitch: 0.13, dist: 8.4 },
   { id: 'cyber',     label: '사이버펑크 도시', file: 'cyber-city', fn: 'createCyberCity', dims: 'CYBER_CITY_DIMS', hint: '누르기 · 신호 파동·경적 / 끌기 · 돌리기', lift: 0.9, pitch: 0.42, dist: 6.6 },
+  { id: 'alienS',    label: '외계 바다 · 저층', file: 'alien-ocean', fn: 'createAlienOcean', dims: 'ALIEN_OCEAN_DIMS', opts: { kind: 'shallow' }, hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기', lift: 0.98, pitch: 0.36, dist: 8.6 },
+  { id: 'alienM',    label: '외계 바다 · 중층', file: 'alien-ocean', fn: 'createAlienOcean', dims: 'ALIEN_OCEAN_DIMS', opts: { kind: 'mid' }, hint: '누르기 · 빛 파동 / 끌기 · 돌리기', lift: 1.02, pitch: 0.32, dist: 8.8 },
+  { id: 'alienD',    label: '외계 바다 · 심층', file: 'alien-ocean', fn: 'createAlienOcean', dims: 'ALIEN_OCEAN_DIMS', opts: { kind: 'deep', creaturePhase: 14 }, hint: '누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기', lift: 1.0, pitch: 0.24, dist: 9.0 },
   { id: 'station',   label: '우주정거장',   file: 'space-station', fn: 'createSpaceStation', dims: 'SPACE_STATION_DIMS', hint: '누르기 · 자세 제어 분사 / 끌기 · 돌리기', lift: 1.1, pitch: 0.36, dist: 6.8 },
 ];
 
@@ -138,6 +141,9 @@ const OPTS = {
   uwcave: [SEED(5), N('beam', '햇빛 기둥', 0, 3, 0.05, 1), N('darkness', '깊은 곳 어둠', 0, 1, 0.01, 0.6), N('fish', '눈먼 물고기 수', 0, 16, 1, 6), N('halocline', '염분층 일렁임', 0, 3, 0.05, 1), N('motes', '떠다니는 입자', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 2, 0.01, 0.55), N('caustics', '물빛 무늬', 0, 3, 0.05, 1), N('refraction', '굴절', 0, 2, 0.05, 1), N('ripple', '수면 잔물결', 0, 1, 0.01, 0.25), T('guideLine', '가이드 라인', true)],
   cavelake: [SEED(9), N('lamp', '랜턴 밝기', 0, 3, 0.05, 1), N('fill', '보조광', 0, 3, 0.05, 1), N('glint', '반짝임', 0, 2, 0.05, 0.35), N('mirror', '수면 거울', 0, 4, 0.05, 1.8), N('reflection', '반사 세기', 0, 2, 0.05, 1), N('flow', '강물 흐름', 0, 3, 0.05, 1), N('absorption', '물 흡수', 0, 5, 0.05, 1.9), N('refraction', '굴절', 0, 2, 0.05, 1), N('ripple', '잔물결', 0, 0.04, 0.001, 0.008), T('glowworms', '반딧불이 벌레', true), T('drips', '물방울', true)],
   cyber: [SEED(3), N('traffic', '차량·모노레일 양', 0, 2, 0.05, 1), N('steam', '증기', 0, 3, 0.05, 1)],
+  alienS: [SEED(23), N('fish', '물고기 양', 0, 2, 0.05, 1), N('glow', '발광', 0, 3, 0.05, 1)],
+  alienM: [SEED(23), N('glow', '발광', 0, 3, 0.05, 1)],
+  alienD: [SEED(23), N('glow', '발광', 0, 3, 0.05, 1), N('creaturePhase', '거대 생물 위치(시점)', 0, 60, 0.5, 14)],
   station: [SEED(7), N('glow', '창·항법등 밝기', 0, 3, 0.05, 1), N('spin', '행성 회전 속도', 0, 10, 0.1, 1), T('planet', '행성·우주 배경', true), T('stars', '별', true), T('astronaut', '우주비행사', true)],
 };
 const NO_PALETTE = new Set(['ruinsO', 'ruinsF', 'ruinsS', 'lab', 'cyber']);
