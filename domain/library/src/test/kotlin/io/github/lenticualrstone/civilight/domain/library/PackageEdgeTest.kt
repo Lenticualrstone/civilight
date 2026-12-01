@@ -135,7 +135,7 @@ class PackageEdgeTest {
         assertNull(FormatVersion.parseOrNull("1"))
         assertNull(FormatVersion.parseOrNull("1.a"))
         assertNull(FormatVersion.parseOrNull("-1.0"))
-        assertEquals(FormatVersion(1, 0), FormatVersion.CURRENT)
+        assertEquals(FormatVersion(1, 1), FormatVersion.CURRENT)
         // An unreadable minReaderVersion refuses.
         val content = ProjectPackageWriter.content(doc, writtenBy = "t", writtenAt = Fixtures.NOW)
         val bad = io.github.lenticualrstone.civilight.domain.library.format.PackageWriter.zip(

@@ -56,7 +56,7 @@ class GalleryPackageTest {
         assertEquals(9, file.items.size)
         assertEquals(2, file.items.count { it.hidden })
         assertFalse(ITEM_6 in file.items.map { it.key })
-        assertEquals("1.0", c.manifest.formatVersion)
+        assertEquals("1.1", c.manifest.formatVersion)
         assertEquals("1.0", c.manifest.minReaderVersion)
         assertTrue(Features.GALLERY in c.manifest.features.optional)
         assertFalse(PackagePaths.trash(PackagePaths.gallery(K.RIEN)) in c.files)

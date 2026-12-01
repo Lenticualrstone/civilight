@@ -55,8 +55,25 @@ data class Project(
     val gameTools: Boolean? = null,
     /** (0.2.0, WLD-73, S-5) Project setting `용어 후보`; default on, not written while on. */
     val termCandidates: Boolean = true,
+    /**
+     * (0.9.3, format 1.1) 설정집 카테고리: user-made groups of terms (`Term.categoryKeys`), in [TermCategory.order].
+     * Written only when not empty, so older files stay byte-identical. Not trashed: a delete removes the row
+     * (undo restores it).
+     */
+    val termCategories: List<TermCategory> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity
+
+/** (0.9.3) One 설정집 카테고리. Names are unique among the categories (NFC, trimmed). */
+@Serializable
+data class TermCategory(
+    override val key: Key,
+    val name: String,
+    override val order: io.github.lenticualrstone.civilight.model.OrderKey,
+    @EncodeDefault override val updatedAt: Timestamp = 0L,
+    @EncodeDefault override val updatedBy: String = "",
+    override val ext: JsonObject? = null,
+) : Entity, io.github.lenticualrstone.civilight.model.Ordered
 
 /** 수위 등급. Display words (`R-15`) are never stored. */
 enum class Rating { ALL, R15, R18 }

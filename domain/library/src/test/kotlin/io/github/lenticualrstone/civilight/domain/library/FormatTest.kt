@@ -99,7 +99,7 @@ class FormatTest {
             assertEquals(Sha256.label(zip[path]!!), hash)
         }
         assertEquals(FileManifest.FORMAT_PROJECT, manifest.format)
-        assertEquals("1.0", manifest.formatVersion)
+        assertEquals("1.1", manifest.formatVersion)
         assertEquals("1.0", manifest.minReaderVersion)
         assertEquals(listOf("story.blocks", "changes", "time.base-interval"), manifest.features.required)
         assertEquals(ManifestProject(k, "잿빛 새벽의 등불", Rating.R15.open()), manifest.project)
@@ -136,7 +136,8 @@ class FormatTest {
 
     @Test
     fun `F-03 a 1_0 file opens in a 1_2 app through every upgrade step in order`() {
-        val bytes = Fixtures.export(doc)
+        // (0.9.3) The writer says 1.1 now; the same files under a 1.0 manifest.
+        val bytes = packageWith("1.0", "1.0", ProjectPackageWriter.content(doc, writtenBy = "Civilight test", writtenAt = Fixtures.NOW).manifest.features)
         val original = bytes.copyOf()
         val seen = ArrayList<String>()
         fun step(from: String, to: String, mark: String) = UpgradeStep(FormatVersion.parse(from), FormatVersion.parse(to)) { files ->
@@ -154,7 +155,7 @@ class FormatTest {
         assertEquals(listOf("1.0→1.1", "1.1→1.2"), pkg.appliedUpgrades)
         assertEquals("잿빛 새벽의 등불AB", pkg.doc.project.name)
         assertArrayEquals(original, bytes)
-        // The current app has no steps yet: a 1.0 file opens unchanged.
+        // The current app has no steps (1.0 → 1.1 only adds optional content): a 1.0 file opens unchanged.
         assertEquals(emptyList<String>(), Fixtures.open(bytes).appliedUpgrades)
     }
 

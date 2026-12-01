@@ -44,6 +44,12 @@ data class Term(
      * `term` or `all`). Written only when not empty, so older files stay byte-identical.
      */
     val tagKeys: List<Key> = emptyList(),
+    /**
+     * (0.9.3, format 1.1) Keys of [io.github.lenticualrstone.civilight.model.project.TermCategory] rows, in
+     * category order. Written only when not empty. A key with no category row (a newer file, a merge) is ignored
+     * when read and kept when written.
+     */
+    val categoryKeys: List<Key> = emptyList(),
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 
