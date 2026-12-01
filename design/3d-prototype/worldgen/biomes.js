@@ -132,13 +132,13 @@ export const BIOMES = [
   B('desertBlack', 'A', '검은사막', {
     kind: 'dunes', climate: 'arid',
     types: 'blackErg:검은 사구 바다|columnPlain:육각기둥 평원|ashPlateau:화산재 고원|saltContrast:검은 사구와 흰 소금 평원|blackCoast:검은 해안 사구',
-    props: 'hexColumns:육각기둥(군집·부러짐)|metalRocks:금속 광택 바위|shrubs:마른 덤불|human:탐사 장비·표지 기둥|life:딱정벌레·까마귀',
+    props: 'hexColumns:육각기둥 군집|brokenColumns:부러져 굴러다니는 기둥|columnStumps:낮은 기둥 그루터기|columnScatter:흩어진 기둥 조각',
     rare: 'giantColumns:거대 육각기둥 군집|meteorCrater:운석 크레이터|ferroSpikes:자력 분진 가시|buriedMetal:묻힌 금속 구조물|glassColumns:유리기둥 군집',
-    interact: 'sandGust:금속 분진 바람|sandTrail:모래 자국|rollColumn:기둥 굴리기|magnet:분진 모였다 흩어짐|creatures:생물 반응',
+    interact: 'sandGust:금속 분진 바람|sandTrail:모래 자국|rollColumn:기둥 굴리기|magnet:분진 모였다 흩어짐',
     time: 'day:한낮 강한 반사|dusk:석양|night:밤|dawn:새벽',
     weather: 'clear:맑음|overcast:흐림(무채색)|sandstorm:분진 폭풍|haze:아지랑이',
     views: 'columnFront:기둥 군집 앞|duneRidge:사구 능선|ground:낮은 지면|craterRim:크레이터 가장자리',
-    liquid: 'none', palette: { sand: ['#1E1E21', '#262628', '#1A1B1E'] },
+    liquid: 'none', palette: { sand: ['#3A3836', '#34322F', '#403C38'] },
   }),
   B('mesa', 'A', '메사 협곡', {
     kind: 'canyon', climate: 'arid',

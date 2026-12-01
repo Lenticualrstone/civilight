@@ -11,6 +11,7 @@ import { hash32, rng } from './seed.js';
 import { worldPipelines, LIQUID_KIND } from './gpu.js';
 import { buildLandmarks } from './landmarks.js';
 import { surfacePipelines, tagSurf } from './surface.js';
+import { buildReef } from './reef.js';
 import { buildTree, speciesFor, scatterCover, InstanceList } from './foliage.js';
 import { WaterSim as CoastSim } from './sim.js';
 
@@ -301,6 +302,7 @@ export async function createWorldView(engine, world, o = {}) {
     if (!inScope(p.x, p.z) && p.group !== 'flock') continue;
     const k = Math.floor(p.rnd * 4);
     if (coverProps.has(p.b) && !p.spec?.sea && r.kind !== 'seabed') continue;   // drawn by the ground-cover instances
+    if (r.underwater && (/^(coral|anemone|sponge|kelp)$/.test(p.b) || p.spec?.sea)) continue;   // drawn by the reef generator
     const sp = speciesFor(p.b);
     if (sp) {   // branching tree: trunk item (sways) + leaf instances
       const key = sp + ':' + (k % 3);
@@ -355,7 +357,7 @@ export async function createWorldView(engine, world, o = {}) {
   }
   // ── ground cover: dense instanced grass clumps, reeds, ferns, flowers ──
   const vegKind = { shore: 1, island: 1, plains: 1, wetland: 1, river: 1, mountains: 1, town: 0.6, worldTree: 1, cliffs: 0.5, canyon: 0.15, dunes: 0.06, volcano: 0.1, craters: 0.1, saltflat: 0, glacier: 0.02, snowfield: 0.03, seabed: 0, tank: 0, cave: 0 }[r.kind] ?? 0;
-  if (vegKind > 0 && !ter.void) {
+  if (vegKind > 0 && !ter.void && r.key !== 'desertBlack') {
     const nz = E.makeNoise(hash32(w.seed + '#cover'));
     const has = (id) => r.props.some(([x]) => x === id);
     const tall = has('tallGrass') ? 0.55 : r.key === 'rainforest' ? 0.4 : 0.26;
@@ -389,6 +391,12 @@ export async function createWorldView(engine, world, o = {}) {
     else if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; lists.push(scatterCover(hash32(w.seed + 'c2'), { ...base, ring: { cx: v.eye[0], cz: v.eye[2], radius: 11 }, count: 22000 * dens }), scatterCover(hash32(w.seed + 'c3'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: 9000 * dens })); }
     else lists.push(scatterCover(hash32(w.seed + 'c4'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: (low ? 2600 : 20000) * dens }));
     for (const L of lists) { const A = L.a; for (let i = 0; i < A.length; i += 12) (A[i + 7] === 0 || A[i + 7] === 4 ? folStrip : folCard).push([A[i], A[i + 1], A[i + 2]], A[i + 3], [A[i + 4], A[i + 5], A[i + 6]], A[i + 7], [A[i + 8], A[i + 9], A[i + 10]], A[i + 11]); }
+  }
+  // ── underwater life: reefs, kelp, seagrass ──
+  if (underwater) {
+    const rf = buildReef(w, { cx: block ? block.cx : w.focus[0], cz: block ? block.cz : w.focus[1], half: block ? block.size / 2 : 15, density: opt.density ?? 0.6, low, inScope });
+    for (const m of rf.surf) add(m, { surf: true });
+    for (const [L, dst] of [[rf.strip, folStrip], [rf.card, folCard]]) { const A = L.a; for (let i = 0; i < A.length; i += 12) dst.push([A[i], A[i + 1], A[i + 2]], A[i + 3], [A[i + 4], A[i + 5], A[i + 6]], A[i + 7], [A[i + 8], A[i + 9], A[i + 10]], A[i + 11]); }
   }
   const folBufs = [];
   const mkInst = (L) => { if (!L.n) return null; const arr = L.array(); const b = engine.device.createBuffer({ size: arr.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); engine.device.queue.writeBuffer(b, 0, arr); folBufs.push(b); return { buf: b, n: L.n }; };

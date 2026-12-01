@@ -164,8 +164,14 @@ B.tubeWorm = (r) => [{ mesh: merge(Array.from({ length: 6 }, () => { const x = r
 B.chimney = (r) => { const h = 1.5 + r() * 3; return [{ mesh: E.lathe([[0.5, 0], [0.35, h * 0.3], [0.28, h * 0.7], [0.18, h], [0.1, h]], { segments: 30, color: col('#2A2622') }), mat: MAT.rough, light: { y: h, color: '#FF6A2A', i: 1.5 } }]; };
 
 // ice & stone
-B.hexColumn = (r, o) => { const n = 3 + Math.floor(r() * 5); return [{ mesh: merge(Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.28, d = i ? 0.2 : 0; return xf(hexPrism(0.1, 0.4 + r() * 1.2, col('#2A2A2C')), [Math.cos(a) * d, 0, Math.sin(a) * d]); })), mat: { color: '#FFFFFF', roughness: 0.45, metal: 0.2 } }]; };
-B.hexColumnBroken = (r) => [{ mesh: xf(hexPrism(0.1, 0.4 + r() * 0.5, col('#2E2E30')), [0, 0.1, 0], [Math.PI / 2, 0, r() * 0.3]), mat: { color: '#FFFFFF', roughness: 0.45, metal: 0.2 } }];
+B.hexColumn = (r, o) => {   // a tight cluster: packed hexagons of different heights, tops slightly tilted / chipped
+  const n = 7 + Math.floor(r() * 12), parts = [], R = 0.11;
+  const cells = [[0, 0]]; for (let ring = 1; cells.length < n; ring++) for (let k = 0; k < 6 * ring && cells.length < n; k++) { const a = (k / (6 * ring)) * 6.28; cells.push([Math.cos(a) * ring * R * 1.75, Math.sin(a) * ring * R * 1.75]); }
+  for (const [x, z] of cells) { const h = 0.3 + r() * 1.8 * (1 - Math.hypot(x, z) * 1.2); if (h < 0.15) continue; const c = tint('#3A3A40', r, 0.15); parts.push(xf(hexPrism(R * (0.92 + r() * 0.08), h, c), [x, 0, z], [(r() - 0.5) * 0.06, r() * 0.2, (r() - 0.5) * 0.06])); }
+  return [{ mesh: tagSurf(merge(parts), 1, 1), mat: SURF_MAT }];
+};
+B.hexColumnBroken = (r) => { const pieces = 1 + Math.floor(r() * 3), parts = []; let x = 0; for (let i = 0; i < pieces; i++) { const L = 0.25 + r() * 0.5; parts.push(xf(hexPrism(0.1, L, tint('#3A3A40', r, 0.15)), [x, 0.09, (r() - 0.5) * 0.1], [Math.PI / 2, r() * 0.3, Math.PI / 2 + (r() - 0.5) * 0.2])); x += L + 0.03 + r() * 0.1; } return [{ mesh: tagSurf(merge(parts), 1, 1), mat: SURF_MAT }]; };
+B.hexStumps = (r) => { const parts = []; for (let i = 0; i < 6 + Math.floor(r() * 6); i++) { const a = (i / 6) * 6.28, d = i ? 0.19 * (1 + Math.floor(i / 6)) : 0; parts.push(xf(hexPrism(0.1, 0.05 + r() * 0.2, tint('#3A3A40', r)), [Math.cos(a) * d, 0, Math.sin(a) * d])); } return [{ mesh: tagSurf(merge(parts), 1, 1), mat: SURF_MAT }]; };
 B.glassColumns = (r, o) => { const gc = o.glassColor || '#3FE0C0'; const n = 4 + Math.floor(r() * 6); return [{ mesh: merge(Array.from({ length: n }, (_, i) => { const a = r() * 6.28, d = r() * 0.4; return xf(hexPrism(0.09 + r() * 0.05, 0.5 + r() * 1.4, col('#FFFFFF')), [Math.cos(a) * d, 0, Math.sin(a) * d]); })), mat: MAT.glass(gc) }]; };
 B.iceFloe = (r) => { const sh = Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.28, rr = 0.4 + r() * 0.5; return [Math.cos(a) * rr, Math.sin(a) * rr]; }); return [{ mesh: xf(E.extrude(sh, { depth: 0.14, bevel: 0.04, bevelSegments: 2, color: col('#F2F8FC') }), [0, 0.02, 0], [-Math.PI / 2, 0, 0]), mat: { color: '#FFFFFF', roughness: 0.4 } }]; };
 B.iceberg = (r) => [{ mesh: xf(rockMesh(r, { color: '#E8F4FA', rough: 0.35 }), [0, 0.5, 0], [0, 0, 0], [1.6, 1.4, 1.3]), mat: { color: '#FFFFFF', roughness: 0.3, clearcoat: 0.4 } }];

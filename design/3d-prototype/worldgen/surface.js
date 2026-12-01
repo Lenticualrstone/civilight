@@ -71,6 +71,12 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
   if (m == 5) { let pl = fract(v * 9.0); return -0.004 * (1.0 - smoothstep(0.0, 0.08, min(pl, 1.0 - pl))) + (vn3(vec3f(u * 3.0, v * 60.0, 0.0)) - 0.5) * 0.002; }
   if (m == 6) { let fu = fract(u / 0.32); let fv = fract(v / 0.36); return select(0.0, -0.01, fu > 0.14 && fu < 0.9 && fv > 0.22 && fv < 0.92); }
   if (m == 8) { return (fb3(p * 5.0, 3) - 0.5) * 0.01; }
+  if (m == 11) {   // coral: brain meanders (prm > 0.5) or polyp pits
+    if (prm > 0.5) { let q = p * 9.0; let w2 = fb3(q * 0.7, 3) * 6.0; return sin(q.x * 2.0 + w2) * sin(q.z * 2.0 + w2 * 0.8 + q.y) * 0.006; }
+    let th2 = normalize(cross(vec3f(0.0, 1.0, 0.0), N) + vec3f(1e-4, 0.0, 0.0));
+    let cellp = vor2(vec2f(dot(p, th2), p.y + dot(p.xz, vec2f(0.3, 0.2))) * 70.0);
+    return (smoothstep(0.0, 0.35, cellp.x) - 0.5) * -0.0016 * fade + (fb3(p * 12.0, 2) - 0.5) * 0.004;
+  }
   if (m == 10) {   // bark: vertical furrows that wander, plates between them (prm = smooth bark, e.g. birch)
     let ang = atan2(p.z - floor(p.z), p.x - floor(p.x));
     let q = vec3f(u * 1.0, v * 0.18, 0.0);
@@ -120,8 +126,8 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
     let ao = 0.82 + 0.18 * smoothstep(-0.03, 0.03, h0);
     base *= ao * (0.8 + 0.4 * fb3(p * 6.0, 4)) * (0.9 + 0.2 * fb3(p * 40.0, 2));
     let lichen = smoothstep(0.62, 0.8, fb3(p * 4.0 + 7.0, 3)) * smoothstep(0.4, 0.8, N0.y);
-    base = mix(base, vec3f(0.33, 0.36, 0.22) * 0.6, lichen * 0.6);
-    rough = 0.8;
+    base = mix(base, vec3f(0.33, 0.36, 0.22) * 0.6, lichen * 0.6 * (1.0 - prm));
+    rough = mix(0.8, 0.32, prm); spec = mix(1.0, 1.6, prm);   // prm 1: glossy basalt columns
   } else if (m == 2 || m == 7) {
     let mortarSh = smoothstep(-0.007, -0.001, h0);
     base *= mix(0.55, 1.0, mortarSh) * (0.85 + 0.3 * vn3(floor(p * vec3f(5.0, 13.0, 5.0))));
@@ -142,6 +148,7 @@ fn hDetail(m: i32, p: vec3f, N: vec3f, prm: f32, fade: f32) -> f32 {
     } else { rough = 0.45; metal = 0.3; }
   } else if (m == 8) { rough = 0.12; spec = 1.4; }
   else if (m == 9) { metal = 0.7; rough = 0.35; }
+  else if (m == 11) { base *= 0.8 + 0.4 * smoothstep(-0.004, 0.004, h0); rough = 0.75; emis += base * 0.15 * SU.a.z; }
   else if (m == 10) {
     let furrow = smoothstep(-0.005, 0.0005, h0);
     base *= mix(0.45, 1.0, furrow) * (0.85 + 0.3 * fb3(p * vec3f(6.0, 1.5, 6.0), 3));

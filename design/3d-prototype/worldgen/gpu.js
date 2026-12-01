@@ -519,6 +519,12 @@ const FOLIAGE_FS = /* wgsl */`
     if (r > 0.55 + 0.45 * abs(cos(a * 2.5))) { discard; }
     if (r < 0.28) { base = vec3f(0.95, 0.75, 0.2); }
     thin = 0.8;
+  } else if (kind == 5) {   // sea fan: lattice of veins inside a rounded fan
+    let r = length(uv * vec2f(1.0, 1.1));
+    let a = atan2(uv.x, uv.y + 1.0);
+    let vein = min(abs(fract(a * 9.0) - 0.5), abs(fract(r * 9.0) - 0.5));
+    if (r > 1.0 || uv.y < -0.95 || vein > 0.12) { discard; }
+    thin = 0.7;
   } else if (kind == 4) {   // frond: pinnate leaflets
     let leaflet = fract(uv.y * 18.0);
     if (abs(uv.x) > 0.12 && leaflet > 0.55) { discard; }
@@ -548,6 +554,7 @@ const FOLIAGE_SHADOW_FS = /* wgsl */`
   if (kind == 1 && abs(uv.x) > 0.55 * (1.0 - uv.y * uv.y)) { discard; }
   if (kind == 2) { let a = atan2(uv.y, uv.x); let r = length(uv); if (r > 1.0 || abs(sin(a * 9.0 + r * 2.0)) > 0.22 + (1.0 - r) * 0.5) { discard; } }
   if (kind == 3 && length(uv) > 0.9) { discard; }
+  if (kind == 5) { let r = length(uv * vec2f(1.0, 1.1)); let a = atan2(uv.x, uv.y + 1.0); if (r > 1.0 || uv.y < -0.95 || min(abs(fract(a * 9.0) - 0.5), abs(fract(r * 9.0) - 0.5)) > 0.12) { discard; } }
   if (kind == 4 && abs(uv.x) > 0.12 && fract(uv.y * 18.0) > 0.55) { discard; }
 }
 `;
