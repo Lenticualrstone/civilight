@@ -83,3 +83,10 @@ data class TravelModes(override val projectKey: Key) : WorldRoute, ProjectRoute
 /** (2026-11-26) 프로젝트 설정 › 묶음 기준 (board `ImmPlaceRules`): the character fields read as 소속 · 거주 · 국적. */
 @Serializable
 data class AffiliationBasisSettings(override val projectKey: Key) : WorldRoute, ProjectRoute
+
+/**
+ * (0.9.3) 태그 모아보기: the items carrying [tagKey] across 설정집 · 국가 · 세력 · 인물 · 연표 · 장소, from the 세계관
+ * tag row or a `#` search row. A full screen of its own (no list | detail pair); not lens-dependent.
+ */
+@Serializable
+data class TagItems(override val projectKey: Key, val tagKey: Key) : WorldRoute, ProjectRoute
