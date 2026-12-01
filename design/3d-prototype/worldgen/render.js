@@ -10,6 +10,7 @@ import { buildProp, buildRare, MAT, _geo } from './props.js';
 import { hash32, rng } from './seed.js';
 import { worldPipelines, LIQUID_KIND } from './gpu.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildTree, speciesFor, scatterCover, InstanceList } from './foliage.js';
 import { WaterSim as CoastSim } from './sim.js';
 
 const { sstep, clamp, lerp } = T;
@@ -83,7 +84,9 @@ function groundColorFn(w) {
     else if (K === 'glacier' || K === 'snowfield') c = mixc(snow, rock, sstep(0.9, 1.6, slope) * 0.8);
     else {
       const beach = 1 - sstep(0.25, 0.9, above);
-      const veg = mixc(grass, srgb(P.foliage), nn * 0.5);
+      let veg = mixc(grass, srgb(P.foliage), nn * 0.5);
+      const litter = n.fbm2(x * 0.9, z * 0.9, { octaves: 2 }) * 0.5 + 0.5;
+      if (r.key === 'temperateForest' || r.key === 'rainforest') veg = mixc(veg, srgb(w.season === 'autumn' ? '#8A5A2E' : '#4A3E2C'), sstep(0.45, 0.8, litter) * 0.55);
       c = mixc(veg, sand, beach);
       if (above < 0.06) c = mixc(c, wetSand, 1 - sstep(-0.05, 0.06, above));
       c = mixc(c, rock, sstep(0.55, 1.1, slope));
@@ -270,23 +273,42 @@ export async function createWorldView(engine, world, o = {}) {
   if (dev.toxic) scatter('sporePod', Math.round(dev.toxic * 16));
   if (opt.columns?.on || (opt.columns?.on !== false && r.key === 'basaltCliffs')) { scatter('hexColumn', 10, 'any'); if ((opt.columns?.glass ?? (r.key === 'basaltCliffs' ? 0.5 : 0)) > 0) scatter('glassColumns', Math.round((opt.columns.glass || 0.5) * 8), 'any'); }
   if (opt.mine) { scatter('mineCart', 2); scatter('rails', 3); scatter('pickaxe', 3); scatter('skeleton', 1); }
-  // detail view: dense ground cover around the eye
-  if (mode === 'detail' && !ter.void && !underwater && !cave) {
-    const v = w.views[w.view] || Object.values(w.views)[0];
-    const cover = r.kind === 'dunes' ? null : r.kind === 'glacier' || r.kind === 'snowfield' ? null : 'grassTuft';
-    for (let k = 0; k < 260; k++) {
-      const a = rr0() * 6.28, d = 0.6 + Math.pow(rr0(), 0.7) * 9, x = v.eye[0] + Math.cos(a) * d, z = v.eye[2] + Math.sin(a) * d;
-      const y = ter.h(x, z), lv = levelFn ? levelFn(x, z) : -99, e = 0.2, sl = Math.hypot(ter.h(x + e, z) - ter.h(x - e, z), ter.h(x, z + e) - ter.h(x, z - e)) / (2 * e);
-      if (y < lv + 0.05 || sl > 1) continue;
-      const b = y - lv < 0.5 ? (rr0() < 0.15 ? 'shells' : rr0() < 0.3 ? 'pebbles' : null) : cover;
-      if (b) props.push({ b, x, y, z, s: 0.6 + rr0() * 0.6, rot: rr0() * 6.28, group: 'static', spec: {}, rnd: rr0() });
-    }
-  }
   // place
-  const pos3 = (p) => [p.x, p.y, p.z];
+  const folStrip = new InstanceList(), folCard = new InstanceList();
+  const pushInst = (L, M, rot, sc) => {   // local instances → world
+    const A = L.a, c = Math.cos(rot), sn = Math.sin(rot);
+    for (let i = 0; i < A.length; i += 12) {
+      const x = A[i] * sc, y = A[i + 1] * sc, z = A[i + 2] * sc, dx = A[i + 4], dz = A[i + 6];
+      const dst = A[i + 7] === 0 || A[i + 7] === 4 ? folStrip : folCard;
+      dst.push([M[0] + x * c + z * sn, M[1] + y, M[2] - x * sn + z * c], A[i + 3] * sc, [dx * c + dz * sn, A[i + 5], -dx * sn + dz * c], A[i + 7], [A[i + 8], A[i + 9], A[i + 10]], A[i + 11]);
+    }
+  };
+  const trees = new Map();
+  const leafCol = (P.snowCover ? null : null);
+  const coverProps = new Set(['grassTuft', 'flowerPatch', 'fern', 'reeds', 'mossClump']);
   for (const p of props) {
     if (!inScope(p.x, p.z) && p.group !== 'flock') continue;
     const k = Math.floor(p.rnd * 4);
+    if (coverProps.has(p.b) && !p.spec?.sea && r.kind !== 'seabed') continue;   // drawn by the ground-cover instances
+    const sp = speciesFor(p.b);
+    if (sp) {   // branching tree: trunk item (sways) + leaf instances
+      const key = sp + ':' + (k % 3);
+      if (!trees.has(key)) trees.set(key, buildTree(hash32(w.seed + key), sp, { season: w.season, snowy: P.snowCover, leafColor: r.sky?.alien ? P.foliage : null }));
+      const T = trees.get(key), sc = p.s * (sp === 'jungle' ? 1.1 : 0.9), y0 = p.y - 0.05;
+      const it = add(T.trunk, { color: '#FFFFFF', roughness: 0.85 }, { position: [p.x, y0, p.z], rotation: [0, p.rot, 0], scale: sc });
+      anim.sway.push({ items: [it], base: [p.x, y0, p.z], rot: p.rot, s: sc, phase: p.rnd * 100, vel: [0, 0, 0], spec: p.spec, b: p.b, scatter: 0, trunk: true });
+      pushInst(T.leaves, [p.x, y0, p.z], p.rot, sc);
+      continue;
+    }
+    if (p.b === 'bush' || p.b === 'bigLeaf') {
+      const rr = rng(hash32(w.seed + 'bush' + p.x)), base = srgb(p.spec?.dry ? '#8A7E52' : P.foliage);
+      const n = p.b === 'bush' ? 70 : 7;
+      for (let i = 0; i < n; i++) {
+        if (p.b === 'bush') { const q = [p.x + (rr() - 0.5) * 0.6 * p.s, p.y + 0.08 + rr() * 0.4 * p.s, p.z + (rr() - 0.5) * 0.6 * p.s]; folCard.push(q, 0.06 * p.s + rr() * 0.03, V.norm([rr() - 0.5, 0.8, rr() - 0.5]), 1, base.map((v) => E.srgbToLinear(v * (0.75 + rr() * 0.45))), 0.6); }
+        else { const a = (i / n) * 6.28 + rr(); folStrip.push([p.x, p.y + 0.05, p.z], 0.8 + rr() * 0.5, V.norm([Math.cos(a), 0.7, Math.sin(a)]), 4, srgb('#2F6B2A').map((v) => E.srgbToLinear(v * (0.8 + rr() * 0.4))), 0.5); }
+      }
+      continue;
+    }
     const parts = p.b === 'ruinBlock' ? buildRare('ruins', hash32(w.seed + k), ctx) : p.b === 'mineCart' || p.b === 'rails' || p.b === 'pickaxe' || p.b === 'skeleton' ? mineProp(p.b, k) : getVariant(p.b, k, p.spec);
     if (!parts || !parts.length) continue;
     if ((parts[0].hang || p.spec?.where === 'ceiling') && mode !== 'detail') continue;   // the ceiling is cut away outside the detail view
@@ -320,6 +342,55 @@ export async function createWorldView(engine, world, o = {}) {
     // merge in chunks to keep vertex buffers reasonable
     for (let i = 0; i < g.meshes.length; i += 300) add(E.mergeMeshes(g.meshes.slice(i, i + 300)), g.mat);
   }
+  // ── ground cover: dense instanced grass clumps, reeds, ferns, flowers ──
+  const vegKind = { shore: 1, island: 1, plains: 1, wetland: 1, river: 1, mountains: 1, town: 0.6, worldTree: 1, cliffs: 0.5, canyon: 0.15, dunes: 0.06, volcano: 0.1, craters: 0.1, saltflat: 0, glacier: 0.02, snowfield: 0.03, seabed: 0, tank: 0, cave: 0 }[r.kind] ?? 0;
+  if (vegKind > 0 && !ter.void) {
+    const nz = E.makeNoise(hash32(w.seed + '#cover'));
+    const has = (id) => r.props.some(([x]) => x === id);
+    const tall = has('tallGrass') ? 0.55 : r.key === 'rainforest' ? 0.4 : 0.26;
+    const flowerP = has('flowers') || has('understory') ? (w.season === 'spring' ? 0.14 : w.season === 'summer' ? 0.08 : 0.02) : 0.02;
+    const fernP = has('understory') || has('vines') || has('bigLeaves') ? 0.07 : 0;
+    const gC = srgb(P.grass), fC = srgb(P.foliage), dryC = srgb('#B8A46A');
+    const dryness = (w.season === 'autumn' ? 0.35 : 0) + (w.climate === 'arid' ? 0.8 : 0) + (dev.dead || 0) + (dev.burnt || 0);
+    const rs = rng(hash32(w.seed + '#cs'));
+    const sample = (x, z) => {
+      if (!inScope(x, z)) return null;
+      const y = ter.h(x, z), lv = levelFn ? levelFn(x, z) : -99, above = y - lv;
+      const e = 0.15, sl = Math.hypot(ter.h(x + e, z) - ter.h(x - e, z), ter.h(x, z + e) - ter.h(x, z - e)) / (2 * e);
+      const n = [-(ter.h(x + e, z) - ter.h(x - e, z)) / (2 * e), 1, -(ter.h(x, z + e) - ter.h(x, z - e)) / (2 * e)];
+      const patch = nz.fbm2(x * 0.18, z * 0.18, { octaves: 3 }) * 0.5 + 0.5;
+      if (above < 0.1) { if ((r.kind === 'wetland' || r.kind === 'river') && above > -0.3 && rs() < 0.5) return { y, n, kind: 'reed', c: mixc(srgb('#7C8A4A'), srgb('#9A9A5A'), rs()), h: 0.9 }; return null; }
+      if (sl > 0.8 || rs() > vegKind * (0.35 + patch)) return null;
+      if (r.kind === 'mountains' && y > 5 + patch) return null;
+      if (P.snowCover && rs() > 0.08) return null;
+      if ((r.kind === 'shore' || r.kind === 'island' || r.kind === 'cliffs') && above < 0.5) { if (rs() > 0.18) return null; return { y, n, kind: 'dry', c: mixc(gC, dryC, 0.55), h: 0.3 }; }
+      if (r.kind === 'dunes' || r.kind === 'craters' || r.kind === 'canyon' || r.kind === 'volcano') return { y, n, kind: 'dry', c: dryC, h: 0.22 };
+      const u = rs();
+      if (u < fernP) return { y, n, kind: 'fern', c: fC, h: 0.4 };
+      if (u < fernP + flowerP) return { y, n, kind: 'flower', c: gC, h: 0.22 };
+      const c = mixc(mixc(gC, fC, patch * 0.6), dryC, Math.min(0.9, dryness * (0.6 + patch * 0.6)));
+      return { y, n, kind: 'grass', c, h: tall * (0.7 + patch * 0.6) };
+    };
+    const dens = (opt.density ?? 0.6) / 0.6;
+    const base = { flowerColor: P.flowers, sample };
+    const lists = [];
+    if (block) lists.push(scatterCover(hash32(w.seed + 'c1'), { ...base, cx: block.cx, cz: block.cz, half: block.size / 2, count: (low ? 2500 : 16000) * dens }));
+    else if (mode === 'detail') { const v = w.views[w.view] || Object.values(w.views)[0]; lists.push(scatterCover(hash32(w.seed + 'c2'), { ...base, ring: { cx: v.eye[0], cz: v.eye[2], radius: 11 }, count: 22000 * dens }), scatterCover(hash32(w.seed + 'c3'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: 9000 * dens })); }
+    else lists.push(scatterCover(hash32(w.seed + 'c4'), { ...base, cx: w.focus[0], cz: w.focus[1], half: 15, count: (low ? 2600 : 20000) * dens }));
+    for (const L of lists) { const A = L.a; for (let i = 0; i < A.length; i += 12) (A[i + 7] === 0 || A[i + 7] === 4 ? folStrip : folCard).push([A[i], A[i + 1], A[i + 2]], A[i + 3], [A[i + 4], A[i + 5], A[i + 6]], A[i + 7], [A[i + 8], A[i + 9], A[i + 10]], A[i + 11]); }
+  }
+  const folBufs = [];
+  const mkInst = (L) => { if (!L.n) return null; const arr = L.array(); const b = engine.device.createBuffer({ size: arr.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); engine.device.queue.writeBuffer(b, 0, arr); folBufs.push(b); return { buf: b, n: L.n }; };
+  const fStrip = mkInst(folStrip), fCard = mkInst(folCard);
+  const folU = engine.device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const folBG = engine.device.createBindGroup({ layout: pipes.layouts.u, entries: [{ binding: 0, resource: { buffer: folU } }] });
+  const folData = new Float32Array(12);
+  let tap = [0, 0, 99, 0];
+  const drawFoliage = (p, frameBG, strip, card) => {
+    if (fStrip) { p.setPipeline(strip); p.setBindGroup(0, frameBG); p.setBindGroup(1, folBG); p.setVertexBuffer(0, fStrip.buf); p.draw(24, fStrip.n); }
+    if (fCard) { p.setPipeline(card); p.setBindGroup(0, frameBG); p.setBindGroup(1, folBG); p.setVertexBuffer(0, fCard.buf); p.draw(6, fCard.n); }
+  };
+  if (fStrip || fCard) scene.onShadow = (ctx) => drawFoliage(ctx.pass, ctx.bindGroups.shadowFrame, pipes.foliage.shStrip, pipes.foliage.shCard);
   // flocks / schools start positions
   const water3 = (x, z) => levelFn ? levelFn(x, z) : 0;
   for (const a of anim.flock) { a.center = [w.focus[0], (ter.void ? 0 : w.focusY) + (a.spec?.high ? 6 : a.spec?.low ? 0.6 : 2.5) + (a.b === 'firefly' ? -1.6 : 0), w.focus[1]]; a.radius = a.b === 'firefly' ? 4 : 3 + a.phase % 3; if (a.b === 'firefly' && !night) a.items.forEach((it) => it.visible = false); }
@@ -378,6 +449,7 @@ export async function createWorldView(engine, world, o = {}) {
   const prevOpaque = scene.onOpaque, prevTrans = scene.onTransparent;
   scene.onOpaque = (ctx) => {
     if (prevOpaque) prevOpaque(ctx);
+    if (fStrip || fCard) drawFoliage(ctx.pass, ctx.bindGroups.frame, pipes.foliage.strip, pipes.foliage.card);
     const p = ctx.pass; p.setPipeline(pipes.sky); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, skyBG); p.draw(3);
   };
   scene.onTransparent = (ctx) => {
@@ -453,6 +525,10 @@ export async function createWorldView(engine, world, o = {}) {
     pulse *= Math.exp(-dt * 2);
     if (flash) { flashT -= dt; if (flashT < 0) { flash.intensity = 60; flashT = 4 + Math.random() * 7; } else flash.intensity *= Math.exp(-dt * 12); }
     for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.age += dt; if (b.age > b.life) { bursts.splice(i, 1); continue; } b.v[1] += b.gravity * dt; b.p = V.add(b.p, V.scale(b.v, dt)); }
+    tap[2] += dt;
+    folData.set([wind[0], wind[1], 0.35 + gust * 1.2 + (wx.wave ?? 0.4) * 0.4, t, tap[0], tap[1], tap[2], tap[3], P.snowCover ? 0.6 : 0, 1, 0, 0]);
+    engine.device.queue.writeBuffer(folU, 0, folData);
+    if (tap[2] < 2.5) scene.wantsFrame = true;
     if (liquid) liquid.update(t, dt);
     if (bursts.length || (liquid && liquid.active()) || pulse > 0.01) scene.wantsFrame = true;
   };
@@ -482,6 +558,7 @@ export async function createWorldView(engine, world, o = {}) {
   const react = (hit, kind, strength = 1) => {
     const p = hit.water || hit.ground || hit.air;
     if (!p) return false;
+    if (kind === 'tap' && hit.ground && (fStrip || fCard)) { tap = [hit.ground[0], hit.ground[2], 0, 1]; scene.changed(); }
     const near = (a, R) => Math.hypot(a.base[0] - p[0], a.base[2] - p[2]) < R;
     let did = false;
     if (hit.water && liquid && (interact.has('ripple') || interact.has('glowRipple') || interact.has('brineRipple') || interact.has('lavaCrack'))) { liquid.poke(hit.water[0], hit.water[2], kind === 'drag' ? -0.012 : -0.05 * strength, kind === 'drag' ? 0.12 : 0.28); did = true;
@@ -535,7 +612,7 @@ export async function createWorldView(engine, world, o = {}) {
     for (const it of items) scene.remove(it);
     for (const L of lights) L.l.remove(); if (flash) flash.remove();
     scene.onOpaque = prevOpaque || null; scene.onTransparent = prevTrans || null; scene.update = prevUpdate || null;
-    for (const d of disposers) d(); skyBuf.destroy(); ovBuf.destroy(); wBuf.destroy(); bBuf.destroy();
+    for (const d of disposers) d(); for (const b of folBufs) b.destroy(); folU.destroy(); scene.onShadow = null; skyBuf.destroy(); ovBuf.destroy(); wBuf.destroy(); bBuf.destroy();
     scene.changed();
   };
   // warm-up so resting cards show settled water

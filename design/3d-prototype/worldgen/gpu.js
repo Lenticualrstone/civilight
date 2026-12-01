@@ -433,6 +433,125 @@ struct BIn { @location(0) pos: vec4f, @location(1) col: vec4f };
 }
 `;
 
+
+// ───────────────────────────── foliage (instanced blades, leaves, needles, flowers, fronds) ─────────────────────────────
+const FOLIAGE_WGSL = /* wgsl */`
+struct FolU { wind: vec4f /*dir x, dir z, strength, time*/, tap: vec4f /*x, z, age, strength*/, misc: vec4f /*snow, sat, 0, 0*/ };
+@group(1) @binding(0) var<uniform> FU: FolU;
+struct FIn { @location(0) a: vec4f, @location(1) b: vec4f, @location(2) c: vec4f };
+struct FOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) col: vec3f, @location(4) info: vec2f };
+fn fh(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
+fn windAt(p: vec3f, ph: f32) -> vec3f {
+  let t = FU.wind.w;
+  let gust = 0.6 + 0.4 * sin(t * 0.9 + p.x * 0.15 + p.z * 0.11) * sin(t * 0.37 + p.z * 0.07);
+  let flutter = sin(t * 3.1 + ph * 6.28 + p.x * 0.8) * 0.25;
+  var w = vec3f(FU.wind.x, 0.0, FU.wind.y) * FU.wind.z * (gust + flutter);
+  // tap: a ring that pushes outward and fades
+  let d = p.xz - FU.tap.xy; let dl = length(d);
+  let wave = exp(-pow((dl - FU.tap.z * 3.0) / 0.8, 2.0)) * exp(-FU.tap.z * 1.2) * FU.tap.w;
+  w += vec3f(d.x, 0.0, d.y) / max(dl, 0.05) * wave * 1.4;
+  return w;
+}
+@vertex fn vs_strip(@builtin(vertex_index) vi: u32, I: FIn) -> FOut {
+  let seg = f32(vi / 6u); let corner = vi % 6u;
+  var lc = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0));
+  let q = lc[corner];
+  let t = (seg + q.y) / 4.0;
+  let across = q.x * 2.0 - 1.0;
+  let base = I.a.xyz; let size = I.a.w; let kind = i32(I.b.w + 0.5);
+  let ph = fh(base);
+  var up = normalize(I.b.xyz);
+  var side = normalize(cross(up, vec3f(sin(ph * 6.28), 0.0, cos(ph * 6.28))));
+  var fwd = cross(side, up);
+  var p = base; var n = fwd; var width = 0.0;
+  if (kind == 4) {   // frond: a long drooping strip along dir, leaflets cut in the fragment shader
+    let hdir = normalize(vec3f(up.x, 0.0, up.z) + vec3f(0.0001));
+    side = normalize(cross(hdir, vec3f(0.0, 1.0, 0.0)));
+    p = base + up * size * t + vec3f(0.0, -size * 0.45 * t * t, 0.0);
+    width = size * 0.16 * sin(3.1416 * min(1.0, t * 1.05 + 0.05));
+    n = normalize(cross(side, normalize(up + vec3f(0.0, -0.9 * t, 0.0))));
+    if (n.y < 0.0) { n = -n; }
+    p += side * across * width;
+    p += windAt(base, ph) * t * t * size * 0.08 * I.c.w;
+  } else {
+    let bend = 0.15 + ph * 0.35;
+    width = size * 0.045 * (1.0 - t * 0.85);
+    p = base + up * size * t + fwd * bend * size * t * t + side * across * width;
+    p += windAt(base, ph) * t * t * size * 0.35 * I.c.w;
+    n = normalize(fwd + side * across * 0.45 - up * bend * t);
+  }
+  var o: FOut;
+  o.pos = F.viewProj * vec4f(p, 1.0); o.wp = p; o.n = n; o.uv = vec2f(across, t); o.col = I.c.rgb; o.info = vec2f(f32(kind), t);
+  return o;
+}
+@vertex fn vs_card(@builtin(vertex_index) vi: u32, I: FIn) -> FOut {
+  var lc = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
+  let q = lc[vi];
+  let base = I.a.xyz; let size = I.a.w; let kind = i32(I.b.w + 0.5);
+  let ph = fh(base);
+  let n = normalize(I.b.xyz);
+  var tg = normalize(cross(n, normalize(vec3f(sin(ph * 6.28), 0.37, cos(ph * 6.28)))));
+  let bt = cross(n, tg);
+  let sway = windAt(base, ph) * 0.05 * I.c.w * (0.5 + base.y * 0.08);
+  let p = base + (tg * q.x + bt * q.y) * size + sway;
+  var o: FOut;
+  o.pos = F.viewProj * vec4f(p, 1.0); o.wp = p; o.n = n; o.uv = q; o.col = I.c.rgb; o.info = vec2f(f32(kind), 0.6 + ph * 0.4);
+  return o;
+}
+`;
+const FOLIAGE_FS = /* wgsl */`
+@fragment fn fs_foliage(v: FOut, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
+  let kind = i32(v.info.x + 0.5);
+  let uv = v.uv;
+  var base = v.col; var ao = 1.0; var thin = 0.6;
+  if (kind == 1) {          // broad leaf: pointed ellipse
+    let w = 0.55 * (1.0 - uv.y * uv.y) * (1.0 - 0.25 * uv.y);
+    if (abs(uv.x) > w) { discard; }
+    base *= 0.92 + 0.08 * smoothstep(0.0, 0.06, abs(uv.x));   // midrib
+    ao = v.info.y;
+  } else if (kind == 2) {   // needle tuft: thin spikes radiating
+    let a = atan2(uv.y, uv.x); let r = length(uv);
+    let spikes = abs(sin(a * 9.0 + r * 2.0));
+    if (r > 1.0 || spikes > 0.22 + (1.0 - r) * 0.5) { discard; }
+    ao = 0.55 + 0.45 * v.info.y; thin = 0.3;
+  } else if (kind == 3) {   // flower: five petals + centre
+    let a = atan2(uv.y, uv.x); let r = length(uv);
+    if (r > 0.55 + 0.45 * abs(cos(a * 2.5))) { discard; }
+    if (r < 0.28) { base = vec3f(0.95, 0.75, 0.2); }
+    thin = 0.8;
+  } else if (kind == 4) {   // frond: pinnate leaflets
+    let leaflet = fract(uv.y * 18.0);
+    if (abs(uv.x) > 0.12 && leaflet > 0.55) { discard; }
+    ao = 0.65 + 0.35 * uv.y;
+  } else {                  // blade: darker at the root, a touch of tip highlight
+    ao = 0.45 + 0.55 * smoothstep(0.0, 0.9, uv.y);
+  }
+  var N = normalize(v.n); if (!ff) { N = -N; }
+  let Vd = normalize(F.camPos.xyz - v.wp);
+  if (dot(N, Vd) < 0.0) { N = normalize(N + Vd * 1.2); }
+  let L = normalize(F.sunDir.xyz);
+  let sh = shadowAt(v.wp, N, v.pos.xy);
+  let wrap = sat(dot(N, L) * 0.6 + 0.4);
+  let back = pow(sat(dot(Vd, -L)), 3.0) * thin;
+  var s: Surf; s.base = base; s.rough = 0.55; s.metal = 0.0; s.cc = 0.0; s.ccr = 0.1; s.spec = 0.4;
+  var c = base * (irradiance(N) * ao + F.sunColor.rgb * wrap * sh * 0.32) + base * base * F.sunColor.rgb * back * sh * 0.9;
+  let H = normalize(L + Vd);
+  c += F.sunColor.rgb * pow(sat(dot(N, H)), 40.0) * 0.06 * sh;
+  c += localLights(v.wp, N, Vd, s);
+  if (FU.misc.x > 0.0) { c = mix(c, irradiance(vec3f(0.0, 1.0, 0.0)) * 0.9 + F.sunColor.rgb * 0.25 * sh, FU.misc.x * sat(N.y) * 0.6); }
+  return vec4f(fogMix(c, v.wp), 1.0);
+}
+`;
+const FOLIAGE_SHADOW_FS = /* wgsl */`
+@fragment fn fs_fol_shadow(v: FOut) {
+  let kind = i32(v.info.x + 0.5); let uv = v.uv;
+  if (kind == 1 && abs(uv.x) > 0.55 * (1.0 - uv.y * uv.y)) { discard; }
+  if (kind == 2) { let a = atan2(uv.y, uv.x); let r = length(uv); if (r > 1.0 || abs(sin(a * 9.0 + r * 2.0)) > 0.22 + (1.0 - r) * 0.5) { discard; } }
+  if (kind == 3 && length(uv) > 0.9) { discard; }
+  if (kind == 4 && abs(uv.x) > 0.12 && fract(uv.y * 18.0) > 0.55) { discard; }
+}
+`;
+
 // ───────────────────────────── pipelines ─────────────────────────────
 async function mod(engine, label, code) {
   const m = engine.device.createShaderModule({ label, code });
@@ -450,7 +569,7 @@ export async function worldPipelines(engine) {
   const p = (async () => {
     const d = engine.device, S = GPUShaderStage, L = engine.layouts;
     const head = E.WGSL.frame + E.WGSL.trans;
-    const [mL, mS, mO, mP] = await Promise.all([mod(engine, 'wg-liquid', head + LIQUID_WGSL), mod(engine, 'wg-sky', E.WGSL.frame + SKY_WGSL), mod(engine, 'wg-overlay', head + OVERLAY_WGSL), mod(engine, 'wg-particles', E.WGSL.frame + PART_WGSL)]);
+    const [mL, mS, mO, mP, mF, mFS] = await Promise.all([mod(engine, 'wg-liquid', head + LIQUID_WGSL), mod(engine, 'wg-sky', E.WGSL.frame + SKY_WGSL), mod(engine, 'wg-overlay', head + OVERLAY_WGSL), mod(engine, 'wg-particles', E.WGSL.frame + PART_WGSL), mod(engine, 'wg-foliage', E.WGSL.frame + FOLIAGE_WGSL + FOLIAGE_FS), mod(engine, 'wg-foliage-sh', E.WGSL.frameStruct + FOLIAGE_WGSL.replaceAll('F.viewProj', 'F.lightViewProj') + FOLIAGE_SHADOW_FS)]);
     const liquidL = d.createBindGroupLayout({ label: 'wg-liquid', entries: [
       { binding: 0, visibility: S.VERTEX | S.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
       { binding: 1, visibility: S.VERTEX | S.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
@@ -473,9 +592,17 @@ export async function worldPipelines(engine) {
         vertex: { module: mP, entryPoint: 'vs_burst', buffers: [{ arrayStride: 32, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }] }] },
         fragment: { module: mP, entryPoint: 'fs_particle', targets: [{ format: fmt, blend: bl }] }, depthStencil: dsRO, multisample: ms })),
     ]);
-    return { liquid, sky, overlay, weather: [wAdd, wOver], burst: [bAdd, bOver], layouts: { liquid: liquidL, u: uL } };
+    const instL = [{ arrayStride: 48, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x4' }] }];
+    const fdesc = (entry) => ({ layout: d.createPipelineLayout({ bindGroupLayouts: [L.frame, uL] }), vertex: { module: mF, entryPoint: entry, buffers: instL },
+      fragment: { module: mF, entryPoint: 'fs_foliage', targets: [{ format: fmt }] }, primitive: { cullMode: 'none' },
+      depthStencil: { format: engine.formats.depth, depthWriteEnabled: true, depthCompare: 'less' }, multisample: { ...ms, alphaToCoverageEnabled: false } });
+    const sdesc = (entry) => ({ layout: d.createPipelineLayout({ bindGroupLayouts: [L.shadowFrame, uL] }), vertex: { module: mFS, entryPoint: entry, buffers: instL },
+      fragment: { module: mFS, entryPoint: 'fs_fol_shadow', targets: [] }, primitive: { cullMode: 'none' },
+      depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.0 } });
+    const [fStrip, fCard, sStrip, sCard] = await Promise.all([mk('wg-fol-strip', fdesc('vs_strip')), mk('wg-fol-card', fdesc('vs_card')), mk('wg-fol-sh-strip', sdesc('vs_strip')), mk('wg-fol-sh-card', sdesc('vs_card'))]);
+    return { liquid, sky, overlay, weather: [wAdd, wOver], burst: [bAdd, bOver], foliage: { strip: fStrip, card: fCard, shStrip: sStrip, shCard: sCard }, layouts: { liquid: liquidL, u: uL } };
   })();
   cache.set(engine, p);
   return p;
 }
-export const _wgsl = { LIQUID_WGSL, SKY_WGSL, OVERLAY_WGSL, PART_WGSL };
+export const _wgsl = { LIQUID_WGSL, SKY_WGSL, OVERLAY_WGSL, PART_WGSL, FOLIAGE_WGSL, FOLIAGE_FS };

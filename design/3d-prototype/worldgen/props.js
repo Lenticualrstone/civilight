@@ -6,7 +6,7 @@ import * as E from '../engine.js';
 import { rng } from './seed.js';
 
 const M = E.mat4;
-const col = (h) => E.hexToSrgb(h);
+const col = (h) => E.color(h).slice();   // linear (vertex colours are taken as linear)
 const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const tint = (hexc, r, k = 0.12) => { const c = col(hexc); const f = 1 + (r() - 0.5) * 2 * k; return c.map((v) => Math.min(1, v * f)); };
 const xf = (mesh, pos = [0, 0, 0], rot = [0, 0, 0], s = 1) => E.transformMesh(mesh, M.trs(pos, rot, typeof s === 'number' ? [s, s, s] : s));

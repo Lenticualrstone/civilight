@@ -1042,7 +1042,8 @@ export const WGSL = {
   frame: WGSL_FRAME_STRUCT + WGSL_FRAME_TEX + WGSL_LIGHTING, // group(0): F, shadowMap, shadowMapT, shadowSmp, linSmp + lighting fns
   object: WGSL_OBJ_STRUCT,                                     // group(1) binding(0): O (dynamic offset)
   objectFuncs: WGSL_OBJ_FUNCS,                                 // VSIn/VSOut, vs_main, baseAt, surfOf (needs frame+object)
-  trans: WGSL_TRANS_BIND,                                      // group(2): opaqueTex, sceneDepth + linDepth, sampleOpaque, opaqueDepthAt
+  trans: WGSL_TRANS_BIND,
+  frameStruct: WGSL_FRAME_STRUCT,                              // only the Frame uniform (for shadow-pass hooks, layout shadowFrame)                                      // group(2): opaqueTex, sceneDepth + linDepth, sampleOpaque, opaqueDepthAt
 };
 
 // ───────────────────────────── fallback ─────────────────────────────
@@ -1579,6 +1580,7 @@ class Engine {
       if (sh.enabled) {
         pass.setPipeline(P.shadow); pass.setBindGroup(0, vp._bgShadow);
         sc.items.forEach((it, i) => { if (it.visible && it.material.castShadow !== false && it.transmissive === wantT) draw(pass, it, i); });
+        if (!wantT && sc.onShadow) sc.onShadow({ engine: this, pass, viewport: vp, scene: sc, bindGroups: { shadowFrame: vp._bgShadow } });   // custom casters (instanced foliage)
       }
       pass.end();
     }

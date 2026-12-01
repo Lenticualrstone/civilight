@@ -262,6 +262,29 @@ export function generateWorld(seedText, userOpts = {}) {
     }
   }
 
+  // trees: every vegetated biome gets a real tree population (species by type / climate)
+  const TREES = {
+    coast: [['conifer', 6], ['broadleaf', 6]], river: [['willow', 10], ['broadleaf', 24], ['conifer', 10]], wetland: [['willow', 26], ['broadleaf', 16]],
+    temperateForest: { broadleaf: [['broadleaf', 150]], conifer: [['conifer', 170]], birch: [['birch', 160]], bamboo: [['birch', 90], ['broadleaf', 40]], mossy: [['broadleaf', 120], ['willow', 30]],
+      clearing: [['broadleaf', 110], ['conifer', 40]], pond: [['broadleaf', 90], ['willow', 20]], hillPath: [['broadleaf', 80], ['conifer', 60]] },
+    rainforest: [['jungle', 120], ['palm', 16]], tropicalIsland: [['palm', 26]], grassland: { savanna: [['acacia', 10]], default: [['broadleaf', 6], ['acacia', 3]] },
+    mountains: [['conifer', 110]], snowfield: { hillsForest: [['conifer', 90]], default: [['conifer', 12]] }, medievalVillage: [['broadleaf', 16]], castle: [['broadleaf', 10]], worldTree: [['broadleaf', 24]],
+    crystalForest: [['crystalTree', 60]], volcano: { forestEdge: [['conifer', 40]] }, alienMeadow: [['broadleaf', 30]],
+  }[recipe.key];
+  const treeList = Array.isArray(TREES) ? TREES : TREES ? (TREES[type] || TREES.default || []) : [];
+  const rTree = R('trees'), dens2 = lerp(0.35, 1.6, density);
+  for (const [b, n] of treeList) {
+    const bb = { conifer: 'conifer', broadleaf: 'broadleaf', willow: 'willow', birch: 'birch', jungle: 'jungleTree', palm: 'palm', acacia: 'acacia', crystalTree: 'crystalTree' }[b];
+    const cnt = Math.round(n * dens2);
+    for (let k = 0; k < cnt; k++) {
+      const at = sampleWhere(b === 'palm' ? 'shore' : b === 'willow' ? 'shore' : 'land', terrain, rTree, focus, opts);
+      if (!at) continue;
+      if (recipe.kind === 'mountains' && at[1] > 5.5) continue;
+      if (type === 'clearing' && Math.hypot(at[0] - focus[0], at[2] - focus[1]) < 5) continue;
+      if (at[3] > 0.7) continue;
+      props.push({ cat: 'trees', b: bb, x: at[0], y: at[1], z: at[2], slope: at[3], s: rTree.f(0.75, 1.25), rot: rTree.f(0, 6.28), group: 'sway', spec: {}, rnd: rTree.raw() });
+    }
+  }
   // views: detail viewpoints (seed picks one, user can change)
   const vlist = allowed(recipe.views, A.views);
   const viewId = opts.view || rV.pick(vlist.length ? vlist : recipe.views)[0];
