@@ -777,4 +777,4 @@ export function createCoast(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _coastInternal = { makeShape, buildGeometry, buildPier, rrSdf, WATER_WGSL };
+export const _coastInternal = { makeShape, buildGeometry, buildPier, rrSdf, WATER_WGSL, rawMesh, orient };

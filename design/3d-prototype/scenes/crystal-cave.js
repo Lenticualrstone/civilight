@@ -2189,3 +2189,11 @@ export function createCrystalCave(engine, scene, opts = {}) {
 
 /** Internals for offline checks (no GPU needed). */
 export const _caveInternal = { makeShape, buildField, surfaceNets, buildVisibility, buildRock, buildCrystals, prism, COMMON_WGSL, ROCK_WGSL, CRYSTAL_FS_WGSL, POOL_WGSL, BEAM_WGSL, LIFE_WGSL };
+
+/** Shared building blocks for the wide (full-screen) cavern in scenes/crystal-cave-wide.js. Read-only: the block does not use this. */
+export const _caveShared = {
+  RB, MB, tube, appendMesh, prism, makeVNoise, basis, rawMesh, rrSdf,
+  sm, cl, mix3, toHex, mixHex, smin, hash1,
+  COMMON_WGSL, ROCK_WGSL, CRYSTAL_VS_WGSL, CRYSTAL_FS_WGSL, POOL_WGSL, BEAM_WGSL, LIFE_WGSL,
+  MAX_SEG, MAX_DRIP, MOTES, BEAM_MOTES, GRAV,
+};

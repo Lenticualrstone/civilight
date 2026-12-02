@@ -282,9 +282,10 @@ function buildPlants(shape, pal, rocks, seed) {
 
 // ───────────────────────────── fish mesh (length 1, nose at +x) ─────────────────────────────
 // uv.x = 0 nose .. 1 tail tip (drives the tail wiggle), colour.x = 1 on fins.
-function buildFishMesh() {
+// opts (wide scene): ns / nr = rings along / around the body (block 16 / 12), fins: false returns the body only.
+function buildFishMesh(opts = {}) {
   const P = [], N = [], U = [], C = [], I = [];
-  const NS = 16, NR = 12, x0 = 0.5, x1 = -0.24;
+  const NS = opts.ns ?? 16, NR = opts.nr ?? 12, x0 = 0.5, x1 = -0.24;
   const ry = (u) => Math.max(0.004, 0.12 * Math.sqrt(sm(0, 0.3, u)) * (1 - 0.75 * sm(0.3, 1, u)));
   P.push(x0, 0, 0); N.push(1, 0, 0); U.push(0, 0); C.push(0, 0, 0);   // nose tip
   for (let i = 1; i <= NS; i++) {
@@ -309,6 +310,7 @@ function buildFishMesh() {
   });
   const body = rawMesh(P, N, U, C, I);
   E.computeNormals(body);
+  if (opts.fins === false) return body;
   // fins: flat in the x-y plane, drawn double sided
   const FP = [...body.positions], FN = [...body.normals], FU = [...body.uvs], FC = [...body.colors], FI = [...body.indices];
   const tri = (a, b, c) => {
@@ -329,17 +331,8 @@ function buildFishMesh() {
 }
 
 // ───────────────────────────── shaders ─────────────────────────────
-const WATER_WGSL = /* wgsl */`
-struct AquaW {
-  dims: vec4f,    // half width, half depth, corner radius, glass rim top y
-  origin: vec4f,  // centre x, block bottom y, centre z, water level y
-  deep: vec4f,    // colour kept after 1 unit of water (linear), absorption scale
-  tint: vec4f,    // in-scatter tint, refraction strength
-  fx: vec4f,      // caustics, light shafts, wave amplitude, wave speed
-  glass: vec4f,   // glass tint (linear), glass body opacity
-};
-@group(1) @binding(0) var<uniform> AW: AquaW;
-
+// hash / value noise / moving Voronoi caustics / shaft pattern (needs sat() from E.WGSL.frame); shared with aquarium-wide.js
+export const AQ_NOISE_WGSL = /* wgsl */`
 fn aqHash21(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 fn aqHash22(p: vec2f) -> vec2f {
   let q = vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)));
@@ -381,7 +374,20 @@ fn aqShaft(p: vec2f, t: f32) -> f32 {
   let b = aqNoise(p * 7.5 - vec2f(t * 0.11, -t * 0.05));
   return pow(sat(a * 0.7 + b * 0.3 - 0.18) * 1.4, 3.0) * 2.2;
 }
-// signed distance to the rounded footprint (negative inside)
+`;
+
+const WATER_WGSL = /* wgsl */`
+struct AquaW {
+  dims: vec4f,    // half width, half depth, corner radius, glass rim top y
+  origin: vec4f,  // centre x, block bottom y, centre z, water level y
+  deep: vec4f,    // colour kept after 1 unit of water (linear), absorption scale
+  tint: vec4f,    // in-scatter tint, refraction strength
+  fx: vec4f,      // caustics, light shafts, wave amplitude, wave speed
+  glass: vec4f,   // glass tint (linear), glass body opacity
+};
+@group(1) @binding(0) var<uniform> AW: AquaW;
+
+${AQ_NOISE_WGSL}// signed distance to the rounded footprint (negative inside)
 fn aqFoot(p: vec2f) -> f32 {
   let q = abs(p - AW.origin.xz) - (AW.dims.xy - vec2f(AW.dims.z));
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - AW.dims.z;
@@ -1022,3 +1028,5 @@ export function createAquarium(engine, scene, opts = {}) {
 
 /** Internals for offline checks (no GPU needed). */
 export const _aquariumInternal = { makeShape, buildSand, buildWater, buildPlants, buildFishMesh, WATER_WGSL, LIFE_WGSL };
+/** Shared with the wide (full-screen) aquarium: geometry helpers and the boid school's tuning. */
+export const _aquariumParts = { sm, cl, mix3, rrSdf, rawMesh, orient, buildFishMesh, AQ_NOISE_WGSL, MAX_FISH };
