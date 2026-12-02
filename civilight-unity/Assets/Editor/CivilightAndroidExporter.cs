@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Civilight.Unity.Editor
@@ -30,9 +31,18 @@ namespace Civilight.Unity.Editor
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "io.github.lenticualrstone.civilight.unity");
             PlayerSettings.stripEngineCode = true;
 
+            // Ensure bootstrap scene exists even in a code-only repository
+            const string scenePath = "Assets/Scenes/CivilightBootstrap.unity";
+            if (!File.Exists(Path.Combine(Application.dataPath, "Scenes", "CivilightBootstrap.unity")))
+            {
+                Directory.CreateDirectory(Path.Combine(Application.dataPath, "Scenes"));
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(scene, scenePath);
+            }
+
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/CivilightBootstrap.unity" },
+                scenes = new[] { scenePath },
                 locationPathName = outDir,
                 target = BuildTarget.Android,
                 options = BuildOptions.None,
