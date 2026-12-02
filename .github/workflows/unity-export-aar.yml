@@ -66,6 +66,8 @@ jobs:
         working-directory: civilight-unity/build/android-library
         run: |
           sudo chown -R $(id -u):$(id -g) .
+          sed -i "s|/opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/NDK|${ANDROID_NDK_LATEST_HOME}|g" unityLibrary/build.gradle
+          sed -i "/include ':launcher'/d" settings.gradle
           gradle :unityLibrary:assembleRelease --no-daemon
 
       - name: Upload unityLibrary-release.aar artifact
