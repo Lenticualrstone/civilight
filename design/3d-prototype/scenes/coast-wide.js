@@ -740,7 +740,7 @@ fn ripplesAt(p: vec2f, t: f32) -> vec4f {   // height, gradient, foam
     let dip = -R.w * 1.4 * exp(-r * r / 0.0016) * exp(-age * 5.0);
     let ddip = dip * (-2.0 * r / 0.0016);
     o += vec4f(hr + dip, dir * (dhr + ddip), 0.0);
-    o.w += min(1.0, R.w * 90.0) * (exp(-age * 2.2) * exp(-r * r / 0.006) + 0.6 * exp(-age * 1.1) * exp(-fr * fr / 0.0012));
+    o.w += min(1.0, R.w * 90.0) * (exp(-age * 2.2) * exp(-r * r / 0.012) + 0.6 * exp(-age * 1.1) * exp(-fr * fr / 0.0012));
   }
   return o;
 }
@@ -1365,7 +1365,7 @@ export function createCoastWide(engine, scene, opts = {}) {
     const type = e.type;
     if (type === 'pointerdown' || type === 'tap' || type === 'click') {
       const p = hitWater(e, vp); if (!p) return false;
-      ripple(p[0], p[1], 0.012);
+      ripple(p[0], p[1], 0.016);
       if (type === 'pointerdown') drags.set(e.pointerId, { p });
       vp.invalidate?.();
       return true;

@@ -69,7 +69,7 @@ const SHAFT = { x: 0.2, z: -3.55, sun: [0.16, 0.86, -0.48], r: 0.17, top: 5.4 };
 // geode pockets on the walls: side (-1 left, +1 right), z, y, radius, crystal count, light
 const POCKETS = [
   { side: -1, z: -0.6, y: 1.05, r: 0.34, count: 260, li: 0.9 },
-  { side: 1, z: -1.9, y: 1.35, r: 0.3, count: 240, li: 0.8 },
+  { side: 1, z: -1.9, y: 1.35, r: 0.3, count: 240, li: 0 },
   { side: -1, z: -3.9, y: 1.9, r: 0.22, count: 140, li: 0 },
   { side: 1, z: 0.9, y: 0.95, r: 0.2, count: 120, li: 0 },
   { side: -1, z: 1.7, y: 0.62, r: 0.15, count: 80, li: 0 },
@@ -82,10 +82,9 @@ const COLUMNS = [[-2.15, -2.4, 0.2, 0.3], [2.55, -3.6, 0.24, 1.7], [-3.2, -7.4, 
 // giant selenite beams: end a, end b, radius, own glow light. Ends inside rock are buried; free ends get chisels.
 const BEAMS = [
   { a: [-2.7, -0.3, -2.0], b: [2.5, 2.7, -6.0], r: 0.3, li: 0.6 },        // the X, rising to the right
-  { a: [-2.9, 3.0, -5.6], b: [1.7, -0.25, -2.1], r: 0.27, li: 0.55 },      // the X, falling to the right
-  { a: [-4.5, 0.9, -8.6], b: [3.8, 2.7, -10.4], r: 0.36, li: 0.45 },       // far, across the hall
+  { a: [-2.9, 3.0, -5.6], b: [1.7, -0.25, -2.1], r: 0.27, li: 0 },      // the X, falling to the right
+  { a: [-4.5, 0.9, -8.6], b: [3.8, 2.7, -10.4], r: 0.36, li: 0.9 },       // far, across the hall
   { a: [3.4, 1.45, 0.5], b: [1.3, 0.12, -0.9], r: 0.2, li: 0 },            // right foreground, lying
-  { a: [-3.5, 2.5, 0.2], b: [-1.65, 0.22, -1.4], r: 0.21, li: 0 },         // left, leaning
   { a: [-3.3, 0.5, -5.2], b: [-0.7, 1.55, -5.9], r: 0.17, li: 0 },
   { a: [4.4, 0.3, -6.2], b: [1.4, 1.8, -7.8], r: 0.22, li: 0 },
   { a: [0.6, 3.7, -8.2], b: [-0.9, 0.55, -7.0], r: 0.2, li: 0 },
@@ -97,7 +96,7 @@ const CLUSTERS = [
   { x: 1.7, z: -0.4, count: 8, lmin: 0.08, lmax: 0.36, r: 0.024, key: 0, spread: 0.6 },
   { x: -0.6, z: -3.6, count: 7, lmin: 0.06, lmax: 0.28, r: 0.02, key: 3, spread: 0.6 },
   { x: 1.9, z: -5.4, count: 8, lmin: 0.1, lmax: 0.5, r: 0.032, key: 0, spread: 0.6, li: 0.3 },
-  { x: -1.9, z: -9.4, count: 9, lmin: 0.12, lmax: 0.6, r: 0.04, key: 0, spread: 0.6, li: 0.45 },
+  { x: -1.9, z: -9.4, count: 9, lmin: 0.12, lmax: 0.6, r: 0.04, key: 0, spread: 0.6, li: 0.8 },
   { x: 0.9, z: -11.6, count: 7, lmin: 0.1, lmax: 0.5, r: 0.035, key: 3, spread: 0.5, li: 0.4 },
   { x: 0.75, z: 2.35, count: 5, lmin: 0.03, lmax: 0.1, r: 0.01, key: 3, spread: 0.6 },
   { x: -2.3, z: -5.8, count: 6, lmin: 0.08, lmax: 0.3, r: 0.024, key: 0, spread: 0.7 },
@@ -859,7 +858,7 @@ function buildWideCrystals(shape, cam, seed) {
     picks.push({ type: 'seg', a: bm.a, b: bm.b, r: bm.r * 1.5, key: 0, i: bi });
     if (bm.li) {
       // glow below the middle of the free part of the beam
-      glows.push({ p: V.add(V.add(bm.a, V.scale(V.sub(bm.b, bm.a), 0.5)), [0, -bm.r * 2.2, 0]), li: bm.li, key: 'crystal', radius: 1.6 });
+      glows.push({ p: V.add(V.add(bm.a, V.scale(V.sub(bm.b, bm.a), 0.5)), [0, -bm.r * 2.2, 0]), li: bm.li, key: 'crystal', radius: 2.0 });
     }
   });
   // clusters on the floor
@@ -1195,7 +1194,7 @@ fn cwFib(x: f32, salt: f32) -> f32 {
 /**
  * Build the wide crystal cavern into `scene`.
  * opts: palette (partial CRYSTAL_WIDE_PALETTE; crystal / accent recolour the crystals and their glows), seed (7),
- *       env (partial env overrides), environment (true), autoUpdate (true), detail (rock grid density, 1 → 288 cells
+ *       env (partial env overrides), environment (true), autoUpdate (true), detail (rock grid density, 1 → 256 cells
  *       across), glow (1), light (crystal light multiplier, 1), fill (bounce / fill light, 1), haze (0.35), pulse (0.06),
  *       caustics (1), ripple (1), mirror (1), absorption (1.6), refraction (1), beam (1), sparkle (1), chime (1), motes (1)
  * Returns { update(t, dt), onPointer(event, viewport) -> bool, onTap(event, viewport), chime(point, tint?), setCrystalColor(main, accent?),
@@ -1209,7 +1208,7 @@ export function createCrystalCaveWide(engine, scene, opts = {}) {
   const cam = camBasis(camera);
   const shape = makeWideShape(seed);
   const T1 = performance.now();
-  const nu = Math.round(288 * Math.max(0.5, Math.min(1.6, opts.detail ?? 1)) / 4) * 4;
+  const nu = Math.round(256 * Math.max(0.5, Math.min(1.6, opts.detail ?? 1)) / 4) * 4;
   const grid = buildFrustumSurface(shape.sdf, cam, { nu, umax: 1.12, near: 0.18, far: 24, aniso: 1.4, lipschitz: 1.3 });
   const T2 = performance.now();
   const rock = finishRock(shape, grid, pal);

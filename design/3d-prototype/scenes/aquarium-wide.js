@@ -663,8 +663,8 @@ struct OV {
   s.base = base; s.rough = 0.9; s.metal = 0.0; s.cc = 0.0; s.ccr = 0.5; s.spec = 0.45;
   let sh = shadowAt(P, N, v.pos.xy);
   let calmM = v.uv.x;
-  var c = uwShade(P, N, Vd, s, sh, mix(uwCaustic(P, fw), 0.3, calmM * 0.75));
-  c *= 1.0 - 0.3 * calmM;
+  var c = uwShade(P, N, Vd, s, sh, mix(uwCaustic(P, fw), 0.3, calmM * 0.9));
+  c *= 1.0 - 0.5 * calmM;
   // quartz glints (a few grains catch the light)
   let gl = step(0.992, uwH2(gi + vec2i(7, 3))) * aaG * sat(dot(N, uwL())) * sh;
   c += F.sunColor.rgb * gl * 0.12 * exp(-U.water.rgb * 2.0);
@@ -1065,7 +1065,7 @@ export function createAquariumWide(engine, scene, opts = {}) {
   const rocks = ROCKS.map((R, i) => slateStone(R, i, floor, rockNoise, detail));
   for (const k of rocks) if (k.top < 3) floor.mounds.push({ x: k.x, z: k.z, r: Math.max(k.sx, k.sz) * 1.5, h: 0.035 + 0.05 * Math.min(1, k.sx) });
   // the calm lower left (white title text): plain sand; carpets around the stones and in a few drifts
-  const calm = (x, z) => sm(0.45, 0.0, Math.hypot((x + 1.25) / 1.15, (z + 0.35) / 1.0) - 1);
+  const calm = (x, z) => sm(0.6, -0.1, Math.hypot((x + 1.35) / 1.3, (z + 0.35) / 1.05) - 1);
   const cn = E.makeNoise(seed + 41);
   const carpet = (x, z) => {
     let d = 0;
