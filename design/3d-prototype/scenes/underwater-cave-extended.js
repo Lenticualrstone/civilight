@@ -72,7 +72,7 @@ export function createUnderwaterCaveExtended(engine, scene, opts = {}) {
   const setOutline = (on) => { line.visible = !!on; scene.changed(); };
   const dispose = () => { scene.remove(line); cave.dispose(); scene.shadow.fit = prevFit; };
   const s = cave.stats;
-  const stats = { buildMs, vertices: s.vertices, triangles: s.triangles, stalactites: s.stalactites, stalagmites: s.stalagmites, lights: s.lights, grid: X.gridInfo };
+  const stats = { buildMs, vertices: s.vertices, triangles: s.triangles, lights: s.lights, grid: X.gridInfo, block: { stalactites: s.stalactites, stalagmites: s.stalagmites }, ext: extDecor.count };
   return { update: cave.update, onPointer: cave.onPointer, dispose, ready: cave.ready, stats, camera: { ...camOpt }, viewport: UNDERWATER_CAVE_EXT_VIEWPORT, cave, setOutline, X };
 }
 

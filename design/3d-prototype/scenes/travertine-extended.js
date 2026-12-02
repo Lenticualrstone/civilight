@@ -11,8 +11,9 @@
 //   • one polar grid around the eye (cells grow with distance from the camera, ~ a constant few pixels), drawn with
 //     the block's rock / pool / film shaders; its vertices inside the footprint sink 2 mm under the block's surface,
 //     so the block's own fine mesh shows there and the two meet without a seam;
-//   • the block's dripstone generator on the outer lips (near the camera), and on the soil banks trees, shrubs and
-//     grass at the block's density through scenes/vegetation.js.
+//   • above the spring the deposit narrows to a tongue between the rising soil banks (valley walls close the flanks);
+//   • the block's dripstone generator on the outer lips (near the camera), and on the soil banks junipers, pinyons and
+//     low juniper scrub / bunch grass through scenes/vegetation.js (three species, to keep the build time down).
 //
 //   import { createTravertineExtended } from './scenes/travertine-extended.js';
 //   const x = createTravertineExtended(engine, scene, {});

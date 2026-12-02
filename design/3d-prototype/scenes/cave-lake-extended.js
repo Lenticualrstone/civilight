@@ -61,7 +61,7 @@ export function createCaveLakeExtended(engine, scene, opts = {}) {
   const { X, camOpt } = makeCaveLakeExtension(opts);
   const prevFit = scene.shadow.fit;
   scene.shadow.fit = { center: [0.4, CAVE_LAKE_DIMS.base + 1.0, 0.4], radius: 3.4 };
-  const lake = createCaveLake(engine, scene, { ...opts, floor: false, extended: X });
+  const lake = createCaveLake(engine, scene, { glint: 0.1, ...opts, floor: false, extended: X });
   const buildMs = Math.round(performance.now() - t0);
   const base = CAVE_LAKE_DIMS.base, shape = lake.shape, L = CAVE_LAKE_DIMS.level;
   const cx = HW - RR + RR * Math.SQRT1_2;
@@ -97,8 +97,8 @@ export function makeCaveLakeExtension(opts = {}) {
   const X = {
     lake: (x, z, ls, n) => {
       // the lake ramps in right at the old border (where the block's lake meets its front face)
-      const p = 2.0 * (1 - sm(0.0, 0.14, rrSd(x, z)));
-      if (p > 1.99) return ls;
+      const p = 2.0 * (1 - sm(0.0, 0.5, rrSd(x, z)));
+      if (rrSd(x, z) <= 0) return ls;
       const wob = 0.06 * n.fbm2(x * 1.6 + 3, z * 1.6 - 1, { octaves: 3 });
       return smin(smin(ls, lakeExt(x, z) + wob + p, 0.25), segDist(RIVER_EXT, x, z) - 0.14 + penalty(x, z), 0.15);
     },
