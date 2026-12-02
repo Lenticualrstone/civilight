@@ -50,6 +50,12 @@ jobs:
           targetPlatform: Android
           versioning: None
           buildMethod: Civilight.Unity.Editor.CivilightAndroidExporter.ExportAndroidLibrary
+
+      - name: Setup Java 17 for Unity 6 Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       
       - name: Setup Gradle 8.7 for Unity 6 export
         uses: gradle/actions/setup-gradle@v4
