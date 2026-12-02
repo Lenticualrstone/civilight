@@ -2,19 +2,16 @@ name: Unity URP Library Export (AAR)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, dev/0.10.0-unity]
-    paths:
-      - 'civilight-unity/**'
-      - 'tools/scene-extractor/**'
 
 jobs:
   export-unity-aar:
     name: Export Unity 6 URP unityLibrary AAR (arm64-v8a)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout civilight-android
+      - name: Checkout civilight-android (dev/0.10.0-unity)
         uses: actions/checkout@v4
+        with:
+          ref: dev/0.10.0-unity
 
       - name: Checkout dev/3d web prototype sources
         uses: actions/checkout@v4
