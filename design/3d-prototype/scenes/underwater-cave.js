@@ -1453,4 +1453,6 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _underwaterCaveInternal = { makeShape, buildBlock, buildShaft, buildDecor, buildRoofBubbles, buildGuideLine, buildFish, dripstone, columnMesh, COMMON_WGSL, WATER_WGSL, CHAMBER, SHAFT, TUNNELS, POCKETS };
+export const _underwaterCaveInternal = { makeShape, buildBlock, buildShaft, buildDecor, buildRoofBubbles, buildGuideLine, buildFish, dripstone, columnMesh, COMMON_WGSL, WATER_WGSL, CHAMBER, SHAFT, TUNNELS, POCKETS,
+  // generic helpers (reused by scenes/underwater-cave-wide.js)
+  MAX_BUB, cl, sm, mix3, smin, rawMesh, orient, orientByNormals, merge, axisMatrix, facet };
