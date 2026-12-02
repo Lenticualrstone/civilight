@@ -37,10 +37,10 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
 .ui .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
 .ui .bar b { font: 700 16px/1 var(--display); }
 .ui .dots { display: flex; gap: 8px; } .ui .dots i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.22); display: block; }
-.ui .card { align-self: center; width: min(78%, 330px); padding: 14px 16px; }
-.ui .card small { display: block; font-size: 11px; letter-spacing: .06em; opacity: .8; }
-.ui .card strong { display: block; font: 700 20px/1.25 var(--display); margin: 3px 0 4px; }
-.ui .card p { margin: 0; font-size: 12px; opacity: .85; }
+.ui .foot { display: flex; flex-direction: column; gap: 10px; }
+.ui .info { align-self: flex-end; max-width: min(74%, 340px); margin-right: 6px; text-shadow: 0 1px 2px rgba(0,0,0,.45), 0 0 18px rgba(0,0,0,.35); }
+.ui .info strong { display: block; font: 700 22px/1.2 var(--display); letter-spacing: .01em; text-wrap: balance; }
+.ui .info blockquote { margin: 6px 0 0; padding: 1px 0 1px 10px; border-left: 2px solid rgba(255,255,255,.78); font: 400 12.5px/1.45 var(--body); color: rgba(245,247,250,.9); word-break: keep-all; }
 .ui .nav { display: flex; justify-content: space-around; padding: 12px 10px; }
 .ui .nav i { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.24); display: block; }
 .ui .nav i:first-child { background: rgba(242,179,107,.85); }
@@ -52,9 +52,9 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
 <canvas id="gpu"></canvas>
 <div class="app">
   <div class="top">
-    <div><h1>세계 전경</h1><div class="sub">홈 화면 전체에 깔리는 기본 세계 · 정사각형으로 그린 뒤 화면에 맞춰 자름</div></div>
+    <div><h1>세계 전경</h1><div class="sub">블록 세계를 넓혀 홈 화면 전체에 깔기 · 정사각형으로 그린 뒤 화면에 맞춰 자름</div></div>
     <div class="row">
-      <div class="seg" role="group" aria-label="시간대" id="times"></div>
+      <div class="seg" role="group" aria-label="세계" id="worlds"></div>
       <div class="seg" role="group" aria-label="자르기" id="crops">
         <button id="crop-full" data-crop="full" aria-pressed="true">원본</button>
         <button id="crop-cover" data-crop="cover" aria-pressed="false">커버 화면</button>
@@ -71,8 +71,10 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
       <div class="guide" id="guide"><span>커버 390 × 844</span></div>
       <div class="ui" id="ui" hidden>
         <div class="bar glass"><b>서재</b><div class="dots"><i></i><i></i></div></div>
-        <div class="card glass"><small>초점 작품 · 기본 배경</small><strong>물가의 마을</strong><p>장편 · 24화 · 어제 고침</p></div>
-        <div class="nav glass"><i></i><i></i><i></i><i></i></div>
+        <div class="foot">
+          <div class="info"><strong id="ui-title">메사 협곡</strong><blockquote id="ui-line">붉은 지층 사이로 강이 말굽처럼 굽이치는 땅</blockquote></div>
+          <div class="nav glass"><i></i><i></i><i></i><i></i></div>
+        </div>
       </div>
       <div class="badge" id="badge"></div>
     </div>
@@ -80,19 +82,25 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
 </div>
 <script type="module">
 import * as E from './engine.js';
-import { createWorldVista, WORLD_VISTA_CAMERA, WORLD_VISTA_TIMES } from './scenes/world-vista.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), wrap = $('wrap');
 const COVER = 390 / 844;
-let crop = 'full', showUI = false, ts = true, timeKey = 'golden';
-try { timeKey = localStorage.getItem('vista-time') || 'golden'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
-if (!WORLD_VISTA_TIMES[timeKey]) timeKey = 'golden';
+// each wide world: its module, factory, opts, camera tilt and viewport extras (tilt-shift / grade)
+const WORLDS = {
+  mesa: { label: '메사 협곡', title: '붉은 탁자의 땅', line: '말굽처럼 굽은 강을 따라 지층이 천 년을 쌓아 올린 협곡', file: './scenes/mesa-canyon-wide.js', fn: 'createMesaCanyonWide', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  alienS: { label: '외계 바다 · 저층', title: '얕은 빛의 바다', line: '햇살이 닿는 물속, 낯선 해초 숲 사이로 물고기 떼가 흩어진다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'shallow' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
+  alienM: { label: '외계 바다 · 중층', title: '절벽 너머의 어둠', line: '빛나는 버섯 숲이 끝나는 곳에서 바다는 바닥을 잃는다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'mid' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
+  alienD: { label: '외계 바다 · 심층', title: '심연의 등불', line: '보이지 않는 것이 더 많은 깊이, 멀리서 무언가가 지나간다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'deep' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
+  uwcave: { label: '수중동굴', title: '잠긴 동굴', line: '무너진 천장으로 떨어지는 한 줄기 빛, 그 아래 물에 잠긴 종유석', file: './scenes/underwater-cave-wide.js', fn: 'createUnderwaterCaveWide', opts: {}, tilt: 2, vp: () => ({}) },
+};
+let crop = 'full', showUI = false, ts = true, key = 'mesa';
+try { key = localStorage.getItem('vista-world') || 'mesa'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
+if (!WORLDS[key]) key = 'mesa';
 
-// time chips
-for (const [k, v] of Object.entries(WORLD_VISTA_TIMES)) {
-  const b = document.createElement('button'); b.id = 'time-' + k; b.textContent = v.label; b.dataset.time = k;
-  b.setAttribute('aria-pressed', String(k === timeKey)); $('times').appendChild(b);
+for (const [k, v] of Object.entries(WORLDS)) {
+  const b = document.createElement('button'); b.id = 'world-' + k; b.textContent = v.label; b.dataset.world = k;
+  b.setAttribute('aria-pressed', String(k === key)); $('worlds').appendChild(b);
 }
 
 function layout() {
@@ -112,27 +120,44 @@ addEventListener('resize', layout);
 layout();
 
 const engine = await E.createEngine($('gpu'), { background: '#0D0F12', toneMapping: 'neutral', bloom: { strength: 0.07, threshold: 1.1 }, fallbackParent: stage });
-if (engine) {
+let cur = null, busyTok = 0;
+async function show(k) {
+  const tok = ++busyTok;
+  key = k;
+  for (const x of $('worlds').children) x.setAttribute('aria-pressed', String(x.dataset.world === k));
+  try { localStorage.setItem('vista-world', k); } catch {}
+  $('ui-title').textContent = WORLDS[k].title; $('ui-line').textContent = WORLDS[k].line;
+  if (!engine) return;
+  $('busy').hidden = false; $('badge').textContent = '';
+  if (cur) { cur.detach(); engine.removeViewport(cur.vp); cur.w.dispose(); cur = null; }
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));   // let the "만드는 중" label paint first
+  const W = WORLDS[k];
+  const mod = await import(W.file);
+  if (tok !== busyTok) return;
   const scene = engine.createScene();
-  const camera = new E.OrbitCamera({ ...WORLD_VISTA_CAMERA, mode: 'tilt', tiltDeg: 2.2 });
-  const world = createWorldVista(engine, scene, { time: timeKey });
-  const tilt = { focus: 0.56, width: 0.13, angle: 0, strength: 4, soft: 0.34, upper: 0.45, lower: 0.9 };
-  const vp = engine.addViewport({ element: stage, scene, camera, radius: 0, live: true, tiltShift: ts ? tilt : null, grade: world.grade() });
+  const t0 = performance.now();
+  const w = mod[W.fn](engine, scene, { ...W.opts });
+  const ms = w.stats?.buildMs ?? Math.round(performance.now() - t0);
+  const camera = new E.OrbitCamera({ ...w.camera, mode: 'tilt', tiltDeg: W.tilt });
+  const extra = W.vp(w);
+  const vp = engine.addViewport({ element: stage, scene, camera, radius: 0, live: true, ...extra, tiltShift: ts ? extra.tiltShift : null });
   engine.focus(vp);
-  await world.ready;
+  // taps go to the world (ripples, rockfalls, pulses, bubbles); a drag still tilts the camera
+  const fwd = (e) => w.onPointer?.(e, vp);
+  stage.addEventListener('pointerdown', fwd, { capture: true });
+  stage.addEventListener('pointerup', fwd, { capture: true });
+  cur = { w, vp, extra, detach: () => { stage.removeEventListener('pointerdown', fwd, { capture: true }); stage.removeEventListener('pointerup', fwd, { capture: true }); } };
+  await w.ready;
+  if (tok !== busyTok) return;
   $('busy').hidden = true;
-  const st = world.stats;
-  const badge = () => { $('badge').textContent = `${WORLD_VISTA_TIMES[timeKey].label} · 나무 ${st.trees.toLocaleString()}그루 · 집 ${st.houses}채 · 만들기 ${(st.buildMs / 1000).toFixed(1)}초`; };
-  badge();
-  $('times').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    timeKey = b.dataset.time; world.setTime(timeKey); vp.grade = world.grade(); vp.invalidate();
-    for (const x of $('times').children) x.setAttribute('aria-pressed', String(x === b));
-    try { localStorage.setItem('vista-time', timeKey); } catch {}
-    badge();
-  });
-  $('t-ts').addEventListener('click', () => { ts = !ts; $('t-ts').setAttribute('aria-pressed', String(ts)); vp.tiltShift = ts ? tilt : null; vp.invalidate(); });
-  window.__vista = { engine, world, vp, scene };
+  const v = w.stats?.vertices;
+  $('badge').textContent = `${W.label}${v ? ` · 정점 ${(v / 1e6).toFixed(2)}M` : ''} · 만들기 ${(ms / 1000).toFixed(1)}초`;
+  window.__vista = { engine, world: w, vp, scene };
+}
+if (engine) {
+  $('worlds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.world !== key) show(b.dataset.world); });
+  $('t-ts').addEventListener('click', () => { ts = !ts; $('t-ts').setAttribute('aria-pressed', String(ts)); if (cur) { cur.vp.tiltShift = ts ? (cur.extra.tiltShift || null) : null; cur.vp.invalidate(); } });
+  show(key);
 } else { $('busy').hidden = true; }
 
 $('crops').addEventListener('click', (e) => {

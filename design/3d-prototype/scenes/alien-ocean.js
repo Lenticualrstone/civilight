@@ -367,8 +367,9 @@ function rockBlobs(G, list, nz, col, uv = null, margin = 0.015) {
       if (r.pointy && y < 0) { y *= r.pointy; x *= 1 + y * 0.25; z *= 1 + y * 0.25; }
       if (r.flatTop != null && y > r.flatTop) y = r.flatTop + (y - r.flatTop) * 0.3;
       const sx = x * r.rx, sy = y * r.ry, sz = z * r.rz;
-      const [wx, wz] = clampXZ(r.x + c * sx + s * sz, r.z - s * sx + c * sz, margin);
-      P[i] = wx; P[i + 1] = Math.max(0.002, r.y + sy); P[i + 2] = wz;
+      // margin === null: free placement (no glass to stay inside, no block bottom; used by the wide world)
+      const [wx, wz] = margin === null ? [r.x + c * sx + s * sz, r.z - s * sx + c * sz] : clampXZ(r.x + c * sx + s * sz, r.z - s * sx + c * sz, margin);
+      P[i] = wx; P[i + 1] = margin === null ? r.y + sy : Math.max(0.002, r.y + sy); P[i + 2] = wz;
     }
     E.computeNormals(m);
     let vi = 0;
@@ -2346,3 +2347,10 @@ export function createAlienOcean(engine, scene, opts = {}) {
 
 /** Internals for offline checks (no GPU needed). */
 export const _alienOceanInternal = { KINDS, buildShallow, buildMid, buildDeep, buildKiteFish, buildBulbFish, buildDartFish, buildDrifter, COMMON_WGSL, WATER_WGSL, GLOW_WGSL, LIFE_WGSL };
+
+/** Building blocks shared with the wide (full-screen) version, scenes/alien-ocean-wide.js. Block behaviour is unchanged. */
+export const _alienOceanParts = {
+  KINDS, MAT, MAX_FISH, MAX_BUB, pk, lin, cl, sm, mix3, mul3, jit, rawMesh, orientByNormals, Geo, frames, basis, tube, surface, flatTri, bendPath,
+  rockBlobs, ribbonKelp, glowPod, fanPlant, spiralHorn, foamStack, candelabra, tendrils, giantMushroom, lanternTree, rootTether, spire,
+  buildKiteFish, buildBulbFish, buildDartFish, buildDrifter, buildSpecks, LIFE_WGSL,
+};
