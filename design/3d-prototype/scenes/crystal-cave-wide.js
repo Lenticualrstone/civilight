@@ -68,8 +68,8 @@ const SHAFT = { x: 0.2, z: -3.55, sun: [0.16, 0.86, -0.48], r: 0.17, top: 5.4 };
 
 // geode pockets on the walls: side (-1 left, +1 right), z, y, radius, crystal count, light
 const POCKETS = [
-  { side: -1, z: -0.6, y: 1.05, r: 0.34, count: 260, li: 0.5 },
-  { side: 1, z: -1.9, y: 1.35, r: 0.3, count: 240, li: 0.45 },
+  { side: -1, z: -0.6, y: 1.05, r: 0.34, count: 260, li: 0.9 },
+  { side: 1, z: -1.9, y: 1.35, r: 0.3, count: 240, li: 0.8 },
   { side: -1, z: -3.9, y: 1.9, r: 0.22, count: 140, li: 0 },
   { side: 1, z: 0.9, y: 0.95, r: 0.2, count: 120, li: 0 },
   { side: -1, z: 1.7, y: 0.62, r: 0.15, count: 80, li: 0 },
@@ -105,13 +105,13 @@ const CLUSTERS = [
 
 export const CRYSTAL_WIDE_PALETTE = {
   ...CAVE_PALETTE,
-  lime: '#A39A8E', limeDark: '#756D63', ceil: '#7A7268', mud: '#5A4C40', calcite: '#E2DACB', flow: '#C4A486', cream: '#E4DACA',
-  moon: '#EEEAE2', bed: '#DCD6C8', tan: '#A89784', water: '#2B7C93',
+  lime: '#A49F97', limeDark: '#76716B', ceil: '#6E6A65', mud: '#55493F', calcite: '#E2DED6', flow: '#BFA48A', cream: '#D8D4CD',
+  moon: '#ECEAE6', bed: '#D6D3CC', tan: '#8C847B', water: '#2B7C93',
 };
 
 export const CRYSTAL_WIDE_ENV = {
   // the "sky" of the engine environment acts as the cave's bounce light (pale rock all around), not a sky
-  skyTop: '#5E5A56', skyHorizon: '#8C877F', ground: '#80766A',
+  skyTop: '#5C5B5A', skyHorizon: '#8E8B86', ground: '#7C7670',
   sunDir: SHAFT.sun, sunIntensity: 4.2, sunColor: '#FFE7C8', softbox: 0.0, ambient: 1.0, fog: 0.085, fogColor: '#0B0F17',
 };
 
@@ -125,7 +125,7 @@ export const CRYSTAL_WIDE_CAMERA = (() => {
 
 /** Recommended addViewport extras. */
 export const CRYSTAL_WIDE_VIEWPORT = {
-  radius: 0, exposure: 1.0, bloom: 1.2,
+  radius: 0, exposure: 1.15, bloom: 1.2,
   grade: { saturation: 1.04, contrast: 1.05, vignette: 0.2, warmth: 0.02 },
 };
 
@@ -455,7 +455,7 @@ function makeWidePaint(shape, pal) {
   const CASC = [[-1, -2.9, 0.55], [1, -0.5, 0.45], [-1, -5.3, 0.7], [1, -4.7, 0.55], [-1, 0.9, 0.35], [1, -7.6, 0.8]];
   const reach = (x, y, z) => {
     const d2 = (x - A0[0]) ** 2 + (z - A0[2]) ** 2;
-    return (0.62 + 0.38 * Math.exp(-d2 / 5) + 0.3 * Math.exp(-d2 / 0.5)) * (1 - 0.5 * sm(-5, -13, z)) * (1 - 0.15 * sm(1.0, 3.0, y)) * (1 - 0.55 * sm(1.2, 2.3, y) * sm(-1.5, 1.8, z));
+    return (0.78 + 0.36 * Math.exp(-d2 / 5) + 0.3 * Math.exp(-d2 / 0.5)) * (1 - 0.5 * sm(-5, -13, z)) * (1 - 0.15 * sm(1.0, 3.0, y)) * (1 - 0.7 * sm(1.1, 2.2, y) * sm(-1.5, 1.6, z));
   };
   const shaftDist = (x, y, z) => {
     const vx = x - A0[0], vy = y - A0[1], vz = z - A0[2], al = vx * sun[0] + vy * sun[1] + vz * sun[2];
@@ -671,7 +671,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
     if (shape.plan(x, z) > -0.12 || !shaftClear(x, z)) continue;
     const big = rnd() < 0.28;
     let L = big ? 0.25 + 0.75 * rnd() : 0.05 + 0.2 * rnd(), r = big ? 0.045 + 0.04 * rnd() : 0.014 + 0.02 * rnd();
-    if (z > 0.2) { L *= 0.6; if (rnd() < 0.5) continue; }   // keep the near roof a quiet fringe, not a curtain across the view
+    if (z > 0.2) { L *= 0.6; if (rnd() < 0.75) continue; }   // keep the near roof a quiet fringe, not a curtain across the view
     if (!free(x, z, r * 1.2)) continue;
     stalactite(x, z, L, r);
   }
@@ -683,7 +683,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
     const wallK = sm(-1.4, -0.2, pd), farK = sm(-2, -9, z);
     const big = rnd() < 0.15 + 0.3 * Math.max(wallK, farK);
     let L = big ? 0.2 + (0.4 + 0.6 * wallK) * rnd() : 0.04 + 0.16 * rnd(), r = big ? 0.035 + 0.045 * rnd() : 0.012 + 0.016 * rnd();
-    if (z > 0.2) { L *= 0.55 + 0.45 * wallK; if (rnd() < 0.5) continue; }
+    if (z > 0.2) { L *= 0.55 + 0.45 * wallK; if (rnd() < 0.75) continue; }
     if (!free(x, z, r * 1.2)) continue;
     if (stalactite(x, z, L, r)) made++;
   }
@@ -907,7 +907,7 @@ function buildWideCrystals(shape, cam, seed) {
     }
     pocketInfo.push({ c: k.c, r: k.r, li: k.li, side: k.side });
     picks.push({ type: 'sphere', c: k.c, r: k.r * 1.1, key: 1 });
-    if (k.li) glows.push({ p: V.add(k.c, [-k.side * k.r * 1.4, 0, 0]), li: k.li, key: 'accent', radius: 1.2 });
+    if (k.li) glows.push({ p: V.add(k.c, [-k.side * k.r * 1.6, 0, 0]), li: k.li, key: 'accent', radius: 2.2 });
   });
   return { mesh: mb.mesh(), segs: segs.slice(0, MAX_SEG), picks, pockets: pocketInfo, glows };
 }
@@ -923,7 +923,7 @@ const W_COMMON = patchStr(patchStr(CS.COMMON_WGSL,
   /fn cvBox\(wp: vec3f\) -> f32 \{[\s\S]*?\n\}/, 'fn cvBox(wp: vec3f) -> f32 { return -1.0; }');
 const W_POOL = patchStr(patchStr(patchStr(patchStr(CS.POOL_WGSL, 'shadowAt(', 'cwSunVis(', true), 's += 0.012 + s * 0.1;', 's += 0.012 + s * 0.13;'), 'c.w - sd < 0.3', 'c.w - sd < 0.5'),
   // the crystals are not in the opaque colour (only in depth), so their mirror image is analytic: a milky, lit beam
-  'refl = mix(refl, kc * 0.12 + refl * 0.6, cm * CV.wat2.z * 0.8);', 'refl = mix(refl, cwBeamMirror(kc, A, v.wp, R, hit), cm * CV.wat2.z * 0.9);');
+  'refl = mix(refl, kc * 0.12 + refl * 0.6, cm * CV.wat2.z * 0.8);', 'refl = mix(refl, cwBeamMirror(kc, A, v.wp, R, hit), cm * CV.wat2.z * 0.6);');
 const W_LIFE = patchStr(CS.LIFE_WGSL, 'P = vec3f(-0.75 + 1.8 * h1.x, CV.sh2.x + 0.06 + cyc * 1.35, -0.75 + 1.8 * h1.y);', 'P = cwMote(h1, cyc);');
 const W_EXTRA = /* wgsl */`
 // the sun only reaches down the shaft: an analytic light column (misc.w = its radius) × the key-light shadow map
@@ -951,10 +951,10 @@ fn cwBeamMirror(kc: vec3f, A: vec4f, wp: vec3f, R: vec3f, hit: vec2f) -> vec3f {
   var ls: Surf;
   ls.base = body; ls.rough = 0.6; ls.metal = 0.0; ls.cc = 0.0; ls.ccr = 0.0; ls.spec = 0.5;
   let nrm = normalize(-R + vec3f(0.0, 0.6, 0.0));
-  var c = body * irradiance(nrm) * 0.3 + min(localLights(P, nrm, -R, ls), vec3f(3.0)) * 0.6;
-  c += body * F.sunColor.rgb * cwBeamMask(P) * 0.35;
-  c *= 0.75 + 0.5 * (1.0 - x * x);
-  return c + vec3f(0.9, 0.95, 1.0) * pow(1.0 - x, 6.0) * 0.06;
+  var c = body * irradiance(nrm) * 0.07 + min(localLights(P, nrm, -R, ls), vec3f(1.0)) * 0.12;
+  c += body * F.sunColor.rgb * cwBeamMask(P) * 0.3;
+  c *= 0.6 + 0.6 * (1.0 - x * x);
+  return c + vec3f(0.9, 0.95, 1.0) * pow(1.0 - x, 6.0) * 0.03;
 }
 // vapour motes drift through the hall in front of the camera
 fn cwMote(h1: vec2f, cyc: f32) -> vec3f { return vec3f(-2.6 + 5.2 * h1.x, 0.1 + cyc * 2.8, -6.5 + 8.5 * h1.y); }

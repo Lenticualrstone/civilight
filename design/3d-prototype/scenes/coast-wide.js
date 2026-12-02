@@ -33,6 +33,7 @@
 
 import * as E from '../engine.js';
 import { derivePalette, _coastInternal as CI } from './coast.js';
+import { createVegetation } from './vegetation.js';
 
 const V = E.vec3;
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -47,8 +48,8 @@ export const COAST_WIDE_VIEWPORT = { grade: { saturation: 1.04, contrast: 1.03, 
 
 export const COAST_WIDE_PALETTE = {
   sand: '#DED1B5',       // dry coral sand
-  grass: '#9AA45C',      // headland turf
-  rock: '#BCAE9E',       // granite (pinkish grey)
+  grass: '#A4A15A',      // headland turf
+  rock: '#C2B09C',       // granite (pinkish grey)
   wood: '#8E7458', post: '#5E4A38',
   absorb: [2.6, 0.52, 0.2],   // absorption per unit (≈10 m): red goes first → turquoise shallows, blue deep
   deep: '#0B3E78',       // blue in-scatter of deep water (cold deep blue)
@@ -1030,9 +1031,13 @@ struct WOut {
   let thick0 = max(linDepth(d0) - surfD, 0.0);
   let Nv = (F.view * vec4f(N, 0.0)).xyz;
   let kref = 0.045 * sat(thick0 * 2.0) / (1.0 + dist * 0.08);
-  var ruv = uv + vec2f(-Nv.x / aspect, Nv.y) * kref;
+  var off = vec2f(-Nv.x / aspect, Nv.y) * kref;
+  // near the viewport edges mirror the offset back inside (a hard fallback would show a seam)
+  let tgt = uv + off;
+  off = select(off, -off, (tgt < vec2f(0.0)) | (tgt > vec2f(1.0)));
+  var ruv = clamp(uv + off, vec2f(0.0), vec2f(1.0));
   var dr = opaqueDepthAt(clamp(ruv * F.viewport.xy, vec2f(0.0), vpMax));
-  if (linDepth(dr) < surfD || any(ruv < vec2f(0.0)) || any(ruv > vec2f(1.0))) { ruv = uv; dr = d0; }
+  if (linDepth(dr) < surfD) { ruv = uv; dr = d0; }
   let hp = F.invViewProj * vec4f(vec2f(ruv.x * 2.0 - 1.0, 1.0 - ruv.y * 2.0), dr, 1.0);
   let fp = hp.xyz / hp.w;
   let bg = sampleOpaque(ruv);
@@ -1126,13 +1131,41 @@ const SHADOW_WGSL = /* wgsl */`
 @vertex fn vs_sh(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.lightViewProj * vec4f(p, 1.0); }
 `;
 
+// ───────────────────────────── vegetation (shared instanced plants: pines on the headland, dune grass) ─────────────────────────────
+function plantVegetation(world, rocks, rn, seed, eye) {
+  const rnd = E.makeNoise(seed + 313).rand, out = [];
+  const clear = (x, y, z, pad) => !rocks.some((rk) => Math.hypot(rk.x - x, rk.z - z) < rk.r * Math.max(rk.ax, 1) * 1.2 + pad && rockInside(rk, rn, x, y + 0.04, z));
+  // coastal pines on the headland crest and its back slope
+  const PINES = [[3.6, -9.2, 0.55], [4.2, -10.4, 0.62], [3.9, -11.6, 0.5], [4.6, -12.6, 0.6], [3.3, -12.9, 0.42], [5.0, -9.6, 0.66],
+    [5.3, -11.2, 0.7], [4.4, -8.3, 0.5], [5.6, -13.8, 0.72], [4.9, -14.6, 0.6], [6.4, -12.2, 0.8]];
+  for (const [x, z, h0] of PINES) {
+    const y = world.height(x, z), h = h0 * (0.9 + 0.2 * rnd());
+    if (y < 0.15 || !clear(x, y, z, 0.05)) continue;
+    // keep the crowns below the quiet sky band (tops stay under ~1.2° above the horizon)
+    const d = Math.hypot(x - eye[0], z - eye[2]);
+    if ((y + h - eye[1]) / d > 0.02) continue;
+    out.push({ pos: [x, y - 0.01, z], scale: h, yaw: rnd() * 6.283, species: 'pinyon', tint: [0.86 + 0.08 * rnd(), 0.9, 0.84] });
+  }
+  // marram-like dune grass tufts at the back of the beach (sparse near the berm, thicker on the dune)
+  for (let k = 0; k < 2200 && out.length < 420; k++) {
+    const z = -1.2 - rnd() * 7.2, sx = world.S(z), u = 0.75 + rnd() * 2.6;
+    const x = sx + u * 1.02;
+    const dens = sm(0.75, 1.6, u) * (0.55 + 0.45 * world.n.fbm2(x * 1.4, z * 1.4, { octaves: 2 }));
+    if (rnd() > dens) continue;
+    const y = world.height(x, z);
+    if (y < 0.05 || !clear(x, y, z, 0.02)) continue;
+    out.push({ pos: [x, y - 0.003, z], scale: 0.035 + 0.03 * rnd(), yaw: rnd() * 6.283, species: 'grass', tint: [1.0, 1.02, 0.9] });
+  }
+  return out;
+}
+
 // ───────────────────────────── createCoastWide ─────────────────────────────
 /**
  * Build the wide coast world into `scene`.
  * opts: seed (7), palette (partial COAST_WIDE_PALETTE; `sand` / `water` from the block palette also retint),
  *       sky (partial COAST_WIDE_SKY), camera (OrbitCamera options the grids are built for; default COAST_WIDE_CAMERA),
  *       waves (wave height, default 0.05), glitter (1), caustics (1.2), surfPeriod (s, 7), environment (true),
- *       autoUpdate (true), pxScale (on-screen size scale for the rock detail choice, 1400)
+ *       vegetation (true: pines on the headland + dune grass, scenes/vegetation.js), autoUpdate (true), pxScale (on-screen size scale for the rock detail choice, 1400)
  * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), ready, stats, camera, viewport, items }.
  */
 export function createCoastWide(engine, scene, opts = {}) {
@@ -1158,6 +1191,10 @@ export function createCoastWide(engine, scene, opts = {}) {
   const pier = buildPier(world, pal);
   const tPier = performance.now();
   const items = [];
+  const plants = opts.vegetation === false ? [] : plantVegetation(world, rocks, rn, seed, eye);
+  const veg = plants.length ? createVegetation(engine, scene, { instances: plants, seed: seed + 3, wind: { dir: [-0.3, 1], strength: 0.9 },
+    lod: { eye, near: 0.05, far: 0.016 }, autoUpdate: opts.autoUpdate }) : null;
+  const tVeg = performance.now();
 
   const env = { ...COAST_WIDE_ENV, ...(opts.env || {}) };
   if (opts.environment !== false) scene.setEnvironment(env);
@@ -1247,7 +1284,8 @@ export function createCoastWide(engine, scene, opts = {}) {
     if (disposed) return false;
     pTerrain = a || null; pRock = b || null; pWood = c || null; pSea = d || null; pSky = e || null; pShadow = f || null;
     scene.changed();
-    return !!(a && b && c && d && e && f);
+    const vOk = veg ? await veg.ready : true;
+    return !!(a && b && c && d && e && f && vOk);
   })();
 
   const drawMesh = (p, m) => { const g = engine.upload(m); p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count); };
@@ -1350,6 +1388,7 @@ export function createCoastWide(engine, scene, opts = {}) {
     if (scene.onShadow === onShadow) scene.onShadow = prevS || null;
     if (opts.autoUpdate !== false && scene.update) scene.update = prevUpdate || null;
     scene.shadow.fit = prevFit;
+    veg?.dispose();   // after our hooks are unwound, so the vegetation can restore what it chained
     ubuf.destroy(); ftex.destroy();
     for (const m of [terrain, sea.mesh, rockMesh, pier.mesh]) { const g = engine._gpuCache?.get?.(m); if (g) { g.vb?.destroy?.(); g.ib?.destroy?.(); } }
     scene.changed();
@@ -1359,11 +1398,12 @@ export function createCoastWide(engine, scene, opts = {}) {
   const tEnd = performance.now();
   const stats = {
     buildMs: Math.round(tEnd - t0),
-    phases: { shape: Math.round(tShape - t0), terrain: Math.round(tTerr - tShape), rocks: Math.round(tRocks - tTerr), field: Math.round(tField - tRocks), pier: Math.round(tPier - tField) },
-    vertices: vcount(terrain) + vcount(sea.mesh) + vcount(rockMesh) + vcount(pier.mesh),
+    phases: { shape: Math.round(tShape - t0), terrain: Math.round(tTerr - tShape), rocks: Math.round(tRocks - tTerr), field: Math.round(tField - tRocks), pier: Math.round(tPier - tField), vegetation: Math.round(tVeg - tPier) },
+    vertices: vcount(terrain) + vcount(sea.mesh) + vcount(rockMesh) + vcount(pier.mesh) + (veg ? veg.stats.drawnVertices : 0),
     triangles: (terrain.indices.length + sea.mesh.indices.length + rockMesh.indices.length + pier.mesh.indices.length) / 3,
     terrain: vcount(terrain), terrainGrid: [terr.cols + 1, terr.rows + 1], sea: vcount(sea.mesh), seaGrid: [sea.cols + 1, sea.rows + 1],
     rocks: vcount(rockMesh), boulders: rocks.length, pier: vcount(pier.mesh),
+    plants: veg ? veg.stats.perSpecies : {}, vegetationVertices: veg ? veg.stats.drawnVertices : 0,
   };
   const _debugView = (k) => { U[34] = k; writeU(); scene.changed(); };
   return { update, onPointer, dispose, ready, stats, camera: { ...camOpt }, viewport: COAST_WIDE_VIEWPORT, items, _debugView, _ripple: ripple, _world: world, _rocks: rocks };
