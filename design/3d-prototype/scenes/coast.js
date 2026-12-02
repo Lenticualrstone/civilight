@@ -198,14 +198,38 @@ function orient(P, I, want) {
   }
 }
 
-function buildGeometry(shape, pal) {
+/**
+ * Terrain vertex colour of the block (sand / wet sand / sea bed / deep bed / grass / rock by height and slope).
+ * Shared by the block and the extended world so both colour the same ground the same way.
+ * Returns (x, z, y, n, detail = 1) -> linear [r, g, b]; y is above the slab bottom, n the unit normal,
+ * detail (0..1) scales the fine colour noise (the extended world fades it on far, large cells).
+ */
+export function coastTerrainColor(shape, pal) {
+  const { level } = COAST_DIMS;
+  const col = (k) => E.color(pal[k]);
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const cl = (x) => Math.max(0, Math.min(1, x));
+  const sand = col('sand'), wetS = col('wetSand'), bedC = col('seabed'), deepC = col('deepBed'), rockC = col('rock'), grass = col('grass');
+  return (x, z, y, n, detail = 1) => {
+    const below = level - y, nn = shape.noise.value2(x * 18, z * 18) * detail;
+    let c;
+    if (below > 0.012) c = mix3(mix3(wetS, bedC, cl((below - 0.012) / 0.06)), deepC, cl((below - 0.08) / 0.25));
+    else if (below > -0.02) c = mix3(wetS, sand, cl((-below + 0.012) / 0.032));
+    else c = mix3(sand, grass, cl((y - level - 0.07) / 0.04) * cl((n[1] - 0.86) / 0.06) * cl(0.6 + nn));
+    c = mix3(c, rockC, cl((0.8 - n[1]) / 0.12) * cl((y - level + 0.01) / 0.03));
+    const v = 1 + 0.05 * nn;
+    return [c[0] * v, c[1] * v, c[2] * v];
+  };
+}
+
+function buildGeometry(shape, pal, parts = {}) {
   const { slab, nx, nz, level } = COAST_DIMS;
   const hw = slab.width / 2, hd = slab.depth / 2, r = slab.radius;
   const dx = slab.width / nx, dz = slab.depth / nz;
   const H = shape.height;
-  const col = (k) => E.color(pal[k]);
   const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const cl = (x) => Math.max(0, Math.min(1, x));
+  const terrainColor = coastTerrainColor(shape, pal);
 
   // corner grid (nx+1) x (nz+1), projected into the rounded footprint; shared by terrain, sea and walls
   const gx = [], gz = [];
@@ -223,25 +247,18 @@ function buildGeometry(shape, pal) {
   }
 
   // terrain surface (slab-local, y from slab bottom)
-  const sand = col('sand'), wetS = col('wetSand'), bedC = col('seabed'), deepC = col('deepBed'), rockC = col('rock'), grass = col('grass');
   const TP = [], TN = [], TU = [], TC = [];
   const e = dx * 0.7;
   for (let k = 0; k < gx.length; k++) {
     const x = gx[k], z = gz[k], y = H(x, z);
     const n = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     TP.push(x, y, z); TN.push(...n); TU.push((x + hw) / slab.width, (z + hd) / slab.depth);
-    const below = level - y, nn = shape.noise.value2(x * 18, z * 18);
-    let c;
-    if (below > 0.012) c = mix3(mix3(wetS, bedC, cl((below - 0.012) / 0.06)), deepC, cl((below - 0.08) / 0.25));
-    else if (below > -0.02) c = mix3(wetS, sand, cl((-below + 0.012) / 0.032));
-    else c = mix3(sand, grass, cl((y - level - 0.07) / 0.04) * cl((n[1] - 0.86) / 0.06) * cl(0.6 + nn));
-    c = mix3(c, rockC, cl((0.8 - n[1]) / 0.12) * cl((y - level + 0.01) / 0.03));
-    const v = 1 + 0.05 * nn;
-    TC.push(c[0] * v, c[1] * v, c[2] * v);
+    TC.push(...terrainColor(x, z, y, n));
   }
   const TI = quadIdx.slice();
   orient(TP, TI, () => [0, 1, 0]);
   const terrain = rawMesh(TP, TN, TU, TC, TI);
+  if (parts.skirt === false && parts.sea === false) return { terrain, skirt: null, sea: null, dx, dz, hw, hd, r };
 
   // land sides: a simple clean cut in one sand/rock colour (no strata), blending into the top surface at the rim
   const cutC = E.color(pal.cut);
@@ -282,11 +299,11 @@ function buildGeometry(shape, pal) {
   const WI = quadIdx.slice();
   orient(WP, WI, () => [0, 1, 0]);
   const wallStart = WP.length / 3, wallI = [];
-  for (let k = 0; k < R; k++) {
+  for (let k = 0; k < (parts.walls === false ? 0 : R); k++) {
     const q = ring[k], x = gx[q], z = gz[q], n = rrNormal(x, z, hw, hd, r);
     WP.push(x, wl, z, x, base + Math.min(H(x, z), level), z); WN.push(...n, ...n); WU.push(0, 0, 0, 0); WC.push(1, 1, 0, 0, 1, 0);
   }
-  for (let k = 0; k < R; k++) { const a = wallStart + k * 2, b = wallStart + ((k + 1) % R) * 2; wallI.push(a, a + 1, b + 1, a, b + 1, b); }
+  for (let k = 0; k < (parts.walls === false ? 0 : R); k++) { const a = wallStart + k * 2, b = wallStart + ((k + 1) % R) * 2; wallI.push(a, a + 1, b + 1, a, b + 1, b); }
   orient(WP, wallI, (a, b, c) => [WN[a * 3] + WN[b * 3] + WN[c * 3], 0, WN[a * 3 + 2] + WN[b * 3 + 2] + WN[c * 3 + 2]]);
   WI.push(...wallI);
   const sea = rawMesh(WP, WN, WU, WC, WI);
@@ -567,27 +584,35 @@ export function derivePalette(p = {}) {
  * Build the coast diorama into `scene`.
  * opts: palette (partial COAST_PALETTE; sand / water alone retint the rest), seed, floor (true), environment (true),
  *       pier (true), autoUpdate (true), swell (amplitude, default 0.0035)
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), sim, items, ready }.
+ *       extended (false): the same world without the block-only parts, for scenes/coast-extended.js — no floor /
+ *         contact shadow, no cut faces or bottom cap, no glass walls; the terrain surface and the sea surface are left
+ *         to the caller (terrain: false, water: false by default in this mode) while the sim, rocks and pier stay.
+ *         Individual switches: skirt, walls, terrain, water (each true unless extended).
+ *       rockDetail (2), rockFlat (true): icosphere detail / faceting of the rocks (same displacement and placement).
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), sim, items, ready, dims, shape, geo, pal,
+ *           simTex, wet, inside, blockers, hitWater(event, viewport) -> [x, z] | null }.
  */
 export function createCoast(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
   const D = COAST_DIMS, base = D.base, level = D.level;
   const shape = makeShape(opts.seed ?? 7);
-  const geo = buildGeometry(shape, pal);
+  const ext = !!opts.extended;
+  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
+  const geo = buildGeometry(shape, pal, { skirt: want('skirt'), sea: want('water'), walls: want('walls') });
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
   if (opts.environment !== false) scene.setEnvironment(COAST_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.82 }, { position: [0, base, 0] });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.88 }, { position: [0, base, 0] });
+  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
+  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.82 }, { position: [0, base, 0] });
+  if (want('skirt')) add(geo.skirt, { color: '#FFFFFF', roughness: 0.88 }, { position: [0, base, 0] });
 
   // rocks (also block the sea where they rise above the water)
   const rockRng = E.makeNoise((opts.seed ?? 7) + 31);
   const blockers = [];
   ROCKS.forEach(([x, z, rad, sy, lift], i) => {
     if (!sy) sy = Math.max(1, (level + 0.1 - shape.height(x, z)) / (rad * (1 + lift)));
-    const m = E.icosphere({ radius: rad, detail: 2, flat: true, displace: (v) => 0.22 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
+    const m = E.icosphere({ radius: rad, detail: opts.rockDetail ?? 2, flat: opts.rockFlat ?? true, displace: (v) => 0.22 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
     const stack = sy > 1.5;   // tall sea stacks stay upright (a tilt would lay them down)
     const tr = { position: [x, base + shape.height(x, z) + rad * sy * lift, z], scale: [1.15, sy, 1],
       rotation: stack ? [0.04 * i, i * 1.3, 0.03] : [0.2 * i, i * 1.3, 0.1 * i] };
@@ -665,6 +690,7 @@ export function createCoast(engine, scene, opts = {}) {
   let pipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('coast: ' + m); console.error('[coast] ' + m); };
   const ready = (async () => {
+    if (!want('water')) return true;   // extended mode: the caller draws the sea from simTex
     const code = E.WGSL.frame + E.WGSL.trans + WATER_WGSL;
     const mod = dev.createShaderModule({ label: 'coast-water', code });
     const info = await mod.getCompilationInfo();
@@ -692,15 +718,16 @@ export function createCoast(engine, scene, opts = {}) {
   })();
 
   const prevTrans = scene.onTransparent;
+  const drawWater = want('water');
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipe) return;
+    if (!pipe || !drawWater) return;
     const p = ctx.pass, g = engine.upload(geo.sea);
     p.setPipeline(pipe);
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
   };
-  scene.onTransparent = onTransparent;
+  if (drawWater) scene.onTransparent = onTransparent;
 
   // ── per-frame ──
   let lastT = null;
@@ -773,7 +800,8 @@ export function createCoast(engine, scene, opts = {}) {
   };
 
   const _debugView = (k) => { dev.queue.writeBuffer(ubuf, 112, new Float32Array([k, 0, 0, 0])); scene.changed(); };
-  return { update, onPointer, dispose, sim, items, ready, dims: D, _debugView };
+  return { update, onPointer, dispose, sim, items, ready, dims: D, _debugView,
+    shape, geo, pal, simTex, wet, inside, blockers, hitWater };
 }
 
 /** Internals for offline checks (no GPU needed). */
