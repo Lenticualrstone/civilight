@@ -211,10 +211,10 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
   };
   for (let x = 1.19; x < GAL.x1 - 0.12; x += 0.088) tie(x + R.s() * 0.008, TRACK_Z + R.s() * 0.01, R.s() * (R() < 0.2 ? 0.14 : 0.03));
   for (let x = -1.45; x > GAL.x0 + 0.12; x -= 0.088) { if (R() < 0.08) continue; tie(x + R.s() * 0.008, TRACK_Z + R.s() * 0.01, R.s() * (R() < 0.2 ? 0.14 : 0.03)); }
-  // spur: leaves the main line down the left gallery and curves out into the stope (centre line, then rails offset by half the gauge)
+  // spur: leaves the main line just past the old right end and curves out across the stope floor in front of the gallery (centre line, then rails offset by half the gauge)
   const spurC = [];
   {
-    const p0 = [-1.62, TRACK_Z], p1 = [-1.62, 0.9], p2 = [-1.3, 1.6], p3 = [-0.45, 2.25];
+    const p0 = [1.42, TRACK_Z], p1 = [1.5, 0.85], p2 = [1.3, 1.45], p3 = [0.72, 1.86];
     for (let i = 0; i <= 120; i++) {
       const t = i / 120, u = 1 - t;
       spurC.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
@@ -235,7 +235,7 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
   { const [x, z] = spurC[spurC.length - 1]; const bm = timberMesh(0.06, 0.32, 0.06, { seed: sd++ }); ties.add(bm, M4.multiply(M4.translation([x, fy(x, z) + 0.05, z + 0.04]), M4.multiply(M4.rotY(-0.08), M4.rotZ(Math.PI / 2))), wood(bm, { seed: 9, grey: 0.3 })); }
   // ── a rusty empty cart standing on the spur ──
   const cart = buildCart(seed + 41, pal, { rust: 0.5, dents: [[0.12, 0.24, 0.155, 0.05, 0.01]] });
-  const ci = 78, [cxp, czp] = spurC[ci], ca = spurC[ci - 3], cb = spurC[ci + 3];
+  const ci = 92, [cxp, czp] = spurC[ci], ca = spurC[ci - 3], cb = spurC[ci + 3];
   const cartM = M4.multiply(M4.translation([cxp, MINE_DIMS.base + Math.max(RAIL_TOP, fy(cxp, czp) + 0.016 + RAIL_H), czp]), M4.rotY(-Math.atan2(cb[1] - ca[1], cb[0] - ca[0])));
   // ── spalls and rubble along the continued walls and the stope floor (the block's rock chunks) ──
   const RB = new Batch();
@@ -253,7 +253,7 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
     if (Math.hypot(x - ex[0], z - ex[2]) < 0.5) continue;
     const o = shape.openness(x, z);
     const nearWall = z < WALL_Z + 0.16 || (o < 0.9 && o > 0.15);
-    if (!nearWall && R() < 0.75) continue;
+    if (!nearWall && R() < (z > 1.2 ? 0.45 : 0.8)) continue;   // the stope floor in view carries its share
     if (Math.abs(z - TRACK_Z) < 0.16 && R() < 0.85) continue;
     place(x, z, 0.005 + (nearWall ? 0.03 : 0.018) * R() * R() * R() + (nearWall && R() < 0.15 ? 0.03 * R() : 0), 0.4);
     nr++;
