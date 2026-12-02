@@ -44,7 +44,7 @@ const sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2
  * the horizon at `horizon` (NDC, +1 = top; 0.62 ≈ 19 % from the top). The look-down angle at the block centre follows
  * from the fov: tan(pitch) = horizon · tan(fov / 2), depression = pitch + atan(-block · tan(fov / 2)).
  */
-export function coastExtendedCamera({ fov = 56, yaw = 0.62, horizon = 0.72, block = -0.05, distance = 3.3 } = {}) {
+export function coastExtendedCamera({ fov = 60, yaw = 0.62, horizon = 0.8, block = -0.05, distance = 3.1 } = {}) {
   const t = Math.tan((fov * Math.PI) / 360);
   const pitch = Math.atan(horizon * t), dep = pitch + Math.atan(-block * t);
   const C = [0, COAST_DIMS.base + COAST_DIMS.level, 0];
@@ -62,6 +62,7 @@ export const COAST_EXT_SKY = { zenith: '#4C7DAE', horizon: '#B5CAD8', haze: 0.00
  * heightAt === shape.height exactly; outside, the extensions ramp in with smoothstep(0, ·, distance outside).
  * Returns { heightAt(x, z) (y above the slab bottom), coastAt(x, z) (signed: > 0 sea), sdf(x, z), dims }.
  */
+const HEAD = { b: -3.0, w: 1.0, reach: 1.7, height: 0.4 };   // the headland: across-view position, half width, how far it comes forward, spine height
 export function makeExtendedShape(shape, seed = 7) {
   const { level, seaDepth, slab } = COAST_DIMS;
   const hw = slab.width / 2, hd = slab.depth / 2, r = slab.radius;
@@ -74,6 +75,8 @@ export function makeExtendedShape(shape, seed = 7) {
     const W = sm(0, 2.4, sd), Wf = sm(1, 16, sd);
     const b = x * cy - z * sy, a = -(x * sy + z * cy);   // right of / away from the block view
     s += W * 0.22 * n2.fbm2(x * 0.21 + 3.1, z * 0.21 - 1.7, { octaves: 3 });   // bays and points beyond the block
+    // a rocky headland curving forward on the left, a few units from the block
+    s -= sm(0.6, 2.2, sd) * HEAD.reach * Math.exp(-(((b - HEAD.b) / HEAD.w) ** 2)) * sm(-2.5, 1.0, a) * (1 + 0.25 * n2.fbm2(x * 0.7, z * 0.7, { octaves: 2 }));
     // the coast turns away on the right (open sea to the horizon): smooth union with a second, receding shoreline;
     // both are distance-like, so the union keeps the land profile's scale (no cliff where they meet)
     const s1 = (b - 3.5 - 0.42 * Math.max(0, a)) / 1.09 + 1.4 * n2.fbm2(x * 0.05 - 9.2, z * 0.05 + 4.4, { octaves: 3 });
@@ -103,10 +106,25 @@ export function makeExtendedShape(shape, seed = 7) {
       + 0.018 * sm(0.6, 1.6, u) * n.fbm2(x * 2.3 + 31, z * 2.3 - 5, { octaves: 2 });   // hummocks
     const hills = 1.1 * sm(3, 14, u) * Math.max(0, 0.3 + n2.fbm2(x * 0.1 - 7, z * 0.1 + 4, { octaves: 4 }))
       + 9 * sm(25, 150, u) * Math.max(0, 0.25 + n2.fbm2(x * 0.011 + 1.3, z * 0.011 - 3.7, { octaves: 5 }));
-    const cap = level + 0.13 + W * (roll + dunes) + Wf * hills;
-    return Math.min(cap, raw + W * dunes + Wf * hills);
+    // the backdrop: vegetated coastal bluffs a few units behind the beach (gullies, spurs), and the headland's
+    // rocky spine running down to the sea on the left — the view's upper part is near, designed landform
+    const b = x * cy - z * sy, a = -(x * sy + z * cy);
+    const amp = 0.62 + 0.3 * n2.fbm2(x * 0.16 + 4.1, z * 0.16 - 2.2, { octaves: 2 });
+    const prof = sm(1.7, 4.4, u) * (1 - 0.25 * sm(6, 11, u));
+    const gully = 0.1 * n2.fbm2(x * 0.9 + 2.3, z * 0.9 - 6.1, { octaves: 4 }) + 0.035 * n2.fbm2(x * 2.6 - 1.1, z * 2.6 + 3.3, { octaves: 3 });
+    const spine = HEAD.height * Math.exp(-(((b - HEAD.b) / (HEAD.w * 0.55)) ** 2)) * sm(0.15, 1.0, u) * sm(-2.6, 0.5, a);
+    const bd = sm(0.8, 2.6, sd) * (prof * (amp + gully * sm(1.7, 3.4, u)) + spine * (1 + 0.4 * gully));
+    const cap = level + 0.13 + W * (roll + dunes) + Wf * hills + bd;
+    return Math.min(cap, raw + W * dunes + Wf * hills + bd);
   };
-  return { heightAt, coastAt, sdf, hw, hd, r };
+  /** Scrub cover of the bluffs and headland (0..1): the slopes read vegetated, not bare sand. */
+  const coverAt = (x, z) => {
+    const sd = sdf(x, z); if (sd <= 0) return 0;
+    const u = -coastAt(x, z, sd), b = x * cy - z * sy;
+    const head = Math.exp(-(((b - HEAD.b) / (HEAD.w * 0.7)) ** 2)) * sm(0.2, 0.8, u);
+    return sm(0.8, 2.6, sd) * cl(Math.max(sm(1.5, 2.8, u), head) * (0.55 + 0.6 * n2.fbm2(x * 0.8 - 4.4, z * 0.8 + 1.9, { octaves: 3 })));
+  };
+  return { heightAt, coastAt, coverAt, sdf, hw, hd, r };
 }
 
 // ───────────────────────────── grids ─────────────────────────────
@@ -165,6 +183,8 @@ function buildTerrain(shape, ext, pal, cam, lim, o) {
   for (let k = 0; k < NN; k++) if (used[k] === 0) used[k] = nv++;
   const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Float32Array(nv * 3);
   const color = coastTerrainColor(shape, pal), H0 = shape.height, e = dx * 0.7;
+  const g0 = E.color(pal.grass), scrub = [g0[0] * 0.62, g0[1] * 0.7, g0[2] * 0.55];
+  const coastNoise = (x, z) => shape.noise.value2(x * 7 + 3, z * 7 - 1);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * NX + i, v = used[k]; if (v < 0) continue;
     const x = xs[i], z = zs[j], y = Hn[k];
@@ -176,7 +196,14 @@ function buildTerrain(shape, ext, pal, cam, lim, o) {
       n = V.norm([-hx, 1, -hz]);
     }
     const cell = Math.max(xs[Math.min(NX - 1, i + 1)] - xs[i], zs[Math.min(NZ - 1, j + 1)] - zs[j]);
-    const c = color(x, z, y, n, 1 - sm(0.022, 0.08, cell));
+    let c = color(x, z, y, n, 1 - sm(0.022, 0.08, cell));
+    // bluffs: the block's grass and rock colours, darker scrub on the slopes, rock where it is steepest
+    const cov = ext.coverAt(x, z);
+    if (cov > 0) {
+      const k = cov * (1 - sm(0.62, 0.5, n[1]));
+      const sc = 0.78 + 0.22 * coastNoise(x, z);
+      c = [c[0] + (scrub[0] * sc - c[0]) * k, c[1] + (scrub[1] * sc - c[1]) * k, c[2] + (scrub[2] * sc - c[2]) * k];
+    }
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
     Nn.set(n, v * 3); C.set(c, v * 3); U[v * 2] = cell;
   }
@@ -282,7 +309,7 @@ function placeRocks(ext, cam, lim, seed, o = {}) {
     let rate = 0, stack = false;
     if (s > -1.1 && s < 0.12) rate = 2.2 * (0.6 + 1.3 * rocky);              // shore band: boulders on the beach and at the waterline
     else if (s >= 0.12 && s < 0.3) rate = 1.8 * (0.5 + rocky);               // boulders in the surf
-    else if (s >= 0.3 && s < 1.9) { rate = 1.3 * (0.5 + rocky) * sm(1.9, 1.1, s); stack = true; }   // offshore stacks (the block: 2 in ~2 unit² of sea)
+    else if (s >= 0.3 && s < 1.35) { rate = 1.3 * (0.5 + rocky) * sm(1.35, 0.9, s); stack = true; }   // offshore stacks (the block: 2 in ~2 unit² of sea)
     else if (s <= -1.1 && s > -6) rate = 0.25 * rocky * rocky;               // outcrops in the dunes
     if (rnd() > (rate * dens * fall) / fn.candidates) return;
     const big = rnd();
@@ -356,22 +383,23 @@ function plantVegetation(ext, cam, lim, seed, budget, rocks) {
     if (out.length >= budget) return;
     const g = ok(x, z); if (!g) return;
     const patch = 0.45 + 0.55 * nn.fbm2(x * 0.9, z * 0.9, { octaves: 3 });   // grass patches and open sand, like the block's grass colour patches
-    const fall = 1 / (1 + (d / 7) ** 2);
-    const rate = 11 * sm(0.3, 0.8, g.u) * sm(0.03, 0.6, g.sd) * cl(patch * 1.5) * fall;
+    const cov = ext.coverAt(x, z);
+    const fall = 1 / (1 + (d / 8) ** 2);
+    const rate = (6 * sm(0.3, 0.8, g.u) * cl(patch * 1.5) * (1 - cov) + 5 * cov) * sm(0.03, 0.6, g.sd) * fall;
     if (rnd() > rate / fn.candidates) return;
     const far = cl((d - 3) / 10), r = rnd();
-    // a clump: dune grass tufts (most), sage, or a small pine grove further back
-    if (g.u > 2.6 && r < 0.05 && pines < 24) {
-      const n = 2 + Math.floor(rnd() * 4);
+    // a clump: dune grass tufts (most), sage, or a pine grove on the bluffs
+    if (cov > 0.25 && r < 0.3 * cov && pines < 90) {
+      const n = 3 + Math.floor(rnd() * 5);
       for (let q = 0; q < n; q++) {
-        const px = x + (rnd() - 0.5) * 0.6, pz = z + (rnd() - 0.5) * 0.6, gg = ok(px, pz);
+        const px = x + (rnd() - 0.5) * 0.55, pz = z + (rnd() - 0.5) * 0.55, gg = ok(px, pz);
         if (!gg || hitsRock(px, pz, 0.05)) continue;
         pines++;
         out.push({ pos: [px, base + gg.y - 0.006, pz], yaw: rnd() * 6.283, species: 'pinyon', scale: 0.24 + 0.22 * rnd(), tint: [0.86 + 0.08 * rnd(), 0.9, 0.84] });
       }
       return;
     }
-    const sage = g.u > 0.7 && r < 0.3;
+    const sage = g.u > 0.7 && r < 0.3 + 0.6 * cov;
     const n = sage ? 2 + Math.floor(rnd() * 3) : 4 + Math.floor(rnd() * 7), R = sage ? 0.08 : 0.06 + 0.07 * rnd();
     for (let q = 0; q < n; q++) {
       const ang = rnd() * 6.283, rr = R * Math.sqrt(rnd()), px = x + Math.cos(ang) * rr, pz = z + Math.sin(ang) * rr, gg = ok(px, pz);
@@ -785,10 +813,10 @@ export function createCoastExtended(engine, scene, opts = {}) {
   add(terr.mesh, { color: '#FFFFFF', roughness: 0.82, castShadow: false }, { position: [0, base, 0] });   // the block terrain's material
   if (rockBuilt.mesh) add(rockBuilt.mesh, { color: coast.pal.rock, roughness: 0.78, clearcoat: 0.15 });   // the block rocks' material
   if (rockBuilt.pebbles) add(rockBuilt.pebbles, { color: coast.pal.rock, roughness: 0.6, clearcoat: 0.25 });
-  const plants = opts.vegetation === false ? [] : plantVegetation(ext, camOpt, lim, seed, opts.plants ?? 3200, rocks);
+  const plants = opts.vegetation === false ? [] : plantVegetation(ext, camOpt, lim, seed, opts.plants ?? 2200, rocks);
   const { eye } = camFrame(camOpt);
   const veg = plants.length ? createVegetation(engine, scene, { instances: plants, seed: seed + 3, wind: { dir: [-0.45, -0.9], strength: 0.7 },
-    lod: { eye, near: 0.05, far: 0.016 }, autoUpdate: opts.autoUpdate }) : null;
+    lod: { eye, near: opts.lodNear ?? 0.085, far: 0.022 }, autoUpdate: opts.autoUpdate }) : null;
   const tVeg = performance.now();
   const prevFit = scene.shadow.fit;
   scene.shadow.fit = opts.shadowFit || { center: [0, 0.4, 0], radius: 3.2 };
