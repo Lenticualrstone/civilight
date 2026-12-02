@@ -1247,7 +1247,7 @@ export function createCrystalCaveWide(engine, scene, opts = {}) {
   const flash = addLight({ type: 'point', position: [0, 1, 0], color: '#E8F4FF', intensity: 0, radius: 2.2, size: 0.08 });
   addLight({ type: 'line', position: V.add(patch, V.scale(sun, 0.3)), end: V.sub(opening, V.scale(sun, 0.2)), color: pal.sun, intensity: 0.75 * FL, radius: 2.2, size: 0.12, haze: 0 });
   addLight({ type: 'point', position: [patch[0], patch[1] + 0.4, patch[2] + 0.2], color: '#FFD6A8', intensity: 2.8 * FL, radius: 5.5, size: 0.6 });
-  addLight({ type: 'point', position: [-1.7, 1.3, -1.6], color: '#BCC8D6', intensity: 1.6 * FL, radius: 5.0, size: 0.8 });
+  addLight({ type: 'point', position: [-0.5, 1.6, -1.1], color: '#BCC8D6', intensity: 1.6 * FL, radius: 4.6, size: 0.8 });
   const glowLights = [];
   const glowSorted = cr.glows.slice().sort((a, b) => b.li - a.li);
   for (const gw of glowSorted) {
