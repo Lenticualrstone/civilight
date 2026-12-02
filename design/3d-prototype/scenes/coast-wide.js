@@ -706,7 +706,7 @@ fn surfAt(p: vec2f, sdf: f32, t: f32, rockD: f32) -> vec3f {
   var dh = 0.0;
   if (u < 0.62) { let x = 1.0 - u / 0.62; hh = x * x; dh = -2.0 * x / 0.62; } else { let x = (u - 0.62) / 0.38; hh = pow(x, 4.0); dh = 4.0 * pow(x, 3.0) / 0.38; }
   let grow = smoothstep(2.4, 0.9, sdf);
-  let brk = smoothstep(0.95, 0.5, sdf);
+  let brk = smoothstep(0.8, 0.42, sdf);
   let amp = 0.017 * grow * mix(1.0, 0.35, brk) * smoothstep(-0.05, 0.25, sdf) * (0.75 + 0.5 * vn2(p * 0.3 + vec2f(9.0)).x);
   // breaking: whitewater trails seaward of the crest, a thin line on the face
   let wake = exp(-u * 4.2) * brk;
@@ -1136,14 +1136,13 @@ function plantVegetation(world, rocks, rn, seed, eye) {
   const rnd = E.makeNoise(seed + 313).rand, out = [];
   const clear = (x, y, z, pad) => !rocks.some((rk) => Math.hypot(rk.x - x, rk.z - z) < rk.r * Math.max(rk.ax, 1) * 1.2 + pad && rockInside(rk, rn, x, y + 0.04, z));
   // coastal pines on the headland crest and its back slope
-  const PINES = [[3.6, -9.2, 0.55], [4.2, -10.4, 0.62], [3.9, -11.6, 0.5], [4.6, -12.6, 0.6], [3.3, -12.9, 0.42], [5.0, -9.6, 0.66],
-    [5.3, -11.2, 0.7], [4.4, -8.3, 0.5], [5.6, -13.8, 0.72], [4.9, -14.6, 0.6], [6.4, -12.2, 0.8]];
-  for (const [x, z, h0] of PINES) {
-    const y = world.height(x, z), h = h0 * (0.9 + 0.2 * rnd());
-    if (y < 0.15 || !clear(x, y, z, 0.05)) continue;
-    // keep the crowns below the quiet sky band (tops stay under ~1.2° above the horizon)
-    const d = Math.hypot(x - eye[0], z - eye[2]);
-    if ((y + h - eye[1]) / d > 0.02) continue;
+  const pines = [];
+  for (let k = 0; k < 400 && pines.length < 9; k++) {
+    const x = 2.8 + rnd() * 4.5, z = -7.8 - rnd() * 7.6, y = world.height(x, z), h = 0.38 + 0.32 * rnd();
+    if (y < 0.25 || y > 1.3 || !clear(x, y, z, 0.05) || pines.some((q) => Math.hypot(q[0] - x, q[2] - z) < 0.55)) continue;
+    // keep the crowns below the quiet sky band (tops stay under ~2° above the horizon)
+    if ((y + h - eye[1]) / Math.hypot(x - eye[0], z - eye[2]) > 0.033) continue;
+    pines.push([x, y, z]);
     out.push({ pos: [x, y - 0.01, z], scale: h, yaw: rnd() * 6.283, species: 'pinyon', tint: [0.86 + 0.08 * rnd(), 0.9, 0.84] });
   }
   // marram-like dune grass tufts at the back of the beach (sparse near the berm, thicker on the dune)

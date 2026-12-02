@@ -720,7 +720,7 @@ struct OV {
     let tone = fract(kind);
     var base = mix(vec3f(0.62, 0.58, 0.52), vec3f(0.42, 0.33, 0.24), smoothstep(0.35, 0.6, tone));
     base = mix(base, vec3f(0.16, 0.17, 0.18), smoothstep(0.72, 0.85, tone));
-    base = mix(base, vec3f(0.78, 0.76, 0.72), smoothstep(0.9, 0.97, tone));
+    base = mix(base, vec3f(0.66, 0.62, 0.56), smoothstep(0.9, 0.97, tone));
     let aaM = sat((0.01 / max(fw, 1e-5) - 1.0) / 2.0);
     base *= mix(1.0, 0.85 + 0.3 * uwNoise3(P * 140.0), aaM);
     base *= 0.85 + 0.3 * uwNoise3(P * 9.0);
@@ -925,7 +925,7 @@ fn uwShaftPat(p: vec2f, t: f32) -> f32 {
     let Nd = -Nu;
     let rl = reflect(rd, Nd);
     let web = aqEdge(ps.xz * 2.2 + Nu.xz * 3.0, t * 0.6);
-    let mirror = (uwInscat(rl) * 0.8 + U.up.rgb * 0.45) * (0.85 + 0.9 * exp(-web * 9.0) * exp(-tS / 10.0));
+    let mirror = (uwInscat(rl) * 0.55 + U.up.rgb * 1.05) * (0.85 + 0.7 * exp(-web * 9.0) * exp(-tS / 10.0));
     var cs = mirror;
     let rf = refract(rd, Nd, 1.22);
     if (dot(rf, rf) > 1e-4) {
@@ -935,7 +935,7 @@ fn uwShaftPat(p: vec2f, t: f32) -> f32 {
       let lh = L.xz * 1.22;
       let la = vec3f(lh.x, sqrt(max(1.0 - dot(lh, lh), 0.0)), lh.y);
       let sun = pow(sat(dot(r, la)), 300.0) * 6.0 + pow(sat(dot(r, la)), 12.0) * 0.5;
-      let sky = mix(U.up.rgb * 1.6, U.sky.rgb, smoothstep(0.0, 0.6, ct)) + U.sky.rgb * sun;
+      let sky = mix(U.up.rgb * 1.6, U.sky.rgb, smoothstep(0.1, 0.9, ct)) + U.sky.rgb * sun;
       cs = sky * (1.0 - fr) + mirror * fr;
     }
     body += cs * uwTrans(tS) * (1.0 - nOp / ns);
@@ -947,12 +947,12 @@ fn uwShaftPat(p: vec2f, t: f32) -> f32 {
   if (U.down.w > 0.0) {
     let tMax = min(t0, 16.0);
     let jit = ign(fc + vec2f(f32(i32(t * 30.0) % 64) * 5.588, 0.0));
-    let STEPS = 40;
+    let STEPS = 56;
     var acc = vec3f(0.0);
     var sPrev = 0.0;
     for (var i = 0; i < STEPS; i++) {
       let x = (f32(i) + jit) / f32(STEPS);
-      let s = tMax * x * x;
+      let s = tMax * pow(x, 1.5);
       let ds = s - sPrev;
       sPrev = s;
       let q = eye + rd * s;
@@ -1190,7 +1190,7 @@ export function createAquariumWide(engine, scene, opts = {}) {
   Ub.set([...C('up'), opts.caustics ?? 1], 8);
   Ub.set([...C('down'), opts.shafts ?? 1], 12);
   const sky = C('sky');
-  Ub.set([sky[0] * 1.5, sky[1] * 1.5, sky[2] * 1.5, 3.2 * (opts.ripple ?? 1)], 16);
+  Ub.set([sky[0] * 1.25, sky[1] * 1.25, sky[2] * 1.25, 3.2 * (opts.ripple ?? 1)], 16);
   Ub.set([nFish, 0.07, opts.sway ?? 1, 0], 20);
   ['kelp', 'kelpTip', 'grass', 'grassTip', 'sand', 'sandDark', 'slate', 'slateWarm', 'algae', 'fish', 'accent'].forEach((k, i) => Ub.set([...C(k), 0], 24 + i * 4));
   const stripe = C('fish');

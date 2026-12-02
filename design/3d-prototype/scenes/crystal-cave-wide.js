@@ -455,7 +455,7 @@ function makeWidePaint(shape, pal) {
   const CASC = [[-1, -2.9, 0.55], [1, -0.5, 0.45], [-1, -5.3, 0.7], [1, -4.7, 0.55], [-1, 0.9, 0.35], [1, -7.6, 0.8]];
   const reach = (x, y, z) => {
     const d2 = (x - A0[0]) ** 2 + (z - A0[2]) ** 2;
-    return (0.78 + 0.36 * Math.exp(-d2 / 5) + 0.3 * Math.exp(-d2 / 0.5)) * (1 - 0.5 * sm(-5, -13, z)) * (1 - 0.15 * sm(1.0, 3.0, y)) * (1 - 0.7 * sm(1.1, 2.2, y) * sm(-1.5, 1.6, z));
+    return (0.78 + 0.36 * Math.exp(-d2 / 5) + 0.3 * Math.exp(-d2 / 0.5)) * (1 - 0.5 * sm(-5, -13, z)) * (1 - 0.15 * sm(1.0, 3.0, y)) * (1 - 0.7 * sm(1.1, 2.2, y) * sm(-3.5, 0.0, z));
   };
   const shaftDist = (x, y, z) => {
     const vx = x - A0[0], vy = y - A0[1], vz = z - A0[2], al = vx * sun[0] + vy * sun[1] + vz * sun[2];
@@ -504,7 +504,7 @@ function makeWidePaint(shape, pal) {
       }
       if (inPool) {
         const dep = inPool.level - y;
-        const col = mix3(bed, calc, 0.4 + 0.3 * vn(x * 8, 0, z * 8)).map((v) => v * (1 - 0.3 * cl(dep / 0.12)));
+        const col = mix3(mix3(bed, calc, 0.4 + 0.3 * vn(x * 8, 0, z * 8)), mud, 0.55 * sm(0.04, 0.2, dep)).map((v) => v * (1 - 0.45 * cl(dep / 0.2)));
         return { c: col, a: [1, 0.25, amb, 0.95] };
       }
       const mm = sm(-0.05, 0.35, vn(x * 1.3 + 3, 0.5, z * 1.3 - 2) * 0.7 + 0.3 * vn(x * 4, 1.5, z * 4)) * (1 - near);
@@ -620,7 +620,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
     for (let j = 0; j <= rings; j++) {
       const u = j / rings, yy = y0 + root - (L + root) * u, uu = cl((u * (L + root) - root) / L);
       pts.push([x + bend[0] * uu * uu, yy, z + bend[2] * uu * uu]);
-      radii.push(r0 * Math.pow(1 - uu * 0.985, 0.8) * (1 + 0.8 * Math.exp(-uu / 0.08)) * (1 + 0.06 * Math.sin(uu * L * 60 + ph)) + 0.0016);
+      radii.push(r0 * Math.pow(1 - uu * 0.985, 0.8) * (1 + 0.45 * Math.exp(-uu / 0.1)) * (1 + 0.05 * Math.sin(uu * L * 60 + ph)) + 0.0016);
     }
     const tip = [pts[rings][0], y0 - L - 0.004, pts[rings][2]];
     const dark = rnd() * 0.55;
@@ -671,6 +671,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
     if (shape.plan(x, z) > -0.12 || !shaftClear(x, z)) continue;
     const big = rnd() < 0.28;
     let L = big ? 0.25 + 0.75 * rnd() : 0.05 + 0.2 * rnd(), r = big ? 0.045 + 0.04 * rnd() : 0.014 + 0.02 * rnd();
+    if (z > -2.5 && rnd() < 0.45) continue;
     if (z > 0.2) { L *= 0.6; if (rnd() < 0.75) continue; }   // keep the near roof a quiet fringe, not a curtain across the view
     if (!free(x, z, r * 1.2)) continue;
     stalactite(x, z, L, r);
@@ -683,6 +684,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
     const wallK = sm(-1.4, -0.2, pd), farK = sm(-2, -9, z);
     const big = rnd() < 0.15 + 0.3 * Math.max(wallK, farK);
     let L = big ? 0.2 + (0.4 + 0.6 * wallK) * rnd() : 0.04 + 0.16 * rnd(), r = big ? 0.035 + 0.045 * rnd() : 0.012 + 0.016 * rnd();
+    if (z > -2.5 && rnd() < 0.45) continue;
     if (z > 0.2) { L *= 0.55 + 0.45 * wallK; if (rnd() < 0.75) continue; }
     if (!free(x, z, r * 1.2)) continue;
     if (stalactite(x, z, L, r)) made++;
@@ -1246,7 +1248,7 @@ export function createCrystalCaveWide(engine, scene, opts = {}) {
   const flash = addLight({ type: 'point', position: [0, 1, 0], color: '#E8F4FF', intensity: 0, radius: 2.2, size: 0.08 });
   addLight({ type: 'line', position: V.add(patch, V.scale(sun, 0.3)), end: V.sub(opening, V.scale(sun, 0.2)), color: pal.sun, intensity: 0.75 * FL, radius: 2.2, size: 0.12, haze: 0 });
   addLight({ type: 'point', position: [patch[0], patch[1] + 0.4, patch[2] + 0.2], color: '#FFD6A8', intensity: 2.8 * FL, radius: 5.5, size: 0.6 });
-  addLight({ type: 'point', position: [-1.3, 0.75, -0.2], color: '#BCC8D6', intensity: 1.5 * FL, radius: 5.0, size: 0.8 });
+  addLight({ type: 'point', position: [-1.7, 1.3, -1.6], color: '#BCC8D6', intensity: 1.6 * FL, radius: 5.0, size: 0.8 });
   const glowLights = [];
   const glowSorted = cr.glows.slice().sort((a, b) => b.li - a.li);
   for (const gw of glowSorted) {
