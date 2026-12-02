@@ -44,7 +44,7 @@ const sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2
  * the horizon at `horizon` (NDC, +1 = top; 0.62 ≈ 19 % from the top). The look-down angle at the block centre follows
  * from the fov: tan(pitch) = horizon · tan(fov / 2), depression = pitch + atan(-block · tan(fov / 2)).
  */
-export function coastExtendedCamera({ fov = 60, yaw = 0.62, horizon = 1.02, block = 0.02, distance = 2.3 } = {}) {
+export function coastExtendedCamera({ fov = 60, yaw = 0.62, horizon = 1.12, block = 0.2, distance = 2.3 } = {}) {
   const t = Math.tan((fov * Math.PI) / 360);
   const pitch = Math.atan(horizon * t), dep = pitch + Math.atan(-block * t);
   const C = [0, COAST_DIMS.base + COAST_DIMS.level, 0];
