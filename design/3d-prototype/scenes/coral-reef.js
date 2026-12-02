@@ -155,14 +155,6 @@ class Geo {
   }
 }
 
-// Level of detail for colonies built by the extended scene far from the camera: null (the block) = full detail.
-// lodFn(x, z) -> 0..1 scales tube sides, surface grids and brain-coral sphere detail at that ground point.
-let LODF = null;
-const lodAt = (p) => (LODF ? LODF(p[0], p[2]) : 1);
-const lodN = (n, k, min) => (k >= 1 ? n : Math.max(min, Math.round(n * k)));
-/** Set (or clear with null) the level-of-detail function used by the generators. */
-export function setReefLOD(fn) { LODF = fn || null; }
-
 /** Parallel-transport frames along a polyline. */
 function frames(pts) {
   const n = pts.length, T = [], U = [], W = [];
@@ -180,11 +172,6 @@ function frames(pts) {
  * Optional rounded tip cap; rJit adds per-vertex radius jitter (corallite roughness).
  */
 function tube(G, pts, rad, radial, col, uv, { tip = true, rJit = 0, rnd = Math.random, tipScale = 1 } = {}) {
-  if (LODF) {
-    const k = lodAt(pts[0]);
-    radial = lodN(radial, k, 3);
-    if (k < 0.5 && pts.length > 4) pts = pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1);   // fewer rings far away
-  }
   const { T, U, W } = frames(pts), n = pts.length, start = G.count;
   for (let i = 0; i < n; i++) {
     const s = i / (n - 1), r = rad(s), c = col(s), p = pts[i];
@@ -212,7 +199,6 @@ function tube(G, pts, rad, radial, col, uv, { tip = true, rJit = 0, rnd = Math.r
  * winding follows the normals and the reef shader lights both sides). col(u, v, p) and uv(u, v, p) per vertex.
  */
 function surface(G, fn, nu, nv, col, uv) {
-  if (LODF) { const k = lodAt(fn(0.5, 0.5)); nu = lodN(nu, k, 3); nv = lodN(nv, k, 1); }
   const start = G.count, e = 1e-3;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const u = i / nu, v = j / nv, p = fn(u, v);
@@ -319,22 +305,6 @@ function buildRocks(rocks, pal, seed) {
 }
 
 // ───────────────────────────── floor ─────────────────────────────
-/** Floor colour (linear rgb): sand flats, rubble / coralline / algae on the reef. Shared with the extended scene. */
-export function reefFloorColor(shape, fc, x, z, nn, ao = 1, detail = 1) {
-  const nz = shape.noise, q = shape.parts(x, z);
-  const grain = nz.value2(x * 70, z * 70), patch = nz.fbm2(x * 4 + 9, z * 4, { octaves: 2 });
-  let s = mix3(fc.sand, fc.sandD, cl(0.35 + 0.4 * patch) * 0.5);
-  s = mix3(s, fc.sandD, cl((1 - nn[1]) * 6) * 0.3);
-  let rk = mix3(fc.rub, fc.cor, sm(0.0, 0.45, nz.fbm2(x * 6 + 2, z * 6, { octaves: 3 })) * 0.7);
-  rk = mix3(rk, fc.alg, sm(0.05, 0.5, nz.fbm2(x * 4 - 7, z * 4, { octaves: 3 })) * 0.6);
-  rk = mix3(rk, mul3(fc.rub, 0.5), sm(0.25, 0.75, 1 - nn[1]) * 0.6);
-  const rf = sm(0.25, 0.7, q.reef + 0.15 * nz.simplex2(x * 11, z * 11) * detail);
-  const c = mix3(s, rk, rf);
-  const v = (1 + 0.07 * grain * detail) * ao;
-  return [c[0] * v, c[1] * v, c[2] * v];
-}
-export function reefFloorColors(pal) { return { sand: lin(pal.sand), sandD: lin(pal.sandDark), rub: lin(pal.rubble), cor: lin(pal.coralline), alg: lin(pal.algae) }; }
-
 function buildFloor(shape, pal, occ) {
   const D = CORAL_REEF_DIMS;
   const hw = D.slab.width / 2 - D.inset, hd = D.slab.depth / 2 - D.inset, r = D.slab.radius - D.inset;
@@ -351,12 +321,21 @@ function buildFloor(shape, pal, occ) {
     }
     return Math.max(0.35, a);
   };
-  const fc = { sand, sandD, rub, cor, alg };
   for (let k = 0; k < G.gx.length; k++) {
     const x = G.gx[k], z = G.gz[k], y = H(x, z);
     const nn = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     TP.push(x, y, z); TN.push(...nn); TU.push(0, 0);
-    TC.push(...reefFloorColor(shape, fc, x, z, nn, aoAt(x, z)));
+    const q = shape.parts(x, z);
+    const grain = nz.value2(x * 70, z * 70), patch = nz.fbm2(x * 4 + 9, z * 4, { octaves: 2 });
+    let s = mix3(sand, sandD, cl(0.35 + 0.4 * patch) * 0.5);
+    s = mix3(s, sandD, cl((1 - nn[1]) * 6) * 0.3);
+    let rk = mix3(rub, cor, sm(0.0, 0.45, nz.fbm2(x * 6 + 2, z * 6, { octaves: 3 })) * 0.7);
+    rk = mix3(rk, alg, sm(0.05, 0.5, nz.fbm2(x * 4 - 7, z * 4, { octaves: 3 })) * 0.6);
+    rk = mix3(rk, mul3(rub, 0.5), sm(0.25, 0.75, 1 - nn[1]) * 0.6);
+    const rf = sm(0.25, 0.7, q.reef + 0.15 * nz.simplex2(x * 11, z * 11));
+    let c = mix3(s, rk, rf);
+    const v = (1 + 0.07 * grain) * aoAt(x, z);
+    TC.push(c[0] * v, c[1] * v, c[2] * v);
   }
   const TI = G.quads.slice();
   orient(TP, TI, () => [0, 1, 0]);
@@ -448,8 +427,7 @@ function bushy(G, x, y, z, s, rnd, pal, warty = false) {
   // dome base
   const dome = E.icosphere({ radius: 1, detail: 2 });
   G.mesh(dome, M4.trs([x, y - 0.005, z], [0, rnd() * 6, 0], [R0 * 1.05, R0 * 0.45, R0 * 1.05]), () => mul3(ca, 0.6), [0, MAT.coral]);
-  let nb = Math.round((warty ? 22 : 38) * (0.8 + 0.4 * rnd()));
-  if (LODF) nb = Math.max(6, Math.round(nb * Math.min(1, 0.15 + lodAt([x, y, z]))));   // far colonies: fewer branchlets
+  const nb = Math.round((warty ? 22 : 38) * (0.8 + 0.4 * rnd()));
   for (let b = 0; b < nb; b++) {
     const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * R0 * 0.95;
     const ox = Math.cos(a) * d, oz = Math.sin(a) * d, rel = d / R0;
@@ -528,7 +506,7 @@ function brainCoral(G, x, y, z, s, rnd, pal, nz, detail) {
     return Math.abs(Math.sin(Math.PI * g * bands));   // 0 in the valleys, 1 on the ridge crests
   };
   const disp = (v) => 0.075 * Math.pow(groove(v), 0.55) + 0.05 * nz.simplex3(v[0] * 1.2 + k, v[1] * 1.2, v[2] * 1.2);
-  const m = E.icosphere({ radius: 1, detail: LODF ? Math.max(3, detail + Math.round(Math.log2(Math.max(0.125, lodAt([x, y, z]))))) : detail, displace: disp });
+  const m = E.icosphere({ radius: 1, detail, displace: disp });
   const sq = 0.6 + 0.15 * rnd();
   G.mesh(m, M4.trs([x, y - s * sq * 0.18, z], [0, rnd() * 6, 0], [s, s * sq, s]), (p, n, lp) => {
     const v = V.norm(lp), gv = groove(v);
@@ -687,7 +665,7 @@ function anemone(G, x, y, z, s, rnd, pal) {
 function seagrass(G, x, y, z, s, rnd, pal) {
   const [ca, cb] = pal, n = 2 + Math.floor(rnd() * 3), ph = rnd();
   for (let b = 0; b < n; b++) {
-    const L = s * (0.07 + 0.09 * rnd()), wdt = s * (0.006 + 0.004 * rnd()), a0 = rnd() * Math.PI, lean = [(rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4], segs = LODF ? lodN(6, lodAt([x, y, z]), 2) : 6;
+    const L = s * (0.07 + 0.09 * rnd()), wdt = s * (0.006 + 0.004 * rnd()), a0 = rnd() * Math.PI, lean = [(rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4], segs = 6;
     const side = [Math.cos(a0), 0, Math.sin(a0)], nrm = [-side[2], 0, side[0]], start = G.count;
     const v = 0.85 + 0.3 * rnd();
     for (let i = 0; i <= segs; i++) {
@@ -804,11 +782,10 @@ const PAL = {
  * Place every colony. Returns { stat: Geo (rigid corals, sponges, clams…), sway: Geo (fans, soft corals, anemones,
  * seagrass), occ: [{x, z, r, ao}] (for the floor AO), hosts: anemone tops for the clownfish, obstacles: spheres }.
  */
-function buildReef(shape, rocks, seed, density = 1, region = null) {
+function buildReef(shape, rocks, seed, density = 1) {
   const D = CORAL_REEF_DIMS, rnd = E.makeNoise(seed + 101).rand, nz = E.makeNoise(seed + 7);
   const stat = new Geo(), sway = new Geo(), occ = [], hosts = [], obstacles = [];
   const hw = D.slab.width / 2, hd = D.slab.depth / 2, rr = D.slab.radius;
-  // region (extended scene): { pick(rnd, margin) -> [x, z], inside(x, z, margin), bad(x, y, z) } — default: the cube
   const ground = (x, z) => Math.max(shape.height(x, z), rockTopAt(rocks, x, z));
   const info = (x, z) => {
     const e = 0.03, y = ground(x, z);
@@ -816,14 +793,13 @@ function buildReef(shape, rocks, seed, density = 1, region = null) {
     const q = shape.parts(x, z), onRock = rockTopAt(rocks, x, z) > shape.height(x, z) + 0.01;
     return { y, sl, reef: onRock ? 1 : q.reef, ridge: q.ridge, mound: q.mound, onRock, groove: q.groove };
   };
-  const inside = region ? region.inside : (x, z, m) => rrSdf(x, z, hw, hd, rr) < -m;
-  const bad = region ? region.bad : (x, y, z) => rrSdf(x, z, hw, hd, rr) > -0.02 || y > D.level - 0.2;
+  const inside = (x, z, m) => rrSdf(x, z, hw, hd, rr) < -m;
   // every generator runs through a guard: a colony that would poke through the glass (or the surface) is rolled back
   const fit = (fn) => (G, ...a) => {
     const cp = [G.P.length, G.N.length, G.U.length, G.C.length, G.I.length];
     fn(G, ...a);
     for (let i = cp[0]; i < G.P.length; i += 3) {
-      if (bad(G.P[i], G.P[i + 1], G.P[i + 2])) {
+      if (rrSdf(G.P[i], G.P[i + 2], hw, hd, rr) > -0.02 || G.P[i + 1] > D.level - 0.2) {
         G.P.length = cp[0]; G.N.length = cp[1]; G.U.length = cp[2]; G.C.length = cp[3]; G.I.length = cp[4];
         return false;
       }
@@ -838,7 +814,7 @@ function buildReef(shape, rocks, seed, density = 1, region = null) {
   // random point satisfying a predicate
   const pick = (pred, r, margin, tries = 400) => {
     for (let t = 0; t < tries; t++) {
-      const [x, z] = region ? region.pick(rnd, margin) : [(rnd() * 2 - 1) * (hw - margin), (rnd() * 2 - 1) * (hd - margin)];
+      const x = (rnd() * 2 - 1) * (hw - margin), z = (rnd() * 2 - 1) * (hd - margin);
       if (!inside(x, z, margin) || !free(x, z, r)) continue;
       const I = info(x, z);
       if (pred(I, x, z)) return [x, z, I];
@@ -978,7 +954,7 @@ function buildReef(shape, rocks, seed, density = 1, region = null) {
   // seagrass meadows in the sand channels
   for (let k = 0; k < nOf(16); k++) {
     const p = pick(sandy, 0.02, 0.12); if (!p) continue;
-    const c = pal(PAL.grass), R0 = scale(60, 130), R = scale(0.08, 0.16), n = LODF ? Math.round(R0 * Math.min(1, 0.15 + lodAt([p[0], 0, p[1]]))) : Math.round(R0);
+    const c = pal(PAL.grass), n = Math.round(scale(60, 130)), R = scale(0.08, 0.16);
     for (let b = 0; b < n; b++) {
       const a = rnd() * Math.PI * 2, d = R * Math.sqrt(rnd()), x = p[0] + Math.cos(a) * d, z = p[1] + Math.sin(a) * d;
       if (!inside(x, z, 0.06)) continue;
@@ -1646,11 +1622,7 @@ export function derivePalette(p = {}) { return { ...CORAL_REEF_PALETTE, ...p }; 
  * opts: palette (partial CORAL_REEF_PALETTE), seed (7), density (1), fish (school sizes scale, 1), floor (true),
  *       environment (true), autoUpdate (true), caustics (1.3), shafts (1.15), sway (1), absorption (0.2),
  *       refraction (0.4), waves (0.002), depthDarken (0.32), capturePointer (false)
- *       extended (false): the same reef without the block-only parts, for scenes/coral-reef-extended.js — no floor,
- *         no floor mesh (top, cut sides, bottom cap: the caller draws the floor from shape.height / reefFloorColor and
- *         the returned occ list), no water body (the caller draws the water volume).
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, burst(x, y, z), dispose(), items, ready, dims, stats,
- *           shape, rocks, occ, pal }.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, burst(x, y, z), dispose(), items, ready, dims, stats }.
  */
 export function createCoralReef(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
@@ -1660,18 +1632,15 @@ export function createCoralReef(engine, scene, opts = {}) {
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
-  const ext = !!opts.extended;
   if (opts.environment !== false) scene.setEnvironment(CORAL_REEF_ENV);
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
 
   // ── static geometry ──
   const rocks = rockList(shape);
   const reef = buildReef(shape, rocks, seed, opts.density ?? 1);
   const floor = buildFloor(shape, pal, reef.occ);
-  if (!ext) {
-    add(floor.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
-    add(floor.skirt, { color: '#FFFFFF', roughness: 0.92 }, { position: [0, base, 0] });
-  }
+  add(floor.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  add(floor.skirt, { color: '#FFFFFF', roughness: 0.92 }, { position: [0, base, 0] });
   const rockMesh = buildRocks(rocks, pal, seed).build();
   add(rockMesh, { color: '#FFFFFF', roughness: 0.82, clearcoat: 0.08 }, { position: [0, base, 0] });
   // reef geometry is built in block-local y; shift to world once
@@ -1936,7 +1905,7 @@ export function createCoralReef(engine, scene, opts = {}) {
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipes || disposed || ext) return;
+    if (!pipes || disposed) return;
     const p = ctx.pass;
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, wBG); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setPipeline(pipes.water); draw(p, wat);
@@ -2015,7 +1984,7 @@ export function createCoralReef(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, burst, dispose, items, ready, dims: D, stats, fish, bubbles, shape, rocks, occ: reef.occ, pal };
+  return { update, onPointer, burst, dispose, items, ready, dims: D, stats, fish, bubbles };
 
   // water body: top grid (colour.x = 1, displaced by small waves) + side walls down to the bottom (colour.y = 1)
   function buildWater() {
@@ -2038,4 +2007,4 @@ export function createCoralReef(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _coralReefInternal = { makeShape, rockList, rockTopAt, buildReef, buildFloor, buildRocks, buildFishMesh, buildRayMesh, Geo, WATER_WGSL, LIFE_WGSL, MAX_FISH, MAX_BUB, MOUNDS, ROCKS };
+export const _coralReefInternal = { makeShape, rockList, buildReef, buildFloor, buildRocks, buildFishMesh, buildRayMesh, WATER_WGSL, LIFE_WGSL };

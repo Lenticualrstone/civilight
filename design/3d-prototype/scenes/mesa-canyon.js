@@ -758,25 +758,6 @@ struct ROut {
 }
 `;
 
-/** The rock shader for the extended world (scenes/mesa-canyon-extended.js): the same, plus a regional uplift of the
- *  strata outside the footprint (analytic, zero inside and at the old border). The block itself uses ROCK_WGSL. */
-const ROCK_WGSL_EXT = ROCK_WGSL.replace(`  lay1: array<vec4f, ${NL}>,   // hard, lamination spacing, lamination amplitude, cross-bedding
-};
-@group(1) @binding(0) var<uniform> RU: RockU;
-`, `  lay1: array<vec4f, ${NL}>,   // hard, lamination spacing, lamination amplitude, cross-bedding
-  upl: vec4f,      // uplift height, ramp start, ramp end, footprint ramp width
-  uplD: vec4f,     // uplift direction x, z, wiggle amplitude, wiggle frequency
-};
-@group(1) @binding(0) var<uniform> RU: RockU;
-fn mcUplift(q: vec2f) -> f32 {
-  let a = dot(q, RU.uplD.xy);
-  let b = dot(q, vec2f(-RU.uplD.y, RU.uplD.x));
-  let qq = abs(q) - (RU.dims.xy - vec2f(RU.dims.z));
-  let sd = length(max(qq, vec2f(0.0))) + min(max(qq.x, qq.y), 0.0) - RU.dims.z;
-  return RU.upl.x * smoothstep(RU.upl.y, RU.upl.z, a + RU.uplD.z * sin(b * RU.uplD.w)) * smoothstep(0.0, RU.upl.w, sd);
-}
-`).replace('let s0 = p.y - RU.dims.w - dot(p.xz, RU.dip.xy);', 'let s0 = p.y - RU.dims.w - dot(p.xz, RU.dip.xy) - mcUplift(p.xz);');
-
 const RIVER_WGSL = /* wgsl */`
 struct RivU {
   deep: vec4f,     // colour kept after 1 unit of water (linear), absorption scale
@@ -1083,34 +1064,23 @@ struct BOut {
  * Build the mesa canyon diorama into `scene`.
  * opts: seed (7), haze (dust 0..2, default 1), varnish (1), bump (1), flow (river speed, 1), scrub (true), rocks (true),
  *       floor (true), environment (true), autoUpdate (true), palette (partial MESA_PALETTE)
- *       extended (false): the same world without the block-only parts, for scenes/mesa-canyon-extended.js — no floor
- *         (and its contact shadow), no side cut / bottom cap, no proxy, no river end walls. The caller then supplies
- *         terrainMesh({shape, G, T, pal}) → the (larger) terrain drawn by this block's rock shader (and into the shadow
- *         map, 2.5 mm into the rock as the proxy), riverMesh({shape, G}) → the (longer) river ribbon,
- *         dustArea {hw, hd, r, top} → the dust volume's extent, uplift {height, from, to, edge, dir: [x, z], wiggle, freq}
- *         → the rock shader's regional strata uplift outside the footprint (zero at the old border).
- *         Individual switches: skirt, proxy (each true unless extended).
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, setHaze(v), dispose(), items, ready, dims, stats, shape, G, T, pal, rocks, scrub }.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, setHaze(v), dispose(), items, ready, dims, stats }.
  */
 export function createMesaCanyon(engine, scene, opts = {}) {
   const pal = { ...MESA_PALETTE, ...(opts.palette || {}) };
   const D = MESA_DIMS, base = D.base, seed = opts.seed ?? 7;
   const shape = makeShape(seed);
   const G = buildGrid(), T = sampleGrid(shape, G);
-  const ext = !!opts.extended;
-  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
-  const terrain = ext && opts.terrainMesh ? opts.terrainMesh({ shape, G, T, pal }) : buildTerrain(shape, G, T, pal);
-  const skirt = want('skirt') ? buildSkirt(G, T) : null;
-  const proxy = want('proxy') ? buildProxy(shape, skirt ? [terrain, skirt] : [terrain]) : null;
-  const river = ext && opts.riverMesh ? opts.riverMesh({ shape, G }) : buildRiver(shape, G);
-  const shadowTerrain = !proxy;   // no proxy: the terrain itself casts the shadows
+  const terrain = buildTerrain(shape, G, T, pal), skirt = buildSkirt(G, T);
+  const proxy = buildProxy(shape, [terrain, skirt]);
+  const river = buildRiver(shape, G);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   const at0 = { position: [0, base, 0] };
 
   if (opts.environment !== false) scene.setEnvironment(MESA_ENV);
-  if (opts.floor !== undefined ? opts.floor !== false : !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
-  if (proxy) add(proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, at0);
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
+  add(proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, at0);
   let rocks = null, scrub = null;
   if (opts.rocks !== false) {
     rocks = buildRocks(shape, G, T, seed);
@@ -1125,14 +1095,10 @@ export function createMesaCanyon(engine, scene, opts = {}) {
   // ── GPU resources ──
   const dev = engine.device, S = GPUShaderStage, UB = GPUBufferUsage;
   const L = shape.layers;
-  const rockU = new Float32Array(16 + NL * 8 + (ext ? 8 : 0));
+  const rockU = new Float32Array(16 + NL * 8);
   const bc = E.color(pal.bounce);
   rockU.set([G.hw, G.hd, G.r, base, shape.dip[0], shape.dip[1], opts.varnish ?? 1, opts.bump ?? 1, bc[0], bc[1], bc[2], 0.16, L.length, 1, 1, 0], 0);
   L.forEach((l, i) => { rockU.set([l.top, ...l.lin], 16 + i * 4); rockU.set([l.hard, l.lam, l.amp, l.cross], 16 + NL * 4 + i * 4); });
-  if (ext) {
-    const u = opts.uplift || { height: 0, from: 0, to: 1, edge: 1, dir: [1, 0] }, dl = Math.hypot(u.dir[0], u.dir[1]) || 1;
-    rockU.set([u.height, u.from, u.to, u.edge, u.dir[0] / dl, u.dir[1] / dl, u.wiggle ?? 0, u.freq ?? 0], 16 + NL * 8);
-  }
   const rockBuf = dev.createBuffer({ label: 'mesa-rock', size: rockU.byteLength, usage: UB.UNIFORM | UB.COPY_DST });
   dev.queue.writeBuffer(rockBuf, 0, rockU);
 
@@ -1143,12 +1109,11 @@ export function createMesaCanyon(engine, scene, opts = {}) {
   dev.queue.writeBuffer(rivBuf, 0, rivU);
 
   let haze = opts.haze ?? 1;
-  const dA = ext && opts.dustArea ? opts.dustArea : { hw: G.hw, hd: G.hd, r: G.r, top: 0.82 };
-  const dc = E.color(pal.dust), dustTop = dA.top;
-  const dustU = () => new Float32Array([dA.hw - 0.004, dA.hd - 0.004, dA.r - 0.004, haze, base + D.bed + 0.02, 0.2, base + dustTop, base, dc[0], dc[1], dc[2], 3.2, 0.025, 2.6, 0, 0]);
+  const dc = E.color(pal.dust), dustTop = 0.82;
+  const dustU = () => new Float32Array([G.hw - 0.004, G.hd - 0.004, G.r - 0.004, haze, base + D.bed + 0.02, 0.2, base + dustTop, base, dc[0], dc[1], dc[2], 3.2, 0.025, 2.6, 0, 0]);
   const dustBuf = dev.createBuffer({ label: 'mesa-dust', size: 64, usage: UB.UNIFORM | UB.COPY_DST });
   dev.queue.writeBuffer(dustBuf, 0, dustU());
-  const dustBox = E.transformMesh(E.roundedBox({ width: 2 * (dA.hw - 0.004), height: dustTop, depth: 2 * (dA.hd - 0.004), radius: dA.r - 0.004, segments: 6, inner: 1 }),
+  const dustBox = E.transformMesh(E.roundedBox({ width: 2 * (G.hw - 0.004), height: dustTop, depth: 2 * (G.hd - 0.004), radius: G.r - 0.004, segments: 6, inner: 1 }),
     E.mat4.translation([0, base + dustTop / 2, 0]));
 
   const burstU = new Float32Array(4 + NB * 12);
@@ -1162,7 +1127,7 @@ export function createMesaCanyon(engine, scene, opts = {}) {
   const bg = (l, b) => dev.createBindGroup({ layout: l, entries: [{ binding: 0, resource: { buffer: b } }] });
   const bgRock = bg(lRock, rockBuf), bgRiv = bg(lRiv, rivBuf), bgDust = bg(lDust, dustBuf), bgBurst = bg(lBurst, burstBuf);
 
-  let pRock = null, pRiv = null, pDust = null, pBurst = null, pShadow = null, disposed = false;
+  let pRock = null, pRiv = null, pDust = null, pBurst = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('mesa-canyon: ' + m); console.error('[mesa-canyon] ' + m); };
   const compile = async (label, code) => {
     const mod = dev.createShaderModule({ label, code });
@@ -1185,16 +1150,12 @@ export function createMesaCanyon(engine, scene, opts = {}) {
   const transLayout = (l) => dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.frame, l, engine.layouts.trans] });
   const ready = (async () => {
     const [mR, mW, mD, mB] = await Promise.all([
-      compile('mesa-rock', E.WGSL.frame + (ext ? ROCK_WGSL_EXT : ROCK_WGSL)),
+      compile('mesa-rock', E.WGSL.frame + ROCK_WGSL),
       compile('mesa-river', E.WGSL.frame + E.WGSL.trans + RIVER_WGSL),
       compile('mesa-dust', E.WGSL.frame + E.WGSL.trans + DUST_WGSL),
       compile('mesa-burst', E.WGSL.frame + E.WGSL.trans + BURST_WGSL),
     ]);
-    const mS = shadowTerrain ? await compile('mesa-shadow', E.WGSL.frameStruct + /* wgsl */`
-@vertex fn vs_sh(@location(0) p: vec3f, @location(1) n: vec3f) -> @builtin(position) vec4f {
-  return F.lightViewProj * vec4f(p + vec3f(0.0, ${base.toFixed(6)}, 0.0) - n * 0.0025, 1.0);
-}`) : null;
-    const [a, b, c, d, e] = await Promise.all([
+    const [a, b, c, d] = await Promise.all([
       mR && makePipe('mesa-rock', {
         layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.frame, lRock] }),
         vertex: { module: mR, entryPoint: 'vs_rock', buffers: [E.VERTEX_LAYOUT] },
@@ -1216,27 +1177,15 @@ export function createMesaCanyon(engine, scene, opts = {}) {
         vertex: { module: mB, entryPoint: 'vs_burst', buffers: [] },
         fragment: { module: mB, entryPoint: 'fs_burst', targets: [{ format: engine.formats.color, blend: premul }] },
         primitive: { cullMode: 'none' }, depthStencil: tDepth, multisample: ms }),
-      mS && makePipe('mesa-shadow', {
-        layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.shadowFrame] }),
-        vertex: { module: mS, entryPoint: 'vs_sh', buffers: [{ arrayStride: 44, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] },
-        primitive: { cullMode: 'none' },
-        depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.0 } }),
     ]);
     if (disposed) return false;
-    pRock = a || null; pRiv = b || null; pDust = c || null; pBurst = d || null; pShadow = e || null;
+    pRock = a || null; pRiv = b || null; pDust = c || null; pBurst = d || null;
     scene.changed();
-    return !!(a && b && c && d && (!shadowTerrain || e));
+    return !!(a && b && c && d);
   })();
 
-  const terrainDraw = skirt ? [terrain, skirt] : [terrain];
-  const prevO = scene.onOpaque, prevT = scene.onTransparent, prevS = scene.onShadow;
-  const onShadow = (ctx) => {
-    if (prevS) prevS(ctx);
-    if (!pShadow || disposed) return;
-    const p = ctx.pass, g = engine.upload(terrain);
-    p.setPipeline(pShadow); p.setBindGroup(0, ctx.bindGroups.shadowFrame);
-    p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
-  };
+  const terrainDraw = [terrain, skirt];
+  const prevO = scene.onOpaque, prevT = scene.onTransparent;
   const onOpaque = (ctx) => {
     if (prevO) prevO(ctx);
     if (!pRock || disposed) return;
@@ -1259,7 +1208,6 @@ export function createMesaCanyon(engine, scene, opts = {}) {
     if (pBurst && burstsLive) { draw(pBurst, bgBurst, null); p.draw(6, PER * NB); }
   };
   scene.onOpaque = onOpaque; scene.onTransparent = onTransparent;
-  if (shadowTerrain) scene.onShadow = onShadow;
 
   // ── per-frame: keep a non-live viewport rendering while ripples or bursts play ──
   let lastT = 0, burstsLive = false, slot = 0, rslot = 0, busyUntil = -1;
@@ -1389,7 +1337,6 @@ export function createMesaCanyon(engine, scene, opts = {}) {
     for (const it of items) scene.remove(it);
     if (scene.onOpaque === onOpaque) scene.onOpaque = prevO || null;
     if (scene.onTransparent === onTransparent) scene.onTransparent = prevT || null;
-    if (shadowTerrain && scene.onShadow === onShadow) scene.onShadow = prevS || null;
     if (opts.autoUpdate !== false && scene.update) scene.update = prevUpdate || null;
     rockBuf.destroy(); rivBuf.destroy(); dustBuf.destroy(); burstBuf.destroy();
     scene.changed();
@@ -1402,10 +1349,8 @@ export function createMesaCanyon(engine, scene, opts = {}) {
     rocks: rocks ? vcount(rocks.columns) + vcount(rocks.blocks) : 0, scrub: scrub ? vcount(scrub.mesh) : 0,
     hoodoos: rocks ? rocks.hoodoos : 0, junipers: scrub ? scrub.junipers : 0, sage: scrub ? scrub.sage : 0,
   };
-  return { update, onPointer, setHaze, dispose, items, ready, dims: D, stats, shape, G, T, pal, rocks, scrub, terrain, river, _pick: pick, _rockfall: rockfall, _ripple: ripple };
+  return { update, onPointer, setHaze, dispose, items, ready, dims: D, stats, _pick: pick, _rockfall: rockfall, _ripple: ripple };
 }
 
 /** Internals for offline checks (no GPU needed). */
 export const _mesaInternal = { makeShape, makeStrata, makeProfile, buildGrid, sampleGrid, buildTerrain, buildSkirt, buildRiver, buildRocks, buildScrub, strataColor, ROCK_WGSL, RIVER_WGSL, DUST_WGSL, BURST_WGSL };
-/** Shared building blocks for the wide (full-screen) landscape, scenes/mesa-canyon-wide.js. Read-only reuse: the block does not change. */
-export const _mesaShared = { ROCK_WGSL_EXT, buildColumn, concatMeshes, orient, rawMesh, catmull2, layerAt, strataColor, makeStrata, makeProfile, NL, NB, PER, ROCK_WGSL, RIVER_WGSL, BURST_WGSL, DUST_WGSL, SPIRES, HOODOOS, rrSdf, rrNormal };

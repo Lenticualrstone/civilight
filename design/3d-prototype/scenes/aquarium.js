@@ -120,15 +120,6 @@ function makeShape(seed) {
   return { height, noise: n };
 }
 
-/** Sand colour at (x, z) with surface normal nn (linear rgb); shared with the extended scene. detail (0..1) fades the grain. */
-export function sandColor(shape, sand, dark, x, z, nn, detail = 1) {
-  const grain = shape.noise.value2(x * 60, z * 60), patch = shape.noise.fbm2(x * 4 + 9, z * 4, { octaves: 2 });
-  let c = mix3(sand, dark, cl(0.35 + 0.35 * patch) * 0.55);
-  c = mix3(c, dark, cl((1 - nn[1]) * 6) * 0.35);   // ripple flanks a touch darker
-  const v = 1 + 0.06 * grain * detail;
-  return [c[0] * v, c[1] * v, c[2] * v];
-}
-
 function buildSand(shape, pal) {
   const D = AQUARIUM_DIMS, H = shape.height;
   const hw = D.slab.width / 2 - D.inset, hd = D.slab.depth / 2 - D.inset, r = D.slab.radius - D.inset;
@@ -140,7 +131,11 @@ function buildSand(shape, pal) {
     const x = G.gx[k], z = G.gz[k], y = H(x, z);
     const nn = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     TP.push(x, y, z); TN.push(...nn); TU.push((x + hw) / (2 * hw), (z + hd) / (2 * hd));
-    TC.push(...sandColor(shape, sand, dark, x, z, nn));
+    const grain = shape.noise.value2(x * 60, z * 60), patch = shape.noise.fbm2(x * 4 + 9, z * 4, { octaves: 2 });
+    let c = mix3(sand, dark, cl(0.35 + 0.35 * patch) * 0.55);
+    c = mix3(c, dark, cl((1 - nn[1]) * 6) * 0.35);   // ripple flanks a touch darker
+    const v = 1 + 0.06 * grain;
+    TC.push(c[0] * v, c[1] * v, c[2] * v);
   }
   const TI = G.quads.slice();
   orient(TP, TI, () => [0, 1, 0]);
@@ -287,10 +282,9 @@ function buildPlants(shape, pal, rocks, seed) {
 
 // ───────────────────────────── fish mesh (length 1, nose at +x) ─────────────────────────────
 // uv.x = 0 nose .. 1 tail tip (drives the tail wiggle), colour.x = 1 on fins.
-// opts (wide scene): ns / nr = rings along / around the body (block 16 / 12), fins: false returns the body only.
-function buildFishMesh(opts = {}) {
+function buildFishMesh() {
   const P = [], N = [], U = [], C = [], I = [];
-  const NS = opts.ns ?? 16, NR = opts.nr ?? 12, x0 = 0.5, x1 = -0.24;
+  const NS = 16, NR = 12, x0 = 0.5, x1 = -0.24;
   const ry = (u) => Math.max(0.004, 0.12 * Math.sqrt(sm(0, 0.3, u)) * (1 - 0.75 * sm(0.3, 1, u)));
   P.push(x0, 0, 0); N.push(1, 0, 0); U.push(0, 0); C.push(0, 0, 0);   // nose tip
   for (let i = 1; i <= NS; i++) {
@@ -315,7 +309,6 @@ function buildFishMesh(opts = {}) {
   });
   const body = rawMesh(P, N, U, C, I);
   E.computeNormals(body);
-  if (opts.fins === false) return body;
   // fins: flat in the x-y plane, drawn double sided
   const FP = [...body.positions], FN = [...body.normals], FU = [...body.uvs], FC = [...body.colors], FI = [...body.indices];
   const tri = (a, b, c) => {
@@ -336,8 +329,17 @@ function buildFishMesh(opts = {}) {
 }
 
 // ───────────────────────────── shaders ─────────────────────────────
-// hash / value noise / moving Voronoi caustics / shaft pattern (needs sat() from E.WGSL.frame); shared with aquarium-wide.js
-export const AQ_NOISE_WGSL = /* wgsl */`
+const WATER_WGSL = /* wgsl */`
+struct AquaW {
+  dims: vec4f,    // half width, half depth, corner radius, glass rim top y
+  origin: vec4f,  // centre x, block bottom y, centre z, water level y
+  deep: vec4f,    // colour kept after 1 unit of water (linear), absorption scale
+  tint: vec4f,    // in-scatter tint, refraction strength
+  fx: vec4f,      // caustics, light shafts, wave amplitude, wave speed
+  glass: vec4f,   // glass tint (linear), glass body opacity
+};
+@group(1) @binding(0) var<uniform> AW: AquaW;
+
 fn aqHash21(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 fn aqHash22(p: vec2f) -> vec2f {
   let q = vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)));
@@ -379,20 +381,7 @@ fn aqShaft(p: vec2f, t: f32) -> f32 {
   let b = aqNoise(p * 7.5 - vec2f(t * 0.11, -t * 0.05));
   return pow(sat(a * 0.7 + b * 0.3 - 0.18) * 1.4, 3.0) * 2.2;
 }
-`;
-
-const WATER_WGSL = /* wgsl */`
-struct AquaW {
-  dims: vec4f,    // half width, half depth, corner radius, glass rim top y
-  origin: vec4f,  // centre x, block bottom y, centre z, water level y
-  deep: vec4f,    // colour kept after 1 unit of water (linear), absorption scale
-  tint: vec4f,    // in-scatter tint, refraction strength
-  fx: vec4f,      // caustics, light shafts, wave amplitude, wave speed
-  glass: vec4f,   // glass tint (linear), glass body opacity
-};
-@group(1) @binding(0) var<uniform> AW: AquaW;
-
-${AQ_NOISE_WGSL}// signed distance to the rounded footprint (negative inside)
+// signed distance to the rounded footprint (negative inside)
 fn aqFoot(p: vec2f) -> f32 {
   let q = abs(p - AW.origin.xz) - (AW.dims.xy - vec2f(AW.dims.z));
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - AW.dims.z;
@@ -764,12 +753,7 @@ export function derivePalette(p = {}) {
  * Build the aquarium diorama into `scene`.
  * opts: palette (partial AQUARIUM_PALETTE), seed, fish (count 0..32, default 22), floor (true), environment (true),
  *       autoUpdate (true), caustics (1.2), shafts (1.0), sway (1.0), absorption (0.18), refraction (0.4), waves (0.0022)
- *       extended (false): the same contents without the block-only parts, for scenes/aquarium-extended.js — no floor,
- *         no sand mesh (top, cut sides, bottom cap: the caller draws the sand from shape.height / sandColor), no water
- *         body / glass (the caller draws the water volume); rocks smooth (rockDetail 4, rockFlat false).
- *       rockDetail (3), rockFlat (true): icosphere detail / flat shading of the rocks (same displacement either way).
- * Returns { update(t, dt), setFishColor(hex), setShafts(v), setCaustics(v), dispose(), items, ready, dims, school,
- *           shape, pal, rocks, stalks }.
+ * Returns { update(t, dt), setFishColor(hex), setShafts(v), setCaustics(v), dispose(), items, ready, dims, school }.
  */
 export function createAquarium(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
@@ -779,15 +763,11 @@ export function createAquarium(engine, scene, opts = {}) {
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
-  const ext = !!opts.extended;
   if (opts.environment !== false) scene.setEnvironment(AQUARIUM_ENV);
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
-  if (!ext) {
-    const sand = buildSand(shape, pal);
-    add(sand.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
-    add(sand.skirt, { color: '#FFFFFF', roughness: 0.92 }, { position: [0, base, 0] });
-  }
-  const rockDetail = opts.rockDetail ?? (ext ? 4 : 3), rockFlat = opts.rockFlat ?? !ext;
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
+  const sand = buildSand(shape, pal);
+  add(sand.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  add(sand.skirt, { color: '#FFFFFF', roughness: 0.92 }, { position: [0, base, 0] });
 
   // rocks (all under the water), kept as spheres for the fish to swim around
   const rockRng = E.makeNoise(seed + 31);
@@ -795,7 +775,7 @@ export function createAquarium(engine, scene, opts = {}) {
   AQUARIUM_ROCKS.forEach(([x, z, rad, sy, up = 0], i) => {
     const ground = shape.height(x, z) + up, lift = 0.35;
     sy = Math.min(sy, (D.level - 0.07 - ground) / (rad * (1 + lift)));
-    const m = E.icosphere({ radius: rad, detail: rockDetail, flat: rockFlat, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
+    const m = E.icosphere({ radius: rad, detail: 3, flat: true, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
     const pos = [x, base + ground + rad * sy * lift, z];
     add(m, { color: pal.rock, roughness: 0.74, clearcoat: 0.12 }, { position: pos, scale: [1.12, sy, 1], rotation: [0.15 * i, i * 1.3, 0.08 * i] });
     rocks.push({ x, z, foot: rad * 1.1, c: pos, r: rad * Math.max(1.12, sy) * 1.05 });
@@ -819,7 +799,7 @@ export function createAquarium(engine, scene, opts = {}) {
 
   const plants = buildPlants(shape, pal, rocks, seed);
   const fishMesh = buildFishMesh();
-  const wat = ext ? null : buildWater();
+  const wat = buildWater();
 
   // ── school (boids) ──
   const nFish = Math.max(0, Math.min(MAX_FISH, Math.round(opts.fish ?? 22)));
@@ -1000,7 +980,7 @@ export function createAquarium(engine, scene, opts = {}) {
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipes || disposed || !wat) return;
+    if (!pipes || disposed) return;
     const p = ctx.pass;
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, wBG); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setPipeline(pipes.water); draw(p, wat.water);
@@ -1037,10 +1017,8 @@ export function createAquarium(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, setFishColor, setShafts, setCaustics, dispose, items, ready, dims: D, school, shape, pal, rocks, stalks: plants.stalks };
+  return { update, setFishColor, setShafts, setCaustics, dispose, items, ready, dims: D, school };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _aquariumInternal = { makeShape, buildSand, buildWater, buildPlants, buildFishMesh, addBlade, WATER_WGSL, LIFE_WGSL, MAX_FISH };
-/** Shared with the wide (full-screen) aquarium: geometry helpers and the boid school's tuning. */
-export const _aquariumParts = { sm, cl, mix3, rrSdf, rawMesh, orient, buildFishMesh, AQ_NOISE_WGSL, MAX_FISH };
+export const _aquariumInternal = { makeShape, buildSand, buildWater, buildPlants, buildFishMesh, WATER_WGSL, LIFE_WGSL };

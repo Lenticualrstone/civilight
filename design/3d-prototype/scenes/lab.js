@@ -1692,9 +1692,7 @@ struct SOut {
 // ───────────────────────────── createLab ─────────────────────────────
 /**
  * Build the research-laboratory diorama into `scene`.
- * opts: seed (3), floor (true), environment (true), autoUpdate (true), steam (1; 0 = off), field (1; field glow strength),
- *       extended (false: true drops the block-only floor, cut sides and bottom cap), extend (fn(B, {anim, R}): appends
- *       more geometry to the batches before the meshes are made; used by scenes/lab-extended.js)
+ * opts: seed (3), floor (true), environment (true), autoUpdate (true), steam (1; 0 = off), field (1; field glow strength)
  * Returns { update(t, dt), onPointer(event, viewport) -> false, dispose(), items, lights, ready, dims }.
  */
 export function createLab(engine, scene, opts = {}) {
@@ -1711,19 +1709,14 @@ export function createLab(engine, scene, opts = {}) {
   buildVan(B, R, 0.57, 0.52, -Math.PI / 2 + 0.03);
   buildExtras(B, R);
   const dishHead = buildDish(B);
-  // extended background (scenes/lab-extended.js): more of the same world appended to the same batches (same materials,
-  // same glow shaders) before the meshes are made; the block's own content above is untouched
-  if (typeof opts.extend === 'function') opts.extend(B, { anim, R });
 
   const items = [], lights = [], meshes = [], ownBuffers = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); meshes.push(m); return it; };
   const at = { position: [0, base, 0] };
   if (opts.environment !== false) { scene.setEnvironment(LAB_ENV); if (scene.shadow) scene.shadow.softness = 3.2; }
-  // extended: the same world without the block-only parts (floor, cut sides and bottom cap)
-  const ext = !!opts.extended;
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: LAB_PALETTE.floor, roughness: 0.94, specular: 0.2, castShadow: false });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: LAB_PALETTE.floor, roughness: 0.94, specular: 0.2, castShadow: false });
   add(geo.terrain, { color: '#FFFFFF', roughness: 0.9, specular: 0.45, castShadow: false }, at);
-  if (!ext) add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.35, castShadow: false }, at);
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.35, castShadow: false }, at);
   const MATS = {
     white: { color: '#FFFFFF', roughness: 0.6, specular: 0.6, clearcoat: 0.08, clearcoatRoughness: 0.3 },
     paint: { color: '#FFFFFF', roughness: 0.48, specular: 0.7, clearcoat: 0.22, clearcoatRoughness: 0.28 },
@@ -1986,14 +1979,11 @@ export function createLab(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  // parts: the moving items (the extended background places still copies of them on its neighbour plots)
-  const parts = { reels: reels.map((r) => r.it), arm: [arm.turret, arm.upper, arm.fore, arm.wrist, arm.f1, arm.f2], core, rings, dish, mast, fans, beacon, alarmLamp };
-  return { update, onPointer, dispose, items, lights, ready, dims: D, parts, MATS };
+  return { update, onPointer, dispose, items, lights, ready, dims: D };
 }
 
-/** Internals for offline checks (no GPU needed) and for scenes/lab-extended.js. */
-export const _labInternal = { buildGround, buildSite, buildBuilding, buildInterior, buildYard, buildPadKit, buildVan, buildExtras, buildDish, Batch, LAB_COMMON, GLOW_WGSL, FX_WGSL,
-  zoneOf, groundHeight, groundColour, PAL };
+/** Internals for offline checks (no GPU needed). */
+export const _labInternal = { buildGround, buildSite, buildBuilding, buildInterior, buildYard, buildPadKit, buildVan, buildExtras, buildDish, Batch, LAB_COMMON, GLOW_WGSL, FX_WGSL };
 
 // ───────────────────────────── extra density: second vehicle, site cabin, generator, antenna field, hedges, fittings ─────────────────────────────
 function buildExtras(B, R) {

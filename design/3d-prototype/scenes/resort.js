@@ -134,57 +134,7 @@ function makeShape(seed, lay) {
   return { coast, height, terraceMask, noise: n };
 }
 
-/**
- * Terrain vertex colour of the block (stucco on retaining-wall drops, paving with joints on the terrace, sea bed / wet
- * sand / dry sand by height). Shared by the block and the extended world (scenes/resort-extended.js).
- * H / terraceMask default to the block's; the extended world passes its own (the same inside the footprint).
- * Returns (x, z, y, detail = 1, drop?) -> linear [r, g, b]; detail (0..1) scales the fine colour noise; drop (optional)
- * is the largest height step to the four neighbours one grid cell away (computed from H when omitted).
- */
-export function resortTerrainColor(shape, pal, lay, H = shape.height, terraceMask = shape.terraceMask) {
-  const level = RESORT_DIMS.level, { dx, dz } = lay;
-  const col = (k) => E.color(pal[k]);
-  const sand = col('sand'), wetS = col('wetSand'), bedC = col('seabed'), deepC = col('deepBed'), pave = col('paving'), stucco = col('stucco');
-  return (x, z, y, detail = 1, dropIn) => {
-    const below = level - y, nn = shape.noise.value2(x * 22, z * 22) * detail;
-    // a vertex next to the retaining-wall drop is stucco, so the whole wall face reads white
-    const drop = dropIn ?? Math.max(Math.abs(H(x + dx, z) - y), Math.abs(H(x - dx, z) - y), Math.abs(H(x, z + dz) - y), Math.abs(H(x, z - dz) - y));
-    const tm = terraceMask(x, z);
-    let c;
-    if (drop > 0.04 && (tm > 0.001 || y > level + 0.07)) c = stucco;
-    else if (tm > 0.5) {
-      // large pavers: a faint joint every ~0.115
-      const px = Math.abs(((x + 4) / 0.115) % 1 - 0.5), pz = Math.abs(((z + 4) / 0.115) % 1 - 0.5);
-      const joint = Math.max(px, pz) > 0.47 ? 0.93 : 1;
-      c = pave.map((v) => v * joint * (1 + 0.025 * shape.noise.value2(Math.floor((x + 4) / 0.115) * 3.1, Math.floor((z + 4) / 0.115) * 5.3)));
-    } else if (below > 0.01) c = mix3(mix3(wetS, bedC, cl((below - 0.01) / 0.05)), deepC, cl((below - 0.06) / 0.2));
-    else if (below > -0.02) c = mix3(wetS, sand, cl((-below + 0.01) / 0.03));
-    else c = sand;
-    const v = 1 + 0.045 * nn;
-    return [c[0] * v, c[1] * v, c[2] * v];
-  };
-}
-
-/** Pool basin (inward-facing tiled walls + floor) for the rect {x0, x1, z0, z1}, coping-free, top at T, floor at Tf. */
-export function buildBasin(rect, T, Tf, pal) {
-  const tile = E.color(pal.tile), tileW = E.color(pal.tileWall);
-  const BP = [], BN = [], BU = [], BC = [], BI = [];
-  const quad = (a, b, c, d, n, cc) => {
-    const s = BP.length / 3;
-    for (const p of [a, b, c, d]) { BP.push(...p); BN.push(...n); BU.push(0, 0); BC.push(...cc); }
-    BI.push(s, s + 1, s + 2, s, s + 2, s + 3);
-    orient(BP, BI, () => n);
-  };
-  const { x0, x1, z0, z1 } = rect;
-  quad([x0, Tf, z0], [x1, Tf, z0], [x1, Tf, z1], [x0, Tf, z1], [0, 1, 0], tile);
-  quad([x0, Tf, z0], [x1, Tf, z0], [x1, T, z0], [x0, T, z0], [0, 0, 1], tileW);    // back wall faces +z
-  quad([x0, Tf, z1], [x1, Tf, z1], [x1, T, z1], [x0, T, z1], [0, 0, -1], tileW);   // seaward wall faces -z
-  quad([x0, Tf, z0], [x0, Tf, z1], [x0, T, z1], [x0, T, z0], [1, 0, 0], tileW);    // left wall faces +x
-  quad([x1, Tf, z0], [x1, Tf, z1], [x1, T, z1], [x1, T, z0], [-1, 0, 0], tileW);   // right wall faces -x
-  return rawMesh(BP, BN, BU, BC, BI);
-}
-
-function buildGround(shape, pal, lay, parts = {}) {
+function buildGround(shape, pal, lay) {
   const D = RESORT_DIMS, N = D.n, level = D.level, base = D.base;
   const { hw, hd, r, dx, dz, pool } = lay;
   const H = shape.height;
@@ -207,14 +157,29 @@ function buildGround(shape, pal, lay, parts = {}) {
   };
 
   // terrain surface (slab-local, y from the slab bottom), with the pool cut out exactly on grid lines
-  const color = resortTerrainColor(shape, pal, lay);
+  const sand = col('sand'), wetS = col('wetSand'), bedC = col('seabed'), deepC = col('deepBed'), pave = col('paving'), stucco = col('stucco');
   const TP = [], TN = [], TU = [], TC = [];
   const e = dx * 0.7;
   for (let k = 0; k < gx.length; k++) {
     const x = gx[k], z = gz[k], y = H(x, z);
     const nrm = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     TP.push(x, y, z); TN.push(...nrm); TU.push((x + hw) / (2 * hw), (z + hd) / (2 * hd));
-    TC.push(...color(x, z, y));
+    const below = level - y, nn = shape.noise.value2(x * 22, z * 22);
+    // a vertex next to the retaining-wall drop is stucco, so the whole wall face reads white
+    const drop = Math.max(Math.abs(H(x + dx, z) - y), Math.abs(H(x - dx, z) - y), Math.abs(H(x, z + dz) - y), Math.abs(H(x, z - dz) - y));
+    const tm = shape.terraceMask(x, z);
+    let c;
+    if (drop > 0.04 && (tm > 0.001 || y > level + 0.07)) c = stucco;
+    else if (tm > 0.5) {
+      // large pavers: a faint joint every ~0.115
+      const px = Math.abs(((x + 4) / 0.115) % 1 - 0.5), pz = Math.abs(((z + 4) / 0.115) % 1 - 0.5);
+      const joint = Math.max(px, pz) > 0.47 ? 0.93 : 1;
+      c = pave.map((v) => v * joint * (1 + 0.025 * shape.noise.value2(Math.floor((x + 4) / 0.115) * 3.1, Math.floor((z + 4) / 0.115) * 5.3)));
+    } else if (below > 0.01) c = mix3(mix3(wetS, bedC, cl((below - 0.01) / 0.05)), deepC, cl((below - 0.06) / 0.2));
+    else if (below > -0.02) c = mix3(wetS, sand, cl((-below + 0.01) / 0.03));
+    else c = sand;
+    const v = 1 + 0.045 * nn;
+    TC.push(c[0] * v, c[1] * v, c[2] * v);
   }
   const TI = quads(true);
   orient(TP, TI, () => [0, 1, 0]);
@@ -246,9 +211,21 @@ function buildGround(shape, pal, lay, parts = {}) {
 
   // pool basin: inward-facing walls + floor, exactly on the cut-out grid lines
   const T = D.terrace, Tf = T - D.pool.depth;
-  const basin = buildBasin(pool, T, Tf, pal);
+  const tile = col('tile'), tileW = col('tileWall');
+  const BP = [], BN = [], BU = [], BC = [], BI = [];
+  const quad = (a, b, c, d, n, cc) => {
+    const s = BP.length / 3;
+    for (const p of [a, b, c, d]) { BP.push(...p); BN.push(...n); BU.push(0, 0); BC.push(...cc); }
+    BI.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    orient(BP, BI, () => n);
+  };
   const { x0, x1, z0, z1 } = pool;
-  if (parts.skirt === false && parts.water === false) return { terrain, skirt: null, basin, water: null };
+  quad([x0, Tf, z0], [x1, Tf, z0], [x1, Tf, z1], [x0, Tf, z1], [0, 1, 0], tile);
+  quad([x0, Tf, z0], [x1, Tf, z0], [x1, T, z0], [x0, T, z0], [0, 0, 1], tileW);    // back wall faces +z
+  quad([x0, Tf, z1], [x1, Tf, z1], [x1, T, z1], [x0, T, z1], [0, 0, -1], tileW);   // seaward wall faces -z
+  quad([x0, Tf, z0], [x0, Tf, z1], [x0, T, z1], [x0, T, z0], [1, 0, 0], tileW);    // left wall faces +x
+  quad([x1, Tf, z0], [x1, Tf, z1], [x1, T, z1], [x1, T, z0], [-1, 0, 0], tileW);   // right wall faces -x
+  const basin = rawMesh(BP, BN, BU, BC, BI);
 
   // water (world coordinates). colour.x = kind (0 sea top, 1 sea glass side, 2 pool top), colour.y = signed bed depth
   const wl = base + level;
@@ -650,28 +627,22 @@ export function derivePalette(p = {}) {
  * opts: palette (partial RESORT_PALETTE; sand / water alone retint the rest), seed, floor (true), environment (true),
  *       autoUpdate (true), swell (amplitude, default 0.0025), caustics (1.1), refraction (1.0), absorption (1.9),
  *       sway (palm crown sway, default 1)
- *       extended (false): the same world without the block-only parts, for scenes/resort-extended.js — no floor /
- *         contact shadow, no cut faces or bottom cap, no glass sides; the terrain surface and both waters (sea and pool
- *         surface) are left to the caller (terrain: false, water: false by default in this mode) while the pool basin,
- *         villa, loungers, parasols and palms stay. Individual switches: floor, skirt, terrain, water.
- * Returns { update(t, dt), dispose(), items, ready, dims, shape, lay, pal, geo }.
+ * Returns { update(t, dt), dispose(), items, ready, dims }.
  */
 export function createResort(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
   const D = RESORT_DIMS, base = D.base, T = D.terrace;
   const lay = makeLayout();
   const shape = makeShape(opts.seed ?? 11, lay);
-  const ext = !!opts.extended;
-  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
-  const geo = buildGround(shape, pal, lay, ext ? { skirt: want('skirt'), water: want('water') } : {});
+  const geo = buildGround(shape, pal, lay);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   const at = [0, base, 0];
 
   if (opts.environment !== false) scene.setEnvironment(RESORT_ENV);
-  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: '#081426', roughness: 0.92, specular: 0.15, castShadow: false });
-  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.86 }, { position: at });
-  if (want('skirt') && geo.skirt) add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: at });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#081426', roughness: 0.92, specular: 0.15, castShadow: false });
+  add(geo.terrain, { color: '#FFFFFF', roughness: 0.86 }, { position: at });
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: at });
   add(geo.basin, { color: '#FFFFFF', roughness: 0.35, clearcoat: 0.3, castShadow: false }, { position: at });
 
   // villa, deck, coping
@@ -740,9 +711,7 @@ export function createResort(engine, scene, opts = {}) {
 
   let pipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('resort: ' + m); console.error('[resort] ' + m); };
-  const drawWater = want('water') && !!geo.water;
   const ready = (async () => {
-    if (!drawWater) return true;   // extended mode: the caller draws sea and pool
     const code = E.WGSL.frame + E.WGSL.trans + WATER_WGSL;
     const mod = dev.createShaderModule({ label: 'resort-water', code });
     const info = await mod.getCompilationInfo();
@@ -772,13 +741,13 @@ export function createResort(engine, scene, opts = {}) {
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipe || !drawWater) return;
+    if (!pipe) return;
     const p = ctx.pass, g = engine.upload(geo.water);
     p.setPipeline(pipe);
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
   };
-  if (drawWater) scene.onTransparent = onTransparent;
+  scene.onTransparent = onTransparent;
 
   // ── per-frame: gentle palm sway (water animates from frame time on the GPU) ──
   const sway = opts.sway ?? 1;
@@ -805,8 +774,8 @@ export function createResort(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, dispose, items, ready, dims: D, shape, lay, pal, geo };
+  return { update, dispose, items, ready, dims: D };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _resortInternal = { makeLayout, makeShape, buildGround, buildVilla, buildPalm, parasolParts, loungerParts, WATER_WGSL, PALMS, PARASOLS, LOUNGERS, rrSdf };
+export const _resortInternal = { makeLayout, makeShape, buildGround, buildVilla, buildPalm, parasolParts, loungerParts, WATER_WGSL };

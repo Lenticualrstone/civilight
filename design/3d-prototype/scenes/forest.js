@@ -198,9 +198,6 @@ function frames(pts) {
   return { T, N, B };
 }
 const BOUND = 1.15;
-// the block keeps its crowns and spruce tiers over the footprint; the extended world (forest-extended.js) switches this
-// off while it grows trees outside
-let RIM = true;
 const radialFor = (r) => (r > 0.035 ? 14 : r > 0.02 ? 11 : r > 0.011 ? 8 : r > 0.006 ? 6 : r > 0.003 ? 5 : 4);
 /**
  * Tube written straight into a batch. rad(u, ang) -> radius (u = 0..1 along, ang = 0..2π around);
@@ -311,7 +308,7 @@ function grow(bark, R, root, dir, len, rad, spec) {
       dd = V.norm(V.add(dd, [R.s() * wob, up + R.s() * wob * 0.5, R.s() * wob]));
       // keep the crowns over the block: bend back inward near the rim
       const sd = rrSdf(q[0], q[2], BOUND, BOUND, FOREST_DIMS.slab.radius);
-      if (RIM && sd > -0.16 && !isTrunk) dd = V.norm(V.add(dd, V.scale(V.norm([-q[0], 0, -q[2]]), (sd + 0.16) * 7)));
+      if (sd > -0.16 && !isTrunk) dd = V.norm(V.add(dd, V.scale(V.norm([-q[0], 0, -q[2]]), (sd + 0.16) * 7)));
       q = V.add(q, V.scale(dd, L / steps));
       pts.push(q);
     }
@@ -433,26 +430,6 @@ function buildGrid(N) {
   return { N, hw, hd, r, dx, dz, gx, gz, ring };
 }
 
-/**
- * The forest floor's vertex colour rule: (x, z, field sample fd = {u, dc}, needle zone 0..1) -> linear rgb.
- * Shared by the block and the extended world (scenes/forest-extended.js).
- */
-export function forestTerrainColor(shape) {
-  const n = shape.noise, c = {};
-  for (const k in PAL) c[k] = col(PAL[k]);
-  return (x, z, fd, nzn) => {
-    const v1 = n.value2(x * 22, z * 22), v2 = n.fbm2(x * 4 + 9, z * 4, { octaves: 3 }), v3 = n.value2(x * 60, z * 60);
-    // leaf litter over dark soil, reddish needle duff under the spruces, moss carpets, the worn path, the grassy clearing
-    let cc = mix3(mix3(c.litter, c.litter2, cl(0.5 + 0.9 * v1)), c.litter3, cl(0.4 - v2));
-    cc = mix3(cc, c.soil, 0.3 * cl(0.5 - v3));
-    cc = mix3(cc, c.needles, nzn * 0.75);
-    cc = mix3(cc, mix3(c.moss, c.moss2, cl(0.5 + v1)), sm(0.05, 0.5, n.fbm2(x * 2.4 - 4, z * 2.4 + 1, { octaves: 3 })) * 0.8);
-    cc = mix3(cc, mix3(c.grass, c.grass2, cl(0.5 + v2)), 1 - sm(0.7, 1.05, fd.dc + 0.15 * v1));
-    cc = mix3(cc, mix3(c.path, c.path2, cl(0.5 + v1)), (1 - sm(0.55, 1.15, fd.u + 0.25 * v3)) * 0.92);
-    return mul3(cc, 0.9 + 0.2 * cl(0.5 + v3));
-  };
-}
-
 /** needleZone(x, z) -> 0..1 under the conifers (set once the trees are placed). */
 function buildTerrain(shape, needleZone) {
   const D = FOREST_DIMS, grid = buildGrid(D.n), { gx, gz, N, hw, hd, r } = grid;
@@ -460,7 +437,6 @@ function buildTerrain(shape, needleZone) {
   for (const k in PAL) c[k] = col(PAL[k]);
   const gy = new Float32Array(gx.length);
   for (let k = 0; k < gx.length; k++) gy[k] = shape.height(gx[k], gz[k]);
-  const colorAt = forestTerrainColor(shape);
   const W = N + 1;
   const TP = [], TN = [], TU = [], TC = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -469,7 +445,17 @@ function buildTerrain(shape, needleZone) {
     const sx = (gy[kr] - gy[kl]) / Math.max(1e-6, gx[kr] - gx[kl]), sz = (gy[ku] - gy[kd]) / Math.max(1e-6, gz[ku] - gz[kd]);
     const nrm = V.norm([-sx, 1, -sz]);
     TP.push(x, y, z); TN.push(...nrm); TU.push(0, 0);
-    TC.push(...colorAt(x, z, shape.field(x, z), needleZone(x, z)));
+    const v1 = n.value2(x * 22, z * 22), v2 = n.fbm2(x * 4 + 9, z * 4, { octaves: 3 }), v3 = n.value2(x * 60, z * 60);
+    // leaf litter over dark soil, reddish needle duff under the spruces, moss carpets, the worn path, the grassy clearing
+    let cc = mix3(mix3(c.litter, c.litter2, cl(0.5 + 0.9 * v1)), c.litter3, cl(0.4 - v2));
+    cc = mix3(cc, c.soil, 0.3 * cl(0.5 - v3));
+    cc = mix3(cc, c.needles, needleZone(x, z) * 0.75);
+    cc = mix3(cc, mix3(c.moss, c.moss2, cl(0.5 + v1)), sm(0.05, 0.5, n.fbm2(x * 2.4 - 4, z * 2.4 + 1, { octaves: 3 })) * 0.8);
+    const fd = shape.field(x, z);
+    cc = mix3(cc, mix3(c.grass, c.grass2, cl(0.5 + v2)), 1 - sm(0.7, 1.05, fd.dc + 0.15 * v1));
+    cc = mix3(cc, mix3(c.path, c.path2, cl(0.5 + v1)), (1 - sm(0.55, 1.15, fd.u + 0.25 * v3)) * 0.92);
+    cc = mul3(cc, 0.9 + 0.2 * cl(0.5 + v3));
+    TC.push(...cc);
   }
   const TI = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = j * W + i; TI.push(q, q + 1, q + W + 1, q, q + W + 1, q + W); }
@@ -501,12 +487,9 @@ function buildTerrain(shape, needleZone) {
 
 // ───────────────────────────── the forest ─────────────────────────────
 function buildForest(shape, seed) {
-  // R and H are variables so that the extended world can run the same generators afterwards with its own random stream
-  // and its own (wider) height function — the block's own content is built first, with the block's stream, unchanged
-  let R = rng(seed + 17);
+  const R = rng(seed + 17);
   const D = FOREST_DIMS, hw = D.slab.width / 2;
-  let H = shape.fast;
-  const nz = shape.noise;
+  const H = shape.fast, nz = shape.noise;
   const bark = new Batch(), rocks = new Batch();
   const Fs = new Batch(), F = new Batch();                // foliage: Fs casts shadows, F (ground cover) does not
   const c = {}; for (const k in PAL) c[k] = col(PAL[k]);
@@ -595,9 +578,8 @@ function buildForest(shape, seed) {
       const mid = l.pts[Math.floor(l.pts.length * 0.6)], d = V.norm(V.sub(l.pts[l.pts.length - 1], l.pts[0]));
       clump(Fs, R, { p: mid, d, len: 0.05 }, { n: Math.round(lf.n * 0.5), size: lf.size, aspect: lf.aspect, spread: lf.spread.map((v) => v * 0.8), cols, centre, Rc: crownR, sway: 0.005, phase: ph, shade0: 0.28 });
     }
-    const mk = o.mossK ?? 1;   // the extended world thins moss tufts on far trees (1 = the block's)
-    for (const l of sk.limbs) if (l.r > 0.012 && sp !== SP.birch) mossTufts(l.pts, l.r, Math.round(l.r * 500 * mk), true);
-    mossTufts(sk.limbs[0].pts.slice(0, 5), rb, Math.round((sp === SP.birch ? 20 : 90) * mk));
+    for (const l of sk.limbs) if (l.r > 0.012 && sp !== SP.birch) mossTufts(l.pts, l.r, Math.round(l.r * 500), true);
+    mossTufts(sk.limbs[0].pts.slice(0, 5), rb, sp === SP.birch ? 20 : 90);
     return { sk, centre };
   };
 
@@ -612,14 +594,12 @@ function buildForest(shape, seed) {
     conifers.push([x, z, Rc]);
     occ.push([x, z, rb + 0.04]);
     crowns.push([x, y0 + Ht * 0.6, z, Rc]);
-    // o.cards / o.cardK / o.stepK: needle cards per branch segment and side, their size, tier spacing (LOD in the
-    // extended world; the block uses 3, 1, 1)
-    const clear = o.clear ?? 0.22, step = 0.042 * (o.stepK ?? 1), cards = o.cards ?? 3, cardK = o.cardK ?? 1;
+    const clear = o.clear ?? 0.22, step = 0.042;
     let whorl = 0;
     for (let y = y0 + Ht * clear; y < y0 + Ht - 0.04; y += step * R.r(0.8, 1.2), whorl++) {
       const u = (y - y0) / Ht;
       const len = Rc * Math.pow(1 - u, 0.85) * R.r(0.8, 1.15) + 0.02;
-      const nb = Math.max(3, Math.round((5 + Math.floor(R() * 3)) * (o.branchK ?? 1))), a0 = R() * 6.28;
+      const nb = 5 + Math.floor(R() * 3), a0 = R() * 6.28;
       const dead = u < clear + 0.12 && R() < 0.5;
       for (let b = 0; b < nb; b++) {
         const a = a0 + (b / nb) * Math.PI * 2 + R.s() * 0.3;
@@ -627,8 +607,8 @@ function buildForest(shape, seed) {
         const d = V.norm([Math.cos(a), droop, Math.sin(a)]);
         const bp = curve([x + Math.cos(a) * rb * (1 - u) * 0.8, y, z + Math.sin(a) * rb * (1 - u) * 0.8], d, len, 5, [0, 0.35 + 0.3 * u, 0]);
         // keep the tiers inside the block
-        if (RIM) for (const q of bp) { const sd = rrSdf(q[0], q[2], hw, hw, D.slab.radius); if (sd > -0.08) { const k = (sd + 0.08); q[0] -= Math.sign(q[0]) * k * 0.7; q[2] -= Math.sign(q[2]) * k * 0.7; } }
-        if (o.twigs !== false) tubeB(bark, bp, (uu) => 0.004 * (1 - 0.7 * uu) * (0.6 + 0.6 * (1 - u)) + 0.0008, () => mul3(dk, 1.2), { radial: 4 });
+        for (const q of bp) { const sd = rrSdf(q[0], q[2], hw, hw, D.slab.radius); if (sd > -0.08) { const k = (sd + 0.08); q[0] -= Math.sign(q[0]) * k * 0.7; q[2] -= Math.sign(q[2]) * k * 0.7; } }
+        tubeB(bark, bp, (uu) => 0.004 * (1 - 0.7 * uu) * (0.6 + 0.6 * (1 - u)) + 0.0008, () => mul3(dk, 1.2), { radial: 4 });
         if (dead) continue;
         // needle sprays: rows of narrow cards along the branch, hanging a little (spruce branchlets)
         const n = bp.length, sdv = sides(bp, V.norm(V.cross([0, 1, 0], d)));
@@ -636,12 +616,12 @@ function buildForest(shape, seed) {
           const t = V.norm(V.sub(bp[Math.min(n - 1, i + 1)], bp[i - 1]));
           const tt = i / (n - 1);
           const shade = (0.48 + 0.52 * cl(0.25 + 0.7 * u + 0.35 * tt)) * R.r(0.88, 1.12);
-          for (const sg of [-1, 1]) for (let m = 0; m < cards; m++) {
-            const q = V.lerp(bp[i - 1], bp[i], (m + 0.5) / cards);
+          for (const sg of [-1, 1]) for (let m = 0; m < 3; m++) {
+            const q = V.lerp(bp[i - 1], bp[i], (m + 0.5) / 3);
             const out = V.norm(V.add(V.add(V.scale(sdv[i], sg * 0.9), V.scale(t, 0.55)), [0, -0.55 - 0.3 * (1 - u), 0]));
             const nn = V.norm(V.add(V.cross(out, t), [0, 0.8, 0]));
             const lc = mul3(R.pick(needleCols), shade);
-            const sz = cardK * 0.034 * (0.55 + 0.45 * (1 - tt)) * (0.75 + 0.5 * (1 - u)) * R.r(0.8, 1.2);
+            const sz = 0.034 * (0.55 + 0.45 * (1 - tt)) * (0.75 + 0.5 * (1 - u)) * R.r(0.8, 1.2);
             leaf4(Fs, q, out, nn[1] < 0 ? V.scale(nn, -1) : nn, sz, sz * 0.2, mul3(lc, 0.7), lc, 0.0045 * tt * (1.3 - u * 0.5), ph + whorl * 0.13);
           }
           // a top card along the branch so the tier reads full from above
@@ -708,16 +688,16 @@ function buildForest(shape, seed) {
         const out = V.norm(V.add(V.add(V.scale(sdv[i], sg), V.scale(t, o.sweep ?? 0.45)), [0, -(o.pdroop ?? 0.3), 0]));
         const nrm = V.norm(V.cross(out, t)), nn = nrm[1] < 0 ? V.scale(nrm, -1) : nrm;
         const lc = mul3(R.pick(o.cols), R.r(0.88, 1.1) * (o.shade ?? 1));
-        leaf4(o.B || Fs, q, out, nn, pl * R.r(0.85, 1.1), pl * (o.aspect ?? 0.22) * (o.aspectK ?? 1), mul3(lc, 0.7), lc, o.sway * u, ph + u * 0.6);
+        leaf4(o.B || Fs, q, out, nn, pl * R.r(0.85, 1.1), pl * (o.aspect ?? 0.22), mul3(lc, 0.7), lc, o.sway * u, ph + u * 0.6);
       }
     }
   };
   const fernCols = [[col('#4E7E26'), col('#5E8E2C'), col('#3E6E22')], [col('#6A8E2A'), col('#7A9A32'), col('#5A7E26')], [col('#3E6A22'), col('#4A7626'), col('#34601E')]];
-  const fern = (x, z, s, o = {}) => {   // o.nF / o.steps / o.perSeg / o.k: frond count, segments, pinna pairs, pinna size (LOD)
-    const y0 = H(x, z) - 0.003, ph = R() * 6, nF = Math.max(3, Math.round((7 + Math.floor(R() * 6)) * (o.nFK ?? 1))), cols = R.pick(fernCols);
+  const fern = (x, z, s) => {
+    const y0 = H(x, z) - 0.003, ph = R() * 6, nF = 7 + Math.floor(R() * 6), cols = R.pick(fernCols);
     for (let i = 0; i < nF; i++) {
       const a = i * 2.39996 + R() * 0.4;
-      frond([x, y0, z], V.norm([Math.cos(a), R.r(0.9, 2.0), Math.sin(a)]), s * R.r(0.8, 1.2), { cols, rachisC: col('#4E6A2A'), sway: 0.007, droop: 2.2, pinna: 0.27, aspect: 0.24, pdroop: 0.2, sweep: 0.45, ph: ph + i * 0.3, perSeg: o.perSeg ?? 2, steps: o.steps ?? 9, shade: 0.9, aspectK: o.k });
+      frond([x, y0, z], V.norm([Math.cos(a), R.r(0.9, 2.0), Math.sin(a)]), s * R.r(0.8, 1.2), { cols, rachisC: col('#4E6A2A'), sway: 0.007, droop: 2.2, pinna: 0.27, aspect: 0.24, pdroop: 0.2, sweep: 0.45, ph: ph + i * 0.3, perSeg: 2, steps: 9, shade: 0.9 });
     }
   };
   const shrub = (x, z, s, holly) => {
@@ -897,20 +877,19 @@ function buildForest(shape, seed) {
   }
 
   // ── surface roots: the old oak's and the beeches' roots creep over the floor, some across the path ──
-  const rootsOf = (tr, ok = (x, z) => inside(x, z, 0.02)) => {
-    if (tr.r < 0.025) return;
+  for (const tr of trunks) {
+    if (tr.r < 0.025) continue;
     const nR = tr.r > 0.06 ? 9 : 6;
     for (let i = 0; i < nR; i++) {
       let a = (i / nR) * Math.PI * 2 + R.s() * 0.4, x = tr.x, z = tr.z;
       const pts = [[x, H(x, z) + 0.006, z]];
       const len = R.r(0.1, 0.24) * (tr.r / 0.04);
-      for (let s = 0; s < len; s += 0.015) { a += R.s() * 0.3; x += Math.cos(a) * 0.015; z += Math.sin(a) * 0.015; if (!ok(x, z)) break; pts.push([x, H(x, z) + 0.004 * (1 - s / len), z]); }
+      for (let s = 0; s < len; s += 0.015) { a += R.s() * 0.3; x += Math.cos(a) * 0.015; z += Math.sin(a) * 0.015; if (!inside(x, z, 0.02)) break; pts.push([x, H(x, z) + 0.004 * (1 - s / len), z]); }
       if (pts.length < 3) continue;
       const paint = barkPaint(col('#5E5446'), col('#3A3228'), { moss: 1.5 });
       tubeB(bark, pts, (u) => tr.r * 0.3 * (1 - 0.85 * u) + 0.0012, (p, n) => paint(p, n, 0, 0.01), { radial: 5 });
     }
-  };
-  for (const tr of trunks) rootsOf(tr);
+  }
 
   // ── understory placement ──
   const tryPlace = (n, rad, fn, ok = () => true, tries = 800) => {
@@ -955,30 +934,24 @@ function buildForest(shape, seed) {
     for (let i = 0; i < n; i++) { const a = R() * 6.28, d = R.r(0.06, 0.14), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (inside(x, z) && free(x, z, 0.005)) mushroom(x, z, kind, kind === 'small' ? R.r(0.008, 0.012) : R.r(0.016, 0.026)); }
   }
   // seedlings
-  const seedlingAt = (x, z) => {
+  for (let i = 0; i < 900; i++) {
+    const x = R.r(-hw, hw), z = R.r(-hw, hw);
+    if (!inside(x, z) || onPath(x, z) || !free(x, z, 0)) continue;
     const y0 = H(x, z) - 0.002, ph = R() * 6, h = R.r(0.015, 0.05);
     const stem = curve([x, y0, z], [R.s() * 0.2, 1, R.s() * 0.2], h, 3, [0, 0, 0]);
     ribbon(F, stem, sides(stem, [1, 0, 0]), () => 0.0011, () => col('#4E5A2A'), { fold: 0, sway: 0.003, ph });
     const top = stem[stem.length - 1], lc = R.pick([col('#4E7A26'), col('#6A8E2E'), col('#3E6A22')]);
     for (let k = 0; k < 3; k++) { const a = k * 2.1 + R(); leaf4(F, top, V.norm([Math.cos(a), 0.3, Math.sin(a)]), V.norm([Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3]), R.r(0.012, 0.02), 0.007, mul3(lc, 0.7), lc, 0.004, ph); }
-  };
-  for (let i = 0; i < 900; i++) {
-    const x = R.r(-hw, hw), z = R.r(-hw, hw);
-    if (!inside(x, z) || onPath(x, z) || !free(x, z, 0)) continue;
-    seedlingAt(x, z);
   }
   // moss carpets: tiny bright cards in patches, on the knoll and the roots
   const needleZone = (x, z) => conifers.reduce((m, [cx, cz, cr]) => Math.max(m, 1 - sm(cr * 0.6, cr * 1.4, Math.hypot(x - cx, z - cz))), 0);
-  const mossAt = (x, z, k = 1) => {
-    const y = H(x, z), a = R() * 6.28, mc = mul3(R.pick([c.moss, c.moss2, col('#5E8A26'), col('#3E5E1E')]), R.r(0.8, 1.15));
-    leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0.35, Math.sin(a)], V.norm([R.s() * 0.4, 1, R.s() * 0.4]), R.r(0.008, 0.014) * k, 0.0045 * k, mul3(mc, 0.7), mc, 0.0008, R() * 6);
-  };
   for (let i = 0, made = 0; i < 70000 && made < 24000; i++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
     if (!inside(x, z, 0.01) || onPath(x, z)) continue;
     const patch = nz.fbm2(x * 2.4 - 4, z * 2.4 + 1, { octaves: 3 }) + 0.4 * Math.exp(-Math.pow(Math.hypot(x - BOULDERS.x, z - BOULDERS.z) / 0.35, 2));
     if (patch < 0.08 + 0.25 * R()) continue;
-    mossAt(x, z);
+    const y = H(x, z), a = R() * 6.28, mc = mul3(R.pick([c.moss, c.moss2, col('#5E8A26'), col('#3E5E1E')]), R.r(0.8, 1.15));
+    leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0.35, Math.sin(a)], V.norm([R.s() * 0.4, 1, R.s() * 0.4]), R.r(0.008, 0.014), 0.0045, mul3(mc, 0.7), mc, 0.0008, R() * 6);
     made++;
   }
   // moss cushions on the boulder tops
@@ -990,32 +963,23 @@ function buildForest(shape, seed) {
   }
   // leaf litter (browns, a few yellow and orange) and needles under the spruces
   const litC = [col('#6A4A2A'), col('#7E5A32'), col('#5A4026'), col('#8E6A38'), col('#9A5A2A'), col('#A88A42'), col('#4E3E28')];
-  const litterAt = (x, z, nzn, k = 1) => {
-    const y = H(x, z), a = R() * 6.28, nrm = V.norm([R.s() * 0.25, 1, R.s() * 0.25]);
-    if (R() < nzn * 0.8) {
-      const lc = mul3(col('#7A5034'), R.r(0.7, 1.1));
-      leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.01, 0.016) * k, 0.0012 * k, mul3(lc, 0.85), lc, 0, 0);
-    } else {
-      const lc = mul3(R.pick(litC), R.r(0.75, 1.05));
-      leaf4(F, [x, y + 0.0025, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.012, 0.022) * k, R.r(0.005, 0.009) * k, mul3(lc, 0.85), lc, 0, 0);
-    }
-  };
   for (let i = 0, made = 0; i < 40000 && made < 15000; i++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
     if (!inside(x, z, 0.012) || inClear(x, z)) continue;
     const pu = shape.pathU(x, z);
     if (pu < 0.7 && R() < 0.7) continue;
-    litterAt(x, z, needleZone(x, z));
+    const nzn = needleZone(x, z), y = H(x, z), a = R() * 6.28, nrm = V.norm([R.s() * 0.25, 1, R.s() * 0.25]);
+    if (R() < nzn * 0.8) {
+      const lc = mul3(col('#7A5034'), R.r(0.7, 1.1));
+      leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.01, 0.016), 0.0012, mul3(lc, 0.85), lc, 0, 0);
+    } else {
+      const lc = mul3(R.pick(litC), R.r(0.75, 1.05));
+      leaf4(F, [x, y + 0.0025, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.012, 0.022), R.r(0.005, 0.009), mul3(lc, 0.85), lc, 0, 0);
+    }
     made++;
   }
   void oak; void logs;
-  // the generators, for the extended world (scenes/forest-extended.js): same species, painters and rules
-  const api = {
-    setRandom: (r) => { R = r; }, setHeight: (h) => { H = h; }, setRim: (on) => { RIM = on; }, rng,
-    broadleaf, spruce, snag, fern, shrub, mushroom, blade, foxglove, flowerDot, addRock, log, stump, rootsOf, seedlingAt, mossAt, litterAt, mossTufts, shelf,
-    SP, c, litC, gc, trunks, conifers, crowns, boulders, occ, free, bark, rocks, Fs, F,
-  };
-  return { bark, rocks, Fs, F, crowns, needleZone, api };
+  return { bark, rocks, Fs, F, crowns, needleZone };
 }
 
 // ───────────────────────────── WGSL (shared with the rainforest) ─────────────────────────────
@@ -1305,24 +1269,13 @@ function buildForestGeometry(seed) {
 /**
  * Build the temperate forest diorama into `scene`.
  * opts: seed (4), floor (true), environment (true), wind (1), particles (1), autoUpdate (true)
- *       extended (false): the same world without the block-only parts, for scenes/forest-extended.js — no floor, no cut
- *         sides / bottom cap; the terrain surface is left to the caller (it draws it from the same functions).
- *         Individual switches: floor, skirt, terrain (each true unless extended).
- *       extend(api, geo) (extended mode): called after the block's own content is built and before it is meshed; it
- *         may run the block's generators (api: broadleaf, spruce, fern, ...) to add more of the same world into the same
- *         batches (same materials, foliage pipeline, wind and gusts). Its return value is exposed as `extension`.
- *       shadowFit ({center, radius}): the key-light shadow fit (default: the block's volume).
- * Returns { update(t, dt), onPointer(e, vp), dispose(), items, ready, dims, stats, shape, geo, extension }.
+ * Returns { update(t, dt), onPointer(e, vp), dispose(), items, ready, dims, stats }.
  */
 export function createForest(engine, scene, opts = {}) {
   const seed = opts.seed ?? 4;
   const D = FOREST_DIMS, base = D.base;
   const geo = buildForestGeometry(seed);
   const T = geo.forest;
-  const ext = !!opts.extended;
-  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
-  let extension = null;
-  if (opts.extend) { T.api.setRim(false); try { extension = opts.extend(T.api, geo); } finally { T.api.setRim(true); } }
   const items = [], ownBuffers = [], meshes = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); meshes.push(m); return it; };
   const dev = engine.device;
@@ -1331,10 +1284,10 @@ export function createForest(engine, scene, opts = {}) {
   const prevSoft = scene.shadow ? scene.shadow.softness : undefined, prevFit = scene.shadow ? scene.shadow.fit : undefined;
   if (opts.environment !== false) { scene.setEnvironment(FOREST_ENV); if (scene.shadow) scene.shadow.softness = 2.4; }
   // foliage is drawn by the hooks, so the shadow map is fitted to the whole forest volume
-  if (scene.shadow) scene.shadow.fit = opts.shadowFit || { center: [0, base + 0.9, 0], radius: 1.9 };
-  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: PAL.floor, roughness: 0.94, castShadow: false });
-  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.92, specular: 0.45 }, at0);
-  if (want('skirt')) add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, at0);
+  if (scene.shadow) scene.shadow.fit = { center: [0, base + 0.9, 0], radius: 1.9 };
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: PAL.floor, roughness: 0.94, castShadow: false });
+  add(geo.terrain, { color: '#FFFFFF', roughness: 0.92, specular: 0.45 }, at0);
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, at0);
   const barkMesh = T.bark.mesh(0, true), rockMeshM = T.rocks.mesh(0, true);
   add(barkMesh, { color: '#FFFFFF', roughness: 0.88, specular: 0.4 }, at0);
   add(rockMeshM, { color: '#FFFFFF', roughness: 0.8, specular: 0.5 }, at0);
@@ -1536,8 +1489,8 @@ export function createForest(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, items, ready, dims: D, stats, shape: geo.shape, geo, extension };
+  return { update, onPointer, dispose, items, ready, dims: D, stats };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _forestInternal = { buildForestGeometry, FOLIAGE_WGSL, PARTICLE_WGSL, makeShape, makePath, rrSdf, rawMesh, orient, PAL, PATH, CLEARING, BOULDERS };
+export const _forestInternal = { buildForestGeometry, FOLIAGE_WGSL, PARTICLE_WGSL };

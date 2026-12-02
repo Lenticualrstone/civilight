@@ -104,7 +104,7 @@ function makeShape(seed, relief = 1) {
     // rolling foothills between the massif and the cut, so the valley is not one flat lawn
     const foot = 0.11 * (1 - massif) * Math.max(0, 0.35 + n.fbm2(x * 2.1 + 17, z * 2.1 - 4, { octaves: 4 })) * rim;
     const mtn = (massif * (0.16 + 0.5 * R) + cones * (0.62 + 0.62 * R)) * rim + foot;
-    return { mtn, valley, R, massif, cones, rim, footRaw: rim > 0 ? foot / rim : 0 };
+    return { mtn, valley, R };
   };
   // normalise the mountain part so the top summit lands on `peak`
   let mmax = 1e-6;
@@ -116,7 +116,7 @@ function makeShape(seed, relief = 1) {
   const k = (peak - floor) * relief / mmax;
   const height = (x, z) => { const q = raw(x, z); return floor + q.valley + q.mtn * k; };
   const ridge = (x, z) => raw(x, z).R;
-  return { height, ridge, noise: n, top: floor + (peak - floor) * relief, raw, ridged, k };
+  return { height, ridge, noise: n, top: floor + (peak - floor) * relief };
 }
 
 // raw mesh helpers (MeshBuilder is internal to the engine)
@@ -169,16 +169,13 @@ function sampleTerrain(shape, grid) {
   return { Y, NRM, HN, CAV };
 }
 
-/**
- * Per-vertex ground colour (linear rgb): (x, z, hn = normalised height, ny = normal y, cav = cavity, detail 0..1 = fine
- * colour noise, fades on large far cells) → [r, g, b]. Shared by the block and scenes/mountains-extended.js.
- */
-export function mountainTerrainColor(shape, pal, snowLine) {
+function terrainColors(shape, grid, T, pal, snowLine) {
   const c = (k) => E.color(pal[k]);
   const rock = c('rock'), rockD = c('rockDark'), scree = c('scree'), meadow = c('meadow'), soil = c('soil'), snow = c('snow');
-  const nz = shape.noise;
-  return (x, z, hn, ny, cav, detail = 1) => {
-    const n1 = nz.value2(x * 14, z * 14) * detail, n2 = nz.fbm2(x * 4.5 + 3, z * 4.5, { octaves: 3 });
+  const nz = shape.noise, out = new Float32Array(grid.gx.length * 3);
+  for (let k = 0; k < grid.gx.length; k++) {
+    const x = grid.gx[k], z = grid.gz[k], hn = T.HN[k], ny = T.NRM[k * 3 + 1], cav = T.CAV[k];
+    const n1 = nz.value2(x * 14, z * 14), n2 = nz.fbm2(x * 4.5 + 3, z * 4.5, { octaves: 3 });
     // bare rock: darker on steep faces and in gullies, lighter on crests
     let col = mix3(rock, rockD, cl((0.72 - ny) / 0.3) * 0.7 + cl(-cav * 30) * 0.5);
     col = col.map((v) => v * (1 + 0.1 * n1 + cl(cav * 25) * 0.12));
@@ -194,13 +191,8 @@ export function mountainTerrainColor(shape, pal, snowLine) {
     col = mix3(col, snow.map((v) => v * (0.94 + 0.06 * ny)), snowW);
     // contact AO baked into the colour
     const ao = 0.72 + 0.28 * cl(1 + cav * 9);
-    return [col[0] * ao, col[1] * ao, col[2] * ao];
-  };
-}
-
-function terrainColors(shape, grid, T, pal, snowLine) {
-  const color = mountainTerrainColor(shape, pal, snowLine), out = new Float32Array(grid.gx.length * 3);
-  for (let k = 0; k < grid.gx.length; k++) out.set(color(grid.gx[k], grid.gz[k], T.HN[k], T.NRM[k * 3 + 1], T.CAV[k]), k * 3);
+    out[k * 3] = col[0] * ao; out[k * 3 + 1] = col[1] * ao; out[k * 3 + 2] = col[2] * ao;
+  }
   return out;
 }
 
@@ -292,7 +284,7 @@ function buildConifers(shape, grid, pal, count, seed) {
   return parts.length ? { mesh: E.mergeMeshes(parts), count: picks.length } : null;
 }
 
-function buildStones(shape, grid, pal, count, seed, smooth = false) {
+function buildStones(shape, grid, pal, count, seed) {
   if (!count) return null;
   const rng = E.makeNoise(seed + 47), rand = rng.rand;
   const { hw, hd, r } = grid, parts = [];
@@ -306,7 +298,7 @@ function buildStones(shape, grid, pal, count, seed, smooth = false) {
     const rad = boulder ? 0.022 + 0.02 * rand() : 0.006 + 0.01 * rand();
     const i = n++;
     const col = shadeHex(boulder ? pal.rock : pal.scree, 0.78 + 0.3 * rand());
-    const m = E.icosphere({ radius: rad, detail: smooth ? 2 : 1, flat: !smooth, color: col,
+    const m = E.icosphere({ radius: rad, detail: 1, flat: true, color: col,
       displace: (v) => 0.25 * rng.simplex3(v[0] * 2.3 + i * 1.7, v[1] * 2.3, v[2] * 2.3) });
     parts.push(E.transformMesh(m, E.mat4.trs([x, p.y + rad * 0.25, z], [rand() * 3, rand() * 6.283, rand() * 3], [1.2, 0.7, 1])));
   }
@@ -410,17 +402,12 @@ struct MOut {
  * Build the mountain-range diorama into `scene`.
  * opts: palette (partial MOUNTAIN_PALETTE), seed (5), relief (1; scales the summits), snowLine (0.46; 0 = all snow .. 1 = none,
  *       as a fraction of the height above the valley floor), trees (24), stones (150), mist (1; 0 = off),
- *       floor (true), environment (true), autoUpdate (true),
- *       extended (false): the same world without the block-only parts, for scenes/mountains-extended.js — no floor, no
- *         side cut / bottom cap, no terrain surface (the extended world draws one grid that holds the block's own
- *         vertices), smooth stones (detail 2 instead of the card's faceted detail 1), and the valley mist spread over
- *         `mistExtent` (half size, world units) instead of the footprint, with more march steps, thinner
- *         (`mistOutside`, 0.35) outside the footprint.
+ *       floor (true), environment (true), autoUpdate (true)
  * Returns { update(t, dt), setSnowLine(v), setMist(v), dispose(), items, ready, dims, shape }.
  */
 export function createMountains(engine, scene, opts = {}) {
   const pal = { ...MOUNTAIN_PALETTE, ...(opts.palette || {}) };
-  const D = MOUNTAIN_DIMS, base = D.base, seed = opts.seed ?? 5, ext = !!opts.extended;
+  const D = MOUNTAIN_DIMS, base = D.base, seed = opts.seed ?? 5;
   const shape = makeShape(seed, opts.relief ?? 1);
   const grid = buildGrid();
   const T = sampleTerrain(shape, grid);
@@ -431,28 +418,25 @@ export function createMountains(engine, scene, opts = {}) {
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
   if (opts.environment !== false) scene.setEnvironment(MOUNTAIN_ENV);
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
-  const terrain = ext ? null : add(terrainMesh, { color: '#FFFFFF', roughness: 0.84 }, { position: [0, base, 0] });
-  if (!ext) add(buildSkirt(shape, grid, colors, pal), { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  const terrain = add(terrainMesh, { color: '#FFFFFF', roughness: 0.84 }, { position: [0, base, 0] });
+  add(buildSkirt(shape, grid, colors, pal), { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
   const trees = buildConifers(shape, grid, pal, opts.trees ?? 24, seed);
   if (trees) add(trees.mesh, { color: '#FFFFFF', roughness: 0.86 }, { position: [0, base, 0] });
-  const stones = buildStones(shape, grid, pal, opts.stones ?? 150, seed, ext);
+  const stones = buildStones(shape, grid, pal, opts.stones ?? 150, seed);
   if (stones) add(stones, { color: '#FFFFFF', roughness: 0.8, clearcoat: 0.05 }, { position: [0, base, 0] });
 
   // ── mist (custom transparent pass) ──
   const dev = engine.device;
-  const mx = ext ? (opts.mistExtent ?? 8) : 0;
-  const hw = ext ? mx : grid.hw, hd = ext ? mx : grid.hd, inset = 0.004;
+  const hw = grid.hw, hd = grid.hd, inset = 0.004;
   const mistH = D.mistTop - 0.0;
-  const box = ext
-    ? E.transformMesh(E.roundedBox({ width: 2 * hw, height: mistH, depth: 2 * hd, radius: 0.5, segments: 2, inner: 1 }), E.mat4.translation([0, base + mistH / 2, 0]))
-    : E.transformMesh(E.roundedBox({ width: 2 * (hw - inset), height: mistH, depth: 2 * (hd - inset), radius: D.slab.radius - inset, segments: 6, inner: 1 }),
-      E.mat4.translation([0, base + mistH / 2, 0]));
+  const box = E.transformMesh(E.roundedBox({ width: 2 * (hw - inset), height: mistH, depth: 2 * (hd - inset), radius: D.slab.radius - inset, segments: 6, inner: 1 }),
+    E.mat4.translation([0, base + mistH / 2, 0]));
   const ubuf = dev.createBuffer({ label: 'mountain-mist', size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   let mist = opts.mist ?? 1;
   const mc = E.color(pal.mist);
   const writeU = () => dev.queue.writeBuffer(ubuf, 0, new Float32Array([
-    hw, hd, ext ? 0.5 : D.slab.radius, mist,
+    hw, hd, D.slab.radius, mist,
     base + D.floor - 0.02, 0.085, base + D.mistTop, base,
     mc[0], mc[1], mc[2], 7.0,
     0.035, 0, 0, 0,
@@ -465,11 +449,7 @@ export function createMountains(engine, scene, opts = {}) {
   let pipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('mountains: ' + m); console.error('[mountains] ' + m); };
   const ready = (async () => {
-    const code = E.WGSL.frame + E.WGSL.trans + (ext ? MIST_WGSL.replace('let STEPS = 12;', 'let STEPS = ' + (opts.mistSteps ?? 24) + ';')
-      .replace('let edge = 1.0 - smoothstep(-0.2, -0.02, mistRR(p.xz));',
-        // thinner outside the footprint: the long low views across the continued valleys would otherwise grey out
-        'let bq = abs(p.xz) - vec2f(' + (grid.hw - D.slab.radius).toFixed(4) + ');\n  let bsd = length(max(bq, vec2f(0.0))) + min(max(bq.x, bq.y), 0.0) - ' + D.slab.radius.toFixed(4) + ';\n' +
-        '  let edge = (1.0 - smoothstep(-2.5, -0.02, mistRR(p.xz))) * mix(1.0, ' + (opts.mistOutside ?? 0.35).toFixed(3) + ', smoothstep(0.0, 1.2, bsd));') : MIST_WGSL);
+    const code = E.WGSL.frame + E.WGSL.trans + MIST_WGSL;
     const mod = dev.createShaderModule({ label: 'mountain-mist', code });
     const info = await mod.getCompilationInfo();
     let bad = false;
@@ -514,7 +494,6 @@ export function createMountains(engine, scene, opts = {}) {
 
   const setSnowLine = (v) => {
     snowLine = Math.max(0, Math.min(1, +v));
-    if (!terrain) return;   // extended: the extended world owns the terrain surface
     const m = { ...terrain.mesh, colors: terrainColors(shape, grid, T, pal, snowLine) };   // new object → fresh GPU upload
     terrain.set({ mesh: m });
   };
@@ -530,8 +509,8 @@ export function createMountains(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, setSnowLine, setMist, dispose, items, ready, dims: D, shape, pal, snowLine, treeCount: trees ? trees.count : 0 };
+  return { update, setSnowLine, setMist, dispose, items, ready, dims: D, shape, treeCount: trees ? trees.count : 0 };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _mountainInternal = { makeShape, buildGrid, sampleTerrain, terrainColors, buildConifers, buildStones, MIST_WGSL, rrSdf, rawMesh, shadeHex, probe };
+export const _mountainInternal = { makeShape, buildGrid, sampleTerrain, terrainColors, buildConifers, buildStones, MIST_WGSL };

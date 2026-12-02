@@ -242,12 +242,10 @@ function columnMesh(rnd, y0, y1, r, colorFn) {
 }
 
 // ───────────────────────────── cave shape ─────────────────────────────
-function makeShape(seed, X = null) {
+function makeShape(seed) {
   const n = E.makeNoise(seed);
   const D = UNDERWATER_CAVE_DIMS;
-  // X (extended mode, scenes/underwater-cave-extended.js): more passages and a plan-view union past the old cube, both
-  // held off the cube by X.penalty (so the block's own floor and roof are unchanged)
-  const tun = TUNNELS.concat(X && X.tunnels ? X.tunnels.map((T) => ({ ...T, ext: true })) : []).map((T) => ({ ...T, path: E.catmullRom(T.pts.map(([x, z]) => [x, 0, z]), 36) }));
+  const tun = TUNNELS.map((T) => ({ ...T, path: E.catmullRom(T.pts.map(([x, z]) => [x, 0, z]), 36) }));
   const segDist = (path, x, z) => {
     let best = 1e9, bu = 0;
     for (let i = 0; i < path.length - 1; i++) {
@@ -269,15 +267,13 @@ function makeShape(seed, X = null) {
   /** Floor, roof, openness and blend weights at (x, z) (heights above the cube bottom). */
   function cave(x, z) {
     const wob = 0.07 * n.fbm2(x * 2.2 + 5, z * 2.2 - 3, { octaves: 3 }) + 0.01 * n.fbm2(x * 7, z * 7, { octaves: 2 });
-    let dc = chamberSd(x, z) + wob;
-    if (X && X.plan) dc = X.plan(x, z, dc, wob);
+    const dc = chamberSd(x, z) + wob;
     let dt = 1e9, ti = 0, tu = 0;
     for (let i = 0; i < tun.length; i++) {
       const T = tun[i];
       const [d, u] = segDist(T.path, x, z);
       const w = T.w * (1 + 0.22 * n.fbm2(u * 6 + i * 9, 3.3, { octaves: 2 }));
-      let s = d - w + wob * 0.6;
-      if (T.ext) s += X.penalty(x, z);
+      const s = d - w + wob * 0.6;
       if (s < dt) { dt = s; ti = i; tu = u; }
     }
     const sd = smin(dc, dt, 0.2);
@@ -378,8 +374,8 @@ function surface(G, ys, colorFn, facing, hole) {
   return m;
 }
 
-function buildBlock(shape, pal, X = null) {
-  const D = UNDERWATER_CAVE_DIMS, G = X ? X.grid(shape) : buildGrid(), nz = shape.noise;
+function buildBlock(shape, pal) {
+  const D = UNDERWATER_CAVE_DIMS, G = buildGrid(), nz = shape.noise;
   const col = (k) => E.color(pal[k]);
   const nv = G.gx.length;
   const F = new Float32Array(nv), Cc = new Float32Array(nv), K = new Float32Array(nv), T = new Float32Array(nv);
@@ -432,7 +428,7 @@ function buildBlock(shape, pal, X = null) {
   const holeT = { x: SHAFT.x, z: SHAFT.z, R: shape.holeT, H: shape.top };
   const floorM = surface(G, F, floorCol, 1, null);
   const ceilM = surface(G, Cc, ceilCol, -1, holeB);
-  const topM = X ? null : surface(G, T, topCol, 1, holeT);   // extended: no ground on top (and no cut faces below)
+  const topM = surface(G, T, topCol, 1, holeT);
 
   // sides: clean cut with limestone bedding, two strips per ring point (0..f and c..T); the opening between is water
   const cutC = col('cut'), bandC = col('cutBand');
@@ -472,29 +468,25 @@ function buildBlock(shape, pal, X = null) {
       for (let j = 0; j < ROWS; j++) SI.push(a + j, a + j + 1, b + j + 1, a + j, b + j + 1, b + j);
     }
   };
-  if (!X) { strip(true); strip(false); }
+  strip(true); strip(false);
   orient(SP, SI, (a, b, c) => [SN[a * 3] + SN[b * 3] + SN[c * 3], 0, SN[a * 3 + 2] + SN[b * 3 + 2] + SN[c * 3 + 2]]);
   const capStart = SP.length / 3, capI = [], capC = cutC.map((v) => v * 0.5);
-  if (!X) {
   SP.push(0, 0, 0); SN.push(0, -1, 0); SU.push(0.5, 0.5); SC.push(...capC);
   for (let k = 0; k < R; k++) { const q = G.ring[k]; SP.push(G.gx[q], 0, G.gz[q]); SN.push(0, -1, 0); SU.push(0, 0); SC.push(...capC); }
   for (let k = 0; k < R; k++) capI.push(capStart, capStart + 1 + k, capStart + 1 + ((k + 1) % R));
   orient(SP, capI, () => [0, -1, 0]);
   SI.push(...capI);
-  }
-  const skirt = X ? null : rawMesh(SP, SN, SU, SC, SI);
+  const skirt = rawMesh(SP, SN, SU, SC, SI);
 
   // ── water: open cut faces (flag y), shaft surface and air-pocket surfaces (flag x; z = shaft). World coordinates. ──
   const base = D.base;
   const WP = [], WN = [], WU = [], WC = [], WI = [];
-  // extended: the water the camera itself is in (a face just in front of the lens, flagged like a cut face), drawn first
-  if (X && X.waterFace) { const w = X.waterFace; WP.push(...w.P); WN.push(...w.N); WU.push(...w.U); WC.push(...w.C); WI.push(...w.I); }
   const pocketTop = (x, z, c) => {
     let top = c;
     for (const P of shape.pockets) if (Math.hypot(x - P.x, z - P.z) < P.r * 2.2 && c > P.level) top = Math.min(top, P.level);
     return top;
   };
-  const wallStart = WP.length / 3;
+  const wallStart = 0;
   for (let k = 0; k < R; k++) {
     const q = G.ring[k], x = G.gx[q], z = G.gz[q], nrm = rrNormal(x, z, G.hw, G.hd, G.r);
     const f = F[q], top = Math.max(f, pocketTop(x, z, Cc[q])), pk = top < Cc[q] - 0.003 ? 1 : 0;
@@ -762,8 +754,9 @@ function buildRoofBubbles(shape, seed) {
 }
 
 /** Diver's guide line from the chamber into the back passage: tie-offs, slight sag, line arrows pointing out. */
-function buildGuideLine(shape, pal, pts = [[0.42, 0.78], [0.05, 0.5], [-0.36, 0.3], [-0.72, -0.04], [-0.62, -0.46], [-0.84, -0.84], [-1.06, -0.94]]) {
+function buildGuideLine(shape, pal) {
   const D = UNDERWATER_CAVE_DIMS;
+  const pts = [[0.42, 0.78], [0.05, 0.5], [-0.36, 0.3], [-0.72, -0.04], [-0.62, -0.46], [-0.84, -0.84], [-1.06, -0.94]];
   const anchors = pts.map(([x, z], i) => [x, D.base + shape.cave(x, z).f + 0.05 + 0.03 * (i % 2), z]);
   const path = [];
   for (let i = 0; i < anchors.length - 1; i++) {
@@ -1180,10 +1173,7 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
   const D = UNDERWATER_CAVE_DIMS, base = D.base;
   const seed = opts.seed ?? 5;
-  // opts.extended: hooks from scenes/underwater-cave-extended.js (the same cave continuing past the open faces, the camera
-  // inside the water). Off by default; the block is then built exactly as before.
-  const X = opts.extended || null;
-  const shape = makeShape(seed, X);
+  const shape = makeShape(seed);
   // shaft radius at height y (u = 0 at the roof hole .. 1 at the ground): a bell, wider below
   shape.shaftR = (a, y, u) => {
     const uu = u ?? cl((y - 1.7) / (D.top - 1.7));
@@ -1202,7 +1192,7 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   shape.beamSpot = spot;
   const shaftBottom = [SHAFT.x - Ld[0] * ((D.level - 1.75) / Ld[1]), 1.75, SHAFT.z - Ld[2] * ((D.level - 1.75) / Ld[1])];
 
-  const blk = buildBlock(shape, pal, X);
+  const blk = buildBlock(shape, pal);
   const shaft = buildShaft(shape, pal, seed);
   const decor = buildDecor(shape, blk, pal, seed);
   const roofBubbles = buildRoofBubbles(shape, seed);
@@ -1214,10 +1204,10 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   };
 
   if (opts.environment !== false) scene.setEnvironment(env);
-  if (opts.floor !== false && !X) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
-  if (blk.top) add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
   // the cut faces take no sun shadow: the bumpy rim would streak long grazing shadows down them
-  if (blk.skirt) add(blk.skirt, { color: '#FFFFFF', roughness: 0.85, receiveShadow: false }, { position: [0, base, 0] });
+  add(blk.skirt, { color: '#FFFFFF', roughness: 0.85, receiveShadow: false }, { position: [0, base, 0] });
   add(blk.floor, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
   add(blk.ceil, { color: '#FFFFFF', roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.3 }, { position: [0, base, 0] });
   add(shaft.tube, { color: '#FFFFFF', roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.25 }, { position: [0, base, 0] });
@@ -1225,16 +1215,11 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   add(decor.speleo, { color: '#FFFFFF', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.2 });
   add(decor.blocks, { color: '#FFFFFF', roughness: 0.82 });
   add(decor.branches, { color: '#FFFFFF', roughness: 0.85 });
-  if (!X) {
-    const dressing = buildTopDressing(shape, pal, seed);
-    add(dressing.stones, { color: '#FFFFFF', roughness: 0.85 });
-    add(dressing.tufts, { color: '#FFFFFF', roughness: 0.7, doubleSided: true, castShadow: false });
-  }
+  const dressing = buildTopDressing(shape, pal, seed);
+  add(dressing.stones, { color: '#FFFFFF', roughness: 0.85 });
+  add(dressing.tufts, { color: '#FFFFFF', roughness: 0.7, doubleSided: true, castShadow: false });
   add(roofBubbles, { color: '#E6EEF0', metal: 1, roughness: 0.06, castShadow: false });
   if (opts.guideLine !== false) add(buildGuideLine(shape, pal), { color: '#FFFFFF', roughness: 0.5, castShadow: false });
-  // extended: the same generators past the old cube (meshes with the block's materials), see scenes/underwater-cave-extended.js
-  if (X && X.decor) for (const [m, mat] of X.decor(shape, blk, pal, seed, { buildGuideLine, dripstone, columnMesh, facet, merge })) add(m, mat);
-  if (X && X.shadowFit) { scene.shadow.fit = X.shadowFit; }
 
   // blind cave fish: a few slow loops in the chamber, at different depths
   const fishMesh = buildFish();
@@ -1268,8 +1253,8 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   const Ub = new Float32Array(NF);
   const ubuf = dev.createBuffer({ label: 'underwater-cave', size: Ub.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const deep = E.color(pal.water), scat = E.color(pal.scat), bcol = E.color(pal.beam), siltC = E.color(pal.silt);
-  Ub.set(X && X.waterBox ? X.waterBox.dims : [D.slab.width / 2, D.slab.depth / 2, D.slab.radius, 0], 0);
-  Ub.set(X && X.waterBox ? [X.waterBox.cx, base, X.waterBox.cz, base + D.level] : [0, base, 0, base + D.level], 4);
+  Ub.set([D.slab.width / 2, D.slab.depth / 2, D.slab.radius, 0], 0);
+  Ub.set([0, base, 0, base + D.level], 4);
   Ub.set([deep[0], deep[1], deep[2], opts.absorption ?? 0.55], 8);
   Ub.set([scat[0], scat[1], scat[2], opts.refraction ?? 1.0], 12);
   Ub.set([opts.beam ?? 1, opts.caustics ?? 1, opts.darkness ?? 0.6, base + D.halocline], 16);
@@ -1290,8 +1275,7 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   let pWater = null, pBub = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('underwater-cave: ' + m); console.error('[underwater-cave] ' + m); };
   const ready = (async () => {
-    const code = COMMON_WGSL + WATER_WGSL;
-    const mod = dev.createShaderModule({ label: 'underwater-cave', code: E.WGSL.frame + E.WGSL.trans + (X && X.wgsl ? X.wgsl(code) : code) });
+    const mod = dev.createShaderModule({ label: 'underwater-cave', code: E.WGSL.frame + E.WGSL.trans + COMMON_WGSL + WATER_WGSL });
     const info = await mod.getCompilationInfo();
     let bad = false;
     for (const m of info.messages) { const s = `wgsl ${m.type} L${m.lineNum}:${m.linePos} ${m.message}`; if (m.type === 'error') { bad = true; report(s); } else console.warn('[underwater-cave] ' + s); }
@@ -1412,7 +1396,7 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
     if (disposed || !vp || !e || (e.type && !/^(pointerdown|pointerup|click)$/.test(e.type))) return false;
     const ray = pickRay(e, vp); if (!ray) return false;
     const { o, d } = ray;
-    const [lo, hi] = X && X.pickBox ? X.pickBox : [[-D.slab.width / 2, base, -D.slab.depth / 2], [D.slab.width / 2, base + D.top, D.slab.depth / 2]];
+    const lo = [-D.slab.width / 2, base, -D.slab.depth / 2], hi = [D.slab.width / 2, base + D.top, D.slab.depth / 2];
     let t0 = 0, t1 = 1e9;
     for (let c = 0; c < 3; c++) {
       const inv = 1 / (Math.abs(d[c]) < 1e-9 ? 1e-9 : d[c]);
@@ -1425,7 +1409,7 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
     let inWater = false, hit = null, kind = null, last = null;
     for (let s = t0 + 1e-4; s <= t1; s += 0.008) {
       const p = V.add(o, V.scale(d, s));
-      if (X ? !X.pickInside(p[0], p[2]) : rrSdf(p[0], p[2], D.slab.width / 2, D.slab.depth / 2, D.slab.radius) > 0) continue;
+      if (rrSdf(p[0], p[2], D.slab.width / 2, D.slab.depth / 2, D.slab.radius) > 0) continue;
       const cv = shape.cave(p[0], p[2]), y = p[1] - base;
       const inShaft = Math.hypot(p[0] - SHAFT.x, p[2] - SHAFT.z) < SHAFT.rb * 0.95 && y < D.level && y > cv.c;
       const water = (y > cv.f && y < cv.c) || inShaft;
@@ -1465,11 +1449,8 @@ export function createUnderwaterCave(engine, scene, opts = {}) {
   const verts = items.reduce((s, it) => s + it.mesh.positions.length / 3, 0) + blk.water.positions.length / 3;
   const stats = { vertices: verts, triangles: items.reduce((s, it) => s + it.mesh.indices.length / 3, 0) + blk.water.indices.length / 3, ...decor.count, lights: lights.length };
 
-  if (X) stats.water = blk.water.positions.length / 3;
   return { update, onPointer, burst, stir, dispose, items, lights, ready, dims: D, stats, shape };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _underwaterCaveInternal = { makeShape, buildBlock, buildShaft, buildDecor, buildRoofBubbles, buildGuideLine, buildFish, dripstone, columnMesh, COMMON_WGSL, WATER_WGSL, CHAMBER, SHAFT, TUNNELS, POCKETS,
-  // generic helpers (reused by scenes/underwater-cave-wide.js)
-  MAX_BUB, cl, sm, mix3, smin, rawMesh, orient, orientByNormals, merge, axisMatrix, facet, surface, rrSdf };
+export const _underwaterCaveInternal = { makeShape, buildBlock, buildShaft, buildDecor, buildRoofBubbles, buildGuideLine, buildFish, dripstone, columnMesh, COMMON_WGSL, WATER_WGSL, CHAMBER, SHAFT, TUNNELS, POCKETS };

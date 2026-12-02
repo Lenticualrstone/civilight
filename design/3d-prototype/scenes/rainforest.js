@@ -208,9 +208,6 @@ function frames(pts) {
   return { T, N, B };
 }
 const BOUND = 1.15;
-// the block keeps its crowns and buttresses over the footprint; the extended world (rainforest-extended.js) switches
-// this off while it grows trees outside
-let RIM = true;
 const radialFor = (r) => (r > 0.035 ? 14 : r > 0.02 ? 11 : r > 0.011 ? 8 : r > 0.006 ? 6 : r > 0.003 ? 5 : 4);
 /**
  * Tube written straight into a batch. rad(u, ang) -> radius (u = 0..1 along, ang = 0..2π around);
@@ -321,7 +318,7 @@ function grow(bark, R, root, dir, len, rad, spec) {
       dd = V.norm(V.add(dd, [R.s() * wob, up + R.s() * wob * 0.5, R.s() * wob]));
       // keep the crowns over the block: bend back inward near the rim
       const sd = rrSdf(q[0], q[2], BOUND, BOUND, RAINFOREST_DIMS.slab.radius);
-      if (RIM && sd > -0.16 && !isTrunk) dd = V.norm(V.add(dd, V.scale(V.norm([-q[0], 0, -q[2]]), (sd + 0.16) * 7)));
+      if (sd > -0.16 && !isTrunk) dd = V.norm(V.add(dd, V.scale(V.norm([-q[0], 0, -q[2]]), (sd + 0.16) * 7)));
       q = V.add(q, V.scale(dd, L / steps));
       pts.push(q);
     }
@@ -453,11 +450,20 @@ function buildGrid(N) {
   return { N, hw, hd, r, dx, dz, gx, gz, ring };
 }
 
-/** The floor's vertex colour rule (x, z, y above the block bottom) -> linear rgb; shared with rainforest-extended.js. */
-export function rainforestTerrainColor(shape) {
-  const L = RAINFOREST_DIMS.level, n = shape.noise, c = {};
+function buildTerrain(shape) {
+  const D = RAINFOREST_DIMS, L = D.level, grid = buildGrid(D.n), { gx, gz, N, hw, hd, r, dx } = grid;
+  const n = shape.noise, c = {};
   for (const k in PAL) c[k] = col(PAL[k]);
-  return (x, z, y) => {
+  const gy = new Float32Array(gx.length);
+  for (let k = 0; k < gx.length; k++) gy[k] = shape.height(gx[k], gz[k]);
+  const W = N + 1;
+  const TP = [], TN = [], TU = [], TC = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const k = j * W + i, x = gx[k], z = gz[k], y = gy[k];
+    const kl = j * W + Math.max(0, i - 1), kr = j * W + Math.min(N, i + 1), kd = Math.max(0, j - 1) * W + i, ku = Math.min(N, j + 1) * W + i;
+    const sx = (gy[kr] - gy[kl]) / Math.max(1e-6, gx[kr] - gx[kl]), sz = (gy[ku] - gy[kd]) / Math.max(1e-6, gz[ku] - gz[kd]);
+    const nrm = V.norm([-sx, 1, -sz]);
+    TP.push(x, y, z); TN.push(...nrm); TU.push(0, 0);
     const below = L - y, v1 = n.value2(x * 22, z * 22), v2 = n.fbm2(x * 4 + 9, z * 4, { octaves: 3 }), v3 = n.value2(x * 60, z * 60);
     let cc;
     if (below > 0.006) {
@@ -473,26 +479,7 @@ export function rainforestTerrainColor(shape) {
       cc = mix3(cc, c.mud, (1 - sm(0.0, 0.05, y - L - 0.016)) * 0.5);
       cc = mul3(cc, 0.9 + 0.2 * cl(0.5 + v3));
     }
-    return cc;
-  };
-}
-
-function buildTerrain(shape) {
-  const D = RAINFOREST_DIMS, L = D.level, grid = buildGrid(D.n), { gx, gz, N, hw, hd, r, dx } = grid;
-  const n = shape.noise, c = {};
-  for (const k in PAL) c[k] = col(PAL[k]);
-  const gy = new Float32Array(gx.length);
-  for (let k = 0; k < gx.length; k++) gy[k] = shape.height(gx[k], gz[k]);
-  const W = N + 1;
-  const TP = [], TN = [], TU = [], TC = [];
-  const colorAt = rainforestTerrainColor(shape);
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const k = j * W + i, x = gx[k], z = gz[k], y = gy[k];
-    const kl = j * W + Math.max(0, i - 1), kr = j * W + Math.min(N, i + 1), kd = Math.max(0, j - 1) * W + i, ku = Math.min(N, j + 1) * W + i;
-    const sx = (gy[kr] - gy[kl]) / Math.max(1e-6, gx[kr] - gx[kl]), sz = (gy[ku] - gy[kd]) / Math.max(1e-6, gz[ku] - gz[kd]);
-    const nrm = V.norm([-sx, 1, -sz]);
-    TP.push(x, y, z); TN.push(...nrm); TU.push(0, 0);
-    TC.push(...colorAt(x, z, y));
+    TC.push(...cc);
   }
   const TI = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = j * W + i; TI.push(q, q + 1, q + W + 1, q, q + W + 1, q + W); }
@@ -571,12 +558,9 @@ function bakeWaterData(shape, plunge) {
 
 // ───────────────────────────── the jungle ─────────────────────────────
 function buildJungle(shape, seed) {
-  // R and H are variables so that the extended world can run the same generators afterwards with its own random stream
-  // and its own (wider) height function — the block's own content is built first, with the block's stream, unchanged
-  let R = rng(seed + 11);
+  const R = rng(seed + 11);
   const D = RAINFOREST_DIMS, L = D.level, hw = D.slab.width / 2;
-  let H = shape.fast;
-  const nz = shape.noise;
+  const H = shape.fast, nz = shape.noise;
   const bark = new Batch(), rocks = new Batch();
   const Fs = new Batch(), F = new Batch();                // foliage: Fs casts shadows, F (ground cover) does not
   const c = {}; for (const k in PAL) c[k] = col(PAL[k]);
@@ -681,7 +665,7 @@ function buildJungle(shape, seed) {
     for (let b = 0; b < nB; b++) {
       const a0 = (b / nB) * Math.PI * 2 + R.s() * 0.35, hb = hB * R.r(0.7, 1.15);
       let re = reach * R.r(0.7, 1.2);
-      while (RIM && re > 0.03 && rrSdf(x + Math.cos(a0) * (rb + re), z + Math.sin(a0) * (rb + re), BOUND, BOUND, RAINFOREST_DIMS.slab.radius) > -0.05) re *= 0.9;
+      while (re > 0.03 && rrSdf(x + Math.cos(a0) * (rb + re), z + Math.sin(a0) * (rb + re), BOUND, BOUND, RAINFOREST_DIMS.slab.radius) > -0.05) re *= 0.9;
       const J = 10, S = 7, ids = [];
       for (let j = 0; j <= J; j++) {
         const v = j / J;                                  // 0 at the ground, 1 at the top of the fin
@@ -721,12 +705,11 @@ function buildJungle(shape, seed) {
       }
     }
   };
-  // o (extended world LOD): depth, clumpN, leafK (leaf size), mossK, epi (false: no epiphytes / aerial roots)
   const emergent = (x, z, Ht, crownR, rb, o = {}) => {
     const y0 = H(x, z) - 0.02, bc = col(o.bark || '#A39C8C');
     const lean = [R.s() * 0.04, 1, R.s() * 0.04];
     const spec = {
-      depth: o.depth ?? 4, seg: 30, trunkUp: 0.02, trunkWob: 0.015, up: 0.04, wob: 0.14, taper: 0.55, radK: 0.62, flare: 0.5, furrow: 0.04,
+      depth: 4, seg: 30, trunkUp: 0.02, trunkWob: 0.015, up: 0.04, wob: 0.14, taper: 0.55, radK: 0.62, flare: 0.5, furrow: 0.04,
       angle: [0.5, 0.95], lenK: [0.55, 0.75], along: [0.6, 1], limbK: crownR / Ht * 1.0, flat: 0.25, minLen: 0.02,
       kids: (d, trunk) => (trunk ? 6 : 3), paint: barkPaint(bc, 1),
     };
@@ -743,14 +726,14 @@ function buildJungle(shape, seed) {
     const cols = o.leaf || [col('#2E5A1E'), col('#3A6A24'), col('#456F28'), col('#335F22')];
     const ph = R() * 6;
     for (const t of sk.tips) {
-      clump(Fs, R, t, { n: o.clumpN ?? 58, size: 0.027 * (o.leafK ?? 1), aspect: 0.42, spread: [0.075, 0.045, 0.075], cols, centre, Rc: crownR, sway: 0.007, phase: ph, shade0: 0.36 });
+      clump(Fs, R, t, { n: o.clumpN ?? 58, size: 0.027, aspect: 0.42, spread: [0.075, 0.045, 0.075], cols, centre, Rc: crownR, sway: 0.007, phase: ph, shade0: 0.36 });
     }
     // perches for the macaws: the highest twig tips
     const top = sk.tips.slice().sort((a, b) => b.p[1] - a.p[1]).slice(0, 4);
     for (const t of top) perches.push([t.p[0], t.p[1] + 0.035, t.p[2]]);
     // epiphytes on the limbs and forks, lianas and aerial roots from the limbs
     for (const f of sk.forks) {
-      if (f.r < 0.012 || o.epi === false) continue;
+      if (f.r < 0.012) continue;
       const pick = R();
       if (pick < 0.45) bromeliad(V.add(f.p, [0, f.r * 0.6, 0]), R.r(0.05, 0.075), R() < 0.7);
       else if (pick < 0.75) birdsNest(V.add(f.p, [0, f.r * 0.5, 0]), R.r(0.06, 0.09));
@@ -758,12 +741,12 @@ function buildJungle(shape, seed) {
     }
     for (const l of sk.limbs) {
       if (l.r < 0.008 || l.depth === spec.depth) continue;
-      mossTufts(l.pts, l.r, Math.round(14 * (o.mossK ?? 1)));
-      if (o.epi !== false && R() < 0.35) aerialRoot(l.pts[Math.floor(l.pts.length * 0.6)], R.r(0.3, 0.9));
+      mossTufts(l.pts, l.r, 14);
+      if (R() < 0.35) aerialRoot(l.pts[Math.floor(l.pts.length * 0.6)], R.r(0.3, 0.9));
     }
-    mossTufts(sk.limbs[0].pts.slice(0, 6), rb * 0.9, Math.round(120 * (o.mossK ?? 1)));
+    mossTufts(sk.limbs[0].pts.slice(0, 6), rb * 0.9, 120);
     // a few epiphytes up the trunk
-    for (let i = 0; i < (o.epi === false ? 0 : 3); i++) {
+    for (let i = 0; i < 3; i++) {
       const u = R.r(0.35, 0.8), pts = sk.limbs[0].pts, idx = Math.floor(u * (pts.length - 1)), a = R() * 6.28;
       const q = V.add(pts[idx], [Math.cos(a) * rb * 0.8, 0, Math.sin(a) * rb * 0.8]);
       if (R() < 0.5) birdsNest(q, R.r(0.05, 0.07)); else bromeliad(q, R.r(0.04, 0.06), true);
@@ -790,30 +773,29 @@ function buildJungle(shape, seed) {
     for (const t of sk.tips) {
       if (sp.kind === 'cecropia') {
         // big palmate leaves on long petioles at the candelabra tips, silvery undersides (shader)
-        const nP = Math.max(3, Math.round(6 * (sp.tipK ?? 1)));   // tipK < 1: fewer, bigger leaves (extended-world LOD)
-        for (let i = 0; i < nP; i++) {
-          const a = (i / nP) * Math.PI * 2 + R() * 0.5;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + R() * 0.5;
           const pd = V.norm([Math.cos(a), R.r(-0.2, 0.5), Math.sin(a)]), pl = R.r(0.03, 0.05);
           const pp = V.add(t.p, V.scale(pd, pl));
           const nrm = V.norm([Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5]);
-          palmate(pp, nrm, R.r(0.045, 0.06) * (sp.leafK ?? 1), 8, sp.cols, ph);
+          palmate(pp, nrm, R.r(0.045, 0.06), 8, sp.cols, ph);
         }
       } else if (sp.kind === 'legume') {
         // feathery: many small leaflets in flat sprays
-        for (let s = 0; s < Math.max(1, Math.round(4 * (sp.tipK ?? 1))); s++) {
+        for (let s = 0; s < 4; s++) {
           const a = R() * 6.28, d = V.norm([Math.cos(a), 0.25, Math.sin(a)]);
           const pts = curve(V.add(t.p, [R.s() * 0.02, 0, R.s() * 0.02]), d, 0.07, 6, [0, -0.3, 0]);
           const sdv = sides(pts, [-Math.sin(a), 0, Math.cos(a)]);
           for (let i = 1; i < pts.length; i++) for (const sg of [-1, 1]) {
             const lc = mul3(R.pick(sp.cols), R.r(0.85, 1.1) * mix(0.6, 1, cl((pts[i][1] - centre[1]) / crownR + 0.6)));
-            leaf4(Fs, pts[i], V.norm(V.add(V.scale(sdv[i], sg), [0, -0.15, 0])), [0, 1, 0], 0.016 * (sp.leafK ?? 1), 0.005 * (sp.leafK ?? 1), mul3(lc, 0.75), lc, 0.008, ph + i * 0.05);
+            leaf4(Fs, pts[i], V.norm(V.add(V.scale(sdv[i], sg), [0, -0.15, 0])), [0, 1, 0], 0.016, 0.005, mul3(lc, 0.75), lc, 0.008, ph + i * 0.05);
           }
         }
       } else {
         clump(Fs, R, t, { n: sp.clumpN ?? 46, size: sp.leaf ?? 0.03, aspect: 0.42, spread: [0.07, 0.05, 0.07].map((v) => v * (sp.clumpK ?? 1)), cols: sp.cols, centre, Rc: crownR, sway: 0.008, phase: ph, shade0: 0.34 });
         if (sp.flush && R() < 0.4) clump(Fs, R, { ...t, p: V.add(t.p, [0, 0.03, 0]) }, { n: 10, size: 0.024, aspect: 0.4, spread: [0.035, 0.02, 0.035], cols: [col('#9A3E28'), col('#B0582E'), col('#8A4A2A')], centre, Rc: crownR, sway: 0.009, phase: ph, shade0: 0.8 });
         if (sp.flowers && R() < 0.8) {
-          for (let i = 0; i < Math.round(9 * (sp.tipK ?? 1)); i++) {
+          for (let i = 0; i < 9; i++) {
             const q = V.add(t.p, [R.s() * 0.05, R.r(0, 0.04), R.s() * 0.05]), fc = R.pick(sp.flowers);
             const nrm = V.norm([R.s() * 0.4, 1, R.s() * 0.4]);
             for (let pt = 0; pt < 5; pt++) { const a = pt * 1.2566 + R() * 0.2; leaf4(Fs, q, V.norm(V.cross(nrm, [Math.cos(a), 0, Math.sin(a)])), nrm, 0.011, 0.006, mul3(fc, 0.85), fc, 0.008, ph); }
@@ -822,15 +804,15 @@ function buildJungle(shape, seed) {
       }
     }
     for (const f of sk.forks) {
-      if (sp.epi === false || f.r < 0.009 || R() > 0.55) continue;
+      if (f.r < 0.009 || R() > 0.55) continue;
       const pick = R();
       if (pick < 0.5) bromeliad(V.add(f.p, [0, f.r * 0.6, 0]), R.r(0.04, 0.06), R() < 0.6);
       else if (pick < 0.75) birdsNest(V.add(f.p, [0, f.r * 0.5, 0]), R.r(0.045, 0.07));
       else orchid(V.add(f.p, [0, f.r * 0.5, 0]), V.norm([R.s(), 0, R.s()]));
     }
-    for (const l of sk.limbs) if (l.r > 0.008) mossTufts(l.pts, l.r, Math.round(8 * (sp.mossK ?? 1)));
-    mossTufts(sk.limbs[0].pts, rb * 0.95, Math.round(60 * (sp.mossK ?? 1)));
-    if (sp.epi !== false && R() < 0.6) aerialRoot(sk.limbs[Math.min(sk.limbs.length - 1, 1)].pts[3], R.r(0.2, 0.6));
+    for (const l of sk.limbs) if (l.r > 0.008) mossTufts(l.pts, l.r, 8);
+    mossTufts(sk.limbs[0].pts, rb * 0.95, 60);
+    if (R() < 0.6) aerialRoot(sk.limbs[Math.min(sk.limbs.length - 1, 1)].pts[3], R.r(0.2, 0.6));
     return { sk, centre };
   };
   function palmate(p, nrm, s, lobes, cols, ph) {
@@ -1028,12 +1010,12 @@ function buildJungle(shape, seed) {
     }
     occ.push([x, z, 0.08]);
   };
-  const groundFern = (x, z, s, o = {}) => {   // o: nFK, steps, perSeg, aspectK (extended-world LOD)
-    const y0 = H(x, z) - 0.003, ph = R() * 6, nF = Math.max(3, Math.round((7 + Math.floor(R() * 6)) * (o.nFK ?? 1)));
+  const groundFern = (x, z, s) => {
+    const y0 = H(x, z) - 0.003, ph = R() * 6, nF = 7 + Math.floor(R() * 6);
     const cols = R() < 0.5 ? [col('#4C8A2C'), col('#5A9632'), col('#3E7A26')] : [col('#5E8E2A'), col('#6E9A30'), col('#4E7E26')];
     for (let i = 0; i < nF; i++) {
       const a = i * 2.39996 + R() * 0.4;
-      frond([x, y0, z], V.norm([Math.cos(a), R.r(0.6, 1.6), Math.sin(a)]), s * R.r(0.8, 1.2), { cols, rachisC: col('#4E6E2A'), sway: 0.006, droop: 2.0, pinna: 0.26, aspect: 0.22 * (o.aspectK ?? 1), pdroop: 0.2, sweep: 0.5, ph: ph + i * 0.3, perSeg: o.perSeg ?? 2, steps: o.steps ?? 9, shade: 0.85 });
+      frond([x, y0, z], V.norm([Math.cos(a), R.r(0.6, 1.6), Math.sin(a)]), s * R.r(0.8, 1.2), { cols, rachisC: col('#4E6E2A'), sway: 0.006, droop: 2.0, pinna: 0.26, aspect: 0.22, pdroop: 0.2, sweep: 0.5, ph: ph + i * 0.3, perSeg: 2, steps: 9, shade: 0.85 });
     }
   };
   // prayer plant (Calathea): a low rosette of oval striped leaves on short petioles
@@ -1183,10 +1165,6 @@ function buildJungle(shape, seed) {
   tryPlace(70, 0.02, (x, z) => groundFern(x, z, R.r(0.05, 0.08)), (x, z) => nearCam(x, z) > 0.2, 1200);
   for (let i = 0; i < 1400; i++) { const x = R.r(-hw, hw), z = R.r(-hw, hw); if (inside(x, z) && dry(x, z) && free(x, z, 0.0)) seedling(x, z); }
   // selaginella / moss carpet: tiny bright leaves in patches over the floor and on the banks
-  const mossAt = (x, z, y, k = 1) => {
-    const a = R() * 6.28, mc = mul3(R.pick([c.moss, c.moss2, col('#5E8A2E'), col('#3E6626')]), R.r(0.8, 1.15));
-    leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0.35, Math.sin(a)], V.norm([R.s() * 0.4, 1, R.s() * 0.4]), R.r(0.008, 0.014) * k, 0.004 * k, mul3(mc, 0.7), mc, 0.0008, R() * 6);
-  };
   for (let i = 0, made = 0; i < 60000 && made < 22000; i++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
     if (!inside(x, z, 0.01)) continue;
@@ -1194,7 +1172,8 @@ function buildJungle(shape, seed) {
     if (y < L + 0.004) continue;
     const patch = nz.fbm2(x * 3.1 + 2, z * 3.1 - 7, { octaves: 3 }) + 0.35 * shape.wetness(x, z);
     if (patch < 0.05 + 0.25 * R()) continue;
-    mossAt(x, z, y);
+    const a = R() * 6.28, mc = mul3(R.pick([c.moss, c.moss2, col('#5E8A2E'), col('#3E6626')]), R.r(0.8, 1.15));
+    leaf4(F, [x, y + 0.002, z], [Math.cos(a), 0.35, Math.sin(a)], V.norm([R.s() * 0.4, 1, R.s() * 0.4]), R.r(0.008, 0.014), 0.004, mul3(mc, 0.7), mc, 0.0008, R() * 6);
     made++;
   }
   // epiphytes on the outcrop
@@ -1241,25 +1220,16 @@ function buildJungle(shape, seed) {
   }
   // leaf litter: dead leaves flat on the floor (browns, ochres, a few yellow and red)
   const litC = [col('#4E3A24'), col('#664A2A'), col('#4A3420'), col('#6E5630'), col('#5E3420'), col('#7E6634'), col('#3E3424')];
-  const litterAt = (x, z, y, k = 1) => {
-    const a = R() * 6.28, nrm = V.norm([R.s() * 0.25, 1, R.s() * 0.25]), lc = mul3(R.pick(litC), R.r(0.7, 1.05));
-    leaf4(F, [x, y + 0.0025, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.012, 0.024) * k, R.r(0.004, 0.008) * k, mul3(lc, 0.85), lc, 0, 0);
-  };
   for (let i = 0, made = 0; i < 40000 && made < 14000; i++) {
     const x = R.r(-hw, hw), z = R.r(-hw, hw);
     if (!inside(x, z, 0.012)) continue;
     const y = H(x, z);
     if (y < L + 0.006) continue;
-    litterAt(x, z, y);
+    const a = R() * 6.28, nrm = V.norm([R.s() * 0.25, 1, R.s() * 0.25]), lc = mul3(R.pick(litC), R.r(0.7, 1.05));
+    leaf4(F, [x, y + 0.0025, z], [Math.cos(a), 0, Math.sin(a)], nrm, R.r(0.012, 0.024), R.r(0.004, 0.008), mul3(lc, 0.85), lc, 0, 0);
     made++;
   }
-  // the generators, for the extended world (scenes/rainforest-extended.js): same species, painters and rules
-  const api = {
-    setRandom: (r) => { R = r; }, setHeight: (h) => { H = h; }, setRim: (on) => { RIM = on; }, rng,
-    emergent, canopyTree, SPEC, palm, treeFern, banana, heliconia, elephantEar, groundMonstera, groundFern, prayer, seedling, addRock,
-    liana, mossAt, litterAt, mossTufts, bromeliad, birdsNest, monsteraClimb, aerialRoot, c, trunks, crowns, occ, free, bark, rocks, Fs, F, L,
-  };
-  return { bark, rocks, Fs, F, crowns, perches, trunks, lipTop, api };
+  return { bark, rocks, Fs, F, crowns, perches, trunks, lipTop };
 }
 
 // waterfall ribbons from the lip to the pool (uv.x across, uv.y along 0..1)
@@ -1713,26 +1683,13 @@ function buildRainforestGeometry(seed) {
  * Build the rainforest diorama into `scene`.
  * opts: seed (3), floor (true), environment (true), wind (1), particles (1), flyers (1), autoUpdate (true),
  *       absorption (0.95), refraction (1), caustics (1.0)
- *       extended (false): the same world without the block-only parts, for scenes/rainforest-extended.js — no floor, no
- *         cut sides / bottom cap; the terrain surface and the pool / stream surface (top and glass walls) are left to
- *         the caller, which draws them from the same functions, the same flow texture (water.dataTex) and the same water
- *         uniform buffer (water.ubuf, so tap ripples reach it). Individual switches: floor, skirt, terrain, water.
- *       extend(api, geo) (extended mode): called after the block's own content is built and before it is meshed; it may
- *         run the block's generators (api: emergent, canopyTree, palm, ...) to add more of the same world into the same
- *         batches. Its return value is exposed as `extension`.
- *       shadowFit ({center, radius}); waterAt(x, z) -> bool: where a tap counts as water (default: the block's pool and
- *         stream).
- * Returns { update(t, dt), onPointer(e, vp), dispose(), items, ready, dims, stats, flyers, shape, geo, water, extension }.
+ * Returns { update(t, dt), onPointer(e, vp), dispose(), items, ready, dims, stats }.
  */
 export function createRainforest(engine, scene, opts = {}) {
   const seed = opts.seed ?? 3;
   const D = RAINFOREST_DIMS, base = D.base, wl = base + D.level;
   const geo = buildRainforestGeometry(seed);
   const J = geo.jungle;
-  const ext = !!opts.extended;
-  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
-  let extension = null;
-  if (opts.extend) { J.api.setRim(false); try { extension = opts.extend(J.api, geo); } finally { J.api.setRim(true); } }
   const items = [], ownBuffers = [], ownTextures = [], meshes = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); meshes.push(m); return it; };
   const dev = engine.device;
@@ -1741,10 +1698,10 @@ export function createRainforest(engine, scene, opts = {}) {
   const prevSoft = scene.shadow ? scene.shadow.softness : undefined, prevFit = scene.shadow ? scene.shadow.fit : undefined;
   if (opts.environment !== false) { scene.setEnvironment(RAINFOREST_ENV); if (scene.shadow) scene.shadow.softness = 2.6; }
   // foliage is drawn by the hooks, so the shadow map is fitted to the whole forest volume
-  if (scene.shadow) scene.shadow.fit = opts.shadowFit || { center: [0, base + 0.95, 0], radius: 1.95 };
-  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: PAL.floor, roughness: 0.94, castShadow: false });
-  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.9, specular: 0.5 }, at0);
-  if (want('skirt')) add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, at0);
+  if (scene.shadow) scene.shadow.fit = { center: [0, base + 0.95, 0], radius: 1.95 };
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: PAL.floor, roughness: 0.94, castShadow: false });
+  add(geo.terrain, { color: '#FFFFFF', roughness: 0.9, specular: 0.5 }, at0);
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, at0);
   const barkMesh = J.bark.mesh(0, true), rockMeshM = J.rocks.mesh(0, true);
   add(barkMesh, { color: '#FFFFFF', roughness: 0.86, specular: 0.45 }, at0);
   add(rockMeshM, { color: '#FFFFFF', roughness: 0.62, specular: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.3 }, at0);
@@ -1999,7 +1956,7 @@ export function createRainforest(engine, scene, opts = {}) {
     if (prevTrans) prevTrans(ctx);
     if (disposed) return;
     const p = ctx.pass;
-    if (waterPipe && want('water')) {
+    if (waterPipe) {
       p.setPipeline(waterPipe);
       p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, waterBG); p.setBindGroup(2, ctx.bindGroups.trans);
       draw(p, waterMesh);
@@ -2101,7 +2058,7 @@ export function createRainforest(engine, scene, opts = {}) {
     const ray = rayAt(e, vp); if (!ray) return false;
     const now = engine.time;
     const pw = hitY(ray, wl);
-    if (pw && (opts.waterAt ? opts.waterAt(pw[0], pw[1]) : rrSdf(pw[0], pw[1], 1.15, 1.15, D.slab.radius) < -0.01 && geo.shape.height(pw[0], pw[1]) < D.level - 0.004)) {
+    if (pw && rrSdf(pw[0], pw[1], 1.15, 1.15, D.slab.radius) < -0.01 && geo.shape.height(pw[0], pw[1]) < D.level - 0.004) {
       // the water: a ripple ring and a splash (consumed, so the press does not orbit)
       waterUni[28] = pw[0]; waterUni[29] = pw[1]; waterUni[30] = now; waterUni[31] = 1;
       dev.queue.writeBuffer(waterU, 112, waterUni, 28, 4);
@@ -2141,10 +2098,8 @@ export function createRainforest(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, items, ready, dims: D, stats, flyers, shape: geo.shape, geo, extension,
-    water: { dataTex, ubuf: waterU, uniforms: waterUni, rippleWGSL: RIPPLE } };
+  return { update, onPointer, dispose, items, ready, dims: D, stats, flyers };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _rainforestInternal = { buildRainforestGeometry, buildButterflyMesh, buildBirdMesh, FOLIAGE_WGSL, PARTICLE_WGSL, FALL_WGSL, FLY_WGSL,
-  makeShape, makePath, rrSdf, rawMesh, PAL, STREAM, POOL, OUTCROP, LIP };
+export const _rainforestInternal = { buildRainforestGeometry, buildButterflyMesh, buildBirdMesh, FOLIAGE_WGSL, PARTICLE_WGSL, FALL_WGSL, FLY_WGSL };

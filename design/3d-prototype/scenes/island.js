@@ -122,20 +122,16 @@ function makeShape(seed) {
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const cl = (x) => Math.max(0, Math.min(1, x));
 
-/**
- * Island terrain vertex colour: shelf → wet sand → dry sand ring → lush grass on the hill (rock on steep bits).
- * Shared by the block and the extended world (scenes/island-extended.js) so both colour the same ground the same way.
- * Returns (x, z, y, n, detail = 1) -> linear [r, g, b]; y above the slab bottom, n the unit normal, detail (0..1) scales
- * the fine colour noise (the extended world fades it on far, large cells).
- */
-export function islandTerrainColor(shape, pal) {
+/** Island colouring: shelf → wet sand → dry sand ring → lush grass on the hill (rock on steep bits). */
+function paintTerrain(mesh, shape, pal) {
   const { level } = COAST_DIMS;
   const col = (k) => E.color(pal[k]);
   const sand = col('sand'), wetS = col('wetSand'), bedC = col('seabed'), deepC = col('deepBed'), rockC = col('rock');
   const grass = col('grass'), grassD = col('grassDeep'), soil = col('soil');
-  return (x, z, y, n, detail = 1) => {
-    const ny = n[1];
-    const below = level - y, nn = shape.noise.value2(x * 18, z * 18) * detail, nb = shape.noise.value2(x * 6 + 4, z * 6);
+  const P = mesh.positions, N = mesh.normals, C = mesh.colors;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2], ny = N[i + 1];
+    const below = level - y, nn = shape.noise.value2(x * 18, z * 18), nb = shape.noise.value2(x * 6 + 4, z * 6);
     let c;
     if (below > 0.012) c = mix3(mix3(wetS, bedC, cl((below - 0.012) / 0.05)), deepC, cl((below - 0.07) / 0.2));
     else if (below > -0.02) c = mix3(wetS, sand, cl((-below + 0.012) / 0.032));
@@ -146,17 +142,7 @@ export function islandTerrainColor(shape, pal) {
     }
     c = mix3(c, rockC, cl((0.82 - ny) / 0.1) * cl((y - level + 0.01) / 0.03));
     const v = 1 + 0.05 * nn;
-    return [c[0] * v, c[1] * v, c[2] * v];
-  };
-}
-
-/** Island colouring of the block's terrain mesh (islandTerrainColor per vertex). */
-function paintTerrain(mesh, shape, pal) {
-  const color = islandTerrainColor(shape, pal);
-  const P = mesh.positions, N = mesh.normals, C = mesh.colors;
-  for (let i = 0; i < P.length; i += 3) {
-    const c = color(P[i], P[i + 2], P[i + 1], [N[i], N[i + 1], N[i + 2]]);
-    C[i] = c[0]; C[i + 1] = c[1]; C[i + 2] = c[2];
+    C[i] = c[0] * v; C[i + 1] = c[1] * v; C[i + 2] = c[2] * v;
   }
   return mesh;
 }
@@ -179,9 +165,8 @@ function orient(P, I, want) {
 /**
  * One palm in local space (base at the origin). Returns { trunk, fronds, nuts } meshes.
  * h = height, lean = [dx, dz] horizontal offset of the crown, turn = frond rotation offset.
- * q (optional, the extended world's far palms): { radial (12), segments (40), frondSeg (22), nutDetail (2) } — same shape.
  */
-function buildPalm(h, lean, turn, rng, pal, q = {}) {
+function buildPalm(h, lean, turn, rng, pal) {
   const trunkC = E.color(pal.trunk), trunkD = E.color(pal.trunkDark);
   // gently curved trunk: leans more near the top (a bow)
   const pts = [];
@@ -190,7 +175,7 @@ function buildPalm(h, lean, turn, rng, pal, q = {}) {
     pts.push([lean[0] * b, h * u, lean[1] * b]);
   }
   const crown = pts[5];
-  const trunk = E.loft(pts, { radius: (u) => 0.019 * (1 - 0.42 * u) + 0.008 * Math.exp(-u * 14), radialSegments: q.radial ?? 12, segments: q.segments ?? 40,
+  const trunk = E.loft(pts, { radius: (u) => 0.019 * (1 - 0.42 * u) + 0.008 * Math.exp(-u * 14), radialSegments: 12, segments: 40,
     color: (p) => {   // ring scars: dark bands that thin towards the crown
       const y = p[1] / h, ring = 0.5 + 0.5 * Math.sin(y * 70);
       return mix3(trunkC, trunkD, Math.pow(ring, 4) * 0.7 + 0.15 * y);
@@ -199,7 +184,7 @@ function buildPalm(h, lean, turn, rng, pal, q = {}) {
   // leaf fans: a folded strip per frond with saw-toothed edges (leaflets), arching up then drooping
   const leafC = E.color(pal.leaf), tipC = E.color(pal.leafTip);
   const FP = [], FU = [], FC = [], FI = [];
-  const NF = 9, SEG = q.frondSeg ?? 22;
+  const NF = 9, SEG = 22;
   for (let f = 0; f < NF; f++) {
     const phi = turn + (f / NF) * Math.PI * 2 + (rng.rand() - 0.5) * 0.45;
     const young = f % 3 === 0;
@@ -214,7 +199,7 @@ function buildPalm(h, lean, turn, rng, pal, q = {}) {
       const u = i / SEG, s = spine(u);
       const tan = V.norm(V.sub(spine(Math.min(1, u + 0.02)), spine(Math.max(0, u - 0.02))));
       const env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.08)), 0.65);
-      const tooth = (SEG === 22 ? i % 2 : Math.round(i * 22 / SEG) % 2) ? 1 : 0.45;
+      const tooth = i % 2 ? 1 : 0.45;
       const w = W * env * tooth;
       const c = mix3(leafC, tipC, Math.pow(u, 1.4) * 0.8 + (young ? 0.15 : 0));
       // spine lifted slightly, leaflet tips fold down and sweep forward
@@ -236,7 +221,7 @@ function buildPalm(h, lean, turn, rng, pal, q = {}) {
   const fronds = E.computeNormals(rawMesh(FP, new Array(FP.length).fill(0), FU, FC, FI));
 
   // coconuts tucked under the crown
-  const nut = E.icosphere({ radius: 0.011, detail: q.nutDetail ?? 2 });
+  const nut = E.icosphere({ radius: 0.011, detail: 2 });
   const nuts = [];
   for (let k = 0; k < 3; k++) {
     const a = turn + k * 2.1 + 0.4;
@@ -246,16 +231,14 @@ function buildPalm(h, lean, turn, rng, pal, q = {}) {
   return { trunk, fronds, nuts: nutsM, crown };
 }
 
-/** Bush clusters (three displaced blobs each). bushes = [[x, z, r], ...] (default: the block's); i0 offsets the shape phase. */
-function buildBushes(shape, pal, seed, bushes = BUSHES, i0 = 0, detail = 2) {
+function buildBushes(shape, pal, seed) {
   const rng = E.makeNoise(seed);
   const list = [];
-  bushes.forEach(([x, z, r], i) => {
-    i += i0;
+  BUSHES.forEach(([x, z, r], i) => {
     for (let k = 0; k < 3; k++) {
       const a = i * 1.7 + k * 2.2, rr = r * (k ? 0.62 : 1);
       const px = x + (k ? Math.cos(a) * r * 0.8 : 0), pz = z + (k ? Math.sin(a) * r * 0.8 : 0);
-      const m = E.icosphere({ radius: rr, detail, displace: (v) => 0.16 * rng.simplex3(v[0] * 2.6 + i * 5 + k, v[1] * 2.6, v[2] * 2.6) });
+      const m = E.icosphere({ radius: rr, detail: 2, displace: (v) => 0.16 * rng.simplex3(v[0] * 2.6 + i * 5 + k, v[1] * 2.6, v[2] * 2.6) });
       list.push(E.transformMesh(m, E.mat4.trs([px, shape.height(px, pz) + rr * 0.35, pz], [0, a, 0], [1, 0.68, 1])));
     }
   });
@@ -268,14 +251,7 @@ function buildBushes(shape, pal, seed, bushes = BUSHES, i0 = 0, detail = 2) {
  * Build the island diorama into `scene`.
  * opts: palette (partial ISLAND_PALETTE), seed, floor (true), environment (true), palms (true), autoUpdate (true),
  *       swell (amplitude, default 0.003), absorption, refraction, caustics, sway (palm sway, default 1)
- *       extended (false): the same world without the block-only parts, for scenes/island-extended.js — no floor,
- *         no cut faces / bottom cap, no glass walls; the terrain surface and the sea surface are left to the caller
- *         (terrain: false, water: false by default in this mode) while the sim, rocks, bushes and palms stay.
- *         Individual switches: skirt, walls, terrain, water, floor (each true unless extended).
- *       rockDetail (2), rockFlat (true), bushDetail (2): icosphere detail / faceting of rocks and bush blobs
- *         (same placement and displacement).
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), sim, items, ready, dims,
- *           shape, geo, pal, simTex, wet, inside, blockers, hitWater(event, viewport) -> [x, z] | null }.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), sim, items, ready, dims }.
  */
 export function createIsland(engine, scene, opts = {}) {
   // island defaults; a user `sand` / `water` still retints the derived keys (wet sand, cut, sea bed, shallow) as in coast
@@ -284,24 +260,22 @@ export function createIsland(engine, scene, opts = {}) {
   const D = COAST_DIMS, base = D.base, level = D.level;
   const seed = opts.seed ?? 11;
   const shape = makeShape(seed);
-  const ext = !!opts.extended;
-  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
-  const geo = buildGeometry(shape, pal, ext ? { skirt: want('skirt'), sea: want('water'), walls: want('walls') } : {});
+  const geo = buildGeometry(shape, pal);
   paintTerrain(geo.terrain, shape, pal);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
   if (opts.environment !== false) scene.setEnvironment(ISLAND_ENV);
-  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
-  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.84 }, { position: [0, base, 0] });
-  if (want('skirt') && geo.skirt) add(geo.skirt, { color: '#FFFFFF', roughness: 0.88 }, { position: [0, base, 0] });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
+  add(geo.terrain, { color: '#FFFFFF', roughness: 0.84 }, { position: [0, base, 0] });
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.88 }, { position: [0, base, 0] });
 
   // rocks (also block the sea where they rise above the water)
   const rockRng = E.makeNoise(seed + 31);
   const blockers = [];
   ISLAND_ROCKS.forEach(([x, z, rad, sy, lift], i) => {
     if (!sy) sy = Math.max(1, (level + 0.1 - shape.height(x, z)) / (rad * (1 + lift)));
-    const m = E.icosphere({ radius: rad, detail: opts.rockDetail ?? 2, flat: opts.rockFlat ?? true, displace: (v) => 0.22 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
+    const m = E.icosphere({ radius: rad, detail: 2, flat: true, displace: (v) => 0.22 * rockRng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
     const stack = sy > 1.5;
     const tr = { position: [x, base + shape.height(x, z) + rad * sy * lift, z], scale: [1.15, sy, 1],
       rotation: stack ? [0.04 * i, i * 1.3, 0.03] : [0.2 * i, i * 1.3, 0.1 * i] };
@@ -313,7 +287,7 @@ export function createIsland(engine, scene, opts = {}) {
   });
 
   // vegetation
-  add(buildBushes(shape, pal, seed + 5, BUSHES, 0, opts.bushDetail ?? 2), { color: '#FFFFFF', roughness: 0.86, specular: 0.5 }, { position: [0, base, 0] });
+  add(buildBushes(shape, pal, seed + 5), { color: '#FFFFFF', roughness: 0.86, specular: 0.5 }, { position: [0, base, 0] });
   const palms = [];
   if (opts.palms !== false) {
     const rng = E.makeNoise(seed + 17);
@@ -389,9 +363,7 @@ export function createIsland(engine, scene, opts = {}) {
 
   let pipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('island: ' + m); console.error('[island] ' + m); };
-  const drawWater = want('water');
   const ready = (async () => {
-    if (!drawWater) return true;   // extended mode: the caller draws the sea from simTex
     if (PATCH_MISSING.length) console.warn('[island] coast water shader changed; patch not applied: ' + PATCH_MISSING.join(', '));
     const code = E.WGSL.frame + E.WGSL.trans + ISLAND_WATER_WGSL;
     const mod = dev.createShaderModule({ label: 'island-water', code });
@@ -422,13 +394,13 @@ export function createIsland(engine, scene, opts = {}) {
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipe || !drawWater) return;
+    if (!pipe) return;
     const p = ctx.pass, g = engine.upload(geo.sea);
     p.setPipeline(pipe);
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
   };
-  if (drawWater) scene.onTransparent = onTransparent;
+  scene.onTransparent = onTransparent;
 
   // ── per-frame ──
   const sway = opts.sway ?? 1;
@@ -506,9 +478,8 @@ export function createIsland(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, sim, items, ready, dims: D,
-    shape, geo, pal, simTex, wet, inside, blockers, hitWater };
+  return { update, onPointer, dispose, sim, items, ready, dims: D };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _islandInternal = { makeShape, paintTerrain, buildPalm, buildBushes, BUSHES, ISLAND_WATER_WGSL };
+export const _islandInternal = { makeShape, paintTerrain, buildPalm, buildBushes };

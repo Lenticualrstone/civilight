@@ -192,32 +192,20 @@ function buildGrid() {
   return { gx, gz, ring, quadIdx, hw, hd, r, dx, dz };
 }
 
-/**
- * Per-vertex snow colour (linear rgb) from raw(x, z) = { env, crest, bank }: scoured hollows, bright crests, the drift
- * bank. Shared by the block and scenes/snowfield-extended.js.
- */
-export function snowfieldTerrainColor(shape, pal) {
+function buildTerrain(shape, grid, pal) {
   const c = (k) => E.color(pal[k]);
   const snow = c('snow'), crest = c('crest'), hollow = c('hollow'), bank = c('bank');
-  const nz = shape.noise;
-  return (x, z, q) => {
-    let col = mix3(hollow, snow, sm(0.0, 0.35, q.env + 0.15));
-    col = mix3(col, crest, 0.7 * q.crest);
-    col = mix3(col, bank, 0.5 * q.bank);
-    const g = 1 + 0.018 * nz.fbm2(x * 7 + 2, z * 7, { octaves: 2 });
-    return [col[0] * g, col[1] * g, col[2] * g];
-  };
-}
-
-function buildTerrain(shape, grid, pal) {
-  const color = snowfieldTerrainColor(shape, pal);
-  const H = shape.height, e = 0.004;
+  const H = shape.height, e = 0.004, nz = shape.noise;
   const P = [], N = [], U = [], C = [];
   for (let k = 0; k < grid.gx.length; k++) {
     const x = grid.gx[k], z = grid.gz[k], q = shape.raw(x, z);
     const nn = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     P.push(x, q.y, z); N.push(...nn); U.push(q.crest, q.bank);
-    C.push(...color(x, z, q));
+    let col = mix3(hollow, snow, sm(0.0, 0.35, q.env + 0.15));
+    col = mix3(col, crest, 0.7 * q.crest);
+    col = mix3(col, bank, 0.5 * q.bank);
+    const g = 1 + 0.018 * nz.fbm2(x * 7 + 2, z * 7, { octaves: 2 });
+    C.push(col[0] * g, col[1] * g, col[2] * g);
   }
   const I = grid.quadIdx.slice();
   orient(P, I, () => [0, 1, 0]);
@@ -492,25 +480,6 @@ struct BzOut {
 }
 `;
 
-/**
- * Extended storm (scenes/snowfield-extended.js): the same flakes and puffs in a larger wrap box centred on (cx, cz)
- * (half size L instead of 2.2), faded at the wrap box edges, near the camera and with distance instead of around the
- * footprint, so the blizzard covers the whole frame.
- */
-function extendBlizzardWgsl(code, { cx, cz, L, near = 0.25, far = [3.5, 8.0] }) {
-  const f = (v) => (+v).toFixed(4);
-  const swap = (a, b) => { if (!code.includes(a)) throw new Error('blizzard wgsl: missing ' + a); code = code.split(a).join(b); };
-  swap('let L = 2.2;', 'let L = ' + f(L) + ';');
-  swap('let xz = wd * s + sd * tt;', 'let xz = wd * s + sd * tt + vec2f(' + f(cx) + ', ' + f(cz) + ');');
-  swap('a *= 1.0 - smoothstep(select(0.0, -0.1, isHaze), select(0.55, 0.15, isHaze), bzRR(v.wp.xz));',
-    'let bq = v.wp.xz - vec2f(' + f(cx) + ', ' + f(cz) + ');\n' +
-    '  let bS = abs(dot(bq, BZ.wind.xy));\n  let bT = abs(dot(bq, vec2f(-BZ.wind.y, BZ.wind.x)));\n' +
-    '  a *= (1.0 - smoothstep(' + f(L - 0.8) + ', ' + f(L) + ', bS)) * (1.0 - smoothstep(' + f(L - 0.6) + ', ' + f(L) + ', bT));');
-  swap('a *= mix(1.0, 0.5, smoothstep(6.0, 9.5, selfD));',
-    'a *= (1.0 - smoothstep(' + f(far[0]) + ', ' + f(far[1]) + ', selfD) * select(0.85, 0.4, isHaze)) * smoothstep(' + f(near) + ', ' + f(near * 2.5) + ', selfD);');
-  return code;
-}
-
 function createBlizzard(engine, cfg) {
   const dev = engine.device, label = cfg.label || 'snowfield-blizzard';
   const nF = cfg.flakes ?? 24000, nH = cfg.puffs ?? 140, count = nF + nH;
@@ -532,7 +501,7 @@ function createBlizzard(engine, cfg) {
   const report = (m) => { E.gpuErrors.push(label + ': ' + m); console.error('[' + label + '] ' + m); };
   const ready = (async () => {
     try {
-      const m = dev.createShaderModule({ label, code: E.WGSL.frame + E.WGSL.trans + (cfg.region ? extendBlizzardWgsl(BLIZZARD_WGSL, cfg.region) : BLIZZARD_WGSL) });
+      const m = dev.createShaderModule({ label, code: E.WGSL.frame + E.WGSL.trans + BLIZZARD_WGSL });
       const info = await m.getCompilationInfo();
       let bad = false;
       for (const x of info.messages) { const s = `wgsl ${x.type} L${x.lineNum}:${x.linePos} ${x.message}`; if (x.type === 'error') { bad = true; report(s); } else console.warn('[' + label + '] ' + s); }
@@ -579,17 +548,12 @@ function createBlizzard(engine, cfg) {
  *       drift (1; ground drift sheets and spindrift, 0 = off), speed (1; wind speed of both; setSpeed() later changes
  *       the airborne snow only), haze (1; whiteout puffs, 0 = off),
  *       iceDepth (0.2; blue absorption distance), ice (true; pressure ridge and blocks),
- *       floor (true), environment (true), autoUpdate (true),
- *       extended (false): the same world without the block-only parts, for scenes/snowfield-extended.js — no floor, no
- *         side cut / bottom cap, no terrain surface (the extended world draws one grid that holds the block's own
- *         vertices). With `storm` = { cx, cz, L, top, flakes, puffs, near, far } the blizzard fills a larger wrap box
- *         around the view (same flakes, density kept per volume); with `driftRegion` = { cx, cz, hw, hd, r, height,
- *         crest, scale, nh } the ground drift covers that region over the given surface.
+ *       floor (true), environment (true), autoUpdate (true)
  * Returns { update(t, dt), setBlizzard(v), setDrift(v), setSpeed(v), dispose(), items, ready, dims, shape }.
  */
 export function createSnowfield(engine, scene, opts = {}) {
   const pal = { ...SNOWFIELD_PALETTE, ...(opts.palette || {}) };
-  const D = SNOWFIELD_DIMS, base = D.base, seed = opts.seed ?? 4, ext = !!opts.extended;
+  const D = SNOWFIELD_DIMS, base = D.base, seed = opts.seed ?? 4;
   const shape = makeShape(seed);
   const grid = buildGrid();
   const terrain = buildTerrain(shape, grid, pal);
@@ -597,11 +561,9 @@ export function createSnowfield(engine, scene, opts = {}) {
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
   if (opts.environment !== false) { scene.setEnvironment(SNOWFIELD_ENV); if (scene.shadow) scene.shadow.softness = 4; }   // overcast: soft shadows
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
-  if (!ext) {
-    add(terrain, { color: '#FFFFFF', roughness: 0.82, specular: 0.55 }, { position: [0, base, 0] });
-    add(buildSkirt(shape, grid, terrain, pal), { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
-  }
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
+  add(terrain, { color: '#FFFFFF', roughness: 0.82, specular: 0.55 }, { position: [0, base, 0] });
+  add(buildSkirt(shape, grid, terrain, pal), { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
   if (opts.ice !== false) {
     const ice = buildIce(shape, seed);
     const iceMat = {
@@ -619,22 +581,18 @@ export function createSnowfield(engine, scene, opts = {}) {
   const hw = D.slab.width / 2, hd = D.slab.depth / 2, r = D.slab.radius;
   const fc = E.color(pal.flake);
   // low drift: saltation, spindrift off the sastrugi crests, snow sheets skimming the plain
-  const dr = ext && opts.driftRegion, dk = dr ? dr.scale ?? 1 : 1;
   const drift = createSandWind(engine, {
-    label: 'snowfield-drift', hw: dr ? dr.hw : hw, hd: dr ? dr.hd : hd, r: dr ? dr.r : r, base, cx: dr ? dr.cx : 0, cz: dr ? dr.cz : 0, nh: dr ? dr.nh : undefined,
-    height: dr ? dr.height : shape.height,
-    crest: dr ? dr.crest : (x, z) => Math.min(1, shape.raw(x, z).crest * 1.2),
+    label: 'snowfield-drift', hw, hd, r, base,
+    height: shape.height,
+    crest: (x, z) => Math.min(1, shape.raw(x, z).crest * 1.2),
     wind: WIND, color: fc.map((v) => v * 1.7), strength: opts.drift ?? 1, speed: 1.6 * (opts.speed ?? 1), seed: seed + 9,
     lift: 1.6, shadeFloor: 0.75, glintShare: 0, glint: 0, sheets: 2.2,
-    counts: { salt: Math.round(3400 * dk), plume: Math.round(2200 * dk), sheet: Math.round(260 * dk) }, tries: dr ? 400000 * dk : undefined,
+    counts: { salt: 3400, plume: 2200, sheet: 260 },
   });
   // airborne blizzard
-  const st = ext && opts.storm, vk = st ? (st.L / 2.2) ** 2 * ((st.top ?? D.top) / D.top) : 1;   // keep the flake density per volume
   const bliz = createBlizzard(engine, {
     hw, hd, r, base, wind: WIND, color: fc, strength: opts.blizzard ?? 1, speed: opts.speed ?? 1,
-    top: base + (st ? st.top ?? D.top : D.top), bottom: base + 0.03, haze: 0.15 * (opts.haze ?? 1),   // low bottom: streaks also pass in front of the sides
-    flakes: st ? st.flakes ?? Math.round(24000 * vk) : undefined, puffs: st ? st.puffs ?? Math.round(140 * vk) : undefined,
-    region: st || null,
+    top: base + D.top, bottom: base + 0.03, haze: 0.15 * (opts.haze ?? 1),   // low bottom: streaks also pass in front of the sides
   });
 
   let disposed = false;
@@ -672,8 +630,8 @@ export function createSnowfield(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, setBlizzard, setDrift, setSpeed, dispose, items, ready, dims: D, shape, pal, stats: { flakes: bliz.count, drift: drift.count } };
+  return { update, setBlizzard, setDrift, setSpeed, dispose, items, ready, dims: D, shape };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _snowfieldInternal = { makeShape, buildGrid, buildTerrain, buildSkirt, buildIce, ridgeInfo, slabOutline, groundMin, ridgeProfile, rrSdf, WIND, RIDGE };
+export const _snowfieldInternal = { makeShape, buildGrid, buildTerrain, buildSkirt, buildIce, ridgeInfo };

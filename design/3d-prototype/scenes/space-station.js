@@ -1101,9 +1101,7 @@ struct PfOut { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1
 /**
  * Build the space-station diorama into `scene`.
  * opts: seed (7), environment (true), planet (true; the space backdrop pass), stars (true), astronaut (true),
- *       spin (1; planet drift speed), glow (1; window / nav light strength), autoUpdate (true),
- *       planetGeom ({centre, radius, atmosphere} overrides of SPACE_STATION_DIMS.planet), extend (fn(K, {seed}): appends
- *       more structure to the batches before the meshes are made; used by scenes/space-station-extended.js)
+ *       spin (1; planet drift speed), glow (1; window / nav light strength), autoUpdate (true)
  * Returns { update(t, dt), onPointer(event, viewport) -> false, dispose(), items, lights, ready, dims, vertexCount }.
  */
 export function createSpaceStation(engine, scene, opts = {}) {
@@ -1126,9 +1124,6 @@ export function createSpaceStation(engine, scene, opts = {}) {
   // ── static station ──
   const st = buildStation(seed);
   const K = st.K;
-  // extended background (scenes/space-station-extended.js): more station structure appended to the same batches (same
-  // materials) before the meshes are made; the block's own station above is untouched
-  if (typeof opts.extend === 'function') opts.extend(K, { seed });
   add(K.white.mesh(), { color: '#FFFFFF', roughness: 0.7, specular: 0.8 });
   add(K.metal.mesh(), { color: '#FFFFFF', roughness: 0.36, metal: 1 });
   add(K.paint.mesh(), { color: '#FFFFFF', roughness: 0.55 });
@@ -1236,7 +1231,7 @@ export function createSpaceStation(engine, scene, opts = {}) {
   const puffMesh = buildPuffs(seed + 202);
   const U = new Float32Array(48);
   const ubuf = dev.createBuffer({ label: 'space-station', size: U.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const P = { ...D.planet, ...(opts.planetGeom || {}) }, ray = E.color('#2F6CFF');
+  const P = D.planet, ray = E.color('#2F6CFF');
   U.set([P.centre[0], P.centre[1], P.centre[2], P.radius], 0);
   U.set([P.atmosphere, 0, opts.stars === false ? 0 : 1, 1], 4);
   const ax = V.norm([0.9, 0.22, -0.4]);   // spin axis roughly level: the station flies over mid latitudes
@@ -1385,12 +1380,8 @@ export function createSpaceStation(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  // parts: the rotating outboard arrays (the extended background continues them with the same attitude)
-  const parts = { sides, pair, cellMat, aim: () => aim, root: H };
-  return { update, onPointer, dispose, items, lights, ready, dims: D, vertexCount, parts };
+  return { update, onPointer, dispose, items, lights, ready, dims: D, vertexCount };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _spaceStationInternal = { buildStation, wingPair, buildArm, buildAstronaut, buildStars, panelBox, moduleShell, foilPatch, SPACE_WGSL, aimFor,
-  addModule, addPort, lattice, rod, poly, buildDish, buildCapsule, buildRadiator, Batch, COL, TRUSS, WING_X, R_M, SUN, mulM, T, alignY, crinkle3, gridMesh, NZ,
-  ROT_Y_TO_Z, ROT_Y_TO_NZ, ROT_Y_TO_X, ROT_Z_TO_X, ROT_Z_TO_NX };
+export const _spaceStationInternal = { buildStation, wingPair, buildArm, buildAstronaut, buildStars, panelBox, moduleShell, foilPatch, SPACE_WGSL, aimFor };

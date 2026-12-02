@@ -167,7 +167,7 @@ function makePath() {
     const i = Math.min(GN - 1, Math.floor(fx)), j = Math.min(GN - 1, Math.floor(fz)), u = fx - i, v = fz - j;
     const k = j * (GN + 1) + i, k2 = k + GN + 1;
     const d = (gd[k] * (1 - u) + gd[k + 1] * u) * (1 - v) + (gd[k2] * (1 - u) + gd[k2 + 1] * u) * v;
-    if (d < 0.16 || x < G0 || z < G0 || x > G0 + 2.4 || z > G0 + 2.4) return exact(x, z);   // (outside the grid: only the extended world asks)
+    if (d < 0.16) return exact(x, z);
     const s0 = (gs[k] * (1 - u) + gs[k + 1] * u) * (1 - v) + (gs[k2] * (1 - u) + gs[k2 + 1] * u) * v;
     return [d, s0];
   };
@@ -209,7 +209,6 @@ function makeShape(seed) {
     let top = 0;
     for (const L of lbins[lcell(z) * LB + lcell(x)]) {
       const dx = x - L.x, dz = z - L.z;
-      if (dx * dx + dz * dz > 1.7 * L.rx * L.rx) continue;   // d ≥ 0.85·|Δ|/rx > 1.1: no contribution (pure speed-up)
       const u = (dx * L.ca + dz * L.sa) / L.rx, v = (-dx * L.sa + dz * L.ca) / L.rz;
       const d = Math.hypot(u, v) * (1 + 0.15 * n.simplex2(x * 9 + L.x * 5, z * 9));
       if (d < 1.1) top = Math.max(top, L.h * sm(1.0, 0.72, d) + 0.002 * (1 - d));
@@ -1006,11 +1005,7 @@ struct SO {
  * opts: palette (partial LAVA_PALETTE), seed (4), floor (true), environment (true), autoUpdate (true),
  *       flow (lava flow speed multiplier, 1), glow (lava emission multiplier, 1), plate (crust plate size, 0.034),
  *       light (lava light intensity multiplier, 1), haze (0.4), fx (particle density multiplier, 1), shimmer (true)
- *       extended (false): the same world without the block-only parts, for scenes/lava-field-extended.js — no floor and
- *         no cut sides / bottom cap; the caller adds its outer meshes with addMeshes({ terrain, lava }) (world space,
- *         drawn with the block's own terrain and lava shaders) and may add particle sources / vents with addFx().
- * Returns { update(t, dt), onPointer(event, viewport) -> false, dispose(), items, lights, ready, dims }
- *         (+ in extended mode: shape, pal, geo, addMeshes, addFx).
+ * Returns { update(t, dt), onPointer(event, viewport) -> false, dispose(), items, lights, ready, dims }.
  */
 export function createLavaField(engine, scene, opts = {}) {
   const pal = { ...LAVA_PALETTE, ...(opts.palette || {}) };
@@ -1025,10 +1020,9 @@ export function createLavaField(engine, scene, opts = {}) {
   const R = rng(seed + 9);
 
   if (opts.environment !== false) scene.setEnvironment(LAVA_ENV);
-  const ext = !!opts.extended;
-  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
+  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
   const proxyIt = add(geo.proxy, { color: '#FFFFFF', roughness: 0.6, specular: 0.6 }, { position: T0 });
-  if (!ext) add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: T0 });
+  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: T0 });
   add(rocks.clinker, { color: '#FFFFFF', roughness: 0.88, specular: 0.6 }, { position: T0 });
   add(rocks.glass, { color: '#0C0B10', roughness: 0.08, specular: 1, clearcoat: 1, clearcoatRoughness: 0.04 }, { position: T0 });
   add(rocks.sulphur, { color: '#FFFFFF', roughness: 0.55, specular: 0.8, emissive: '#3A2C00', emissiveStrength: 0.25 }, { position: T0 });
@@ -1071,7 +1065,6 @@ export function createLavaField(engine, scene, opts = {}) {
     ...[0.1, 0.45, 0.58].map((s) => { const p = shape.path.at(s).p; return [p[0], lavaAt(s) + 0.005, p[1], 0.05]; }),
   ];
   const nShim = opts.shimmer === false ? 0 : srcs.length * 3;
-  let extraVents = null;
   const FXd = new Float32Array(16 + 32 + 16 + 16 + 4);
   const bursts = [[0, -100, 0, -100], [0, -100, 0, -100], [0, -100, 0, -100], [0, -100, 0, -100]], bkind = [0, 0, 0, 0];
   const windDir = V.norm([0.6, 0, -0.35]);
@@ -1081,8 +1074,7 @@ export function createLavaField(engine, scene, opts = {}) {
     FXd.set([windDir[0], windDir[2], 0.035, 0], 8);
     FXd.set([FOUNT.x, D.lake + base + 0.012, FOUNT.z, 1], 12);
     srcs.forEach((s, i) => FXd.set([s[0], s[1] + base, s[2], s[3]], 16 + i * 4));
-    if (extraVents) extraVents.forEach((v, i) => FXd.set(v, 48 + i * 4));
-    else VENTS.forEach(([x, z, k], i) => FXd.set([x, shape.ground(x, z) + base - 0.01, z, k], 48 + i * 4));
+    VENTS.forEach(([x, z, k], i) => FXd.set([x, shape.ground(x, z) + base - 0.01, z, k], 48 + i * 4));
     bursts.forEach((b, i) => FXd.set(b, 64 + i * 4));
     FXd.set(bkind, 80);
     dev.queue.writeBuffer(fxU, 0, FXd);
@@ -1098,7 +1090,6 @@ export function createLavaField(engine, scene, opts = {}) {
   const terrW = E.transformMesh(geo.terrain, M4.translation(T0));
   const lavaW = E.transformMesh(lavaMesh, M4.translation(T0));
   meshes.push(terrW, lavaW);
-  const terrDraw = [terrW], lavaDraw = [lavaW];
 
   let terrPipe = null, lavaPipe = null, fxPipe = null, shimPipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('lava-field: ' + m); console.error('[lava-field] ' + m); };
@@ -1166,8 +1157,8 @@ export function createLavaField(engine, scene, opts = {}) {
     if (prevOpaque) prevOpaque(ctx);
     if (disposed) return;
     const p = ctx.pass;
-    if (terrPipe) { p.setPipeline(terrPipe); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, engine.emptyBindGroup); for (const m of terrDraw) draw(p, m); }
-    if (lavaPipe) { p.setPipeline(lavaPipe); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, lBG); for (const m of lavaDraw) draw(p, m); }
+    if (terrPipe) { p.setPipeline(terrPipe); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, engine.emptyBindGroup); draw(p, terrW); }
+    if (lavaPipe) { p.setPipeline(lavaPipe); p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, lBG); draw(p, lavaW); }
   };
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
@@ -1272,26 +1263,8 @@ export function createLavaField(engine, scene, opts = {}) {
   };
 
   void proxyIt; void R;
-  const out = { update, onPointer, dispose, items, lights, ready, dims: D, burst };
-  if (ext) {
-    Object.assign(out, { shape, pal, geo, rocks,
-      addMeshes: ({ terrain: tm, lava: lm } = {}) => {
-        if (tm) { terrDraw.push(tm); meshes.push(tm); }
-        if (lm) { lavaDraw.push(lm); meshes.push(lm); }
-        scene.changed();
-      },
-      /** extra smoke / steam sources ([x, y, z (world), radius], up to 8 in all) and vents ([x, z, strength], up to 4) */
-      addFx: ({ sources = [], vents = [] } = {}) => {
-        for (const s2 of sources) if (srcs.length < 8) srcs.push([s2[0], s2[1] - base, s2[2], s2[3]]);
-        const vlist = [...VENTS.map(([x, z, k]) => [x, shape.ground(x, z) + base - 0.01, z, k])];
-        for (const v of vents) if (vlist.length < 4) vlist.push([v[0], v[1], v[2], v[3]]);
-        extraVents = vlist;
-        writeFX();
-        scene.changed();
-      } });
-  }
-  return out;
+  return { update, onPointer, dispose, items, lights, ready, dims: D, burst };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _lavaInternal = { rng, Batch, clinkerMesh, lavaAt, halfW, LAKE, FOUNT, VENTS, BREAKOUT, PATH_CTRL, ROOF_S, SKY_S, makeShape, makePath, buildTerrain, buildLava, buildRocks, LAVA_COMMON_WGSL, LAVA_WGSL, TERRAIN_WGSL, FX_WGSL };
+export const _lavaInternal = { makeShape, makePath, buildTerrain, buildLava, buildRocks, LAVA_COMMON_WGSL, LAVA_WGSL, TERRAIN_WGSL, FX_WGSL };
