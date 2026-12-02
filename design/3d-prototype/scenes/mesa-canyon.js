@@ -1354,3 +1354,5 @@ export function createMesaCanyon(engine, scene, opts = {}) {
 
 /** Internals for offline checks (no GPU needed). */
 export const _mesaInternal = { makeShape, makeStrata, makeProfile, buildGrid, sampleGrid, buildTerrain, buildSkirt, buildRiver, buildRocks, buildScrub, strataColor, ROCK_WGSL, RIVER_WGSL, DUST_WGSL, BURST_WGSL };
+/** Shared building blocks for the wide (full-screen) landscape, scenes/mesa-canyon-wide.js. Read-only reuse: the block does not change. */
+export const _mesaShared = { buildColumn, concatMeshes, orient, rawMesh, catmull2, layerAt, strataColor, makeStrata, makeProfile, NL, NB, PER, ROCK_WGSL, RIVER_WGSL, BURST_WGSL, DUST_WGSL };
