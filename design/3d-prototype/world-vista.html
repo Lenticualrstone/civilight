@@ -72,7 +72,7 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
       <div class="ui" id="ui" hidden>
         <div class="bar glass"><b>서재</b><div class="dots"><i></i><i></i></div></div>
         <div class="foot">
-          <div class="info"><strong id="ui-title">메사 협곡</strong><blockquote id="ui-line">붉은 지층 사이로 강이 말굽처럼 굽이치는 땅</blockquote></div>
+          <div class="info"><strong id="ui-title">물빛 부두</strong><blockquote id="ui-line">하얀 모래와 청록 얕은 물, 낡은 부두가 수평선을 향해 뻗은 바닷가</blockquote></div>
           <div class="nav glass"><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
@@ -88,15 +88,15 @@ const stage = $('stage'), wrap = $('wrap');
 const COVER = 390 / 844;
 // each wide world: its module, factory, opts, camera tilt and viewport extras (tilt-shift / grade)
 const WORLDS = {
+  coast: { label: '해안', title: '물빛 부두', line: '하얀 모래와 청록 얕은 물, 낡은 부두가 수평선을 향해 뻗은 바닷가', file: './scenes/coast-wide.js', fn: 'createCoastWide', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  aquarium: { label: '아쿠아리움', title: '맑은 물의 정원', line: '빛줄기가 내려앉는 수초 사이로 작은 물고기 떼가 지나간다', file: './scenes/aquarium-wide.js', fn: 'createAquariumWide', opts: {}, tilt: 2, vp: (w) => w.viewport || {} },
+  crystal: { label: '크리스탈 동굴', title: '수정의 방', line: '천장 틈으로 내린 빛이 거대한 셀레나이트 기둥을 지나 고인 물에 닿는다', file: './scenes/crystal-cave-wide.js', fn: 'createCrystalCaveWide', opts: {}, tilt: 2, vp: (w) => w.viewport || {} },
   mesa: { label: '메사 협곡', title: '붉은 탁자의 땅', line: '말굽처럼 굽은 강을 따라 지층이 천 년을 쌓아 올린 협곡', file: './scenes/mesa-canyon-wide.js', fn: 'createMesaCanyonWide', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
-  alienS: { label: '외계 바다 · 저층', title: '얕은 빛의 바다', line: '햇살이 닿는 물속, 낯선 해초 숲 사이로 물고기 떼가 흩어진다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'shallow' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
-  alienM: { label: '외계 바다 · 중층', title: '절벽 너머의 어둠', line: '빛나는 버섯 숲이 끝나는 곳에서 바다는 바닥을 잃는다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'mid' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
-  alienD: { label: '외계 바다 · 심층', title: '심연의 등불', line: '보이지 않는 것이 더 많은 깊이, 멀리서 무언가가 지나간다', file: './scenes/alien-ocean-wide.js', fn: 'createAlienOceanWide', opts: { kind: 'deep' }, tilt: 2, vp: (w) => ({ grade: w.grade }) },
   uwcave: { label: '수중동굴', title: '잠긴 동굴', line: '무너진 천장으로 떨어지는 한 줄기 빛, 그 아래 물에 잠긴 종유석', file: './scenes/underwater-cave-wide.js', fn: 'createUnderwaterCaveWide', opts: {}, tilt: 2, vp: () => ({}) },
 };
-let crop = 'full', showUI = false, ts = true, key = 'mesa';
-try { key = localStorage.getItem('vista-world') || 'mesa'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
-if (!WORLDS[key]) key = 'mesa';
+let crop = 'full', showUI = false, ts = true, key = 'coast';
+try { key = localStorage.getItem('vista-world') || 'coast'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
+if (!WORLDS[key]) key = 'coast';
 
 for (const [k, v] of Object.entries(WORLDS)) {
   const b = document.createElement('button'); b.id = 'world-' + k; b.textContent = v.label; b.dataset.world = k;

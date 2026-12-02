@@ -272,8 +272,8 @@ function makeWideShape(seed) {
     // walls: bedded, lumpy, undercut a little at the floor
     const wall = -pd + strata(y, x, z) - 0.18 * sm(f + 0.4, f, y);
     a = smin(a, wall, 0.45);
-    if (a > 0.5) return a;
     for (const cd of cols) if (Math.abs(x - cd.x) < cd.reach && Math.abs(z - cd.z) < cd.reach) a = smin(a, colD(cd, x, y, z), 0.2);
+    if (a > 0.5) return a;
     const aa = Math.abs(a);
     if (aa < 0.3) a += lumps(x, y, z, f) * sm(0.3, 0.15, aa);
     if (y > roofAtShaft - 0.9) a = Math.max(a, shaftAir(x, y, z));
@@ -518,7 +518,7 @@ function makeWidePaint(shape, pal) {
       let col = mix3(ceilC, limeD, 0.45 * cl(0.5 + vn(x * 1.6 + 2, y, z * 1.6)));
       const seep = sm(0.15, 0.45, vn(x * 2.2 - 7, y * 0.5, z * 2.2 + 1));
       col = mix3(col, cream, seep * 0.35);
-      return { c: col.map((v) => v * mott), a: [0.25 + 0.6 * seep, 0.3 * sm(0.1, 0.4, vn(x * 3 + 9, y, z * 3 - 4)), amb, 0.4 * seep] };
+      return { c: col.map((v) => v * mott), a: [0.12 + 0.35 * seep, 0.3 * sm(0.1, 0.4, vn(x * 3 + 9, y, z * 3 - 4)), amb, 0.3 * seep] };
     }
     // walls: bedded limestone, flowstone cascades, wet streaks, moonmilk, crust
     const side = Math.sign(x - knots(PLAN, z, 1)) || 1;
@@ -737,7 +737,7 @@ function buildWideSpeleothems(rb, shape, pal, cam, reach, seed) {
         const s0 = Lh - (yTop - y);
         const bnd = 0.5 + 0.5 * Math.sin(s0 * 60 + 3 * vn(base[0] * 12, y * 5, base[2] * 12) + ph);
         const dark = sm(0.55, 0.85, bnd) * (0.5 + 0.5 * hash1(Math.floor(s0 * 10) + ph));
-        const cc = mix3(mix3(cream, calc, 0.3), rust, dark * 0.85);
+        const cc = mix3(mix3(cream, calc, 0.3), rust, dark * 0.5);
         const ab = amb([base[0], y, base[2]]);
         fr.push(rb.v(V.add([base[0], y, base[2]], V.scale(sn, th)), sn, cc, [0.4 + 0.5 * v, 0, ab, 0.9], [1, 0]));
         bk.push(rb.v(V.add([base[0], y, base[2]], V.scale(sn, -th)), V.scale(sn, -1), cc, [0.4 + 0.5 * v, 0, ab, 0.9], [1, 0]));
@@ -846,7 +846,7 @@ function buildWideCrystals(shape, cam, seed) {
     const radii = P.map((_, i) => bm.r * (1.0 - 0.12 * (i / NP)));
     prism(mb, P, radii, { sides: 6, flat: 0.55, tint: tv(), cls: 0, tip: (freeA || freeB) ? bm.r * 1.2 : -1, chisel: freeA || freeB, rnd, a0: 0, a1: 1 });
     // broken offshoot blades along the beam
-    const nOff = bm.r > 0.12 ? 3 : 1;
+    const nOff = bm.r > 0.15 ? 0 : 1;
     for (let k = 0; k < nOff; k++) {
       const u = 0.2 + 0.6 * rnd(), p = V.add(bm.a, V.scale(V.sub(bm.b, bm.a), u));
       const ax = V.norm(V.add(dir, [(rnd() - 0.5) * 1.4, 0.5 + rnd() * 0.5, (rnd() - 0.5) * 1.4]));
@@ -924,7 +924,8 @@ const W_COMMON = patchStr(patchStr(CS.COMMON_WGSL,
   /fn cvBox\(wp: vec3f\) -> f32 \{[\s\S]*?\n\}/, 'fn cvBox(wp: vec3f) -> f32 { return -1.0; }');
 const W_POOL = patchStr(patchStr(patchStr(patchStr(CS.POOL_WGSL, 'shadowAt(', 'cwSunVis(', true), 's += 0.012 + s * 0.1;', 's += 0.012 + s * 0.13;'), 'c.w - sd < 0.3', 'c.w - sd < 0.5'),
   // the crystals are not in the opaque colour (only in depth), so their mirror image is analytic: a milky, lit beam
-  'refl = mix(refl, kc * 0.12 + refl * 0.6, cm * CV.wat2.z * 0.8);', 'refl = mix(refl, cwBeamMirror(kc, A, v.wp, R, hit), cm * CV.wat2.z * 0.6);');
+  'refl = mix(refl, kc * 0.12 + refl * 0.6, cm * CV.wat2.z * 0.8);', 'refl = mix(refl, cwBeamMirror(kc, A, v.wp, R, hit), cm * CV.wat2.z * 0.8);');
+const W_BEAM = patchStr(CS.BEAM_WGSL, 'let dust = 0.75 + 0.25 * sin(', 'let dust = 0.9 + 0.1 * sin(');
 const W_LIFE = patchStr(CS.LIFE_WGSL, 'P = vec3f(-0.75 + 1.8 * h1.x, CV.sh2.x + 0.06 + cyc * 1.35, -0.75 + 1.8 * h1.y);', 'P = cwMote(h1, cyc);');
 const W_EXTRA = /* wgsl */`
 // the sun only reaches down the shaft: an analytic light column (misc.w = its radius) × the key-light shadow map
@@ -952,10 +953,10 @@ fn cwBeamMirror(kc: vec3f, A: vec4f, wp: vec3f, R: vec3f, hit: vec2f) -> vec3f {
   var ls: Surf;
   ls.base = body; ls.rough = 0.6; ls.metal = 0.0; ls.cc = 0.0; ls.ccr = 0.0; ls.spec = 0.5;
   let nrm = normalize(-R + vec3f(0.0, 0.6, 0.0));
-  var c = body * irradiance(nrm) * 0.07 + min(localLights(P, nrm, -R, ls), vec3f(1.0)) * 0.12;
+  var c = body * irradiance(nrm) * 0.16 + min(localLights(P, nrm, -R, ls), vec3f(1.5)) * 0.3;
   c += body * F.sunColor.rgb * cwBeamMask(P) * 0.3;
   c *= 0.6 + 0.6 * (1.0 - x * x);
-  return c + vec3f(0.9, 0.95, 1.0) * pow(1.0 - x, 6.0) * 0.03;
+  return (c + vec3f(0.9, 0.95, 1.0) * pow(1.0 - x, 6.0) * 0.03) * 1.8;
 }
 // vapour motes drift through the hall in front of the camera
 fn cwMote(h1: vec2f, cyc: f32) -> vec3f { return vec3f(-2.6 + 5.2 * h1.x, 0.1 + cyc * 2.8, -6.5 + 8.5 * h1.y); }
@@ -1031,7 +1032,7 @@ fn cwScallop(p: vec3f) -> vec4f {
   // albedo: multi-octave mottling, bedding tints, calcite veins, dark streaks, crevices
   var alb = v.c * (0.8 + 0.3 * n2.x * k2 + 0.14 * (n3.x - 0.5) * k3) * (1.0 + 0.12 * sin(sy * 3.14159) * rough);
   let vein = 1.0 - smoothstep(0.0, 0.025 + px * 4.0, abs(cvVnd(wr * 3.0 + vec3f(5.0)).x - 0.5));
-  alb = mix(alb, vec3f(0.78, 0.76, 0.72), vein * 0.45 * rough * k2 * (1.0 - abs(Ns.y) * 0.5));
+  alb = mix(alb, vec3f(0.78, 0.76, 0.72), vein * 0.3 * rough * k2 * (1.0 - abs(Ns.y)));
   let mn = smoothstep(0.62, 0.85, cvVnd(vec3f(wr.x * 9.0, v.wp.y * 1.1, wr.z * 9.0)).x) * (1.0 - abs(Ns.y));
   alb = mix(alb, alb * vec3f(0.42, 0.36, 0.32), mn * 0.6 * rough);
   alb *= mix(0.55, 1.0, smoothstep(0.08, 0.55, amb));   // crevices and hollows hold dark sediment
@@ -1119,7 +1120,7 @@ fn cwFib(x: f32, salt: f32) -> f32 {
   let fc = v.pos.xy;
   let uv = fc * F.viewport.zw;
   let aspect = F.viewport.x * F.viewport.w;
-  let fh = cvH3(floor(N * 23.0 + vec3f(0.5)));
+  let fh = fract(dot(N, vec3f(3.1, 5.7, 2.3)) * 1.7);
   let wid = rad * 40.0 + 0.6;
 
   // fibres: lines parallel to the axis (the smooth radial normal is constant along it), faded below ~2 px
@@ -1172,12 +1173,12 @@ fn cwFib(x: f32, salt: f32) -> f32 {
   let a = 0.004;
   let specSun = min(D_GGX(sat(dot(N, H)), a) * V_Smith(nv, sat(dot(N, L)), a) * (f0 + (1.0 - f0) * pow(1.0 - sat(dot(Vd, H)), 5.0)) * F.sunColor.rgb * sat(dot(N, L)) * sh, vec3f(40.0));
   let g1 = pow(sat(dot(R, L)), 600.0) * sh;
-  let spark = cvRainbow(fh + dot(R, vec3f(1.7, 2.3, 1.1))) * g1 * F.sunColor.rgb * 18.0 * CV.prm.w;
+  let spark = cvRainbow(fh + dot(R, vec3f(1.7, 2.3, 1.1))) * g1 * F.sunColor.rgb * 9.0 * CV.prm.w;
   // facet edges: where the facet normal departs from the smooth radial normal
   let edge = pow(sat((1.0 - dot(N, Ns)) * 6.0), 3.0);
   let litK = irradiance(N) * 0.35 + scatL * 1.5 + F.sunColor.rgb * shs * 0.4 + vec3f(0.02);
   let edgeC = mix(tint, vec3f(1.0), 0.6) * edge * litK * 0.7;
-  let cutC = mix(tint, vec3f(1.0), 0.7) * cuts * sel * (litK * 0.8 + vec3f(0.01));
+  let cutC = mix(tint, vec3f(1.0), 0.7) * cuts * sel * (litK * 0.8 + vec3f(0.01)) * CV.misc.z;
   let rim = pow(1.0 - nv, 3.0) * 0.3 * (irradiance(N) * 0.4 + scatL) * mix(vec3f(1.0), tint, 0.5);
   // restrained inner glow along the core (amethyst a little more), breathing
   let core = pow(sat(dot(Ns, Vd)), 3.0);
@@ -1384,7 +1385,7 @@ export function createCrystalCaveWide(engine, scene, opts = {}) {
   const ready = (async () => {
     const [mOp, mTr, mSh] = await Promise.all([
       compile('crystal-cave-wide-opaque', E.WGSL.frame + W_COMMON + W_EXTRA + CW_ROCK_WGSL + CS.CRYSTAL_VS_WGSL),
-      compile('crystal-cave-wide-trans', E.WGSL.frame + E.WGSL.trans + W_COMMON + W_EXTRA + CS.CRYSTAL_VS_WGSL + CW_CRYSTAL_FS + W_POOL + CS.BEAM_WGSL + W_LIFE),
+      compile('crystal-cave-wide-trans', E.WGSL.frame + E.WGSL.trans + W_COMMON + W_EXTRA + CS.CRYSTAL_VS_WGSL + CW_CRYSTAL_FS + W_POOL + W_BEAM + W_LIFE),
       compile('crystal-cave-wide-shadow', E.WGSL.frameStruct + /* wgsl */`
 @vertex fn vs_sh(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.lightViewProj * vec4f(p, 1.0); }`),
     ]);
