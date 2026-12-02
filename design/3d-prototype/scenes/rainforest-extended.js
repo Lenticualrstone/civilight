@@ -213,7 +213,9 @@ function growOutside(api, ext, cam, lim, seed, o) {
     } else if (r < 0.62) {
       const sub = r > 0.5;
       if (!api.free(x, z, sub ? 0.16 : 0.24)) continue;
-      const sp = S[sub ? 'sub' : canKinds[Math.floor(nn.value2(x * 1.3, z * 1.3) * 3.5 + 4 + R() * 2) % canKinds.length]];
+      let kind = sub ? 'sub' : canKinds[Math.floor(nn.value2(x * 1.3, z * 1.3) * 3.5 + 4 + R() * 2) % canKinds.length];
+      if (kind === 'legume' && k < 0.3) kind = 'lime';   // its feathery sprays turn into stripes when thinned: far ones are lime crowns
+      const sp = S[kind];
       const Ht = sub ? R.r(0.42, 0.56) : R.r(0.72, 1.0), cr = sub ? R.r(0.15, 0.18) : R.r(0.22, 0.3), rb = sub ? 0.018 : R.r(0.024, 0.04);
       const kk = k >= 0.4 ? 0.45 : k;
       const lod = { ...sp, clumpN: Math.max(6, Math.round((sp.clumpN ?? 46) * kk)), leaf: (sp.leaf ?? 0.03) / Math.sqrt(kk) * 0.9, tipK: Math.max(0.35, kk * 1.5), leafK: 1 / Math.sqrt(Math.max(0.35, kk * 1.5)),

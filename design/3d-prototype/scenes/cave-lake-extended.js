@@ -97,7 +97,7 @@ export function makeCaveLakeExtension(opts = {}) {
   const X = {
     lake: (x, z, ls, n) => {
       // the lake ramps in right at the old border (where the block's lake meets its front face)
-      const p = 2.0 * (1 - sm(0.0, 0.5, rrSd(x, z)));
+      const p = 2.0 * (1 - sm(0.0, 0.14, rrSd(x, z)));
       if (rrSd(x, z) <= 0) return ls;
       const wob = 0.06 * n.fbm2(x * 1.6 + 3, z * 1.6 - 1, { octaves: 3 });
       return smin(smin(ls, lakeExt(x, z) + wob + p, 0.25), segDist(RIVER_EXT, x, z) - 0.14 + penalty(x, z), 0.15);
