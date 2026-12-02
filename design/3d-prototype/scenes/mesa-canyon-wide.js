@@ -13,7 +13,9 @@
 //   • the plain + canyon + side canyons are one heightfield on a frustum-shaped grid (dense near, sparse far),
 //   • every mesa / butte / talus cone / the escarpment is its own "rim mesh": rings laid exactly on the profile knots
 //     (hard beds = near-vertical faces with crisp ledges, soft beds = concave talus), so cliffs stay crisp at any distance,
-//   • spires and hoodoos are the block's strata-following lathe columns; junipers / sage / fallen blocks thin with distance.
+//   • spires and hoodoos are the block's strata-following lathe columns; fallen blocks thin with distance,
+//   • junipers / pinyon / sage / blackbrush / bunch grass are scenes/vegetation.js instances (branching skeletons +
+//     GPU foliage cards, LOD by projected size), thinning with distance.
 //
 //   import { createMesaCanyonWide, MESA_WIDE_CAMERA } from './scenes/mesa-canyon-wide.js';
 //   const w = createMesaCanyonWide(engine, scene, { seed: 7 });
@@ -27,6 +29,7 @@
 
 import * as E from '../engine.js';
 import { MESA_STRATA, MESA_PALETTE, MESA_ENV, _mesaShared as MS } from './mesa-canyon.js';
+import { createVegetation } from './vegetation.js';
 
 const V = E.vec3;
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -565,10 +568,10 @@ function probe(shape, x, z) {
   return { y: c.y, ny: 1 / Math.hypot(gx, 1, gz), form: c.form, t: c.t };
 }
 
-// ───────────────────────────── scrub: juniper + sage, thinning with distance ─────────────────────────────
-function buildScrubWide(shape, pal, eye, seed) {
-  const rng = E.makeNoise(seed + 13), rand = rng.rand, parts = [], picks = [];
-  const ico = [0, 1].map((dt) => [0, 1, 2, 3].map((v) => E.icosphere({ radius: 1, detail: dt, displace: (u) => 0.3 * rng.simplex3(u[0] * 2.6 + v * 3, u[1] * 2.6, u[2] * 2.6) })));
+// ───────────────────────────── scrub: juniper / pinyon + sage / blackbrush + bunch grass, thinning with distance ─────────────────────────────
+// Placement only: the plants are drawn by scenes/vegetation.js (branching woody skeletons + GPU-instanced foliage cards).
+function placeScrubWide(shape, pal, eye, seed) {
+  const rng = E.makeNoise(seed + 13), rand = rng.rand, picks = [], inst = [];
   const ok = (x, z, minNy) => {
     const p = probe(shape, x, z);
     if (!p || p.ny < minNy) return null;
@@ -576,67 +579,46 @@ function buildScrubWide(shape, pal, eye, seed) {
     if (Math.hypot(x - HOODOOS.at[0], (z - HOODOOS.at[1]) * 1.4) < 0.12) return null;
     return p;
   };
-  const place = (m, M, tone) => {
-    const P = m.positions, Nn = m.normals, nv = P.length / 3, out = { positions: new Float32Array(nv * 3), normals: new Float32Array(nv * 3), uvs: new Float32Array(nv * 2), colors: new Float32Array(nv * 3), indices: m.indices };
-    for (let k = 0; k < nv; k++) {
-      const p = E.mat4.transformPoint(M, [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]]);
-      out.positions.set(p, k * 3);
-      // scale-only-ish transforms: normals rotate with the matrix (good enough for blobs)
-      const nx = M[0] * Nn[k * 3] + M[4] * Nn[k * 3 + 1] + M[8] * Nn[k * 3 + 2], ny = M[1] * Nn[k * 3] + M[5] * Nn[k * 3 + 1] + M[9] * Nn[k * 3 + 2], nz = M[2] * Nn[k * 3] + M[6] * Nn[k * 3 + 1] + M[10] * Nn[k * 3 + 2];
-      const l = Math.hypot(nx, ny, nz) || 1;
-      out.normals[k * 3] = nx / l; out.normals[k * 3 + 1] = ny / l; out.normals[k * 3 + 2] = nz / l;
-      const sh = 0.7 + 0.45 * cl(ny / l * 0.5 + 0.5);
-      out.colors[k * 3] = tone[0] * sh; out.colors[k * 3 + 1] = tone[1] * sh; out.colors[k * 3 + 2] = tone[2] * sh;
-    }
-    out.bounds = E.computeBounds(out.positions);
-    parts.push(out);
-  };
-  // junipers: from the foreground out to ~30 units, density falling with distance (dots of dark green far away)
-  let nJ = 0;
-  for (let tries = 0; tries < 60000 && nJ < 950; tries++) {
+  const dryJ = E.color(pal.juniperDry), dryS = E.color(pal.sageDry);
+  const tintOf = (dry, k, v) => { const f = 0.88 + 0.22 * rand(); return [0, 1, 2].map((i) => f * (1 + (dry[i] / Math.max(1e-3, (dry[0] + dry[1] + dry[2]) / 3) - 1) * k * v)); };
+  // junipers (some pinyon): from the foreground out to ~30 units, density falling with distance
+  let nJ = 0, nP = 0;
+  for (let tries = 0; tries < 60000 && nJ + nP < 950; tries++) {
     const d = 1.6 + Math.pow(rand(), 1.6) * 28, z = eye[2] - d;
     const x = (rand() * 2 - 1) * (d * 0.45 + 0.3);
     if (rand() > 2.2 / d) continue;
     if (rng.fbm2(x * 2.3 + 4, z * 2.3, { octaves: 3 }) < 0.12 + 0.1 * rand()) continue;   // loose groves, open ground between
     const p = ok(x, z, 0.9); if (!p) continue;
     if (picks.some((q) => Math.abs(q[0] - x) < 0.06 && Math.abs(q[1] - z) < 0.06)) continue;
-    picks.push([x, z]); nJ++;
-    const sc = 1;
-    const h = (0.026 + 0.026 * rand()) * sc, lean = (rand() - 0.5) * 0.4, yaw = rand() * 6.28;
-    const tone = mix3(E.color(pal.juniper), E.color(pal.juniperDry), rand() * 0.6).map((v) => v * (0.62 + 0.22 * rand()));
-    const M = E.mat4.trs([x, p.y, z], [0, yaw, 0], [1, 1, 1]);
-    if (d < 8) {
-      const trunkPts = [[0, -0.004, 0], [0.002, h * 0.25, 0.001], [lean * h * 0.4, h * 0.5, 0.002], [lean * h * 0.6 + 0.003, h * 0.62, -0.002]];
-      const trunk = E.loft(trunkPts, { radius: (u) => 0.0032 * (1 - 0.6 * u), radialSegments: 5, segments: 8, caps: false });
-      E.paintMesh(trunk, pal.bark);
-      parts.push(E.transformMesh(trunk, M));
-    }
-    const nb = d < 12 ? 3 + Math.floor(rand() * 3) : 2;
-    const lv = ico[d < 9 ? 1 : 0];
-    for (let b = 0; b < nb; b++) {
-      const br = h * (0.26 + 0.14 * rand()) * (b === 0 ? 1.15 : 1) * (d < 12 ? 1 : 1.2), a = rand() * 6.28;
-      const cx = Math.cos(a) * h * 0.24 * (b ? 1 : 0.3) + lean * h * 0.3, cz = Math.sin(a) * h * 0.24 * (b ? 1 : 0.3), cy = h * (b === 0 ? 0.42 : 0.22 + 0.42 * rand());
-      place(lv[(b + nJ) & 3], E.mat4.multiply(M, E.mat4.trs([cx, cy, cz], [rand(), rand() * 6, 0], [1.1 * br, 0.8 * br, br])), tone);
-    }
+    picks.push([x, z]);
+    const h = 0.026 + 0.026 * rand(), pin = rand() < 0.22;
+    if (pin) nP++; else nJ++;
+    inst.push({ pos: [x, p.y - h * 0.03, z], scale: h * (pin ? 1.1 : 1.05), yaw: rand() * 6.28, species: pin ? 'pinyon' : 'juniper', tint: tintOf(dryJ, 0.35, rand()) });
   }
-  // sage / blackbrush: low tufts near the camera only (sub-pixel beyond ~10 units)
-  let nS = 0;
-  for (let tries = 0; tries < 60000 && nS < 1000; tries++) {
+  // sage / blackbrush: low shrubs near the camera only (sub-pixel beyond ~10 units)
+  let nS = 0, nB = 0;
+  for (let tries = 0; tries < 60000 && nS + nB < 1000; tries++) {
     const d = 1.6 + Math.pow(rand(), 1.4) * 8, z = eye[2] - d;
     const x = (rand() * 2 - 1) * (d * 0.45 + 0.3);
     if (rand() > 2.6 / d) continue;
     if (rng.fbm2(x * 4 + 11, z * 4, { octaves: 2 }) < -0.05 + rand() * 0.25) continue;
     const p = ok(x, z, 0.86); if (!p) continue;
-    nS++;
-    const size = 0.0045 + 0.0045 * rand();
-    const tone = mix3(E.color(pal.sage), E.color(pal.sageDry), rand()).map((v) => v * (0.8 + 0.3 * rand()));
-    const lobes = d < 7 ? 2 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 2), yaw = rand() * 6.28;
-    for (let b = 0; b < lobes; b++) {
-      const a = yaw + b * 2.1 + rand(), off = b ? size * (0.6 + 0.5 * rand()) : 0, rad = size * (b ? 0.6 + 0.3 * rand() : 1);
-      place(ico[d < 6 ? 1 : 0][(b + nS) & 3], E.mat4.trs([x + Math.cos(a) * off, p.y + rad * 0.2, z + Math.sin(a) * off], [rand() * 0.3, rand() * 6.28, 0], [1.15 * rad, 0.7 * rad, rad]), tone);
-    }
+    const size = 0.0045 + 0.0045 * rand(), bb = rand() < 0.35;
+    if (bb) nB++; else nS++;
+    inst.push({ pos: [x, p.y - size * 0.1, z], scale: size * 2.6, yaw: rand() * 6.28, species: bb ? 'blackbrush' : 'sage', tint: tintOf(dryS, 0.5, rand()) });
   }
-  return { mesh: MS.concatMeshes(parts), junipers: nJ, sage: nS };
+  // bunch grass: small tufts in the foreground, clumped
+  let nG = 0;
+  for (let tries = 0; tries < 30000 && nG < 1400; tries++) {
+    const d = 1.6 + Math.pow(rand(), 1.3) * 5.5, z = eye[2] - d;
+    const x = (rand() * 2 - 1) * (d * 0.45 + 0.3);
+    if (rand() > 2.4 / d) continue;
+    if (rng.fbm2(x * 6 + 31, z * 6, { octaves: 2 }) < 0.05 + rand() * 0.2) continue;
+    const p = ok(x, z, 0.88); if (!p) continue;
+    nG++;
+    inst.push({ pos: [x, p.y - 0.0003, z], scale: 0.0035 + 0.004 * rand(), yaw: rand() * 6.28, species: 'grass', tint: tintOf(dryS, 0.3, rand()) });
+  }
+  return { instances: inst, junipers: nJ, pinyon: nP, sage: nS, blackbrush: nB, grass: nG };
 }
 
 // ───────────────────────────── river ribbon (main canyon) ─────────────────────────────
@@ -735,10 +717,7 @@ export function createMesaCanyonWide(engine, scene, opts = {}) {
     add(rocks.blocks, { color: '#FFFFFF', roughness: 0.84, specular: 0.45 });
   }
   const tRocks = performance.now();
-  if (opts.scrub !== false) {
-    scrub = buildScrubWide(shape, pal, eye, seed);
-    add(scrub.mesh, { color: '#FFFFFF', roughness: 0.9, specular: 0.3 });
-  }
+  if (opts.scrub !== false) scrub = placeScrubWide(shape, pal, eye, seed);
   const tScrub = performance.now();
   const prevFit = scene.shadow.fit;
   scene.shadow.fit = opts.shadowFit || { center: [0.4, 0.6, -9.2], radius: 9.5 };
@@ -879,10 +858,15 @@ export function createMesaCanyonWide(engine, scene, opts = {}) {
     simT += Math.min(Math.max(dt ?? t - lastT, 0), 0.1);
     lastT = t;
     burstsLive = t < busyUntil + 0.1;
+    if (veg && opts.autoUpdate === false) veg.update(t, dt);   // otherwise the vegetation chains scene.update itself
     if (t < busyUntil && !engine.viewports.some((v) => v.scene === scene && v.live)) queueMicrotask(() => { if (!disposed) scene.changed(); });
   };
   const prevUpdate = scene.update;
   if (opts.autoUpdate !== false) scene.update = (t, dt) => { if (prevUpdate) prevUpdate(t, dt); update(t, dt); };
+
+  // ── vegetation (chains onOpaque / onShadow / update after ours; disposed first) ──
+  const veg = scrub ? createVegetation(engine, scene, { instances: scrub.instances, seed, wind: { dir: [0.9, -0.3], strength: 0.8 },
+    lod: { eye, near: 0.05, far: 0.016 }, autoUpdate: opts.autoUpdate }) : null;
 
   // ── picking: march the ray over the combined surface ──
   const surfAt = (x, z) => {
@@ -985,6 +969,7 @@ export function createMesaCanyonWide(engine, scene, opts = {}) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (veg) veg.dispose();
     for (const it of items) scene.remove(it);
     if (scene.onOpaque === onOpaque) scene.onOpaque = prevO || null;
     if (scene.onTransparent === onTransparent) scene.onTransparent = prevT || null;
@@ -999,15 +984,19 @@ export function createMesaCanyonWide(engine, scene, opts = {}) {
   const tEnd = performance.now();
   const stats = {
     buildMs: Math.round(tEnd - t0),
-    phases: { shape: Math.round(tShape - t0), terrain: Math.round(tTerr - tShape), forms: Math.round(tForms - tTerr), rocks: Math.round(tRocks - tForms), scrub: Math.round(tScrub - tRocks) },
-    vertices: vcount(terrain) + vcount(forms) + vcount(river) + (rocks ? vcount(rocks.columns) + vcount(rocks.blocks) : 0) + (scrub ? vcount(scrub.mesh) : 0),
-    triangles: (terrain.indices.length + forms.indices.length + river.indices.length + (rocks ? rocks.columns.indices.length + rocks.blocks.indices.length : 0) + (scrub ? scrub.mesh.indices.length : 0)) / 3,
+    phases: { shape: Math.round(tShape - t0), terrain: Math.round(tTerr - tShape), forms: Math.round(tForms - tTerr), rocks: Math.round(tRocks - tForms), scrub: Math.round(tScrub - tRocks) + (veg ? veg.stats.buildMs : 0) },
+    // vertices: static meshes + the vegetation's per-frame (instanced) vertices
+    vertices: vcount(terrain) + vcount(forms) + vcount(river) + (rocks ? vcount(rocks.columns) + vcount(rocks.blocks) : 0) + (veg ? veg.stats.drawnVertices : 0),
+    triangles: (terrain.indices.length + forms.indices.length + river.indices.length + (rocks ? rocks.columns.indices.length + rocks.blocks.indices.length : 0)) / 3 + (veg ? veg.stats.drawnCards * 2 : 0),
     terrain: vcount(terrain), terrainGrid: [terr.cols + 1, terr.rows + 1], forms: vcount(forms), landforms: shape.forms.length + 1, river: vcount(river),
-    rocks: rocks ? vcount(rocks.columns) + vcount(rocks.blocks) : 0, scrub: scrub ? vcount(scrub.mesh) : 0,
-    hoodoos: rocks ? rocks.hoodoos : 0, junipers: scrub ? scrub.junipers : 0, sage: scrub ? scrub.sage : 0,
+    rocks: rocks ? vcount(rocks.columns) + vcount(rocks.blocks) : 0, scrub: veg ? veg.stats.drawnVertices : 0,
+    hoodoos: rocks ? rocks.hoodoos : 0, junipers: scrub ? scrub.junipers : 0, pinyon: scrub ? scrub.pinyon : 0, sage: scrub ? scrub.sage : 0,
+    blackbrush: scrub ? scrub.blackbrush : 0, grass: scrub ? scrub.grass : 0,
+    vegetation: veg ? { instances: veg.stats.instances, lod: veg.stats.lod, drawnVertices: veg.stats.drawnVertices, drawnCards: veg.stats.drawnCards, meshVertices: veg.stats.meshVertices, buildMs: veg.stats.buildMs } : null,
   };
-  return { update, onPointer, dispose, ready, stats, camera: { ...camOpt }, viewport: MESA_WIDE_VIEWPORT, items, _pick: pick, _rockfall: rockfall, _ripple: ripple, _shape: shape };
+  const allReady = veg ? Promise.all([ready, veg.ready]).then(([a, b]) => a && b) : ready;
+  return { update, onPointer, dispose, ready: allReady, stats, vegetation: veg, camera: { ...camOpt }, viewport: MESA_WIDE_VIEWPORT, items, _pick: pick, _rockfall: rockfall, _ripple: ripple, _shape: shape };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _mesaWideInternal = { makeWideShape, buildTerrainWide, buildForms, buildRocksWide, buildScrubWide, buildRiverWide, makeStrata };
+export const _mesaWideInternal = { makeWideShape, buildTerrainWide, buildForms, buildRocksWide, placeScrubWide, buildRiverWide, makeStrata };
