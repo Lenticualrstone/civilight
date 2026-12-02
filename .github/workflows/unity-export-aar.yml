@@ -50,16 +50,17 @@ jobs:
           targetPlatform: Android
           versioning: None
           buildMethod: Civilight.Unity.Editor.CivilightAndroidExporter.ExportAndroidLibrary
+      
+      - name: Setup Gradle 8.7 for Unity 6 export
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Assemble unityLibrary-release.aar
         working-directory: civilight-unity/build/android-library
         run: |
-          if [ -f ./gradlew ]; then
-            chmod +x gradlew
-            ./gradlew :unityLibrary:assembleRelease --no-daemon
-          else
-            gradle :unityLibrary:assembleRelease --no-daemon
-          fi
+          sudo chown -R $(id -u):$(id -g) .
+          gradle :unityLibrary:assembleRelease --no-daemon
 
       - name: Upload unityLibrary-release.aar artifact
         uses: actions/upload-artifact@v4
