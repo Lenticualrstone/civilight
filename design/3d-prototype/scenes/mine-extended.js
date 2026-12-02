@@ -235,7 +235,7 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
   { const [x, z] = spurC[spurC.length - 1]; const bm = timberMesh(0.06, 0.32, 0.06, { seed: sd++ }); ties.add(bm, M4.multiply(M4.translation([x, fy(x, z) + 0.05, z + 0.04]), M4.multiply(M4.rotY(-0.08), M4.rotZ(Math.PI / 2))), wood(bm, { seed: 9, grey: 0.3 })); }
   // ── a rusty empty cart standing on the spur ──
   const cart = buildCart(seed + 41, pal, { rust: 0.5, dents: [[0.12, 0.24, 0.155, 0.05, 0.01]] });
-  const ci = 92, [cxp, czp] = spurC[ci], ca = spurC[ci - 3], cb = spurC[ci + 3];
+  const ci = 38, [cxp, czp] = spurC[ci], ca = spurC[ci - 3], cb = spurC[ci + 3];
   const cartM = M4.multiply(M4.translation([cxp, MINE_DIMS.base + Math.max(RAIL_TOP, fy(cxp, czp) + 0.016 + RAIL_H), czp]), M4.rotY(-Math.atan2(cb[1] - ca[1], cb[0] - ca[0])));
   // ── spalls and rubble along the continued walls and the stope floor (the block's rock chunks) ──
   const RB = new Batch();

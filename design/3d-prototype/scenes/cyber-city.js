@@ -1786,7 +1786,8 @@ export function createCyberCity(engine, scene, opts = {}) {
   // ── local lights (8 at most) ──
   const A = city.anchors, L = (o) => { const l = scene.addLight(o); lights.push(l); return l; };
   const lit = [];
-  lit.push({ l: L({ type: 'line', position: [-1.05, base + G + 0.05, -0.095], end: [1.05, base + G + 0.05, -0.095], color: '#FFB878', intensity: 0.05, radius: 0.22, size: 0.01 }), k: 0.05 });
+  const arc = ext ? clipW : 1.05;   // the shop arcade runs on along the extended street
+  lit.push({ l: L({ type: 'line', position: [-arc, base + G + 0.05, -0.095], end: [arc, base + G + 0.05, -0.095], color: '#FFB878', intensity: 0.05, radius: 0.22, size: 0.01 }), k: 0.05 });
   lit.push({ l: L({ type: 'line', position: [0.14, base + G + 0.12, 0.82], end: [0.98, base + G + 0.12, 0.82], color: '#FFC890', intensity: 0.05, radius: 0.2, size: 0.01 }), k: 0.05 });
   const signLight = (a, hex, k, haze = 0) => { if (!a) return; lit.push({ l: L({ type: 'point', position: [a[0], a[1] + base, a[2]], color: hex, intensity: k, radius: 0.32, size: 0.012, haze, hazeRadius: 0.08 }), k }); };
   signLight(A.signT1, '#45DDF5', 0.06, 0.25);

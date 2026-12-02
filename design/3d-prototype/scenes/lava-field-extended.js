@@ -131,9 +131,12 @@ export function makeExtendedShape(shape, seed = 4, yaw = 0.62) {
     let f = featCache.get(key);
     if (f) return f;
     const R = K.rng32(Math.floor(K.hash3(ci, cj, seed + 29) * 4294967296));
-    f = { tum: [], vents: [] };
+    f = { tum: [], vents: [], sheets: [], bo: [] };
     if (R() < 0.42) f.tum.push({ x: (ci + 0.15 + 0.7 * R()) * TC, z: (cj + 0.15 + 0.7 * R()) * TC, sx: 0.12 + 0.06 * R(), sz: 0.09 + 0.05 * R(), h: 0.025 + 0.015 * R() });
     if (R() < 0.16) f.vents.push({ x: (ci + 0.2 + 0.6 * R()) * TC, z: (cj + 0.2 + 0.6 * R()) * TC, k: 0.7 + 0.3 * R() });
+    // recent overflow sheets still glowing through their cracks (the block: two on 5.3 unit²) and pahoehoe breakouts
+    if (R() < 0.5) { const a = R() * Math.PI; f.sheets.push({ x: (ci + 0.15 + 0.7 * R()) * TC, z: (cj + 0.15 + 0.7 * R()) * TC, ca: Math.cos(a), sa: Math.sin(a), rx: 0.16 + 0.12 * R(), rz: 0.09 + 0.07 * R(), k: 0.38 + 0.14 * R() }); }
+    if (R() < 0.3) f.bo.push({ x: (ci + 0.2 + 0.6 * R()) * TC, z: (cj + 0.2 + 0.6 * R()) * TC, a: 0.07 + 0.06 * R(), b: 0.04 + 0.035 * R(), rot: R() * Math.PI });
     featCache.set(key, f);
     return f;
   };
@@ -219,6 +222,14 @@ export function makeExtendedShape(shape, seed = 4, yaw = 0.62) {
         const d2 = (x - v.x) ** 2 + (z - v.z) ** 2;
         h += W * v.k * (0.04 * Math.exp(-d2 / 0.006) - 0.03 * Math.exp(-d2 / 0.0009));
         vent = Math.max(vent, W * v.k * Math.exp(-d2 / 0.006));
+      }
+      for (const S of f.sheets) {
+        const dx = x - S.x, dz = z - S.z, e = Math.hypot((dx * S.ca + dz * S.sa) / S.rx, (-dx * S.sa + dz * S.ca) / S.rz);
+        if (e < 1.2) heat = Math.max(heat, W * S.k * sm(1.0, 0.3, e));
+      }
+      for (const B of f.bo) {
+        const bo = boD(B, x, z);
+        if (bo < 2.4) { h -= W * 0.006 * sm(1.4, 0.9, bo); heat = Math.max(heat, W * sm(2.2, 1.0, bo)); }
       }
     });
     // tube continuation: a low roofed ridge, skylight pits onto the river, ending in breakouts
@@ -351,7 +362,7 @@ function buildOuterTerrain(ext, shape, pal, cam, lim, o) {
 }
 
 /** Lava surfaces in the block's format: kind 0 ribbons (flank channel, tube under the skylights), kind 2 breakout toes. */
-function buildOuterLava(ext) {
+function buildOuterLava(ext, extraBo) {
   const D = LAVA_DIMS, base = D.base;
   const P = [], N = [], U = [], C = [], I = [];
   const ribbon = (line, from, to, wAt, yAt, along0 = 0) => {
@@ -367,7 +378,7 @@ function buildOuterLava(ext) {
   };
   ribbon(ext.chan, 0, ext.chan.total, ext.chanW, ext.chanL);
   for (const S of ext.skylights) ribbon(ext.tube, S.len - S.r * 1.3, S.len + S.r * 1.3, () => ext.tubeW, ext.lavaTube, 1.2 + S.len);
-  for (const B of ext.breakouts) {
+  for (const B of [...ext.breakouts, ...(extraBo || [])]) {
     const b0 = P.length / 3, BA = 48, BR = 10, bc = Math.cos(B.rot), bs = Math.sin(B.rot);
     const gy = (x, z) => ext.sample(x, z).h;
     const baseY = gy(B.x, B.z) + 0.004;
@@ -494,7 +505,17 @@ export function createLavaFieldExtended(engine, scene, opts = {}) {
   const ext = makeExtendedShape(shape, seed, camOpt.yaw);
   const terr = buildOuterTerrain(ext, shape, pal, camOpt, lim, opts);
   const tTerr = performance.now();
-  const lava = buildOuterLava(ext);
+  // hashed breakouts in view (near enough to matter), their lava toes drawn with the block's lava shader
+  const extraBo = [];
+  {
+    const { eye: e0 } = K.camFrame(camOpt), inView = K.inWedge(camOpt, lim, 1);
+    const ci0 = Math.floor(e0[0] / ext.TC), cj0 = Math.floor(e0[2] / ext.TC);
+    for (let cj = cj0 - 9; cj <= cj0 + 9; cj++) for (let ci = ci0 - 9; ci <= ci0 + 9; ci++) for (const B of ext.featsOf(ci, cj).bo) {
+      if (ext.sdf(B.x, B.z) < 0.6 || Math.hypot(B.x - e0[0], B.z - e0[2]) > 8 || !inView(B.x, B.z)) continue;
+      extraBo.push(B);
+    }
+  }
+  const lava = buildOuterLava(ext, extraBo);
   const rocks = buildOuterRocks(ext, shape, pal, seed, camOpt, lim, opts);
   const tRocks = performance.now();
   // proxy (shadow caster, as the block's): the near outer terrain sunk 3 mm

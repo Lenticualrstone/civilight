@@ -209,6 +209,7 @@ function makeShape(seed) {
     let top = 0;
     for (const L of lbins[lcell(z) * LB + lcell(x)]) {
       const dx = x - L.x, dz = z - L.z;
+      if (dx * dx + dz * dz > 1.7 * L.rx * L.rx) continue;   // d ≥ 0.85·|Δ|/rx > 1.1: no contribution (pure speed-up)
       const u = (dx * L.ca + dz * L.sa) / L.rx, v = (-dx * L.sa + dz * L.ca) / L.rz;
       const d = Math.hypot(u, v) * (1 + 0.15 * n.simplex2(x * 9 + L.x * 5, z * 9));
       if (d < 1.1) top = Math.max(top, L.h * sm(1.0, 0.72, d) + 0.002 * (1 - d));
