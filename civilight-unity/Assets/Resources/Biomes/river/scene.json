@@ -1,0 +1,52 @@
+{
+  "id": "river",
+  "label": "강",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.22,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "level": 0.4,
+    "depth": 0.14,
+    "bank": 0.08,
+    "nx": 144,
+    "nz": 144,
+    "tex": 192
+  },
+  "environment": {
+    "skyTop": "#06182C",
+    "skyHorizon": "#2C4762",
+    "ground": "#08131F",
+    "sunDir": [
+      0.55,
+      0.85,
+      0.45
+    ],
+    "sunColor": "#FFF4E6",
+    "sunIntensity": 3.2,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#13283F"
+  },
+  "lights": [],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 11,
+    "vertices": 49345,
+    "triangles": 78154,
+    "skippedFloor": 1,
+    "glbBytes": 3124376
+  }
+}

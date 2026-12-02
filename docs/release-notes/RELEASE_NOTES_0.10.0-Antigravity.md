@@ -1,0 +1,37 @@
+# Civilight 0.10.0(Antigravity) (Pre-release)
+
+versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Library (URP)** 결합 아키텍처 기반 구축, `dev/3d` 32종 풍경 블록 자동 추출 파이프라인, 3단계 렌더링 모드(`Hero` / `Grid` / `List`), 하위 호환 `Biome3dConfig` 모델 확장.
+
+## 새 구조 및 기능
+
+- **Unity as a Library (URP) 기반 프로젝트 (`civilight-unity/`)**:
+  - Unity 6 LTS (`6000.0.32f1`) + URP 17 + `glTFast` + `Cinemachine` + `Addressables` 코드 중심 구성
+  - URP 마스터 셰이더 4종: `Civilight/BlockOpaque` (버텍스 컬러 PBR + 미세 질감), `Civilight/StylizedWater` (깊이 흡수 · 코스틱 · 터치 파문), `Civilight/CrystalGlass` (프레넬 · 투과 · 발광), `Civilight/ShadowCatcher` (보이지 않는 바닥 위 부드러운 접지 그림자)
+  - 3단계 렌더링 모드 오케스트레이터 (`CivilightDirector.cs`):
+    - **Hero** (홈 초점 카드 · 작품/장소 상세): 60fps 풀 퀄리티 + 회전·관성·줌·물결/장면 인터랙션
+    - **Grid** (서재 · 장소 카드 그리드): 단일 `UnityPlayer` 투명 레이어 위 보이는 슬롯 멀티 카메라 30fps 라이브 렌더 (인터랙션 OFF, 화면 밖 즉시 컬링)
+    - **List** (리스트형 보기): 오프스크린 `RenderTexture` 투명 PNG 스냅샷 캐시 (GPU 부하 0)
+  - 헤드리스 CLI Exporter (`CivilightAndroidExporter.cs`) 및 GitHub Actions 자동 Export 워크플로 템플릿 (`tools/ci/unity-export-aar.yml`)
+- **웹 시안(`dev/3d`) → `.glb` + `scene.json` 자동 추출기 (`tools/scene-extractor/extract-biomes.mjs`)**:
+  - 외부 npm 의존성 없이 순수 Node.js로 32종 풍경 블록(`coast`, `cave`, `basalt`, `ruins` 3종, `alien-ocean` 3종 등)의 정적 메시·환경·카메라 메타데이터 자동 추출
+- **Android `:core:unity` 모듈 & Compose 3모드 통합**:
+  - 32종 풍경 블록 카탈로그 (`BiomeCatalog`), Kotlin ↔ Unity JSON 브리지 (`UnityBridgeProtocol`, `UnityBridgeCallback` + R8 keep)
+  - `UnityRuntimeHost`: `core/unity/libs/unityLibrary-release.aar` 링크 시 라이브 URP 자동 구동, 미탑재/GPU 실패 시 2D 폴백 무중단 전환
+  - `MainActivity` 생명주기(`onResume`/`onPause`/`onWindowFocusChanged`/폴더블 `onConfigurationChanged`/`onDestroy`) 및 `CivilightRoot` 단일 투명 `UnityViewportOverlay` 마운트
+  - Compose 컴포넌트: `UnityHeroBlock`, `UnityGridBlockSlot`, `UnityListBlockThumbnail`, `BiomePickerContent`
+- **데이터 모델 확장 (`:core:model`)**:
+  - `Project` 및 `Place`에 optional `biome3d: Biome3dConfig? = null` 추가 (`minReaderVersion = "1.0"` 유지, 미지정 시 기존 파일과 바이트 호환)
+
+## Unity AAR 결합 안내 (클라우드 빌드)
+
+- 로컬 맥에 Unity Editor를 설치하지 않고 `tools/ci/unity-export-aar.yml`을 `.github/workflows/unity-export-aar.yml`로 활성화하면 GitHub Actions에서 `unityLibrary-release.aar`를 빌드할 수 있습니다.
+- GitHub 저장소 Secrets에 `UNITY_LICENSE` (Unity Personal 무료 `.ulf`), `UNITY_EMAIL`, `UNITY_PASSWORD`를 등록한 뒤 워크플로를 실행해 생성된 `unityLibrary-release.aar`를 `core/unity/libs/`에 넣으면 즉시 라이브 URP 3D가 활성화됩니다.
+
+## 확인
+
+- 32종 풍경 추출기 검증: 32/32 완료 (실패 0)
+- 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test` 통과
+- 릴리스 빌드: `:app:assembleRelease` + `lintVitalRelease` 성공, 서명 인증서 = 릴리스 키 일치 (`CN=Civilight, O=Civilight`, SHA-256 `9fa77f5fad67016b17b555f50b0ed7c9ff94e2b9bec6e0491e9cdca726a74535`)
+- APK 크기: 23 MB
+- APK SHA-256: `ca3f0b09fa008bb873ab7adbf43cd8176460c5e533e052781cb36903bb3df925`
+- 에뮬레이터 실행 없음

@@ -1,0 +1,124 @@
+{
+  "id": "alienM",
+  "label": "외계 바다 · 중층",
+  "category": "외계",
+  "cube": true,
+  "hint": "누르기 · 빛 파동 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 1.02,
+    "pitch": 0.32,
+    "distance": 8.8,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "level": 2.3,
+    "inset": 0.006,
+    "waterGrid": 72
+  },
+  "environment": {
+    "skyTop": "#05161E",
+    "skyHorizon": "#17414A",
+    "ground": "#040C10",
+    "sunDir": [
+      0.26,
+      0.93,
+      0.25
+    ],
+    "sunColor": "#CFF0E8",
+    "sunIntensity": 1.5,
+    "ambient": 0.75,
+    "fog": 0.03,
+    "fogColor": "#0B2128",
+    "softbox": 0.6
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        -0.46701078123723416,
+        1.7620665897081216,
+        -0.43041494370492006
+      ],
+      "color": "#5CEBFF",
+      "intensity": 1.1,
+      "radius": 1,
+      "size": 0.1,
+      "haze": 0.25,
+      "hazeRadius": 0.35,
+      "_base": 1.1
+    },
+    {
+      "type": "point",
+      "position": [
+        0.17340555418666126,
+        1.6578335200863454,
+        -0.2301272586965334
+      ],
+      "color": "#62FFC8",
+      "intensity": 0.9,
+      "radius": 0.9,
+      "size": 0.08,
+      "haze": 0.25,
+      "hazeRadius": 0.3,
+      "_base": 0.9
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.32,
+        1.5404050172338786,
+        0.12
+      ],
+      "color": "#FFB860",
+      "intensity": 0.8,
+      "radius": 0.85,
+      "size": 0.1,
+      "_base": 0.8
+    },
+    {
+      "type": "point",
+      "position": [
+        0.13391600580147758,
+        0.86,
+        0.21968989135152817
+      ],
+      "color": "#9B78FF",
+      "intensity": 0.8,
+      "radius": 0.9,
+      "size": 0.1,
+      "haze": 0.3,
+      "hazeRadius": 0.35,
+      "_base": 0.8
+    },
+    {
+      "type": "point",
+      "position": [
+        0,
+        1.162,
+        0
+      ],
+      "color": "#4CFFE0",
+      "intensity": 0,
+      "radius": 1.2,
+      "size": 0.06,
+      "haze": 0.8,
+      "hazeRadius": 0.45
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 67996,
+    "triangles": 94839,
+    "skippedFloor": 1,
+    "glbBytes": 4135224
+  }
+}

@@ -1,0 +1,2 @@
+-keep class io.github.lenticualrstone.civilight.unity.UnityBridgeCallback { *; }
+-keep class com.unity3d.player.** { *; }

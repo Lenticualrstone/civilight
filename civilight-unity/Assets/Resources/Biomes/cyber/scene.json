@@ -1,0 +1,176 @@
+{
+  "id": "cyber",
+  "label": "사이버펑크 도시",
+  "category": "인공",
+  "cube": false,
+  "hint": "누르기 · 신호 파동·경적 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.9,
+    "pitch": 0.42,
+    "distance": 6.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.42,
+    "deck": 0.585,
+    "top": 2.02,
+    "n": 150
+  },
+  "environment": {
+    "skyTop": "#0C1F45",
+    "skyHorizon": "#5872AA",
+    "ground": "#0B1019",
+    "sunDir": [
+      -0.85,
+      0.28,
+      0.08
+    ],
+    "sunColor": "#F6C0B4",
+    "sunIntensity": 1.3,
+    "ambient": 1.7,
+    "fog": 0.028,
+    "fogColor": "#2C3858",
+    "softbox": 0.3,
+    "softboxDir": [
+      0.4,
+      0.5,
+      0.75
+    ]
+  },
+  "lights": [
+    {
+      "type": "line",
+      "position": [
+        -1.05,
+        0.482,
+        -0.095
+      ],
+      "end": [
+        1.05,
+        0.482,
+        -0.095
+      ],
+      "color": "#FFB878",
+      "intensity": 0.05,
+      "radius": 0.22,
+      "size": 0.01
+    },
+    {
+      "type": "line",
+      "position": [
+        0.14,
+        0.552,
+        0.82
+      ],
+      "end": [
+        0.98,
+        0.552,
+        0.82
+      ],
+      "color": "#FFC890",
+      "intensity": 0.05,
+      "radius": 0.2,
+      "size": 0.01
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.605,
+        0.7969999999999999,
+        -0.47
+      ],
+      "color": "#45DDF5",
+      "intensity": 0.06,
+      "radius": 0.32,
+      "size": 0.012,
+      "haze": 0.25,
+      "hazeRadius": 0.08
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.755,
+        0.552,
+        0.48
+      ],
+      "color": "#F04AA8",
+      "intensity": 0.05,
+      "radius": 0.32,
+      "size": 0.012,
+      "haze": 0,
+      "hazeRadius": 0.08
+    },
+    {
+      "type": "point",
+      "position": [
+        0.47,
+        0.492,
+        0.88
+      ],
+      "color": "#FFB048",
+      "intensity": 0.05,
+      "radius": 0.32,
+      "size": 0.012,
+      "haze": 0,
+      "hazeRadius": 0.08
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.235,
+        0.697,
+        -0.3
+      ],
+      "color": "#56D8FF",
+      "intensity": 0.04,
+      "radius": 0.32,
+      "size": 0.012,
+      "haze": 0.3,
+      "hazeRadius": 0.08
+    },
+    {
+      "type": "line",
+      "position": [
+        -1.05,
+        0.844,
+        0.2
+      ],
+      "end": [
+        -0.55,
+        0.844,
+        0.2
+      ],
+      "color": "#CFE4FF",
+      "intensity": 0.012,
+      "radius": 0.2,
+      "size": 0.01
+    },
+    {
+      "type": "point",
+      "position": [
+        0,
+        0.452,
+        0.2
+      ],
+      "color": "#FFF0D8",
+      "intensity": 0,
+      "radius": 0.3,
+      "size": 0.01
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 9,
+    "vertices": 397876,
+    "triangles": 346104,
+    "skippedFloor": 1,
+    "glbBytes": 21671584
+  }
+}

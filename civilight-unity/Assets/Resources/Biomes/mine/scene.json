@@ -1,0 +1,106 @@
+{
+  "id": "mine",
+  "label": "버려진 광산",
+  "category": "지하",
+  "cube": true,
+  "hint": "누르기 · 먼지·랜턴 흔들림 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 1,
+    "pitch": 0.17,
+    "distance": 8.8,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "floor": 0.36,
+    "ceil": 1.47,
+    "top": 2.3,
+    "n": 200,
+    "wallRow": 47
+  },
+  "environment": {
+    "skyTop": "#070A10",
+    "skyHorizon": "#262C37",
+    "ground": "#06070A",
+    "sunDir": [
+      0.42,
+      0.62,
+      0.66
+    ],
+    "sunColor": "#C4CEE0",
+    "sunIntensity": 2.4,
+    "ambient": 0.85,
+    "fog": 0.025,
+    "fogColor": "#0C0E12",
+    "softbox": 0.45
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        0.1,
+        1.2964,
+        0.1
+      ],
+      "color": "#FFB25E",
+      "intensity": 1.45,
+      "radius": 2.1,
+      "size": 0.03,
+      "haze": 0.35,
+      "hazeRadius": 0.4
+    },
+    {
+      "type": "point",
+      "position": [
+        0.44000000000000006,
+        0.453825710316931,
+        -0.5394999999999999
+      ],
+      "color": "#FF9F4A",
+      "intensity": 0.45,
+      "radius": 1.3,
+      "size": 0.03,
+      "haze": 0.24499999999999997,
+      "hazeRadius": 0.25
+    },
+    {
+      "type": "point",
+      "position": [
+        0.22,
+        1.0350000000000001,
+        0.19
+      ],
+      "color": "#FFC870",
+      "intensity": 0.22,
+      "radius": 0.9,
+      "size": 0.12
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.62,
+        0.922,
+        -0.05
+      ],
+      "color": "#A9B8D2",
+      "intensity": 0.16,
+      "radius": 1.1,
+      "size": 0.2
+    }
+  ],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 30,
+    "vertices": 742457,
+    "triangles": 1006956,
+    "skippedFloor": 1,
+    "glbBytes": 44792180
+  }
+}

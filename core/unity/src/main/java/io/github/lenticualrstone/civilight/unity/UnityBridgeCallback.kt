@@ -1,0 +1,37 @@
+package io.github.lenticualrstone.civilight.unity
+
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Static JNI callback target invoked by `Civilight.Unity.Bridge.AndroidBridge.SendToAndroid`.
+ * Kept via `consumer-rules.pro`.
+ */
+object UnityBridgeCallback {
+    private val _events = MutableSharedFlow<UnityEvent>(extraBufferCapacity = 32)
+    val events: SharedFlow<UnityEvent> = _events.asSharedFlow()
+
+    @JvmStatic
+    fun onUnityEvent(eventName: String, payloadJson: String) {
+        val parsed = parseEvent(eventName, payloadJson) ?: return
+        _events.tryEmit(parsed)
+    }
+
+    internal fun parseEvent(eventName: String, payloadJson: String): UnityEvent? {
+        val obj = runCatching { Json.parseToJsonElement(payloadJson).jsonObject }.getOrNull()
+        return when (eventName) {
+            "OnReady" -> UnityEvent.Ready(obj?.get("version")?.jsonPrimitive?.content ?: "0.10.0")
+            "OnHeroLoaded" -> UnityEvent.HeroLoaded(obj?.get("biomeId")?.jsonPrimitive?.content ?: "")
+            "OnSnapshotSaved" -> UnityEvent.SnapshotSaved(
+                biomeId = obj?.get("biomeId")?.jsonPrimitive?.content ?: "",
+                path = obj?.get("path")?.jsonPrimitive?.content ?: "",
+            )
+            "OnError" -> UnityEvent.Error(obj?.get("message")?.jsonPrimitive?.content ?: payloadJson)
+            else -> null
+        }
+    }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "mesa",
+  "label": "메사 협곡",
+  "category": "자연",
+  "cube": false,
+  "hint": "짧게 누르기 · 강은 물결, 바위는 낙석 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.45,
+    "pitch": 0.46,
+    "distance": 6.7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "bed": 0.112,
+    "water": 0.0075,
+    "bench": 0.44,
+    "top": 0.985,
+    "nx": 440,
+    "nz": 440
+  },
+  "environment": {
+    "skyTop": "#26375E",
+    "skyHorizon": "#7E5A4C",
+    "ground": "#1A120E",
+    "sunDir": [
+      -0.8435696142865323,
+      0.3189104639375915,
+      0.4320722414638336
+    ],
+    "sunColor": "#FFD3A6",
+    "sunIntensity": 4.7,
+    "ambient": 1.15,
+    "fog": 0.025,
+    "fogColor": "#2C1E1E",
+    "softbox": 0.55
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 351162,
+    "triangles": 551036,
+    "skippedFloor": 1,
+    "glbBytes": 22068940
+  }
+}

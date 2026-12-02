@@ -1,0 +1,52 @@
+{
+  "id": "ruinsF",
+  "label": "폐허 · 침수",
+  "category": "인공",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.74,
+    "pitch": 0.52,
+    "distance": 7.4,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.42,
+    "level": 0.76,
+    "n": 220,
+    "nx": 112,
+    "nz": 112
+  },
+  "environment": {
+    "skyTop": "#24323E",
+    "skyHorizon": "#8E9EA6",
+    "ground": "#141A20",
+    "sunDir": [
+      -0.4,
+      0.82,
+      0.42
+    ],
+    "sunColor": "#EAF0F2",
+    "sunIntensity": 2.6,
+    "ambient": 1.55,
+    "fog": 0.04,
+    "fogColor": "#5E6E78",
+    "softbox": 0.95
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 43,
+    "vertices": 239699,
+    "triangles": 452893,
+    "skippedFloor": 1,
+    "glbBytes": 16040212
+  }
+}

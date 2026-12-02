@@ -1,0 +1,51 @@
+{
+  "id": "mountains",
+  "label": "산맥",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.5,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "floor": 0.47,
+    "peak": 1,
+    "mistTop": 0.74,
+    "nx": 232,
+    "nz": 232
+  },
+  "environment": {
+    "skyTop": "#0A1A2C",
+    "skyHorizon": "#3A4E64",
+    "ground": "#09121B",
+    "sunDir": [
+      0.7543921235819712,
+      0.5762717610695614,
+      0.314330051492488
+    ],
+    "sunColor": "#FFF0DE",
+    "sunIntensity": 3.3,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#17283A"
+  },
+  "lights": [],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 106498,
+    "triangles": 147840,
+    "skippedFloor": 1,
+    "glbBytes": 6465332
+  }
+}

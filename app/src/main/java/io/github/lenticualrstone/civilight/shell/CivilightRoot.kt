@@ -276,6 +276,7 @@ fun CivilightRoot(
             val composeSplashDone = remember { mutableStateOf(splashDone?.value ?: true) }
             val rise = rememberSplashRise(composeSplashDone, motion)
             Box(Modifier.fillMaxSize().background(CivilightTheme.colors.bg)) {
+                io.github.lenticualrstone.civilight.unity.UnityViewportOverlay(activity = activity)
                 if (showContent) {
                     Box(
                         Modifier

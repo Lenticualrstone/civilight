@@ -1,6 +1,7 @@
 package io.github.lenticualrstone.civilight
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.view.animation.PathInterpolator
@@ -22,6 +23,7 @@ import io.github.lenticualrstone.civilight.shell.CivilightRoot
 import io.github.lenticualrstone.civilight.ui.security.ActivityWindowProtector
 import io.github.lenticualrstone.civilight.ui.security.CaptureGuard
 import io.github.lenticualrstone.civilight.ui.theme.ThemeBridge
+import io.github.lenticualrstone.civilight.unity.UnityRuntimeHost
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -91,10 +93,31 @@ class MainActivity : FragmentActivity() {
         locator.unlock.onForeground()
     }
 
+    override fun onResume() {
+        super.onResume()
+        UnityRuntimeHost.onResume()
+    }
+
     override fun onPause() {
         super.onPause()
+        UnityRuntimeHost.onPause()
         val locator = locator
         locator.appScope.launch { runCatching { locator.stores.flushAll() } }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        UnityRuntimeHost.onWindowFocusChanged(hasFocus)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        UnityRuntimeHost.onConfigurationChanged(newConfig)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) UnityRuntimeHost.onDestroy()
+        super.onDestroy()
     }
 
     override fun onStop() {

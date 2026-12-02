@@ -1,0 +1,173 @@
+{
+  "id": "cave",
+  "label": "크리스탈 동굴",
+  "category": "지하",
+  "cube": true,
+  "hint": "짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 1.1,
+    "pitch": 0.2,
+    "distance": 8.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "floor": 0.34,
+    "ceil": 1.9,
+    "top": 2.3,
+    "level": 0.31,
+    "poolDepth": 0.11,
+    "pool": {
+      "x": 0.26,
+      "z": 0.34,
+      "r": 0.44
+    },
+    "n": 128
+  },
+  "environment": {
+    "skyTop": "#08101C",
+    "skyHorizon": "#1E2636",
+    "ground": "#06080C",
+    "sunDir": [
+      -0.32,
+      1,
+      -0.26
+    ],
+    "sunColor": "#FFE6C6",
+    "sunIntensity": 3.6,
+    "ambient": 1,
+    "fog": 0.018,
+    "fogColor": "#0E1420",
+    "softbox": 0.35
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        0,
+        1.012,
+        0
+      ],
+      "color": "#E8F4FF",
+      "intensity": 0,
+      "radius": 1.4,
+      "size": 0.05
+    },
+    {
+      "type": "line",
+      "position": [
+        -0.033960026163363875,
+        0.46819937720024907,
+        0.039907478742266855
+      ],
+      "end": [
+        -0.4810010498568556,
+        1.8652025762424105,
+        -0.3233133530086951
+      ],
+      "color": "#FFE4C0",
+      "intensity": 0.32,
+      "radius": 0.9,
+      "size": 0.06,
+      "haze": 0.12,
+      "hazeRadius": 0.12
+    },
+    {
+      "type": "point",
+      "position": [
+        0.09,
+        0.397074295439737,
+        0.15000000000000002
+      ],
+      "color": "#FFE4C0",
+      "intensity": 0.5,
+      "radius": 1.35,
+      "size": 0.22
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.32399999999999995,
+        0.644,
+        -0.052000000000000046
+      ],
+      "color": "#A8D8EE",
+      "intensity": 0.24,
+      "radius": 0.85,
+      "size": 0.12,
+      "haze": 0.2,
+      "hazeRadius": 0.14
+    },
+    {
+      "type": "point",
+      "position": [
+        0.07999999999999996,
+        0.736,
+        -0.2136
+      ],
+      "color": "#A8D8EE",
+      "intensity": 0.26,
+      "radius": 0.85,
+      "size": 0.12,
+      "haze": 0.2,
+      "hazeRadius": 0.14
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.57,
+        0.6126863107460433,
+        0.22999999999999998
+      ],
+      "color": "#A8D8EE",
+      "intensity": 0.16,
+      "radius": 1,
+      "size": 0.12,
+      "haze": 0.1,
+      "hazeRadius": 0.1
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.7040276223442212,
+        1.112,
+        0.14
+      ],
+      "color": "#d8c6ff",
+      "intensity": 0.22,
+      "radius": 0.6,
+      "size": 0.08,
+      "haze": 0.1,
+      "hazeRadius": 0.1
+    },
+    {
+      "type": "point",
+      "position": [
+        0.1,
+        1.212,
+        -0.6637128435786738
+      ],
+      "color": "#d8c6ff",
+      "intensity": 0.2,
+      "radius": 0.6,
+      "size": 0.08,
+      "haze": 0.1,
+      "hazeRadius": 0.1
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 0,
+    "vertices": 0,
+    "triangles": 0,
+    "skippedFloor": 1,
+    "glbBytes": 236
+  }
+}

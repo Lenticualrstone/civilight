@@ -1,0 +1,53 @@
+{
+  "id": "basalt",
+  "label": "주상절리 절벽",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.55,
+    "pitch": 0.36,
+    "distance": 7.4,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "level": 0.4,
+    "seaDepth": 0.3,
+    "nx": 112,
+    "nz": 112,
+    "cliff": 1.18,
+    "col": 0.072
+  },
+  "environment": {
+    "skyTop": "#1C2833",
+    "skyHorizon": "#56636F",
+    "ground": "#141A20",
+    "sunDir": [
+      0.3522082237986393,
+      0.5534700659692904,
+      0.7547319081399414
+    ],
+    "sunColor": "#E4ECF4",
+    "sunIntensity": 3.4,
+    "ambient": 1.35,
+    "fog": 0.03,
+    "fogColor": "#3A4652",
+    "softbox": 1
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 57,
+    "vertices": 58160,
+    "triangles": 89884,
+    "skippedFloor": 1,
+    "glbBytes": 3716688
+  }
+}

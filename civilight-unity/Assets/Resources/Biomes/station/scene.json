@@ -1,0 +1,140 @@
+{
+  "id": "station",
+  "label": "우주정거장",
+  "category": "외계",
+  "cube": true,
+  "hint": "누르기 · 자세 제어 분사 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 1.1,
+    "pitch": 0.36,
+    "distance": 6.8,
+    "fov": 32
+  },
+  "dims": {
+    "size": 2.3,
+    "base": 0,
+    "centre": 1.15,
+    "height": 2.3,
+    "span": {
+      "x": 2.96,
+      "y": 1.9,
+      "z": 2.36
+    },
+    "planet": {
+      "radius": 60,
+      "centre": [
+        0,
+        -64.8,
+        0
+      ],
+      "atmosphere": 61.15
+    }
+  },
+  "environment": {
+    "skyTop": "#000000",
+    "skyHorizon": "#04070C",
+    "ground": "#2C5179",
+    "sunDir": [
+      -0.62,
+      0.4,
+      0.68
+    ],
+    "sunColor": "#FFF7EC",
+    "sunIntensity": 4.6,
+    "ambient": 0.85,
+    "fog": 0,
+    "fogColor": null,
+    "softbox": 0
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        -0.8799999999999999,
+        1.644,
+        -0.05
+      ],
+      "color": "#FF2A1E",
+      "intensity": 0.05,
+      "radius": 0.55,
+      "size": 0.01,
+      "haze": 0.9,
+      "hazeRadius": 0.1
+    },
+    {
+      "type": "point",
+      "position": [
+        0.8799999999999999,
+        1.644,
+        -0.05
+      ],
+      "color": "#2DFF6A",
+      "intensity": 0,
+      "radius": 0.55,
+      "size": 0.01,
+      "haze": 0.9,
+      "hazeRadius": 0.1
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.05,
+        1.746,
+        0
+      ],
+      "color": "#FFFFFF",
+      "intensity": 0.09,
+      "radius": 0.55,
+      "size": 0.01,
+      "haze": 0.9,
+      "hazeRadius": 0.1
+    },
+    {
+      "type": "point",
+      "position": [
+        0.29399999499320983,
+        1.15,
+        0.5600000023841858
+      ],
+      "color": "#FFB066",
+      "intensity": 0.0025,
+      "radius": 0.2,
+      "size": 0.04
+    },
+    {
+      "type": "point",
+      "position": [
+        0.2,
+        1.154,
+        0.11
+      ],
+      "color": "#FFB066",
+      "intensity": 0.0011,
+      "radius": 0.15,
+      "size": 0.03
+    },
+    {
+      "type": "point",
+      "position": [
+        0.5498907797783613,
+        1.3984003464505077,
+        0.5415815918147564
+      ],
+      "color": "#DDE8FF",
+      "intensity": 0.008,
+      "radius": 0.45,
+      "size": 0.01,
+      "haze": 0.25,
+      "hazeRadius": 0.04
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 30,
+    "vertices": 538725,
+    "triangles": 713940,
+    "skippedFloor": 0,
+    "glbBytes": 32314952
+  }
+}

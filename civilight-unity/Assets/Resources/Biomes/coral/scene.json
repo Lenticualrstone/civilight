@@ -1,0 +1,51 @@
+{
+  "id": "coral",
+  "label": "산호초 지대",
+  "category": "수중",
+  "cube": true,
+  "hint": "누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.95,
+    "pitch": 0.36,
+    "distance": 8.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "level": 2.3,
+    "inset": 0.006,
+    "floorGrid": 176,
+    "waterGrid": 72
+  },
+  "environment": {
+    "skyTop": "#06182C",
+    "skyHorizon": "#2C4762",
+    "ground": "#08131F",
+    "sunDir": [
+      0.3,
+      0.92,
+      0.24
+    ],
+    "sunColor": "#F2FAFF",
+    "sunIntensity": 3.2,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#13283F"
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 3,
+    "vertices": 120312,
+    "triangles": 237760,
+    "skippedFloor": 1,
+    "glbBytes": 8150908
+  }
+}

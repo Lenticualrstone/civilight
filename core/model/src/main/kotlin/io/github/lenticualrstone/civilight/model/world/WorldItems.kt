@@ -117,6 +117,8 @@ data class Place(
     val nationKey: Key? = null,
     /** (0.7.4) Ordered project [io.github.lenticualrstone.civilight.model.cast.Tag] keys (scope `place` or `all`). Written only when not empty. */
     val tagKeys: List<Key> = emptyList(),
+    /** (0.10.0) Optional Unity URP 3D landscape block for this place card; null = standard image/cover. */
+    val biome3d: io.github.lenticualrstone.civilight.model.project.Biome3dConfig? = null,
     override val ext: JsonObject? = null,
 ) : Entity, Ordered, Trashable
 

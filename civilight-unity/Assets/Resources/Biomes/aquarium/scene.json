@@ -1,0 +1,53 @@
+{
+  "id": "aquarium",
+  "label": "아쿠아리움",
+  "category": "수중",
+  "cube": true,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 1.15,
+    "pitch": 0.38,
+    "distance": 10.2,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "level": 2.3,
+    "rim": 2.3,
+    "glass": 0.012,
+    "inset": 0.006,
+    "sandGrid": 128,
+    "waterGrid": 72
+  },
+  "environment": {
+    "skyTop": "#06182C",
+    "skyHorizon": "#2C4762",
+    "ground": "#08131F",
+    "sunDir": [
+      0.3,
+      0.92,
+      0.24
+    ],
+    "sunColor": "#FFF4E6",
+    "sunIntensity": 3.2,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#13283F"
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 12,
+    "vertices": 58238,
+    "triangles": 56544,
+    "skippedFloor": 1,
+    "glbBytes": 3258216
+  }
+}

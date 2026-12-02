@@ -1,0 +1,50 @@
+{
+  "id": "island",
+  "label": "섬",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.3,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "level": 0.4,
+    "seaDepth": 0.3,
+    "nx": 112,
+    "nz": 112
+  },
+  "environment": {
+    "skyTop": "#06182C",
+    "skyHorizon": "#2C4762",
+    "ground": "#08131F",
+    "sunDir": [
+      0.55,
+      0.85,
+      0.45
+    ],
+    "sunColor": "#FFF4E6",
+    "sunIntensity": 3.2,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#13283F"
+  },
+  "lights": [],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 19,
+    "vertices": 32786,
+    "triangles": 50704,
+    "skippedFloor": 1,
+    "glbBytes": 2077036
+  }
+}

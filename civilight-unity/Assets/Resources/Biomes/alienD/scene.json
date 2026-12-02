@@ -1,0 +1,148 @@
+{
+  "id": "alienD",
+  "label": "외계 바다 · 심층",
+  "category": "외계",
+  "cube": true,
+  "hint": "누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기",
+  "camera": {
+    "lift": 1,
+    "pitch": 0.24,
+    "distance": 9,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "height": 2.3,
+    "level": 2.3,
+    "inset": 0.006,
+    "waterGrid": 72
+  },
+  "environment": {
+    "skyTop": "#03070C",
+    "skyHorizon": "#060D14",
+    "ground": "#010203",
+    "sunDir": [
+      0.2,
+      0.95,
+      0.2
+    ],
+    "sunColor": "#8FB4E0",
+    "sunIntensity": 0.12,
+    "ambient": 0.22,
+    "fog": 0.02,
+    "fogColor": "#03070B",
+    "softbox": 0.25
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        -0.14,
+        1.18,
+        0.01999999999999999
+      ],
+      "color": "#2EF2E0",
+      "intensity": 0.55,
+      "radius": 0.8,
+      "size": 0.1,
+      "_base": 0.55
+    },
+    {
+      "type": "point",
+      "position": [
+        0.42,
+        0.75,
+        -0.42
+      ],
+      "color": "#8A5CFF",
+      "intensity": 0.5,
+      "radius": 0.75,
+      "size": 0.1,
+      "_base": 0.5
+    },
+    {
+      "type": "point",
+      "position": [
+        0.36,
+        1.562,
+        0.34
+      ],
+      "color": "#5CF6FF",
+      "intensity": 0.9,
+      "radius": 0.8,
+      "size": 0.04,
+      "haze": 0.5,
+      "hazeRadius": 0.22
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.08,
+        0.562,
+        0.58
+      ],
+      "color": "#7A6CFF",
+      "intensity": 0.9,
+      "radius": 0.8,
+      "size": 0.04,
+      "haze": 0.5,
+      "hazeRadius": 0.22
+    },
+    {
+      "type": "point",
+      "position": [
+        0.68,
+        1.032,
+        -0.02
+      ],
+      "color": "#3CFFC0",
+      "intensity": 0.9,
+      "radius": 0.8,
+      "size": 0.04,
+      "haze": 0.5,
+      "hazeRadius": 0.22
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.42,
+        1.872,
+        0.62
+      ],
+      "color": "#FF7AE0",
+      "intensity": 0.9,
+      "radius": 0.8,
+      "size": 0.04,
+      "haze": 0.5,
+      "hazeRadius": 0.22
+    },
+    {
+      "type": "point",
+      "position": [
+        0,
+        1.162,
+        0
+      ],
+      "color": "#3CF0FF",
+      "intensity": 0,
+      "radius": 1.2,
+      "size": 0.06,
+      "haze": 0.8,
+      "hazeRadius": 0.45
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 0,
+    "vertices": 0,
+    "triangles": 0,
+    "skippedFloor": 1,
+    "glbBytes": 236
+  }
+}

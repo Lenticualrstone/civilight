@@ -1,0 +1,51 @@
+{
+  "id": "glacier",
+  "label": "빙하",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.3,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "level": 0.4,
+    "seaDepth": 0.3,
+    "nx": 112,
+    "nz": 112
+  },
+  "environment": {
+    "skyTop": "#1E3F66",
+    "skyHorizon": "#86A7C8",
+    "ground": "#0C1A2A",
+    "sunDir": [
+      -0.8728715609439696,
+      0.4364357804719848,
+      -0.2182178902359924
+    ],
+    "sunColor": "#FFE6CC",
+    "sunIntensity": 3,
+    "ambient": 1.35,
+    "fog": 0.02,
+    "fogColor": "#2A4562",
+    "softbox": 0.9
+  },
+  "lights": [],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 102,
+    "vertices": 439170,
+    "triangles": 663219,
+    "skippedFloor": 1,
+    "glbBytes": 27421800
+  }
+}

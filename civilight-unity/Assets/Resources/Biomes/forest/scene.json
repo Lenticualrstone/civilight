@@ -1,0 +1,49 @@
+{
+  "id": "forest",
+  "label": "우거진 숲",
+  "category": "자연",
+  "cube": false,
+  "hint": "누르기 · 돌풍 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.78,
+    "pitch": 0.44,
+    "distance": 7.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.46,
+    "n": 200
+  },
+  "environment": {
+    "skyTop": "#141C28",
+    "skyHorizon": "#4E5048",
+    "ground": "#12110C",
+    "sunDir": [
+      -0.72,
+      0.52,
+      -0.3
+    ],
+    "sunColor": "#FFCB8E",
+    "sunIntensity": 4.2,
+    "ambient": 1.85,
+    "fog": 0.022,
+    "fogColor": "#3E423E",
+    "softbox": 0.9
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 156076,
+    "triangles": 281685,
+    "skippedFloor": 1,
+    "glbBytes": 10252908
+  }
+}

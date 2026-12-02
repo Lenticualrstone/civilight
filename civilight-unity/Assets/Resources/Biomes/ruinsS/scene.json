@@ -1,0 +1,67 @@
+{
+  "id": "ruinsS",
+  "label": "폐허 · 초자연",
+  "category": "인공",
+  "cube": false,
+  "hint": "누르기 · 시간 흔들림 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.78,
+    "pitch": 0.46,
+    "distance": 7.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.42,
+    "level": 0.76,
+    "n": 220,
+    "nx": 112,
+    "nz": 112
+  },
+  "environment": {
+    "skyTop": "#2C3640",
+    "skyHorizon": "#64707A",
+    "ground": "#161A1E",
+    "sunDir": [
+      -0.3,
+      0.82,
+      0.42
+    ],
+    "sunColor": "#C6D0DA",
+    "sunIntensity": 2.1,
+    "ambient": 1.6,
+    "fog": 0.045,
+    "fogColor": "#46515B",
+    "softbox": 0.85
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        -0.9817764326585456,
+        1.5999999999999999,
+        -0.9772588108861818
+      ],
+      "color": "#C8D6FF",
+      "intensity": 1.1,
+      "radius": 1.5,
+      "size": 0.05,
+      "haze": 0.35,
+      "hazeRadius": 0.45
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 185,
+    "vertices": 261714,
+    "triangles": 488370,
+    "skippedFloor": 1,
+    "glbBytes": 17640632
+  }
+}

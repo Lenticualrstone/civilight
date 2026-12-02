@@ -1,0 +1,52 @@
+{
+  "id": "rainforest",
+  "label": "열대우림",
+  "category": "자연",
+  "cube": false,
+  "hint": "누르기 · 돌풍과 새 / 물 누르기 · 물결 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.9,
+    "pitch": 0.44,
+    "distance": 7.6,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.47,
+    "level": 0.405,
+    "n": 200,
+    "water": 128,
+    "tex": 160
+  },
+  "environment": {
+    "skyTop": "#16302C",
+    "skyHorizon": "#7A9682",
+    "ground": "#141C10",
+    "sunDir": [
+      -0.3,
+      0.88,
+      0.36
+    ],
+    "sunColor": "#FFEFC8",
+    "sunIntensity": 3.5,
+    "ambient": 1.55,
+    "fog": 0.035,
+    "fogColor": "#58725A",
+    "softbox": 0.75
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 136689,
+    "triangles": 250771,
+    "skippedFloor": 1,
+    "glbBytes": 9028912
+  }
+}

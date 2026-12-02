@@ -1,0 +1,51 @@
+{
+  "id": "black",
+  "label": "검은사막",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.3,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "floor": 0.36,
+    "top": 0.55,
+    "nx": 384,
+    "nz": 384
+  },
+  "environment": {
+    "skyTop": "#8D9AAD",
+    "skyHorizon": "#CDD4DC",
+    "ground": "#7B828B",
+    "sunDir": [
+      -0.6132905058929212,
+      0.7319918941302609,
+      0.296753470593349
+    ],
+    "sunColor": "#EAF0FF",
+    "sunIntensity": 4.6,
+    "ambient": 0.72,
+    "fog": 0.015,
+    "fogColor": "#C3CAD3",
+    "softbox": 0.6
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 4,
+    "vertices": 202658,
+    "triangles": 347488,
+    "skippedFloor": 1,
+    "glbBytes": 13092176
+  }
+}

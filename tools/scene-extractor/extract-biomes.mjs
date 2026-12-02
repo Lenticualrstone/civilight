@@ -1,0 +1,542 @@
+#!/usr/bin/env node
+/**
+ * Civilight 0.10.0 — Headless WebGPU Scene -> glTF 2.0 (.glb) + scene.json extractor.
+ *
+ * Runs the 32 biome factories from design/3d-prototype/scenes/*.js in pure Node.js
+ * with a mock WebGPU Engine/Scene, captures every mesh, material, transform,
+ * environment, light, and camera preset, and writes:
+ *   - <outDir>/<id>/<id>.glb        (standard glTF 2.0 binary, vertex colors + PBR)
+ *   - <outDir>/<id>/scene.json      (environment, camera, dims, lights, hints, extras)
+ *   - <outDir>/biomes-manifest.json (catalog of all extracted biomes)
+ *
+ * Zero external npm dependencies.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// ───────────────────────────── Browser / WebGPU Globals Mock ─────────────────────────────
+globalThis.GPUBufferUsage = {
+  MAP_READ: 0x0001, MAP_WRITE: 0x0002, COPY_SRC: 0x0004, COPY_DST: 0x0008,
+  INDEX: 0x0010, VERTEX: 0x0020, UNIFORM: 0x0040, STORAGE: 0x0080,
+  INDIRECT: 0x0100, QUERY_RESOLVE: 0x0200,
+};
+globalThis.GPUTextureUsage = {
+  COPY_SRC: 0x01, COPY_DST: 0x02, TEXTURE_BINDING: 0x04,
+  STORAGE_BINDING: 0x08, RENDER_ATTACHMENT: 0x10,
+};
+globalThis.GPUShaderStage = { VERTEX: 0x1, FRAGMENT: 0x2, COMPUTE: 0x4 };
+globalThis.GPUColorWrite = { RED: 0x1, GREEN: 0x2, BLUE: 0x4, ALPHA: 0x8, ALL: 0xF };
+globalThis.GPUMapMode = { READ: 1, WRITE: 2 };
+if (!globalThis.performance) globalThis.performance = { now: () => Date.now() };
+if (!globalThis.requestAnimationFrame) globalThis.requestAnimationFrame = () => 0;
+if (!globalThis.cancelAnimationFrame) globalThis.cancelAnimationFrame = () => {};
+if (!globalThis.window) globalThis.window = globalThis;
+if (!globalThis.document) {
+  globalThis.document = {
+    createElement: () => ({
+      width: 1, height: 1,
+      getContext: () => ({
+        fillRect() {}, clearRect() {}, drawImage() {}, putImageData() {},
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+        createLinearGradient: () => ({ addColorStop() {} }),
+        createRadialGradient: () => ({ addColorStop() {} }),
+        beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() {},
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        fillText() {}, measureText: () => ({ width: 0 }),
+      }),
+    }),
+  };
+}
+
+// ───────────────────────────── Biome Catalog (from viewer.html) ─────────────────────────────
+export const BIOMES = [
+  { id: 'coast',      label: '해안',              category: '자연',     file: 'coast',           fn: 'createCoast',          dims: 'COAST_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'cave',       label: '크리스탈 동굴',      category: '지하',     file: 'crystal-cave',    fn: 'createCrystalCave',    dims: 'CAVE_DIMS',            lift: 1.10, pitch: 0.20, dist: 8.6,  cube: true,  hint: '짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기' },
+  { id: 'island',     label: '섬',                category: '자연',     file: 'island',          fn: 'createIsland',         dims: 'ISLAND_DIMS',          lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'mountains',  label: '산맥',              category: '자연',     file: 'mountains',       fn: 'createMountains',      dims: 'MOUNTAIN_DIMS',        lift: 0.50, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'river',      label: '강',                category: '자연',     file: 'river',           fn: 'createRiver',          dims: 'RIVER_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'resort',     label: '휴양지',            category: '인공',     file: 'resort',          fn: 'createResort',         dims: 'RESORT_DIMS',          lift: 0.34, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'glacier',    label: '빙하',              category: '자연',     file: 'glacier',         fn: 'createGlacier',        dims: 'GLACIER_DIMS',         lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'snowfield',  label: '빙원',              category: '자연',     file: 'snowfield',       fn: 'createSnowfield',      dims: 'SNOWFIELD_DIMS',       lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'aquarium',   label: '아쿠아리움',         category: '수중',     file: 'aquarium',        fn: 'createAquarium',       dims: 'AQUARIUM_DIMS',        lift: 1.15, pitch: 0.38, dist: 10.2, cube: true },
+  { id: 'deep',       label: '심해',              category: '수중',     file: 'deep-sea',        fn: 'createDeepSea',        dims: 'DEEP_SEA_DIMS',        lift: 1.15, pitch: 0.38, dist: 10.2, cube: true },
+  { id: 'gold',       label: '황금사막',           category: '자연',     file: 'desert-gold',     fn: 'createDesertGold',     dims: 'DESERT_GOLD_DIMS',     lift: 0.26, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'black',      label: '검은사막',           category: '자연',     file: 'desert-black',    fn: 'createBlackDesert',    dims: 'BLACK_DESERT_DIMS',    lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'basalt',     label: '주상절리 절벽',      category: '자연',     file: 'basalt-cliffs',   fn: 'createBasaltCliffs',   dims: 'BASALT_DIMS',          lift: 0.55, pitch: 0.36, dist: 7.4,  cube: false },
+  { id: 'cforest',    label: '크리스탈 숲',        category: '환상',     file: 'crystal-forest',  fn: 'createCrystalForest',  dims: 'CRYSTAL_FOREST_DIMS',  lift: 0.68, pitch: 0.38, dist: 7.4,  cube: false, hint: '짧게 누르기 · 수정 울림 / 끌기 · 돌리기' },
+  { id: 'coral',      label: '산호초 지대',        category: '수중',     file: 'coral-reef',      fn: 'createCoralReef',      dims: 'CORAL_REEF_DIMS',      lift: 0.95, pitch: 0.36, dist: 8.6,  cube: true,  hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기' },
+  { id: 'ruinsO',     label: '폐허 · 자연잠식',    category: '인공',     file: 'ruins',           fn: 'createRuins',          dims: 'RUINS_DIMS',           lift: 0.72, pitch: 0.50, dist: 7.4,  cube: false, opts: { kind: 'overgrown' },    hint: '누르기 · 바람 / 끌기 · 돌리기' },
+  { id: 'ruinsF',     label: '폐허 · 침수',        category: '인공',     file: 'ruins',           fn: 'createRuins',          dims: 'RUINS_DIMS',           lift: 0.74, pitch: 0.52, dist: 7.4,  cube: false, opts: { kind: 'flooded' } },
+  { id: 'ruinsS',     label: '폐허 · 초자연',      category: '인공',     file: 'ruins',           fn: 'createRuins',          dims: 'RUINS_DIMS',           lift: 0.78, pitch: 0.46, dist: 7.6,  cube: false, opts: { kind: 'supernatural' }, hint: '누르기 · 시간 흔들림 / 끌기 · 돌리기' },
+  { id: 'rainforest', label: '열대우림',           category: '자연',     file: 'rainforest',      fn: 'createRainforest',     dims: 'RAINFOREST_DIMS',      lift: 0.90, pitch: 0.44, dist: 7.6,  cube: false, hint: '누르기 · 돌풍과 새 / 물 누르기 · 물결 / 끌기 · 돌리기' },
+  { id: 'forest',     label: '우거진 숲',          category: '자연',     file: 'forest',          fn: 'createForest',         dims: 'FOREST_DIMS',          lift: 0.78, pitch: 0.44, dist: 7.6,  cube: false, hint: '누르기 · 돌풍 / 끌기 · 돌리기' },
+  { id: 'lab',        label: '연구소',             category: '인공',     file: 'lab',             fn: 'createLab',            dims: 'LAB_DIMS',             lift: 0.33, pitch: 0.52, dist: 6.6,  cube: false, hint: '누르기 · 실험 서지 / 끌기 · 돌리기' },
+  { id: 'uwcave',     label: '수중동굴',           category: '수중',     file: 'underwater-cave', fn: 'createUnderwaterCave', dims: 'UNDERWATER_CAVE_DIMS', lift: 1.00, pitch: 0.34, dist: 8.2,  cube: true,  hint: '누르기 · 거품 / 바닥 누르기 · 실트 / 끌기 · 돌리기' },
+  { id: 'cavelake',   label: '동굴 속 깊은 호수',   category: '지하',     file: 'cave-lake',       fn: 'createCaveLake',       dims: 'CAVE_LAKE_DIMS',       lift: 1.00, pitch: 0.13, dist: 8.4,  cube: true,  hint: '물 누르기 · 물결 / 끌기 · 돌리기' },
+  { id: 'cyber',      label: '사이버펑크 도시',     category: '인공',     file: 'cyber-city',      fn: 'createCyberCity',      dims: 'CYBER_CITY_DIMS',      lift: 0.90, pitch: 0.42, dist: 6.6,  cube: false, hint: '누르기 · 신호 파동·경적 / 끌기 · 돌리기' },
+  { id: 'alienS',     label: '외계 바다 · 저층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 0.98, pitch: 0.36, dist: 8.6,  cube: true,  opts: { kind: 'shallow' }, hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기' },
+  { id: 'alienM',     label: '외계 바다 · 중층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 1.02, pitch: 0.32, dist: 8.8,  cube: true,  opts: { kind: 'mid' },     hint: '누르기 · 빛 파동 / 끌기 · 돌리기' },
+  { id: 'alienD',     label: '외계 바다 · 심층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 1.00, pitch: 0.24, dist: 9.0,  cube: true,  opts: { kind: 'deep', creaturePhase: 14 }, hint: '누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기' },
+  { id: 'mine',       label: '버려진 광산',        category: '지하',     file: 'mine',            fn: 'createMine',           dims: 'MINE_DIMS',            lift: 1.00, pitch: 0.17, dist: 8.8,  cube: true,  hint: '누르기 · 먼지·랜턴 흔들림 / 끌기 · 돌리기' },
+  { id: 'lava',       label: '용암지대',           category: '자연',     file: 'lava-field',      fn: 'createLavaField',      dims: 'LAVA_DIMS',            lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false, hint: '누르기 · 용암 튀김 / 끌기 · 돌리기' },
+  { id: 'mesa',       label: '메사 협곡',          category: '자연',     file: 'mesa-canyon',     fn: 'createMesaCanyon',     dims: 'MESA_DIMS',            lift: 0.45, pitch: 0.46, dist: 6.7,  cube: false, hint: '짧게 누르기 · 강은 물결, 바위는 낙석 / 끌기 · 돌리기' },
+  { id: 'trav',       label: '트래버틴 테라스',     category: '자연',     file: 'travertine',      fn: 'createTravertine',     dims: 'TRAVERTINE_DIMS',      lift: 0.45, pitch: 0.44, dist: 6.7,  cube: false, hint: '웅덩이 누르기 · 물결 / 끌기 · 돌리기' },
+  { id: 'station',    label: '우주정거장',         category: '외계',     file: 'space-station',   fn: 'createSpaceStation',   dims: 'SPACE_STATION_DIMS',   lift: 1.10, pitch: 0.36, dist: 6.8,  cube: true,  hint: '누르기 · 자세 제어 분사 / 끌기 · 돌리기' },
+];
+
+// ───────────────────────────── Mock WebGPU Device / Engine / Scene ─────────────────────────────
+function createMockDevice() {
+  const noopBuf = (desc = {}) => ({
+    size: desc.size || 0,
+    usage: desc.usage || 0,
+    destroy() {},
+    getMappedRange: () => new ArrayBuffer(desc.size || 16),
+    unmap() {},
+  });
+  const noopTex = () => ({
+    createView: () => ({}),
+    destroy() {},
+  });
+  return {
+    queue: {
+      writeBuffer() {},
+      writeTexture() {},
+      submit() {},
+    },
+    createBuffer: noopBuf,
+    createTexture: noopTex,
+    createSampler: () => ({}),
+    createShaderModule: () => ({ getCompilationInfo: async () => ({ messages: [] }) }),
+    createBindGroupLayout: () => ({}),
+    createPipelineLayout: () => ({}),
+    createBindGroup: () => ({}),
+    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createRenderPipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
+    createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createCommandEncoder: () => ({
+      beginRenderPass: () => ({
+        setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {},
+        draw() {}, drawIndexed() {}, end() {}, setViewport() {}, setScissorRect() {},
+      }),
+      finish: () => ({}),
+    }),
+    pushErrorScope() {},
+    popErrorScope: async () => null,
+  };
+}
+
+function createMockEngine(E) {
+  const device = createMockDevice();
+  const uploaded = new WeakMap();
+  const uploadedList = [];
+  return {
+    device,
+    uploadedList,
+    time: 0,
+    formats: { color: 'rgba16float', depth: 'depth32float', sampleCount: 4, shadow: 'depth32float' },
+    layouts: { frame: {}, shadowFrame: {}, object: {}, trans: {}, empty: {} },
+    emptyBindGroup: {},
+    pipelines: {},
+    viewports: [],
+    material(obj = {}) {
+      return {
+        color: '#CCCCCC', roughness: 0.5, metal: 0, clearcoat: 0, clearcoatRoughness: 0.06,
+        specular: 1, emissive: [0, 0, 0], emissiveStrength: 1,
+        transmission: 0, ior: 1.45, thickness: 1, refraction: 1,
+        attenuationColor: [1, 1, 1], attenuationDistance: 1, scatter: 0.5, dispersion: 0,
+        vertexColors: true, castShadow: true, receiveShadow: true, doubleSided: false,
+        ...obj,
+      };
+    },
+    upload(mesh) {
+      if (!mesh) return { vb: {}, ib: {}, count: 0, bounds: null };
+      if (!uploaded.has(mesh)) {
+        const entry = {
+          vb: { destroy() {} },
+          ib: { destroy() {} },
+          count: mesh.indices ? mesh.indices.length : 0,
+          bounds: mesh.bounds || null,
+          mesh,
+        };
+        uploaded.set(mesh, entry);
+        uploadedList.push(mesh);
+      }
+      return uploaded.get(mesh);
+    },
+    createScene() {
+      const items = [];
+      const lights = [];
+      let env = {
+        skyTop: '#0A2038', skyHorizon: '#3B5671', ground: '#071322',
+        sunDir: [0.55, 0.85, 0.45], sunColor: '#FFF4E6', sunIntensity: 3.2,
+        ambient: 1, fog: 0, fogColor: null,
+      };
+      const scene = {
+        items,
+        lights,
+        shadow: { enabled: true, softness: 2.2, bias: 0.0006, transmissiveStrength: 0.35 },
+        update: null,
+        onOpaque: null,
+        onTransparent: null,
+        add(mesh, material, xform = {}) {
+          const item = {
+            mesh,
+            material: material || {},
+            position: xform.position ? [...xform.position] : [0, 0, 0],
+            rotation: xform.rotation ? [...xform.rotation] : [0, 0, 0],
+            scale: xform.scale == null ? [1, 1, 1] : (typeof xform.scale === 'number' ? [xform.scale, xform.scale, xform.scale] : [...xform.scale]),
+            matrix: xform.matrix ? Array.from(xform.matrix) : null,
+            visible: xform.visible !== false,
+            set(patch) { Object.assign(this, patch); return this; },
+            world() { return this.matrix || E.mat4.trs(this.position, this.rotation, this.scale); },
+          };
+          items.push(item);
+          return item;
+        },
+        remove(item) {
+          const idx = items.indexOf(item);
+          if (idx >= 0) items.splice(idx, 1);
+        },
+        setEnvironment(patch) { env = { ...env, ...patch }; },
+        getEnvironment() { return env; },
+        addLight(light) {
+          const l = { ...light, set(p) { Object.assign(this, p); return this; } };
+          lights.push(l);
+          return l;
+        },
+        removeLight(l) {
+          const idx = lights.indexOf(l);
+          if (idx >= 0) lights.splice(idx, 1);
+        },
+        changed() {},
+      };
+      return scene;
+    },
+  };
+}
+
+// ───────────────────────────── Color & Transform Helpers ─────────────────────────────
+function toLinearRGB(v, E) {
+  if (v == null) return [0.8, 0.8, 0.8];
+  if (typeof v === 'number') return [v, v, v];
+  if (typeof v === 'string') return Array.from(E.color(v));
+  if (Array.isArray(v) || ArrayBuffer.isView(v)) return [Number(v[0] ?? 1), Number(v[1] ?? 1), Number(v[2] ?? 1)];
+  return [0.8, 0.8, 0.8];
+}
+
+function eulerXYZToQuat(rx, ry, rz) {
+  const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
+  return [
+    sx * cy * cz + cx * sy * sz,
+    cx * sy * cz - sx * cy * sz,
+    cx * cy * sz + sx * sy * cz,
+    cx * cy * cz - sx * sy * sz,
+  ];
+}
+
+// ───────────────────────────── Minimal glTF 2.0 (.glb) Writer ─────────────────────────────
+function pad4(n) { return (n + 3) & ~3; }
+
+function buildGlb(items, E) {
+  const chunks = [];
+  let byteOffset = 0;
+  const bufferViews = [];
+  const accessors = [];
+  const materials = [];
+  const meshes = [];
+  const nodes = [];
+
+  function pushData(typedArray, target) {
+    const raw = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+    const paddedLen = pad4(raw.byteLength);
+    const padded = new Uint8Array(paddedLen);
+    padded.set(raw);
+    const bvIdx = bufferViews.length;
+    const bv = { buffer: 0, byteOffset, byteLength: raw.byteLength };
+    if (target) bv.target = target;
+    bufferViews.push(bv);
+    chunks.push(padded);
+    byteOffset += paddedLen;
+    return bvIdx;
+  }
+
+  let totalVertices = 0;
+  let totalTriangles = 0;
+  let skippedFloor = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item.visible || !item.mesh) continue;
+    const m = item.mesh;
+    if (!m.positions || !m.indices || m.indices.length === 0) continue;
+
+    // Skip huge invisible ground/shadow-catcher planes (Unity handles shadow catcher cleanly)
+    const isHugeFloor = item.material?.castShadow === false && m.bounds &&
+      ((m.bounds.max[0] - m.bounds.min[0]) > 40 || (m.bounds.max[2] - m.bounds.min[2]) > 40);
+    if (isHugeFloor) {
+      skippedFloor++;
+      continue;
+    }
+
+    const pos = m.positions instanceof Float32Array ? m.positions : new Float32Array(m.positions);
+    const vCount = pos.length / 3;
+    if (vCount === 0) continue;
+
+    // Compute min/max for POSITION accessor (required by glTF 2.0 spec)
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let v = 0; v < vCount; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+
+    const posBv = pushData(pos, 34962);
+    const posAcc = accessors.length;
+    accessors.push({
+      bufferView: posBv, componentType: 5126, count: vCount, type: 'VEC3',
+      min: [minX, minY, minZ], max: [maxX, maxY, maxZ],
+    });
+
+    const attrs = { POSITION: posAcc };
+
+    if (m.normals && m.normals.length === pos.length) {
+      const nrm = m.normals instanceof Float32Array ? m.normals : new Float32Array(m.normals);
+      const nrmBv = pushData(nrm, 34962);
+      attrs.NORMAL = accessors.length;
+      accessors.push({ bufferView: nrmBv, componentType: 5126, count: vCount, type: 'VEC3' });
+    }
+
+    if (m.uvs && m.uvs.length === vCount * 2) {
+      const uv = m.uvs instanceof Float32Array ? m.uvs : new Float32Array(m.uvs);
+      const uvBv = pushData(uv, 34962);
+      attrs.TEXCOORD_0 = accessors.length;
+      accessors.push({ bufferView: uvBv, componentType: 5126, count: vCount, type: 'VEC2' });
+    }
+
+    if (m.colors && m.colors.length === pos.length && item.material?.vertexColors !== false) {
+      const col = m.colors instanceof Float32Array ? m.colors : new Float32Array(m.colors);
+      const colBv = pushData(col, 34962);
+      attrs.COLOR_0 = accessors.length;
+      accessors.push({ bufferView: colBv, componentType: 5126, count: vCount, type: 'VEC3' });
+    }
+
+    const idx = m.indices instanceof Uint32Array ? m.indices : new Uint32Array(m.indices);
+    const idxBv = pushData(idx, 34963);
+    const idxAcc = accessors.length;
+    accessors.push({ bufferView: idxBv, componentType: 5125, count: idx.length, type: 'SCALAR' });
+
+    // Material
+    const mat = item.material || {};
+    const base = toLinearRGB(mat.color, E);
+    const emi = toLinearRGB(mat.emissive || [0, 0, 0], E);
+    const emiStr = mat.emissiveStrength ?? 1;
+    const isTrans = (mat.transmission ?? 0) > 0;
+    const matIdx = materials.length;
+    materials.push({
+      name: `mat_${matIdx}`,
+      pbrMetallicRoughness: {
+        baseColorFactor: [base[0], base[1], base[2], isTrans ? Math.max(0.18, 1 - mat.transmission * 0.75) : 1.0],
+        metallicFactor: Math.min(1, Math.max(0, mat.metal ?? 0)),
+        roughnessFactor: Math.min(1, Math.max(0.04, mat.roughness ?? 0.5)),
+      },
+      emissiveFactor: [
+        Math.min(1, emi[0] * emiStr),
+        Math.min(1, emi[1] * emiStr),
+        Math.min(1, emi[2] * emiStr),
+      ],
+      alphaMode: isTrans ? 'BLEND' : 'OPAQUE',
+      doubleSided: !!mat.doubleSided,
+      extras: {
+        transmission: mat.transmission ?? 0,
+        ior: mat.ior ?? 1.45,
+        clearcoat: mat.clearcoat ?? 0,
+        emissiveStrength: emiStr,
+        castShadow: mat.castShadow !== false,
+        receiveShadow: mat.receiveShadow !== false,
+      },
+    });
+
+    const meshIdx = meshes.length;
+    meshes.push({
+      name: `mesh_${meshIdx}`,
+      primitives: [{ attributes: attrs, indices: idxAcc, material: matIdx }],
+    });
+
+    const node = { name: `node_${nodes.length}`, mesh: meshIdx };
+    if (item.matrix && item.matrix.length === 16) {
+      node.matrix = item.matrix;
+    } else {
+      const [px, py, pz] = item.position;
+      const [rx, ry, rz] = item.rotation;
+      const [sx, sy, sz] = item.scale;
+      if (px !== 0 || py !== 0 || pz !== 0) node.translation = [px, py, pz];
+      if (rx !== 0 || ry !== 0 || rz !== 0) node.rotation = eulerXYZToQuat(rx, ry, rz);
+      if (sx !== 1 || sy !== 1 || sz !== 1) node.scale = [sx, sy, sz];
+    }
+    nodes.push(node);
+
+    totalVertices += vCount;
+    totalTriangles += Math.floor(idx.length / 3);
+  }
+
+  // Merge binary buffer
+  const binBuf = new Uint8Array(byteOffset);
+  let cursor = 0;
+  for (const c of chunks) {
+    binBuf.set(c, cursor);
+    cursor += c.byteLength;
+  }
+
+  const gltf = {
+    asset: { version: '2.0', generator: 'civilight-scene-extractor-0.10.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes,
+    materials,
+    accessors,
+    bufferViews,
+    buffers: [{ byteLength: binBuf.byteLength }],
+  };
+
+  const jsonBytes = Buffer.from(JSON.stringify(gltf), 'utf8');
+  const jsonPaddedLen = pad4(jsonBytes.byteLength);
+  const jsonChunk = Buffer.alloc(jsonPaddedLen, 0x20); // space padded per glTF spec
+  jsonBytes.copy(jsonChunk);
+
+  const binPaddedLen = pad4(binBuf.byteLength);
+  const binChunk = Buffer.alloc(binPaddedLen, 0x00);
+  Buffer.from(binBuf).copy(binChunk);
+
+  const totalLen = 12 + 8 + jsonPaddedLen + 8 + binPaddedLen;
+  const glb = Buffer.alloc(totalLen);
+  let off = 0;
+  glb.writeUInt32LE(0x46546C67, off); off += 4; // 'glTF'
+  glb.writeUInt32LE(2, off); off += 4;          // version 2
+  glb.writeUInt32LE(totalLen, off); off += 4;
+  glb.writeUInt32LE(jsonPaddedLen, off); off += 4;
+  glb.writeUInt32LE(0x4E4F534A, off); off += 4; // 'JSON'
+  jsonChunk.copy(glb, off); off += jsonPaddedLen;
+  glb.writeUInt32LE(binPaddedLen, off); off += 4;
+  glb.writeUInt32LE(0x004E4942, off); off += 4; // 'BIN\0'
+  binChunk.copy(glb, off);
+
+  return { glb, stats: { nodes: nodes.length, vertices: totalVertices, triangles: totalTriangles, skippedFloor } };
+}
+
+// ───────────────────────────── Main Runner ─────────────────────────────
+async function main() {
+  const args = process.argv.slice(2);
+  const protoDir = args[0] || path.resolve('wt/093-c/design/3d-prototype');
+  const outDir = args[1] || path.resolve('civilight-unity/Assets/Resources/Biomes');
+  const filterArg = args[2]; // optional single biome id, e.g. 'coast'
+
+  const engineUrl = pathToFileURL(path.join(protoDir, 'engine.js')).href;
+  const E = await import(engineUrl);
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const targets = filterArg ? BIOMES.filter((b) => b.id === filterArg) : BIOMES;
+  if (targets.length === 0) {
+    console.error(`Unknown biome filter: ${filterArg}`);
+    process.exit(1);
+  }
+
+  const manifest = [];
+  let failed = 0;
+
+  for (const b of targets) {
+    const t0 = Date.now();
+    try {
+      const modUrl = pathToFileURL(path.join(protoDir, 'scenes', `${b.file}.js`)).href;
+      const mod = await import(modUrl);
+      const factory = mod[b.fn];
+      if (typeof factory !== 'function') throw new Error(`Missing export ${b.fn} in ${b.file}.js`);
+
+      const engine = createMockEngine(E);
+      const scene = engine.createScene();
+      const handle = factory(engine, scene, { ...(b.opts || {}) });
+      if (handle && handle.ready && typeof handle.ready.then === 'function') {
+        await handle.ready;
+      }
+
+      const itemsToExport = [...scene.items];
+      const existingMeshes = new Set(itemsToExport.map((it) => it.mesh));
+      for (const um of engine.uploadedList) {
+        if (!existingMeshes.has(um) && um.positions && um.indices && um.indices.length > 0) {
+          itemsToExport.push({
+            mesh: um,
+            material: { color: '#FFFFFF', roughness: 0.55, metal: 0, vertexColors: true },
+            position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], matrix: null, visible: true,
+          });
+        }
+      }
+
+      const { glb, stats } = buildGlb(itemsToExport, E);
+      const biomeDir = path.join(outDir, b.id);
+      fs.mkdirSync(biomeDir, { recursive: true });
+
+      const glbPath = path.join(biomeDir, `${b.id}.glb`);
+      fs.writeFileSync(glbPath, glb);
+
+      const dims = mod[b.dims] || null;
+      const env = scene.getEnvironment();
+      const sceneMeta = {
+        id: b.id,
+        label: b.label,
+        category: b.category,
+        cube: b.cube,
+        hint: b.hint || '끌기 · 돌리기 / 두 손가락 · 확대',
+        camera: { lift: b.lift, pitch: b.pitch, distance: b.dist, fov: 32 },
+        dims,
+        environment: env,
+        lights: scene.lights.map(({ set, ...rest }) => rest),
+        hasCustomOpaquePass: typeof scene.onOpaque === 'function',
+        hasCustomTransparentPass: typeof scene.onTransparent === 'function',
+        stats: { ...stats, glbBytes: glb.byteLength },
+      };
+
+      fs.writeFileSync(path.join(biomeDir, 'scene.json'), JSON.stringify(sceneMeta, null, 2));
+
+      if (handle && typeof handle.dispose === 'function') {
+        try { handle.dispose(); } catch {}
+      }
+
+      const ms = Date.now() - t0;
+      console.log(
+        `[OK] ${b.id.padEnd(11)} (${b.label}) | nodes=${String(stats.nodes).padStart(3)} ` +
+        `verts=${String(stats.vertices).padStart(7)} tris=${String(stats.triangles).padStart(7)} ` +
+        `glb=${(glb.byteLength / 1024).toFixed(0).padStart(5)} KB | ${ms}ms`
+      );
+      manifest.push({
+        id: b.id,
+        label: b.label,
+        category: b.category,
+        cube: b.cube,
+        glb: `${b.id}/${b.id}.glb`,
+        meta: `${b.id}/scene.json`,
+        glbBytes: glb.byteLength,
+        vertices: stats.vertices,
+        triangles: stats.triangles,
+        skyTop: env.skyTop,
+        skyHorizon: env.skyHorizon,
+      });
+    } catch (err) {
+      failed++;
+      console.error(`[FAIL] ${b.id}: ${err.stack || err.message}`);
+    }
+  }
+
+  if (!filterArg) {
+    fs.writeFileSync(path.join(outDir, 'biomes-manifest.json'), JSON.stringify({ version: '0.10.0', count: manifest.length, biomes: manifest }, null, 2));
+  }
+  console.log(`\nDone: ${manifest.length}/${targets.length} extracted, ${failed} failed.`);
+  if (failed > 0) process.exit(1);
+}
+
+main();

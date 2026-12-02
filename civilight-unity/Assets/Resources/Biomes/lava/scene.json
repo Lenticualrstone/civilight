@@ -1,0 +1,107 @@
+{
+  "id": "lava",
+  "label": "용암지대",
+  "category": "자연",
+  "cube": false,
+  "hint": "누르기 · 용암 튀김 / 끌기 · 돌리기",
+  "camera": {
+    "lift": 0.3,
+    "pitch": 0.5,
+    "distance": 7.2,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "ground": 0.36,
+    "lake": 0.372,
+    "n": 320
+  },
+  "environment": {
+    "skyTop": "#1A1530",
+    "skyHorizon": "#5A3432",
+    "ground": "#120A08",
+    "sunDir": [
+      -0.78,
+      0.3,
+      0.42
+    ],
+    "sunColor": "#E89A6E",
+    "sunIntensity": 1.4,
+    "ambient": 0.8,
+    "fog": 0.03,
+    "fogColor": "#2A2024",
+    "softbox": 0.12
+  },
+  "lights": [
+    {
+      "type": "point",
+      "position": [
+        -0.49000000000000005,
+        0.6839999999999999,
+        -0.49000000000000005
+      ],
+      "color": "#FF6A1E",
+      "intensity": 0.992,
+      "radius": 1.9,
+      "size": 0.08,
+      "haze": 0.25,
+      "hazeRadius": 0.4
+    },
+    {
+      "type": "point",
+      "position": [
+        0.033976325031388685,
+        0.585,
+        -0.020728059112403927
+      ],
+      "color": "#FF7A26",
+      "intensity": 0.496,
+      "radius": 1.2,
+      "size": 0.08,
+      "haze": 0.15,
+      "hazeRadius": 0.25
+    },
+    {
+      "type": "point",
+      "position": [
+        0.6102637845523501,
+        0.45999999999999996,
+        0.584605436212051
+      ],
+      "color": "#FF7020",
+      "intensity": 0.279,
+      "radius": 0.8,
+      "size": 0.08,
+      "haze": 0.2,
+      "hazeRadius": 0.18
+    },
+    {
+      "type": "point",
+      "position": [
+        -0.34,
+        0.513060627598554,
+        0.56
+      ],
+      "color": "#FF7A2A",
+      "intensity": 0.186,
+      "radius": 0.7,
+      "size": 0.08,
+      "haze": 0.125,
+      "hazeRadius": 0.12
+    }
+  ],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 5,
+    "vertices": 529522,
+    "triangles": 419920,
+    "skippedFloor": 1,
+    "glbBytes": 28344788
+  }
+}

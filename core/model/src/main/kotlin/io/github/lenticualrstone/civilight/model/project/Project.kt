@@ -61,6 +61,8 @@ data class Project(
      * (undo restores it).
      */
     val termCategories: List<TermCategory> = emptyList(),
+    /** (0.10.0) Optional Unity URP 3D landscape block cover; null = use standard 2D cover. */
+    val biome3d: Biome3dConfig? = null,
     override val ext: JsonObject? = null,
 ) : Entity
 

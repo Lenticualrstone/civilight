@@ -1,0 +1,61 @@
+{
+  "id": "resort",
+  "label": "휴양지",
+  "category": "인공",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.34,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "level": 0.34,
+    "seaDepth": 0.29,
+    "terrace": 0.5,
+    "terraceX": 0.52,
+    "pool": {
+      "x0": -0.62,
+      "x1": 0.2,
+      "z0": -0.47,
+      "z1": -0.215,
+      "depth": 0.07,
+      "drop": 0.002,
+      "tile": 0.034
+    },
+    "n": 160
+  },
+  "environment": {
+    "skyTop": "#16263F",
+    "skyHorizon": "#5D5866",
+    "ground": "#10131B",
+    "sunDir": [
+      -0.62,
+      0.42,
+      0.5
+    ],
+    "sunColor": "#FFD0A0",
+    "sunIntensity": 3.8,
+    "ambient": 1.15,
+    "fog": 0.025,
+    "fogColor": "#222838",
+    "softbox": 0.8
+  },
+  "lights": [],
+  "hasCustomOpaquePass": false,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 26,
+    "vertices": 52223,
+    "triangles": 89710,
+    "skippedFloor": 1,
+    "glbBytes": 3409504
+  }
+}

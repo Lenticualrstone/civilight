@@ -1,0 +1,53 @@
+{
+  "id": "gold",
+  "label": "황금사막",
+  "category": "자연",
+  "cube": false,
+  "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "camera": {
+    "lift": 0.26,
+    "pitch": 0.42,
+    "distance": 7,
+    "fov": 32
+  },
+  "dims": {
+    "slab": {
+      "width": 2.3,
+      "depth": 2.3,
+      "radius": 0.24
+    },
+    "base": 0.012,
+    "trough": 0.31,
+    "amp": 0.22,
+    "wavelength": 0.86,
+    "crestAt": 0.74,
+    "nx": 384,
+    "nz": 384
+  },
+  "environment": {
+    "skyTop": "#16223C",
+    "skyHorizon": "#4A3236",
+    "ground": "#120D0B",
+    "sunDir": [
+      -0.8068366490548788,
+      0.37820467924447443,
+      0.4538456150933693
+    ],
+    "sunColor": "#FFDDB8",
+    "sunIntensity": 5.2,
+    "ambient": 1,
+    "fog": 0.03,
+    "fogColor": "#241B1F",
+    "softbox": 0.8
+  },
+  "lights": [],
+  "hasCustomOpaquePass": true,
+  "hasCustomTransparentPass": true,
+  "stats": {
+    "nodes": 6,
+    "vertices": 168106,
+    "triangles": 329472,
+    "skippedFloor": 1,
+    "glbBytes": 11358544
+  }
+}
