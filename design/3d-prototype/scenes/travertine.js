@@ -109,15 +109,30 @@ const hash2 = (a, b, s) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b 
  * pointing uphill. Each cell gets a water level from the hillside at its centre; its region is a shallow basin at that
  * level, a rounded lip on boundaries toward lower cells, and the bulbous curtain of the higher neighbour on the others.
  */
-function makeShape(seed) {
+function makeShape(seed, extended = false) {
   const n = E.makeNoise(seed);
   const D = TRAVERTINE_DIMS;
   const dv = V.norm([0.5, 0, 0.86]), dl = [-dv[2], dv[0]];   // downhill (toward the default camera), across
   const B = 0.5;          // egg bias: how far cells reach downhill
+  // extended (scenes/travertine-extended.js): outside the footprint the hillside keeps climbing behind the spring,
+  // keeps falling below the bottom pools and rises into soil banks on both sides; every term ramps in from zero a
+  // little outside the old border (so the block's own pools, levels included, stay exactly as they are)
+  const n3 = extended ? E.makeNoise(seed + 503) : null;
+  const { hw: fhw, hd: fhd, r: frr } = { hw: D.slab.width / 2, hd: D.slab.depth / 2, r: D.slab.radius };
+  const extW = (u, v) => {
+    const x = dv[0] * u + dl[0] * v, z = dv[2] * u + dl[1] * v;
+    return sm(0.3, 2.0, rrSdf(x, z, fhw, fhd, frr));
+  };
+  const hillExt = (u, v) => {
+    const W = extW(u, v); if (W <= 0) return 0;
+    const up = Math.max(0, -1.45 - u + 0.25 * n3.fbm2(v * 0.6 + 2.1, 0.7, { octaves: 2 }));
+    return W * (0.3 * Math.pow(up, 1.3) - 0.16 * Math.pow(Math.max(0, u - 1.3), 1.1) + 0.04 * n3.fbm2(u * 0.9, v * 0.9, { octaves: 3 }));
+  };
   const hill = (u, v) => {
     // steep in the middle, gentler at the spring (back) and at the bottom; a broad lobe down the middle
     const t = sm(-1.65, 1.5, u);
-    return D.low + (D.high - D.low) * (1 - Math.pow(t, 0.85)) + 0.06 * Math.exp(-((v + 0.12) ** 2) / 0.45) * (1 - 0.5 * t);
+    const h = D.low + (D.high - D.low) * (1 - Math.pow(t, 0.85)) + 0.06 * Math.exp(-((v + 0.12) ** 2) / 0.45) * (1 - 0.5 * t);
+    return extended ? h + hillExt(u, v) : h;
   };
   const cache = new Map();
   const cell = (ia, il) => {
@@ -186,7 +201,12 @@ function makeShape(seed) {
     if (X.wet && h < X.L + 0.0004) film *= cl((h - X.L + 0.0006) / 0.001);
     // soil banks outside the travertine fan
     const fw = fanW(u), av = Math.abs(v);
-    const soil = hill(u, v) + 0.035 + 0.05 * sm(fw - 0.05, fw + 0.35, av) - 0.25 * (1 - sm(fw - 0.2, fw + 0.02, av)) + 0.012 * n.fbm2(x * 4 + 9, z * 4, { octaves: 3 });
+    let soil = hill(u, v) + 0.035 + 0.05 * sm(fw - 0.05, fw + 0.35, av) - 0.25 * (1 - sm(fw - 0.2, fw + 0.02, av)) + 0.012 * n.fbm2(x * 4 + 9, z * 4, { octaves: 3 });
+    if (extended) {
+      // valley walls: the soil banks climb on both sides (gullies and spurs)
+      const W = extW(u, v);
+      if (W > 0) soil += W * (0.42 * Math.pow(Math.max(0, av - fw - 0.2), 1.3) * (1 + 0.35 * n3.fbm2(x * 1.1 - 4, z * 1.1 + 2, { octaves: 3 })) + 0.03 * n3.fbm2(x * 3.1, z * 3.1, { octaves: 3 }) * sm(fw, fw + 0.4, av));
+    }
     let isSoil = 0;
     if (soil > h) { h = soil; isSoil = 1; film = 0; crest = 0; curtain = 0; }
     return { y: h, cell: X, film, crest, curtain, drop, soil: isSoil, eMin, wet: X.wet && !isSoil };
@@ -898,22 +918,28 @@ struct SOut {
  * Build the travertine terrace diorama into `scene`.
  * opts: seed (11), steam (0..2, default 1; 0 = off), flow (overflow film speed, 1), absorption (26), refraction (1),
  *       caustics (0.7), greenery (true), drips (true), floor (true), environment (true), autoUpdate (true), palette
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, setSteam(v), dispose(), items, ready, dims, stats }.
+ *       extended (false): the same world without the block-only parts, for scenes/travertine-extended.js — no floor,
+ *         no cut skirt / bottom cap, no pool walls at the cut; the hillside continues outside the footprint (makeShape
+ *         extended). The caller adds its outer meshes with addMeshes({ terrain, proxy, pools, film }) so they are drawn
+ *         with the block's own shaders.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, setSteam(v), dispose(), items, ready, dims, stats }
+ *         (+ in extended mode: shape, G, T, pal, addMeshes).
  */
 export function createTravertine(engine, scene, opts = {}) {
   const pal = { ...TRAVERTINE_PALETTE, ...(opts.palette || {}) };
   const D = TRAVERTINE_DIMS, base = D.base, seed = opts.seed ?? 11;
-  const shape = makeShape(seed);
+  const ext = !!opts.extended;
+  const shape = makeShape(seed, ext);
   const G = buildGrid(), T = sampleGrid(shape, G);
-  const terrain = buildTerrain(shape, G, T, pal), skirt = buildSkirt(G, T, pal, shape.n);
-  const proxy = buildProxy([terrain, skirt]);
-  const pools = buildPools(G, T), film = buildFilm(G, T);
+  const terrain = buildTerrain(shape, G, T, pal), skirt = ext ? null : buildSkirt(G, T, pal, shape.n);
+  const proxy = buildProxy(ext ? [terrain] : [terrain, skirt]);
+  const pools = buildPools(ext ? { ...G, ring: [] } : G, T), film = buildFilm(G, T);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   const at0 = { position: [0, base, 0] };
 
   if (opts.environment !== false) scene.setEnvironment(TRAVERTINE_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
   add(proxy, { color: '#FFFFFF', roughness: 0.8 }, at0);
   let drips = null, green = null;
   if (opts.drips !== false) { drips = buildDrips(shape, G, T, pal, seed); if (drips.count) add(drips.mesh, { color: '#FFFFFF', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.2, castShadow: false }, at0); }
@@ -925,7 +951,7 @@ export function createTravertine(engine, scene, opts = {}) {
   dev.queue.writeBuffer(rockBuf, 0, new Float32Array([G.hw, G.hd, G.r, base, opts.bump ?? 1, 1, 1, 0]));
   const poolU = new Float32Array(16 + 32);
   const wc = E.color(pal.water), mc = E.color(pal.milk);
-  poolU.set([wc[0], wc[1], wc[2], opts.absorption ?? 26, mc[0], mc[1], mc[2], opts.refraction ?? 1, shape.dv[0], shape.dv[2], 0.004 * (opts.flow ?? 1), 1, G.hw, G.hd, base, opts.caustics ?? 0.7], 0);
+  poolU.set([wc[0], wc[1], wc[2], opts.absorption ?? 26, mc[0], mc[1], mc[2], opts.refraction ?? 1, shape.dv[0], shape.dv[2], 0.004 * (opts.flow ?? 1), 1, ext ? 1e4 : G.hw, ext ? 1e4 : G.hd, base, opts.caustics ?? 0.7], 0);
   for (let i = 0; i < 8; i++) poolU[16 + i * 4 + 2] = -100;
   const poolBuf = dev.createBuffer({ label: 'trav-pool', size: poolU.byteLength, usage: UB.UNIFORM | UB.COPY_DST });
   dev.queue.writeBuffer(poolBuf, 0, poolU);
@@ -1010,7 +1036,8 @@ export function createTravertine(engine, scene, opts = {}) {
     return !!(a && b && c && d);
   })();
 
-  const terrainDraw = [terrain, skirt];
+  const terrainDraw = ext ? [terrain] : [terrain, skirt];
+  const poolDraw = [pools], filmDraw = [film];
   const prevO = scene.onOpaque, prevT = scene.onTransparent;
   const onOpaque = (ctx) => {
     if (prevO) prevO(ctx);
@@ -1029,8 +1056,8 @@ export function createTravertine(engine, scene, opts = {}) {
       p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bgx); p.setBindGroup(2, ctx.bindGroups.trans);
       if (m) { const g = engine.upload(m); p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count); }
     };
-    if (pPool) draw(pPool, bgPool, pools);
-    if (pFilm && film.indices.length && opts.film !== false) draw(pFilm, bgFilm, film);
+    if (pPool) for (const m of poolDraw) if (m.indices.length) draw(pPool, bgPool, m);
+    if (pFilm && opts.film !== false) for (const m of filmDraw) if (m.indices.length) draw(pFilm, bgFilm, m);
     if (pSteam && steam > 0 && srcCells.length) { draw(pSteam, bgSteam, null); p.draw(6, NSRC * PER_SRC); }
   };
   scene.onOpaque = onOpaque; scene.onTransparent = onTransparent;
@@ -1137,8 +1164,19 @@ export function createTravertine(engine, scene, opts = {}) {
     dripVerts: drips ? vcount(drips.mesh) : 0, greenVerts: green ? vcount(green.mesh) : 0, trees: green ? green.trees : 0, shrubs: green ? green.shrubs : 0,
     poolCount: wetCells.size, steamSources: srcCells.length,
   };
-  return { update, onPointer, setSteam, dispose, items, ready, dims: D, stats, _pick: pick };
+  const out = { update, onPointer, setSteam, dispose, items, ready, dims: D, stats, _pick: pick };
+  if (ext) {
+    out.shape = shape; out.G = G; out.T = T; out.pal = pal; out.ripple = ripple;
+    out.addMeshes = ({ terrain: tm, proxy: pm, pools: pm2, film: fm } = {}) => {
+      if (tm) terrainDraw.push(tm);
+      if (pm) add(pm, { color: '#FFFFFF', roughness: 0.8 }, at0);
+      if (pm2) poolDraw.push(pm2);
+      if (fm) filmDraw.push(fm);
+      scene.changed();
+    };
+  }
+  return out;
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _travertineInternal = { makeShape, buildGrid, sampleGrid, buildTerrain, buildSkirt, buildPools, buildFilm, buildDrips, buildGreen, ROCK_WGSL, POOL_WGSL, FILM_WGSL, STEAM_WGSL };
+export const _travertineInternal = { rrSdf, concatMeshes, makeShape, buildGrid, sampleGrid, buildTerrain, buildSkirt, buildPools, buildFilm, buildDrips, buildGreen, ROCK_WGSL, POOL_WGSL, FILM_WGSL, STEAM_WGSL };

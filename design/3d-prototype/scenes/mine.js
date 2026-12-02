@@ -256,7 +256,7 @@ function timberMesh(w, h, d, o = {}) {
 }
 
 // ───────────────────────────── shape ─────────────────────────────
-function makeShape(seed) {
+function makeShape(seed, X = null) {
   const n = E.makeNoise(seed);
   const D = MINE_DIMS;
   const o2 = { octaves: 2 }, o3 = { octaves: 3 }, o4 = { octaves: 4 };
@@ -295,7 +295,8 @@ function makeShape(seed) {
   const grooves = [];
   { const R = rng(seed + 5); for (let i = 0; i < 16; i++) grooves.push({ x: R.r(-1.0, 1.0), s: R.s() * 0.12, y0: D.floor + R.r(0.05, 0.4), y1: D.floor + R.r(0.6, 1.05) }); }
   const wallZ = (x, y) => {
-    const fade = sm(1.15, 0.97, Math.abs(x));
+    // extended mode (scenes/mine-extended.js): past the old ends the blasted relief ramps back in
+    const fade = X && X.wallFade ? X.wallFade(x) : sm(1.15, 0.97, Math.abs(x));
     let d = 0.04 * n.fbm2(x * 2.6 + 2, y * 2.6, o4) + 0.018 * (ridged(x * 8, y * 8 + 1) - 0.5) + 0.006 * n.fbm2(x * 30, y * 30, o2);
     // drill-hole half barrels left by the blasting (shallow vertical grooves)
     for (const g of grooves) {
@@ -357,8 +358,8 @@ function surface(G, H, colorFn, facing, e) {
 }
 
 // ───────────────────────────── rock block: floor, ceiling, top, back wall, cut sides ─────────────────────────────
-function buildBlock(shape, pal) {
-  const D = MINE_DIMS, G = buildGrid(D.n), nz = shape.noise;
+function buildBlock(shape, pal, X = null) {
+  const D = MINE_DIMS, G = X ? X.grid(shape) : buildGrid(D.n), nz = shape.noise;
   const c = (k) => E.color(pal[k]);
   const rockC = c('rock'), rockL = c('rockLight'), ironC = c('iron'), quartzC = c('quartz'), goldC = c('gold');
   const floorC = c('floor'), dustC = c('dust'), ballC = c('ballast'), sootC = c('soot'), cutC = c('cut');
@@ -411,14 +412,15 @@ function buildBlock(shape, pal) {
   };
   const floorM = surface(G, shape.floor, floorCol, 1, e);
   const ceilM = surface(G, shape.ceil, ceilCol, -1, e);
-  const topM = surface(G, shape.top, topCol, 1, e);
+  const topM = X ? null : surface(G, shape.top, topCol, 1, e);   // extended: no ground on top, no cut faces
 
   // back wall: grid over x and v (floor -> ceiling), z from shape.wallZ
-  const NX = 280, NY = 170, hw = G.hw;
+  const hw = G.hw;
+  const wallGrid = (xa, xb, NX, NY, edgeA = true, edgeB = true) => {
   const WP = [], WN = [], WU = [], WC = [], WI = [];
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-    const x = -hw + (2 * hw * i) / NX, v = j / NY;
-    const edge = i === 0 || i === NX;
+    const x = xa + ((xb - xa) * i) / NX, v = j / NY;
+    const edge = (i === 0 && edgeA) || (i === NX && edgeB);
     const f = shape.floor(x, WALL_Z), cc = shape.ceil(x, WALL_Z);
     const y = edge ? f + (cc - f) * v : (f - 0.035) + (cc - f + 0.07) * v;
     const z = shape.wallZ(x, y);
@@ -439,6 +441,12 @@ function buildBlock(shape, pal) {
   orient(WP, WI, () => [0, 0, 1]);
   const wall = rawMesh(WP, WN, WU, WC, WI);
   E.computeNormals(wall);
+  return wall;
+  };
+  const wall = wallGrid(-hw, hw, 280, 170);
+  // extended: the same wall continues past both old ends (same row count and column spacing; the end columns match)
+  const wallExt = X && X.wallRanges ? X.wallRanges.map(([xa, xb, n, ea, eb]) => wallGrid(xa, xb, n, 170, ea, eb)) : [];
+  if (X) return { floor: floorM, ceil: ceilM, top: null, wall, wallExt, skirt: null, rockAt };
 
   // cut sides: lower strip (0..floor), gap (floor..ceiling, only where the block is solid rock behind the wall), upper (ceiling..top)
   const SP = [], SN = [], SU = [], SC = [], SI = [];
@@ -1397,8 +1405,12 @@ fn wbLine(d: f32, fw: f32, w: f32) -> f32 { return 1.0 - smoothstep(w, w + fw * 
 export function createMine(engine, scene, opts = {}) {
   const pal = { ...MINE_PALETTE, ...(opts.palette || {}) };
   const D = MINE_DIMS, base = D.base, seed = opts.seed ?? 3;
-  const shape = makeShape(seed);
-  const blk = buildBlock(shape, pal);
+  // opts.extended: hooks from scenes/mine-extended.js (the same mine continuing past the open sides). Off by default;
+  // the block is then built exactly as before.
+  const X = opts.extended || null;
+  const shape = makeShape(seed, X);
+  if (X && X.extendShape) X.extendShape(shape);
+  const blk = buildBlock(shape, pal, X);
   const items = [], meshes = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); if (!meshes.includes(m)) meshes.push(m); return it; };
   const at = (p) => [p[0], p[1] + base, p[2]];
@@ -1406,12 +1418,13 @@ export function createMine(engine, scene, opts = {}) {
   const R = rng(seed + 1);
 
   if (opts.environment !== false) scene.setEnvironment(MINE_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#08090B', roughness: 0.95, castShadow: false });
-  add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: T0 });
-  add(blk.skirt, { color: '#FFFFFF', roughness: 0.86 }, { position: T0 });
+  if (opts.floor !== false && !X) add(E.plane({ width: 240, depth: 240 }), { color: '#08090B', roughness: 0.95, castShadow: false });
+  if (blk.top) add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: T0 });
+  if (blk.skirt) add(blk.skirt, { color: '#FFFFFF', roughness: 0.86 }, { position: T0 });
   add(blk.floor, { color: '#FFFFFF', roughness: 0.9, specular: 0.6 }, { position: T0 });
   add(blk.ceil, { color: '#FFFFFF', roughness: 0.78 }, { position: T0 });
   add(blk.wall, { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.08, clearcoatRoughness: 0.35 }, { position: T0 });
+  if (blk.wallExt) for (const w of blk.wallExt) add(w, { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.08, clearcoatRoughness: 0.35 }, { position: T0 });
 
   add(buildTimber(shape, pal, seed), { color: '#FFFFFF', roughness: 0.86, specular: 0.45 }, { position: T0 });
   add(buildRubble(shape, pal, seed, blk.rockAt), { color: '#FFFFFF', roughness: 0.82 }, { position: T0 });
@@ -1586,6 +1599,18 @@ export function createMine(engine, scene, opts = {}) {
   lights.push(l1, l2, l3, l4);
   L1.light = l1; L2.light = l2;
   const baseI = [l1.intensity, l2.intensity, l3.intensity];
+  // extended: the same generators past the old cube (timber sets, track, rubble, carts, …) and its own lanterns
+  if (X && X.decor) {
+    const ext = X.decor(shape, pal, seed, { buildTimber, buildTrack, buildCart, chunkMesh, timberMesh, makePainters, sweep, RAIL_PROFILE, Batch, rng, rockAt: blk.rockAt });
+    for (const [m, mat, tr] of ext.meshes) add(m, mat, tr || { position: T0 });
+    for (const lp of ext.lanterns || []) {
+      const L = mkLantern(at(lp.pos), lp.k ?? 0.8);
+      L.light = scene.addLight({ type: 'point', position: V.add(L.pivot, flameOff), color: '#FFAA55', intensity: (lp.i ?? 1.0) * lantK, radius: lp.radius ?? 1.8, size: 0.03, haze: hazeK * 0.8, hazeRadius: 0.3 });
+      L.baseI = L.light.intensity;
+      lights.push(L.light);
+    }
+    for (const f of ext.fill || []) { if (scene.lights.length < 8) lights.push(scene.addLight(f)); }
+  }
 
   // ── GPU: dust particles + cobwebs (transparent hook) ──
   const dev = engine.device;
@@ -1710,7 +1735,7 @@ export function createMine(engine, scene, opts = {}) {
       L.parts[1].material.emissiveStrength = 0.9 * f;
       const off = M4.transformPoint(M4.trs([0, 0, 0], rot), flameOff);
       L.light.position = V.add(L.pivot, off);
-      L.light.intensity = baseI[li] * f;
+      L.light.intensity = (L.baseI ?? baseI[li]) * f;
     });
     l3.intensity = baseI[2] * flickerAt(t, 0);
     if (t > nextFall && surge < 0.05) {
@@ -1772,8 +1797,9 @@ export function createMine(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, items, lights, ready, dims: D, shake };
+  return { update, onPointer, dispose, items, lights, ready, dims: D, shake, shape };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _mineInternal = { makeShape, buildBlock, buildTimber, buildRubble, buildTrack, buildCart, buildTools, buildSkeleton, buildWebs, lanternMeshes, drumMesh, DUST_WGSL, WEB_WGSL, MINE_COMMON_WGSL };
+export const _mineInternal = { makeShape, buildBlock, buildTimber, buildRubble, buildTrack, buildCart, buildTools, buildSkeleton, buildWebs, lanternMeshes, drumMesh, DUST_WGSL, WEB_WGSL, MINE_COMMON_WGSL,
+  chunkMesh, timberMesh, makePainters, sweep, RAIL_PROFILE, Batch, rng, SETS, POST_Z, CAP_Y, TRACK_Z, GAUGE, RAIL_TOP, RAIL_H, SLEEPER_TOP, WALL_Z, ADIT, COLLAPSE };

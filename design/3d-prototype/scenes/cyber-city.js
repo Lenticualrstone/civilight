@@ -300,10 +300,9 @@ function buildGrid() {
 }
 
 /** Flat block top: wet asphalt in the street (puddles, patches, tyre tracks), concrete paving elsewhere; clean cut sides + cap. */
-function buildTerrain(seed) {
-  const grid = buildGrid(), nn = E.makeNoise(seed + 3);
-  const { gx, gz, n, hw, hd, r } = grid;
-  const asph = col('#25272C'), pave = col('#4C4C50'), cut = col('#2A2B30');
+function terrainPaint(seed) {
+  const nn = E.makeNoise(seed + 3);
+  const asph = col('#25272C'), pave = col('#4C4C50');
   const inStreet = (z) => sm(STREET.z0 - 0.004, STREET.z0 + 0.004, z) * sm(STREET.z1 + 0.004, STREET.z1 - 0.004, z);
   const paint = (x, z) => {
     const v1 = nn.value2(x * 40, z * 40), v2 = nn.fbm2(x * 6 + 9, z * 6, { octaves: 3 });
@@ -315,6 +314,13 @@ function buildTerrain(seed) {
     const lot = mul3(pave, 0.92 + 0.12 * cl(0.5 + v2) + 0.05 * v1);
     return mix3(lot, road, inStreet(z));
   };
+  return paint;
+}
+function buildTerrain(seed) {
+  const grid = buildGrid(), nn = E.makeNoise(seed + 3);
+  const { gx, gz, n, hw, hd, r } = grid;
+  const cut = col('#2A2B30');
+  const paint = terrainPaint(seed);
   const TP = [], TN = [], TU = [], TC = [];
   for (let k = 0; k < gx.length; k++) {
     const x = gx[k], z = gz[k];
@@ -1689,7 +1695,10 @@ struct PO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
 // ───────────────────────────── createCyberCity ─────────────────────────────
 /**
  * Build the cyber city diorama into `scene`.
- * opts: seed (3), floor (true), environment (true), autoUpdate (true), traffic (1; 0 = no vehicles), steam (1; 0 = off)
+ * opts: seed (3), floor (true), environment (true), autoUpdate (true), traffic (1; 0 = no vehicles), steam (1; 0 = off),
+ *       extended (false: true drops the block-only floor, cut sides and bottom cap and lets traffic run past the old
+ *       border), extend (fn(city): appends more geometry to the city batches before the meshes are made; used by
+ *       scenes/cyber-city-extended.js)
  * Returns { update(t, dt), onPointer(event, viewport) -> false, dispose(), items, lights, ready, dims, vertexCount }.
  */
 export function createCyberCity(engine, scene, opts = {}) {
@@ -1703,10 +1712,17 @@ export function createCyberCity(engine, scene, opts = {}) {
   const { terrain, skirt } = buildTerrain(seed);
   const city = buildCity(seed);
   buildStreetAndFront(city);
+  // extended background (scenes/cyber-city-extended.js): more of the same city appended to the same batches (same
+  // materials, same glow shader) before the meshes are made; the block's own content above is untouched
+  if (typeof opts.extend === 'function') opts.extend(city);
+  // extended: the same world without the block-only parts (floor, cut sides and bottom cap); traffic runs on past the
+  // old border (a longer wrap, the same density) and is cut only far outside the view
+  const ext = !!opts.extended;
+  const cycle = ext ? CYCLE * 1.8 : CYCLE, clipW = ext ? cycle / 2 : D.slab.width / 2;
   if (opts.environment !== false) { scene.setEnvironment(CYBER_CITY_ENV); if (scene.shadow) scene.shadow.softness = 2.6; }
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#07090D', roughness: 1, specular: 0, castShadow: false });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: '#07090D', roughness: 1, specular: 0, castShadow: false });
   add(terrain, { color: '#FFFFFF', roughness: 0.3, specular: 0.85, clearcoat: 0.55, clearcoatRoughness: 0.08 }, { position: [0, base, 0] });
-  add(skirt, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
+  if (!ext) add(skirt, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
   const MATS = {
     wall: { color: '#FFFFFF', roughness: 0.8, specular: 0.55 },
     roof: { color: '#FFFFFF', roughness: 0.9, specular: 0.4 },
@@ -1725,11 +1741,11 @@ export function createCyberCity(engine, scene, opts = {}) {
   const road = [];
   if ((opts.traffic ?? 1) > 0) {
     LANES.forEach(([z, dir, speed], li) => {
-      const n = li === 1 || li === 2 ? 4 : 3;
+      const n = (li === 1 || li === 2 ? 4 : 3) + (ext ? (li === 1 || li === 2 ? 3 : 2) : 0);
       for (let i = 0; i < n; i++) {
         let type = R() < 0.62 ? 'car' : R() < 0.6 ? 'taxi' : 'van';
         if (i === 0 && (li === 0 || li === 3)) type = 'bus';
-        road.push({ type, z, dir, speed: speed * R.r(0.95, 1.05), x0: (i / n) * CYCLE + R.r(0, 0.25), tint: col(R.pick(TINTS[type])), flash: 0 });
+        road.push({ type, z, dir, speed: speed * R.r(0.95, 1.05), x0: (i / n) * cycle + R.r(0, 0.25), tint: col(R.pick(TINTS[type])), flash: 0 });
       }
     });
   }
@@ -1757,7 +1773,7 @@ export function createCyberCity(engine, scene, opts = {}) {
   const CU = new Float32Array(12 + MAX_VENTS * 4 + MAXV * 8 + MAX_REFL * 8);
   CU.set([0, base, road.length, refl.length], 0);
   CU.set([0, 0, -100, 0], 4);
-  CU.set([D.slab.width / 2, D.slab.depth / 2, D.slab.radius, steamOn ? vents.length : 0], 8);
+  CU.set([ext ? clipW : D.slab.width / 2, D.slab.depth / 2, ext ? 0.01 : D.slab.radius, steamOn ? vents.length : 0], 8);
   vents.forEach((v, i) => CU.set(v, 12 + i * 4));
   const VOFF = 12 + MAX_VENTS * 4, ROFF = VOFF + MAXV * 8;
   refl.forEach(([x, z, c, len], i) => CU.set([x, base + G + 0.0012, z, len, c[0], c[1], c[2], 0], ROFF + i * 8));
@@ -1887,7 +1903,7 @@ export function createCyberCity(engine, scene, opts = {}) {
 
   // ── per frame ──
   let lastT = 0, pulse = 0, tap = null, honk = null;
-  const wrap = (x) => { const h = CYCLE / 2; return ((((x + h) % CYCLE) + CYCLE) % CYCLE) - h; };
+  const wrap = (x) => { const h = cycle / 2; return ((((x + h) % cycle) + cycle) % cycle) - h; };
   const place = (t) => {
     let i = 0;
     for (const v of road) {
@@ -1896,13 +1912,13 @@ export function createCyberCity(engine, scene, opts = {}) {
       v.yaw = v.dir > 0 ? 0 : Math.PI;
       CU.set([...v.pos, v.yaw, ...v.tint, v.flash], VOFF + i * 8); i++;
     }
-    const s = ((t * 0.3 + 1.2) % 4.4) - 1.75;   // train head position: crosses the block, then a pause off-block
+    const s = ext ? ((t * 0.3 + 1.2) % (cycle + 3.4)) - clipW - 0.6 : ((t * 0.3 + 1.2) % 4.4) - 1.75;   // train head position: crosses the block, then a pause off-block
     for (const tr of trains) {
       tr.pos = [s - tr.k * 0.172, base + RAIL.top, RAIL.z];
       CU.set([...tr.pos, 0, ...tr.tint, 0], VOFF + i * 8); i++;
     }
     if (trainLight) {
-      const x0 = Math.max(-1.12, s - 0.5), x1 = Math.min(1.12, s);
+      const x0 = Math.max(-clipW + 0.03, s - 0.5), x1 = Math.min(clipW - 0.03, s);
       const on = x1 > x0 + 0.02 ? 1 : 0;
       trainLight.position = [x0, base + RAIL.top - 0.03, RAIL.z];
       trainLight.end = [Math.max(x1, x0 + 0.001), base + RAIL.top - 0.03, RAIL.z];
@@ -1966,7 +1982,7 @@ export function createCyberCity(engine, scene, opts = {}) {
     // nearest road vehicle to the ray
     let best = null, bd = 0.3;
     for (const v of road) {
-      if (!v.pos || Math.abs(v.pos[0]) > 1.12) continue;
+      if (!v.pos || Math.abs(v.pos[0]) > clipW - 0.03) continue;
       const w = V.sub(v.pos, a), proj = V.dot(w, d), dist = V.len(V.sub(w, V.scale(d, proj)));
       if (dist < bd) { bd = dist; best = v; }
     }
@@ -1994,4 +2010,4 @@ export function createCyberCity(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _cyberCityInternal = { buildCity, buildStreetAndFront, buildTerrain, vehicleMesh, GLOW_WGSL, VEH_WGSL, PART_WGSL, CITY_COMMON };
+export const _cyberCityInternal = { buildCity, buildStreetAndFront, buildTerrain, terrainPaint, vehicleMesh, GLOW_WGSL, VEH_WGSL, PART_WGSL, CITY_COMMON, STREET };

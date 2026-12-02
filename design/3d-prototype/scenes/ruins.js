@@ -496,7 +496,7 @@ function vehicleMesh(R, bodyHex, rustHex, bus = false) {
   return B.mesh();
 }
 
-function buildCity(kind, ground, pal, seed) {
+function buildCity(kind, ground, pal, seed, outerFn = null) {
   const R = rng(seed * 7 + 1);
   const H = ground.raw, G = RUINS_DIMS.ground, L = RUINS_DIMS.level;
   const STORM = kind === 'supernatural', OVER = kind === 'overgrown', FLOOD = kind === 'flooded';
@@ -528,8 +528,9 @@ function buildCity(kind, ground, pal, seed) {
     }
     floaters.push({ mesh: m, mat: o.fmat || 'stone', pos: V.add(pos, fl.lift), rot: V.add(rot, fl.turn), ...motion() });
   }
+  let segK = 1, lite = false;   // extended world only: coarser stone lattices / no small parts on far buildings (the block keeps 1 / false)
   const block = (w, h, d, pos, rot = [0, 0, 0], o = {}) => {
-    const m = stoneMesh(w, h, d, { seed: R() * 1000, ...o });
+    const m = stoneMesh(w, h, d, segK === 1 ? { seed: R() * 1000, ...o } : { seed: R() * 1000, ...o, seg: (o.seg ?? 0.03) * segK });
     const tint = o.tint || tintOf(o.mat || 'concrete');
     if (o.float) { floatPiece(m, pos, rot, tint, o.float, { ...o, fmat: o.fmat || (o.b === 'metal' ? 'metal' : 'stone') }); return null; }
     B[o.b || 'stone'].add(m, M4.trs(pos, rot), (p, n) => painter(p, n, tint, o));
@@ -538,6 +539,7 @@ function buildCity(kind, ground, pal, seed) {
   };
   // bent rebar sticking out of a broken concrete edge at p, pointing along `out`
   const rebar = (Bt, p, out, n, len, spread = 0.03) => {
+    if (lite) return;
     let side = V.cross(out, [0, 1, 0]);
     if (V.len(side) < 1e-3) side = [1, 0, 0];
     side = V.norm(side);
@@ -569,6 +571,7 @@ function buildCity(kind, ground, pal, seed) {
       B.glass.tri(i0, i1, i2);
     }
   };
+  const darkRoom = col('#0E1012');
   const signCols = ['#8E3B32', '#2E5A78', '#B08A2E', '#3E6E4E', '#6A4A7A', '#C2B49A'].map(col);
 
   // ── one facade bay between two columns: spandrel, window band (frame, glass), header; or shop / open / blank ──
@@ -606,6 +609,16 @@ function buildCity(kind, ground, pal, seed) {
       return;
     }
     // window (or lobby glazing): frame, mullion, glass mostly broken
+    if (lite) {   // far: the opening reads as a dark room behind (most), a whole pane, or shards over the dark
+      const a0 = -w / 2 + 0.004, a1 = w / 2 - 0.004, b0 = hs + 0.004, b1 = hs + hw - 0.004, r = R();
+      if (r < 0.62 || r > 0.84) {
+        const dk = mul3(darkRoom, R.r(0.7, 1.4)), q = [at(a0, b0, -0.007), at(a1, b0, -0.007), at(a1, b1, -0.007), at(a0, b1, -0.007)];
+        const ids = q.map((p) => B.paint.vert(p, n, [0, 0], dk));
+        B.paint.tri(ids[0], ids[1], ids[2]); B.paint.tri(ids[0], ids[2], ids[3]);
+        if (r > 0.84) shards(at, a0, a1, b0, b1, -0.004, n, 2);
+      } else pane(at, a0, a1, b0, b1, -0.004, n);
+      return;
+    }
     if (R() > 0.12) {
       fr(0.004, hw, -w / 2 + 0.002, hs + hw / 2); fr(0.004, hw, w / 2 - 0.002, hs + hw / 2);
       fr(w, 0.004, 0, hs + 0.002); fr(w, 0.004, 0, hs + hw - 0.002);
@@ -626,7 +639,7 @@ function buildCity(kind, ground, pal, seed) {
     const at = (a, b, c) => [px + u[0] * a + n[0] * c, y0 + b, pz + u[2] * a + n[2] * c];
     block(w + 0.01, 0.01, 0.042, at(0, -0.006, 0.021), [R.s() * 0.01, yaw, R.s() * 0.01], { mat: o.mat, tint: o.tint, seg: 0.03, chip: 0.005, streak: 1.3 });
     const r = R();
-    if (r < 0.15) return;
+    if (r < 0.15 || lite) return;
     const rt = mix3(tintOf('metal', 0.1), rustC, R.r(0.2, 0.7)), bent = r > 0.8 ? R.r(0.01, 0.025) : 0;
     const railY = (a) => 0.036 - bent * Math.sin(((a / w) + 0.5) * Math.PI);
     const railC = (a) => 0.039 + bent * 0.8 * Math.sin(((a / w) + 0.5) * Math.PI);
@@ -658,6 +671,9 @@ function buildCity(kind, ground, pal, seed) {
           if (gone(qx, y - 0.005, qz) !== gone(cx, y - 0.005, cz)) torn.push([di, dj]);
         }
         const w = bx - 0.003, d = bz - 0.003;
+        // lite (far buildings of the extended world): interior slabs that are covered by the slab above are skipped
+        if (lite && f < S.floors && !gone(cx, y - 0.005, cz) && !gone(cx, lvl(f + 1) - 0.005, cz)
+          && (lite === 2 || !(S.seen && ((i === 0 && S.seen.W) || (i === S.nx - 1 && S.seen.E) || (j === 0 && S.seen.N) || (j === S.nz - 1 && S.seen.S))))) continue;
         if (gone(cx, y - 0.005, cz)) {
           // this bay broke away: it hangs from an intact neighbour, pancakes, flies off (storm) or lies as rubble
           if (STORM) {
@@ -689,6 +705,8 @@ function buildCity(kind, ground, pal, seed) {
     for (let f = 0; f < S.floors; f++) for (let i = 0; i <= S.nx; i++) for (let j = 0; j <= S.nz; j++) {
       const x = Math.max(S.x0 + cs / 2, Math.min(S.x1 - cs / 2, S.x0 + i * bx)), z = Math.max(S.z0 + cs / 2, Math.min(S.z1 - cs / 2, S.z0 + j * bz));
       const y0 = lvl(f), y1 = lvl(f + 1) - st;
+      if (lite && !(S.seen && ((i === 0 && S.seen.W) || (i === S.nx && S.seen.E) || (j === 0 && S.seen.N) || (j === S.nz && S.seen.S)))) continue;   // lite: seen perimeter columns only
+      if (lite === 2 && !((i === 0 || i === S.nx) && (j === 0 || j === S.nz))) continue;   // very far: the corners only
       if (f > 0 && gone(x, y0 + 0.004, z)) continue;
       if (gone(x, y1 - 0.004, z)) {
         const h = (y1 - y0) * R.r(0.25, 0.7);
@@ -1047,7 +1065,7 @@ function buildCity(kind, ground, pal, seed) {
   }
 
   // ── rubble: concrete chunks with rebar, gravel ──
-  for (const p of piles) {
+  const rubble = (p) => {
     for (let k = 0; k < p.n; k++) {
       const a = R() * Math.PI * 2, d = p.r * Math.sqrt(R());
       const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
@@ -1064,8 +1082,24 @@ function buildCity(kind, ground, pal, seed) {
       const m = E.icosphere({ radius: s, detail: 1, displace: (v) => 0.3 * NZ.simplex3(v[0] * 2 + sd, v[1] * 2, v[2] * 2) });
       B.stone.add(m, M4.trs([x, H(x, z) + s * 0.4, z], [0, R() * 6, 0], [1, 0.7, 1]), (q, n) => painter(q, n, tint));
     }
+  };
+  for (const p of piles) rubble(p);
+
+  // ── extended world (scenes/ruins-extended.js): more city of the same kind, built with the same pieces, after the
+  //    block's own city is complete (so the block is unchanged); its solids / faces / piles / ... are kept apart ──
+  let outer = null;
+  if (outerFn) {
+    const mk = { solids: solids.length, faces: faces.length, piles: piles.length, paved: paved.length, cracks: cracks.length, pits: pits.length, floaters: floaters.length };
+    const anchors0 = { ...anchors };
+    outerFn({ kind, R, B, H, G, L, pal, STORM, OVER, FLOOD, painter, tintOf, recolor, block, rebar, frame, facadeBay, balcony, place, lamp, signM, trafficLight, billboard,
+      tubeInto, boxInto, rustify, metalT, rustTint, rubble, gust, motion, floatPiece, solid, glassTint, piles, faces, solids, paved, cracks, pits, floaters, pilesFrom: mk.piles,
+      setSeg: (k) => { segK = k; }, setLite: (on) => { lite = on === 2 ? 2 : !!on; } });
+    segK = 1; lite = false;
+    for (const k of Object.keys(anchors)) delete anchors[k];
+    Object.assign(anchors, anchors0);
+    outer = { solids: solids.splice(mk.solids), faces: faces.splice(mk.faces), piles: piles.splice(mk.piles), paved: paved.splice(mk.paved), cracks: cracks.splice(mk.cracks), pits: pits.splice(mk.pits), floaters: floaters.slice(mk.floaters) };
   }
-  return { B, solids, faces, floaters, paved, cracks, anchors, pits };
+  return { B, solids, faces, floaters, paved, cracks, anchors, pits, outer };
 }
 
 // ───────────────────────────── 2D maps from the town (occupancy, top heights) ─────────────────────────────
@@ -1812,12 +1846,12 @@ struct FVOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(
 `;
 
 // ───────────────────────────── build everything (no GPU) ─────────────────────────────
-function buildRuinsGeometry(kind, seed) {
+function buildRuinsGeometry(kind, seed, xo = null) {
   const pal = PALETTES[kind];
   const ground = makeGround(kind, seed);
   const grid = buildGrid();
   const { terrain, skirt } = buildTerrain(ground, grid, kind, pal);
-  const city = buildCity(kind, ground, pal, seed);
+  const city = buildCity(kind, ground, pal, seed, xo && xo.outer);
   let veg = null;
   if (kind === 'overgrown') veg = buildOvergrowth(ground, city, pal, seed);
   else if (kind === 'flooded') veg = buildFloodGrowth(ground, city, pal, seed);
@@ -1864,22 +1898,31 @@ function buildFloaters(seed, pal) {
  * opts: kind ('overgrown' | 'flooded' | 'supernatural'), seed (5), floor (true), environment (true), autoUpdate (true),
  *       wind (1; overgrown sway strength), particles (1; 0 = off), fish (1; flooded, 0 = none), swell (flooded, 0.002),
  *       absorption, refraction, caustics
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), items, lights, ready, dims, kind, sim, fish }.
+ *       extended (false): the same world without the block-only parts, for scenes/ruins-extended.js — no floor, no cut
+ *         sides / bottom cap; the ground top replaced by opts.terrain (a mesh in the same local frame, same material);
+ *         opts.outer(api) adds more city after the block's own (same pieces, see buildCity); opts.outerBuild(geo) returns
+ *         { F, Fs, bark, puddles, water } more foliage (same sway pipeline) / bark / storm puddles and frozen water;
+ *         flooded: the block's water surface is not drawn (the caller draws one sea from the returned simTex);
+ *         particles fill a box of half size opts.particleBox with opts.particleScale times the count.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), items, lights, ready, dims, kind, sim, fish,
+ *           geo, simTex, wet, water (uniform values of the block's water) }.
  */
 export function createRuins(engine, scene, opts = {}) {
   const kind = RUINS_KINDS.includes(opts.kind) ? opts.kind : 'overgrown';
   const seed = opts.seed ?? 5;
   const D = RUINS_DIMS, base = D.base;
-  const geo = buildRuinsGeometry(kind, seed);
+  const ext = !!opts.extended;
+  const geo = buildRuinsGeometry(kind, seed, ext ? { outer: opts.outer } : null);
   const pal = geo.pal, ground = geo.ground, city = geo.city;
+  const xg = ext && opts.outerBuild ? opts.outerBuild(geo) : null;
   const items = [], lights = [], ownBuffers = [], meshes = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); meshes.push(m); return it; };
   const dev = engine.device;
 
   if (opts.environment !== false) { scene.setEnvironment(ENVS[kind]); if (scene.shadow) scene.shadow.softness = kind === 'flooded' ? 4.5 : 2.4; }
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
-  add(geo.terrain, kind === 'supernatural' ? { color: '#FFFFFF', roughness: 0.5, specular: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.2 } : { color: '#FFFFFF', roughness: 0.92, specular: 0.5 }, { position: [0, base, 0] });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, { position: [0, base, 0] });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
+  add(ext && opts.terrain ? opts.terrain : geo.terrain, kind === 'supernatural' ? { color: '#FFFFFF', roughness: 0.5, specular: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.2 } : { color: '#FFFFFF', roughness: 0.92, specular: 0.5 }, { position: [0, base, 0] });
+  if (!ext) add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 }, { position: [0, base, 0] });
   const STORM = kind === 'supernatural';
   const stoneMat = { color: '#FFFFFF', roughness: kind === 'flooded' ? 0.74 : STORM ? 0.62 : 0.86, specular: 0.6, clearcoat: kind === 'flooded' ? 0.12 : STORM ? 0.3 : 0, clearcoatRoughness: 0.35 };
   const MATS = {
@@ -1895,6 +1938,7 @@ export function createRuins(engine, scene, opts = {}) {
   };
   for (const k of ['stone', 'metal', 'glass', 'car', 'wood', 'paint']) if (!city.B[k].empty) add(city.B[k].mesh(), MATS[k], { position: [0, base, 0] });
   if (geo.veg && !geo.veg.bark.empty) add(geo.veg.bark.mesh(), MATS.bark, { position: [0, base, 0] });
+  if (xg && xg.bark && !xg.bark.empty) add(xg.bark.mesh(), MATS.bark, { position: [0, base, 0] });
 
   // ── floating pieces (supernatural): torn debris hanging in the frozen storm ──
   const floating = [];
@@ -1905,15 +1949,19 @@ export function createRuins(engine, scene, opts = {}) {
   // ── storm: puddles, frozen water, the lightning bolt and its light ──
   if (geo.storm) {
     const st = geo.storm;
-    add(st.puddles, { color: '#FFFFFF', roughness: 0.03, specular: 1, clearcoat: 1, clearcoatRoughness: 0.02, castShadow: false }, { position: [0, base, 0] });
-    add(st.water, { color: '#E6F0F4', transmission: 0.92, ior: 1.33, roughness: 0.04, thickness: 0.03, refraction: 0.8, attenuationColor: '#9CC4D2', attenuationDistance: 0.4, scatter: 0.15, doubleSided: true, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
+    const puddleMat = { color: '#FFFFFF', roughness: 0.03, specular: 1, clearcoat: 1, clearcoatRoughness: 0.02, castShadow: false };
+    const frozenMat = { color: '#E6F0F4', transmission: 0.92, ior: 1.33, roughness: 0.04, thickness: 0.03, refraction: 0.8, attenuationColor: '#9CC4D2', attenuationDistance: 0.4, scatter: 0.15, doubleSided: true, castShadow: false, receiveShadow: false };
+    add(st.puddles, puddleMat, { position: [0, base, 0] });
+    add(st.water, frozenMat, { position: [0, base, 0] });
+    if (xg && xg.puddles && !xg.puddles.empty) add(xg.puddles.mesh(), puddleMat, { position: [0, base, 0] });
+    if (xg && xg.water && !xg.water.empty) add(E.computeNormals(xg.water.mesh()), frozenMat, { position: [0, base, 0] });
     add(st.bolt, { color: '#FFFFFF', emissive: '#DCE6FF', emissiveStrength: 16, castShadow: false, receiveShadow: false }, { position: [0, base, 0] });
     const b = st.boltLight;
     lights.push(scene.addLight({ type: 'point', position: [b[0], b[1] + base, b[2]], color: '#C8D6FF', intensity: 1.1, radius: 1.5, size: 0.05, haze: 0.35, hazeRadius: 0.45 }));
   }
 
   // ── flooded: water sim + floating debris ──
-  let sim = null, simTex = null, waterU = null, waterBG = null, waterLayout = null, seaMesh = null, wet = null;
+  let sim = null, simTex = null, waterU = null, waterBG = null, waterLayout = null, seaMesh = null, wet = null, waterParams = null;
   const level = D.level, wl = base + level;
   const flood = [];
   if (kind === 'flooded') {
@@ -1956,6 +2004,7 @@ export function createRuins(engine, scene, opts = {}) {
       0, 0, 0, 0,
     ]));
     sim._upload();
+    waterParams = { deep: pal.water, shallow: pal.shallow, foam: '#E8ECE6', absorption: opts.absorption ?? 1.25, refraction: opts.refraction ?? 0.8, caustics: opts.caustics ?? 1.3, swell: opts.swell ?? 0.002, swellSpeed: 0.8, foamMix: 0.22 };
     const S = GPUShaderStage;
     waterLayout = dev.createBindGroupLayout({ label: 'ruins-water', entries: [
       { binding: 0, visibility: S.VERTEX | S.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
@@ -1976,8 +2025,8 @@ export function createRuins(engine, scene, opts = {}) {
     for (let k = 0; k < RN; k++) { const a = ws + k * 2, b = ws + ((k + 1) % RN) * 2; wallI.push(a, a + 1, b + 1, a, b + 1, b); }
     orient(WP, wallI, (a, b, c) => [WN[a * 3] + WN[b * 3] + WN[c * 3], 0, WN[a * 3 + 2] + WN[b * 3 + 2] + WN[c * 3 + 2]]);
     WI.push(...wallI);
-    seaMesh = rawMesh(WP, WN, WU, WC, WI);
-    meshes.push(seaMesh);
+    seaMesh = ext ? null : rawMesh(WP, WN, WU, WC, WI);   // extended: the caller draws one sea (sim inside, open water outside)
+    if (seaMesh) meshes.push(seaMesh);
     // floating debris
     for (const fl of buildFloaters(seed, pal)) {
       const c = sim.cellAt(fl.x, fl.z);
@@ -2103,9 +2152,9 @@ export function createRuins(engine, scene, opts = {}) {
   let windU = null, windBG = null, windLayout = null, folPipe = null, folShadowPipe = null;
   const windK = opts.wind ?? 1;
   const windData = new Float32Array([0.75, 0.35, (kind === 'flooded' ? 0.6 : 1) * windK, kind === 'flooded' ? 0.55 : 1, 0, kind === 'flooded' ? 0.1 : 0.35, 0.9, 0]);
-  if (geo.veg) {
-    for (const [b, shadow] of [[geo.veg.F, false], [geo.veg.Fs, true]]) {
-      if (b.empty) continue;
+  if (geo.veg || (xg && (xg.F || xg.Fs))) {
+    for (const [b, shadow] of [[geo.veg?.F, false], [geo.veg?.Fs, true], [xg?.F, false], [xg?.Fs, true]]) {
+      if (!b || b.empty) continue;
       const m = b.mesh();
       meshes.push(m);
       fol.push({ mesh: m, shadow });
@@ -2120,13 +2169,14 @@ export function createRuins(engine, scene, opts = {}) {
   // ── particles ──
   const pCounts = kind === 'overgrown' ? [320, 1100, 0, 0, 0] : kind === 'flooded' ? [0, 0, 0, 110, 0] : [0, 0, 2200, 0, 1800];
   const pK = opts.particles ?? 1;
-  const pc = pCounts.map((v) => Math.round(v * pK));
+  const pBox = ext ? opts.particleBox ?? 1.15 : 1.15, pS = ext ? opts.particleScale ?? 1 : 1;
+  const pc = pCounts.map((v) => Math.round(v * pK * pS));
   const pTotal = pc.reduce((a, b) => a + b, 0);
   const PUd = new Float32Array(48);
   // storm debris streams: torn tower corner, wreck, parking corner, shop roof, street grit
   const STREAMS = [[-0.62, 1.15, -0.6, 0.1], [-0.6, 0.62, 0.9, 0.09], [0.82, 0.75, -0.4, 0.08], [-0.1, 0.78, -0.5, 0.08], [-0.95, 0.5, 0.33, 0.12]];
   const writePU = (nudge = 0, shudder = 0) => {
-    PUd.set([1.15, 1.15, base + D.ground, base + D.ground + 0.75], 0);
+    PUd.set([pBox, pBox, base + D.ground, base + D.ground + 0.75], 0);
     PUd.set(pc.slice(0, 4), 4);
     PUd.set(STORM ? [WIND[0], WIND[2], nudge, wl] : [0.75, 0.35, 0, wl], 8);
     PUd.set([pc[4], STREAMS.length, shudder, 0], 12);
@@ -2411,7 +2461,7 @@ export function createRuins(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, items, lights, ready, dims: D, kind, sim, fish };
+  return { update, onPointer, dispose, items, lights, ready, dims: D, kind, sim, fish, geo, simTex, wet, water: waterParams };
 }
 
 function buildGridN(nx, nz) {
@@ -2427,5 +2477,7 @@ function buildGridN(nx, nz) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _ruinsInternal = { buildRuinsGeometry, stoneMesh, vehicleMesh, buildFishMesh, makeGround, FOLIAGE_WGSL, PARTICLE_WGSL, FLOOD_WATER_WGSL, FISH_WGSL };
+export const _ruinsInternal = { buildRuinsGeometry, stoneMesh, vehicleMesh, buildFishMesh, makeGround, FOLIAGE_WGSL, PARTICLE_WGSL, FLOOD_WATER_WGSL, FISH_WGSL,
+  groundPainter, makePainter, buildGrid, rasterSolids, Batch, leaf, blade, leafCluster, growTree, growRoots, rng, rrSdf, rawMesh, orient, warp, bar, recentre, NZ,
+  STREET, WALKS, TOWER, SHOP, PARK, WRECK, FLOOR0, lvlOf, WIND };
 

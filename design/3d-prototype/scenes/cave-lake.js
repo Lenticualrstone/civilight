@@ -239,7 +239,7 @@ function columnMesh(rnd, y0, y1, r, colorFn) {
 
 
 // ───────────────────────────── cave shape ─────────────────────────────
-function makeShape(seed) {
+function makeShape(seed, X = null) {
   const n = E.makeNoise(seed);
   const D = CAVE_LAKE_DIMS, L = D.level;
   const river = E.catmullRom(RIVER.map(([x, z]) => [x, 0, z]), 40);
@@ -252,11 +252,13 @@ function makeShape(seed) {
     }
     return [best, bu];
   };
-  const lakeSd = (x, z) => {
+  const lakeSd0 = (x, z) => {
     const dx = (x - LAKE.x) / LAKE.rx, dz = (z - LAKE.z) / LAKE.rz;
     const a = Math.atan2(dz, dx);
     return (Math.hypot(dx, dz) - 1 - 0.08 * n.fbm2(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6 + 3, { octaves: 3 })) * Math.min(LAKE.rx, LAKE.rz);
   };
+  // extended mode (scenes/cave-lake-extended.js): the lake and the river channel continue past the old cube
+  const lakeSd = X && X.lake ? (x, z) => X.lake(x, z, lakeSd0(x, z), n) : lakeSd0;
   // water body signed distance (lake + river channel), negative in the water
   const waterSdFrom = (x, z, d, ls) => smin(ls, d - RIVER_W * (1 + 0.2 * n.fbm2(x * 3, z * 3, { octaves: 2 })), 0.2);
   const waterSd = (x, z) => waterSdFrom(x, z, riverDist(x, z)[0], lakeSd(x, z));
@@ -364,8 +366,8 @@ function surface(G, ys, colorFn, facing) {
   return m;
 }
 
-function buildBlock(shape, pal) {
-  const D = CAVE_LAKE_DIMS, G = buildGrid(), nz = shape.noise, L = D.level, base = D.base;
+function buildBlock(shape, pal, X = null) {
+  const D = CAVE_LAKE_DIMS, G = X ? X.grid(shape) : buildGrid(), nz = shape.noise, L = D.level, base = D.base;
   const col = (k) => E.color(pal[k]);
   const nv = G.gx.length;
   const F = new Float32Array(nv), Cc = new Float32Array(nv), T = new Float32Array(nv), WS = new Float32Array(nv);
@@ -419,7 +421,7 @@ function buildBlock(shape, pal) {
   };
   const floorM = surface(G, F, floorCol, 1);
   const ceilM = surface(G, Cc, ceilCol, -1);
-  const topM = surface(G, T, topCol, 1);
+  const topM = X ? null : surface(G, T, topCol, 1);   // extended: no ground on top, no cut faces (G.ring is empty)
 
   // sides: a clean cut with grey limestone beds (dense rows: no colour smear)
   const cutC = col('cut'), bandC = col('cutBand');
@@ -455,6 +457,8 @@ function buildBlock(shape, pal) {
       for (let j = 0; j < ROWS; j++) SI.push(a + j, a + j + 1, b + j + 1, a + j, b + j + 1, b + j);
     }
   };
+  let skirt = null;
+  if (!X) {
   strip(true); strip(false);
   orient(SP, SI, (a, b, c) => [SN[a * 3] + SN[b * 3] + SN[c * 3], 0, SN[a * 3 + 2] + SN[b * 3 + 2] + SN[c * 3 + 2]]);
   const capStart = SP.length / 3, capI = [], capC = cutC.map((v) => v * 0.5);
@@ -463,7 +467,8 @@ function buildBlock(shape, pal) {
   for (let k = 0; k < R; k++) capI.push(capStart, capStart + 1 + k, capStart + 1 + ((k + 1) % R));
   orient(SP, capI, () => [0, -1, 0]);
   SI.push(...capI);
-  const skirt = rawMesh(SP, SN, SU, SC, SI);
+  skirt = rawMesh(SP, SN, SU, SC, SI);
+  }
 
   // ── water: lake + river surface (flag x = 1), rimstone pools (flag x = 1, own level), cut face (flag y = 1). World. ──
   const WP = [], WN = [], WU = [], WC = [], WI = [];
@@ -583,10 +588,10 @@ function buildSpeleothems(shape, pal, seed) {
 }
 
 /** Curtains (draperies): thin folded sheets hanging along a curve on the roof, with translucent "cave bacon" bands. */
-function buildCurtains(shape, pal, seed) {
+function buildCurtains(shape, pal, seed, extPaths = null) {
   const D = CAVE_LAKE_DIMS, rng = E.makeNoise(seed + 29), rnd = () => rng.rand();
   const calcite = E.color(pal.calcite), bacon = E.color(pal.bacon), ochre = E.color(pal.ochre);
-  const paths = [
+  const paths = extPaths || [
     [[-0.3, -0.72], [-0.05, -0.62], [0.2, -0.7], [0.42, -0.6]],
     [[0.62, 0.05], [0.7, -0.18], [0.66, -0.4]],
     [[-0.72, 0.62], [-0.5, 0.78], [-0.3, 0.74]],
@@ -1048,8 +1053,12 @@ export function createCaveLake(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
   const D = CAVE_LAKE_DIMS, base = D.base, L = D.level, wl = base + L;
   const seed = opts.seed ?? 9;
-  const shape = makeShape(seed);
-  const blk = buildBlock(shape, pal);
+  // opts.extended: hooks from scenes/cave-lake-extended.js (the same cave continuing past the open sides). Off by
+  // default; the block is then built exactly as before.
+  const X = opts.extended || null;
+  const shape = makeShape(seed, X);
+  if (X && X.extendShape) X.extendShape(shape);
+  const blk = buildBlock(shape, pal, X);
   const spe = buildSpeleothems(shape, pal, seed);
   const items = [], lights = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
@@ -1059,9 +1068,9 @@ export function createCaveLake(engine, scene, opts = {}) {
   };
 
   if (opts.environment !== false) scene.setEnvironment(CAVE_LAKE_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
-  add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
-  add(blk.skirt, { color: '#FFFFFF', roughness: 0.85, receiveShadow: false }, { position: [0, base, 0] });
+  if (opts.floor !== false && !X) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  if (blk.top) add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (blk.skirt) add(blk.skirt, { color: '#FFFFFF', roughness: 0.85, receiveShadow: false }, { position: [0, base, 0] });
   // wet, glistening rock: a glossy clear coat over the floor and the roof
   add(blk.floor, { color: '#FFFFFF', roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.2 }, { position: [0, base, 0] });
   add(blk.ceil, { color: '#FFFFFF', roughness: 0.55, clearcoat: 0.12, clearcoatRoughness: 0.3 }, { position: [0, base, 0] });
@@ -1115,6 +1124,14 @@ export function createCaveLake(engine, scene, opts = {}) {
   shoreLamp[1] = base + shape.floorAt(shoreLamp[0], shoreLamp[2]) - 0.002;
   const lampC = placeLantern(lanternC, shoreLamp);
 
+  // extended: the same generators past the old cube (meshes with the block's materials) and its extra lanterns
+  if (X && X.decor) {
+    const ext = X.decor(shape, pal, seed, { dripstone, columnMesh, facet, merge, buildLantern, buildCurtains });
+    for (const [m, mat, tr] of ext.meshes) add(m, mat, tr);
+    for (const at of ext.lanterns || []) { const p = placeLantern(buildLantern(at[3] || 1), at.slice(0, 3)); (ext.lampAt = ext.lampAt || []).push(p); }
+    X._ext = ext;
+  }
+
   // lights: three warm lamps (haze halos), one cool fill deep in the cave, a faint cool glow over the lake
   const lampK = opts.lamp ?? 1;
   const lA = addLight({ type: 'point', position: lampA, color: pal.lamp, intensity: 3.0 * lampK, radius: 1.25, size: 0.02, haze: 0.55, hazeRadius: 0.22 });
@@ -1123,6 +1140,9 @@ export function createCaveLake(engine, scene, opts = {}) {
   addLight({ type: 'point', position: [-0.5, base + 1.25, -0.5], color: '#6E9CC4', intensity: 1.2 * (opts.fill ?? 1), radius: 1.5, size: 0.3 });
   // a faint cool glow over the lake from the front (light from the open side), so the mirror has something to show
   addLight({ type: 'point', position: [0.1, base + 1.45, 0.75], color: '#8FB4D8', intensity: 0.85 * (opts.fill ?? 1), radius: 1.35, size: 0.4 });
+  const extLamps = [];
+  if (X && X._ext) for (const p of X._ext.lampAt || []) extLamps.push(addLight({ type: 'point', position: p, color: '#FFAA55', intensity: 1.6 * lampK, radius: 1.3, size: 0.015, haze: 0.4, hazeRadius: 0.14 }));
+  if (X && X._ext && X._ext.fill) for (const f of X._ext.fill) addLight(f);
 
   // drips: a drop falls from a stalactite tip over the lake every few seconds, rings spread where it lands
   const rng = E.makeNoise(seed + 3), rnd = () => rng.rand();
@@ -1138,7 +1158,7 @@ export function createCaveLake(engine, scene, opts = {}) {
   const ubuf = dev.createBuffer({ label: 'cave-lake', size: Ub.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const deep = E.color(pal.water), scat = E.color(pal.scat), roofC = E.color(pal.roof);
   const fdir = V.norm([LAKE.x - RIVER[0][0], 0, LAKE.z - RIVER[0][1]]);
-  Ub.set([D.slab.width / 2, D.slab.depth / 2, D.slab.radius, 0], 0);
+  Ub.set(X && X.waterDims ? X.waterDims : [D.slab.width / 2, D.slab.depth / 2, D.slab.radius, 0], 0);
   Ub.set([LAKE.x, base, LAKE.z, wl], 4);
   Ub.set([deep[0], deep[1], deep[2], opts.absorption ?? 1.9], 8);
   Ub.set([scat[0], scat[1], scat[2], opts.refraction ?? 1.0], 12);
@@ -1157,7 +1177,7 @@ export function createCaveLake(engine, scene, opts = {}) {
   let pWater = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('cave-lake: ' + m); console.error('[cave-lake] ' + m); };
   const ready = (async () => {
-    const mod = dev.createShaderModule({ label: 'cave-lake', code: E.WGSL.frame + E.WGSL.trans + WATER_WGSL });
+    const mod = dev.createShaderModule({ label: 'cave-lake', code: E.WGSL.frame + E.WGSL.trans + (X && X.wgsl ? X.wgsl(WATER_WGSL) : WATER_WGSL) });
     const info = await mod.getCompilationInfo();
     let bad = false;
     for (const m of info.messages) { const s = `wgsl ${m.type} L${m.lineNum}:${m.linePos} ${m.message}`; if (m.type === 'error') { bad = true; report(s); } else console.warn('[cave-lake] ' + s); }
@@ -1219,6 +1239,7 @@ export function createCaveLake(engine, scene, opts = {}) {
     if (lA) lA.intensity = 3.0 * lampK * fl(0);
     if (lB) lB.intensity = 1.2 * lampK * fl(1);
     if (lC) lC.intensity = 1.0 * lampK * fl(2);
+    extLamps.forEach((l, i) => { if (l) l.intensity = 1.6 * lampK * fl(3 + i); });
     boatItem.position = [boatPos[0], boatPos[1] + 0.002 * Math.sin(t * 0.9), boatPos[2]];
     boatItem.rotation = [0.015 * Math.sin(t * 0.7), BOAT.yaw + 0.01 * Math.sin(t * 0.23), 0.01 * Math.sin(t * 0.83 + 1)];
   };
@@ -1249,12 +1270,12 @@ export function createCaveLake(engine, scene, opts = {}) {
     // the ray must reach the water without passing through rock (roof slab, shore, the cut faces)
     for (let s = 0; s < tw; s += 0.01) {
       const p = V.add(o, V.scale(d, s));
-      if (rrSdf(p[0], p[2], hw, hd, D.slab.radius) > 0 || p[1] < base || p[1] > base + D.top) continue;
+      if ((X ? !X.pickInside(p[0], p[2]) : rrSdf(p[0], p[2], hw, hd, D.slab.radius) > 0) || p[1] < base || p[1] > base + D.top) continue;
       const y = p[1] - base;
       if (y < shape.floorAt(p[0], p[2]) || y > shape.ceil(p[0], p[2])) return false;
     }
     const h = V.add(o, V.scale(d, tw));
-    if (rrSdf(h[0], h[2], hw, hd, D.slab.radius) > -0.005) return false;
+    if (X ? !X.pickInside(h[0], h[2]) : rrSdf(h[0], h[2], hw, hd, D.slab.radius) > -0.005) return false;
     if (shape.floorAt(h[0], h[2]) >= L - 0.002) return false;
     ripple(h[0], h[2], 1.5);
     vp.invalidate?.();
@@ -1285,4 +1306,4 @@ export function createCaveLake(engine, scene, opts = {}) {
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _caveLakeInternal = { makeShape, buildBlock, buildSpeleothems, buildCurtains, buildJetty, buildBoat, buildLantern, WATER_WGSL, LAKE, RIVER, GOURS, JETTY, BOAT };
+export const _caveLakeInternal = { makeShape, buildBlock, buildSpeleothems, buildCurtains, buildJetty, buildBoat, buildLantern, WATER_WGSL, LAKE, RIVER, GOURS, JETTY, BOAT, COLUMNS, FLOWSTONE, dripstone, columnMesh, facet, merge };

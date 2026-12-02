@@ -319,7 +319,13 @@ function buildSnow(ol, topY, depthAt, pal) {
 }
 
 // ───────────────────────────── layout: fracture field ─────────────────────────────
-function makeLayout(seed) {
+/**
+ * outer (extended mode only): { accept(x, z) -> bool, box: [x0, x1, z0, z1], tries } — more seeds are thrown (own rng,
+ * after the block's) over the box outside the block's seed box, at the same spacing; the block's fast-ice cells are no
+ * longer clipped to the footprint; cells the block drops (fast cells well past the cut, floes near or past it) and
+ * the new cells come after the block's, flagged `outer`.
+ */
+function makeLayout(seed, outer = null) {
   const n = E.makeNoise(seed), rng = E.makeNoise(seed + 5);
   const { slab } = COAST_DIMS, hw = slab.width / 2, hd = slab.depth / 2;
   // fast-ice edge: z below edgeZ(x) is still frozen
@@ -335,6 +341,23 @@ function makeLayout(seed) {
     for (const s of seeds) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) { ok = false; break; }
     if (ok) seeds.push([x, z]);
   }
+  const blockSeeds = seeds.length;
+  if (outer) {
+    const r2 = E.makeNoise(seed + 505), G = 0.35, hash = new Map(), key = (x, z) => Math.floor(x / G) + ',' + Math.floor(z / G);
+    const put = (p) => { const k = key(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(p); };
+    seeds.forEach(put);
+    const [x0, x1, z0, z1] = outer.box;
+    for (let tries = 0; tries < (outer.tries ?? 60000); tries++) {
+      const x = x0 + r2.rand() * (x1 - x0), z = z0 + r2.rand() * (z1 - z0);
+      if (Math.abs(x) < hw + 0.25 && Math.abs(z) < hd + 0.25) continue;
+      if (!outer.accept(x, z)) continue;
+      const r = spacing(x, z) * 0.62 * (0.65 + 0.7 * r2.rand());
+      let ok = true;
+      const ci = Math.floor(x / G), cj = Math.floor(z / G);
+      for (let j = cj - 1; j <= cj + 1 && ok; j++) for (let i = ci - 1; i <= ci + 1 && ok; i++) for (const q of hash.get(i + ',' + j) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < r * r) { ok = false; break; }
+      if (ok) { const p = [x, z]; seeds.push(p); put(p); }
+    }
+  }
   const fast = (s) => breakup(s[0], s[1]) < 0;
   // crack width between two cells (symmetric): hairlines, a few open cracks, the lead, closed along the ridges
   const gap = (i, j) => {
@@ -347,25 +370,41 @@ function makeLayout(seed) {
     return g;
   };
   const clipFast = footprintPoly(0.004), clipFloe = footprintPoly(0.07);
-  const cells = [];
-  seeds.forEach((s, i) => {
+  const cells = [], later = [];
+  const G2 = 0.9, grid = new Map();
+  if (outer) seeds.forEach((q, j) => { const k = Math.floor(q[0] / G2) + ',' + Math.floor(q[1] / G2); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(j); });
+  const near = (s) => {
+    if (!outer) return seeds.keys();
+    const ci = Math.floor(s[0] / G2), cj = Math.floor(s[1] / G2), out = [];
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) for (const q of grid.get(i + ',' + j) || []) out.push(q);
+    return out.sort((a, b) => a - b);
+  };
+  const cellPoly = (s, i) => {
     let poly = [[s[0] - 1, s[1] - 1], [s[0] + 1, s[1] - 1], [s[0] + 1, s[1] + 1], [s[0] - 1, s[1] + 1]];
-    for (let j = 0; j < seeds.length && poly.length >= 3; j++) {
+    for (const j of near(s)) {
+      if (poly.length < 3) break;
       if (j === i) continue;
       const t = seeds[j], dx = t[0] - s[0], dz = t[1] - s[1], L = Math.hypot(dx, dz);
       if (L > 0.9) continue;
       const ux = dx / L, uz = dz / L;
       poly = clipHalf(poly, ux, uz, ux * (s[0] + dx / 2) + uz * (s[1] + dz / 2) - gap(i, j) / 2);
     }
+    return poly;
+  };
+  seeds.forEach((s, i) => {
+    if (i >= blockSeeds) { later.push(i); return; }
+    let poly = cellPoly(s, i);
     if (poly.length < 3) return;
     const isFast = fast(s);
     if (isFast) {
-      if (rrSdf(s[0], s[1], hw, hd, slab.radius) > 0.12) return;
-      poly = clipToPoly(poly, clipFast);
-      if (poly.length >= 3 && Math.abs(polyArea(poly)) > 0.0015) cells.push({ poly, fast: true, seed: i });
+      if (rrSdf(s[0], s[1], hw, hd, slab.radius) > 0.12) { if (outer) later.push(i); return; }
+      const clipped = clipToPoly(poly, clipFast), keepIt = clipped.length >= 3 && Math.abs(polyArea(clipped)) > 0.0015;
+      // extended: the block's plates continue past the cut (not clipped); slivers the block drops come later (outer)
+      if (keepIt) cells.push({ poly: outer ? poly : clipped, fast: true, seed: i });
+      else if (outer) later.push(i);
     } else {
       const b = breakup(s[0], s[1]);
-      if (rrSdf(s[0], s[1], hw, hd, slab.radius) > -0.06) return;
+      if (rrSdf(s[0], s[1], hw, hd, slab.radius) > -0.06) { if (outer) later.push(i); return; }
       // thin out toward the front (open water for pancakes, bergs and brash)
       // streaks of pack ice with open water between them
       const band = sm(-0.25, 0.3, n.fbm2(s[0] * 1.6 + 5, s[1] * 3.0 - s[0] * 1.2, { octaves: 2 }));
@@ -377,7 +416,26 @@ function makeLayout(seed) {
       if (poly.length >= 3 && Math.abs(polyArea(poly)) > 0.002) cells.push({ poly, fast: false, seed: i, b });
     }
   });
-  return { cells, edgeZ, breakup, noise: n };
+  // extended: the cells the block drops and the new ones (the same rules, without the footprint; own rng)
+  if (outer) {
+    const r3 = E.makeNoise(seed + 506);
+    for (const i of later) {
+      const s = seeds[i];
+      if (outer.keep && !outer.keep(s[0], s[1])) continue;
+      let poly = cellPoly(s, i);
+      if (poly.length < 3) continue;
+      if (fast(s)) { if (Math.abs(polyArea(poly)) > 0.0015) cells.push({ poly, fast: true, seed: i, outer: true }); continue; }
+      const b = breakup(s[0], s[1]);
+      if (rrSdf(s[0], s[1], hw, hd, slab.radius) < 0.08) continue;   // floes stay clear of the block's drift area
+      const band = sm(-0.25, 0.3, n.fbm2(s[0] * 1.6 + 5, s[1] * 3.0 - s[0] * 1.2, { octaves: 2 }));
+      if (r3.rand() < (0.1 + 0.7 * sm(0.25, 1.2, b)) * (1.45 - 0.9 * band)) continue;
+      if (outer.avoid && outer.avoid(s[0], s[1])) continue;
+      const c = polyCentroid(poly), f = lerp(0.94, 0.58, sm(0, 1, b)) * (0.8 + 0.2 * r3.rand());
+      poly = poly.map((p) => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]);
+      if (Math.abs(polyArea(poly)) > 0.002) cells.push({ poly, fast: false, seed: i, b, outer: true });
+    }
+  }
+  return { cells, edgeZ, breakup, noise: n, seeds };
 }
 
 // ───────────────────────────── piece specs ─────────────────────────────
@@ -443,21 +501,28 @@ function bergSpec(n, col, { fb, draft, seed, R }) {
 }
 
 // ───────────────────────────── fast ice, ridges, brash ─────────────────────────────
-function buildFastIce(layout, pal, seed) {
-  const n = E.makeNoise(seed + 11), col = iceColors(pal);
+/**
+ * opts (extended): outer (build the `outer` cells instead of the block's), cut (true: plates flush with the block cut),
+ * lod(cell, c) -> { sp, rings, keel } (coarser far outlines / rings, keel off when unseen).
+ */
+function buildFastIce(layout, pal, seed, opts = {}) {
+  const n = E.makeNoise(seed + 11 + (opts.outer ? 1000 : 0)), col = iceColors(pal);
   const fb = 0.02, draft = 0.04;
   const ice = [], keel = [], snow = [], polys = [];
   const snowAmt = (x, z) => sm(-0.45, 0.15, n.fbm2(x * 1.9 + 3, z * 2.6 - 1, { octaves: 3 }));
-  layout.cells.filter((c) => c.fast).forEach((cell, i) => {
-    const ol = makeOutline(cell.poly, { sp: 0.0065, jag: 0.0035, chamfer: 0.014, seed: cell.seed, cutInset: 0.004 });
+  layout.cells.filter((c) => c.fast && !!c.outer === !!opts.outer).forEach((cell, i) => {
+    const lod = opts.lod ? opts.lod(cell, polyCentroid(cell.poly)) : null;
+    const ol = makeOutline(cell.poly, { sp: lod ? lod.sp : 0.0065, jag: 0.0035, chamfer: 0.014, seed: cell.seed, cutInset: opts.cut === false ? null : 0.004 });
     const [ox, oz] = ol.c;
     const pfb = fb + 0.0015 * n.value2(ox * 4, oz * 4);
     const spec = plateSpec(n, col, { ox, oz, fb: pfb, draft: draft * (0.9 + 0.2 * n.rand()), seed: cell.seed });
+    if (lod && lod.rings) spec.rings = lod.rings;
+    if (lod && lod.keel === false) spec.under = [[DELTA, 1], [-draft, 0.8]];
     const p = buildPiece(ol, spec);
     ice.push(translate(concat([p.top, p.side, p.cap]), [ox, 0, oz]));
-    keel.push(translate(p.keel, [ox, 0, oz]));
+    if (!lod || lod.keel !== false) keel.push(translate(p.keel, [ox, 0, oz]));
     // drifted snow: elongated along the wind (from the left-back), patchy
-    const sn = buildSnow(ol, spec.topY, (x, z, s, cut) => {
+    const sn = lod && lod.snow === false ? null : buildSnow(ol, spec.topY, (x, z, s, cut) => {
       const wx = x + ox, wz = z + oz;
       const a = snowAmt(wx, wz), dune = 0.5 + 0.5 * n.fbm2(wx * 7 + wz * 2.5, wz * 14 - wx * 3, { octaves: 2 });
       const edge = cut ? sm(1.0, 0.94, s) * 0.8 + 0.2 : sm(0.975, 0.8, s);
@@ -471,8 +536,8 @@ function buildFastIce(layout, pal, seed) {
 function plateAt(polys, p) { for (const q of polys) if (inConvex(q, p)) return true; return false; }
 
 /** Rafted slabs and rubble along the pressure ridges (transmissive, one merged volume). */
-function buildRidges(polys, fb, seed) {
-  const rng = E.makeNoise(seed + 21), list = [];
+function buildRidges(polys, fb, seed, ridgeList = RIDGES, outside = false, keepAt = null) {
+  const rng = E.makeNoise(seed + 21 + (outside ? 1000 : 0)), list = [];
   const slab = (w, h, d) => {
     const m = E.roundedBox({ width: w, height: h, depth: d, radius: Math.min(h * 0.4, 0.004), segments: 2, inner: 3 });
     const P = m.positions;
@@ -482,7 +547,7 @@ function buildRidges(polys, fb, seed) {
     }
     return E.computeNormals(m);
   };
-  for (const ridge of RIDGES) {
+  for (const ridge of ridgeList) {
     let len = 0; const segs = [];
     for (let k = 0; k + 1 < ridge.length; k++) { const L = Math.hypot(ridge[k + 1][0] - ridge[k][0], ridge[k + 1][1] - ridge[k][1]); segs.push([ridge[k], ridge[k + 1], len, L]); len += L; }
     for (let d = 0.01; d < len; d += 0.022 + 0.018 * rng.rand()) {
@@ -493,7 +558,8 @@ function buildRidges(polys, fb, seed) {
       const x = a[0] + (b[0] - a[0]) * t + (rng.rand() - 0.5) * 0.03, z = a[1] + (b[1] - a[1]) * t + (rng.rand() - 0.5) * 0.03;
       if (!plateAt(polys, [x, z])) continue;
       const { slab: S } = COAST_DIMS;
-      if (rrSdf(x, z, S.width / 2, S.depth / 2, S.radius) > -0.09) continue;
+      if ((rrSdf(x, z, S.width / 2, S.depth / 2, S.radius) > -0.09) !== outside) continue;
+      if (keepAt && !keepAt(x, z)) continue;
       const nSl = 1 + (rng.rand() < 0.75 ? 1 : 0) + (swell > 0.8 && rng.rand() < 0.5 ? 1 : 0);
       for (let q = 0; q < nSl; q++) {
         const w = 0.06 + 0.06 * rng.rand() * swell, h = 0.008 + 0.007 * rng.rand(), dd = 0.04 + 0.045 * rng.rand();
@@ -511,6 +577,7 @@ function buildRidges(polys, fb, seed) {
       }
     }
   }
+  if (!list.length) return concat([]);
   const m = concat(list);
   // colour: clear blue, a little whiter where facing up (frost)
   const top = E.color('#E6F2F8'), side = E.color('#86C8EC');
@@ -547,13 +614,18 @@ function makeSeabed(seed) {
  * Build the frozen-sea diorama into `scene`.
  * opts: palette (partial GLACIER_PALETTE), seed (23), floor (true), environment (true), autoUpdate (true),
  *       drift (1; current speed factor, 0 = floes only bob), swell (amplitude, default 0.0016), absorption, refraction,
- *       caustics, iceDepth (ice absorption distance, default 0.13), slush (1; foam halo strength along ice edges)
+ *       caustics, iceDepth (ice absorption distance, default 0.13), slush (1; foam halo strength along ice edges),
+ *       extended (false): the same world without the block-only parts, for scenes/glacier-extended.js — no floor, no
+ *         side cut / bottom cap, no bed surface and no water block (the extended world draws one bed grid and one sea
+ *         that reads this sim inside the footprint); the fast ice is no longer cut flush with the block sides: with
+ *         `outerLayout` (see makeLayout) the fracture field continues outward and the extended world builds the outer
+ *         plates; the floes still drift inside the footprint.
  * Returns { update(t, dt), onPointer(event, viewport) -> bool, dispose(), sim, items, ready, dims, floes }.
  */
 export function createGlacier(engine, scene, opts = {}) {
   const pal = { ...GLACIER_PALETTE, ...(opts.palette || {}) };
   const D = COAST_DIMS, base = D.base, level = D.level, wl = base + level;
-  const seed = opts.seed ?? 23;
+  const seed = opts.seed ?? 23, ext = !!opts.extended;
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
@@ -562,9 +634,11 @@ export function createGlacier(engine, scene, opts = {}) {
   const geoPal = { sand: pal.seabed, wetSand: pal.seabed, seabed: pal.seabed, deepBed: pal.deepBed, rock: pal.bedRock, grass: pal.seabed, cut: pal.cut };
   const geo = buildGeometry(bedShape, geoPal);
   if (opts.environment !== false) scene.setEnvironment(GLACIER_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  if (!ext) {
+    add(geo.terrain, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+    add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  }
 
   // ── ice materials ──
   const iceMat = {
@@ -578,8 +652,8 @@ export function createGlacier(engine, scene, opts = {}) {
   const opaqueIceMat = { color: '#FFFFFF', roughness: 0.55, clearcoat: 0.15, specular: 0.7 };
 
   // ── fast ice (static) ──
-  const layout = makeLayout(seed);
-  const fast = buildFastIce(layout, pal, seed);
+  const layout = makeLayout(seed, ext ? opts.outerLayout || null : null);
+  const fast = buildFastIce(layout, pal, seed, { cut: !ext });
   const ridges = buildRidges(fast.polys, fast.fb, seed);
   const at = { position: [0, wl, 0] };
   add(fast.keel, keelMat, at);
@@ -826,7 +900,7 @@ export function createGlacier(engine, scene, opts = {}) {
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
     if (prevTrans) prevTrans(ctx);
-    if (!pipe) return;
+    if (!pipe || ext) return;   // extended: the extended world draws the sea (from simTex)
     const p = ctx.pass, g = engine.upload(geo.sea);
     p.setPipeline(pipe);
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
@@ -1008,8 +1082,13 @@ export function createGlacier(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, dispose, sim, items, ready, dims: D, floes: bodies };
+  return { update, onPointer, dispose, sim, items, ready, dims: D, floes: bodies,
+    // for scenes/glacier-extended.js
+    simTex, layout, fast, bedShape, geoPal, pal, mats: { ice: iceMat, keel: keelMat, snow: snowMat, opaque: opaqueIceMat },
+    water: { deep, shallow: shal, foam: foamC, absorption: opts.absorption ?? 5.0, refraction: opts.refraction ?? 0.8, caustics: opts.caustics ?? 0.45, swell: swellAmp, dir: sdir },
+    swellAt, iceDist };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _glacierInternal = { makeLayout, makeOutline, buildPiece, buildSnow, buildFastIce, buildRidges, plateSpec, pancakeSpec, bergSpec, makeSeabed };
+export const _glacierInternal = { makeLayout, makeOutline, buildPiece, buildSnow, buildFastIce, buildRidges, plateSpec, pancakeSpec, bergSpec, makeSeabed,
+  iceColors, brashCluster, concat, translate, polyArea, polyCentroid, plateAt, RIDGES, LEAD, DELTA };

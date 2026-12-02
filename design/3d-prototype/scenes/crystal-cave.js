@@ -368,36 +368,45 @@ function makeShape(seed) {
 }
 
 // ───────────────────────────── distance field + surface nets ─────────────────────────────
-function buildField(shape) {
-  const D = CAVE_DIMS, h = 2.3 / D.n, M = 2, NX = D.n + 2 * M + 1;
-  const ox = -HW - M * h, oy = -M * h, oz = -HW - M * h;
-  const S = new Float32Array(NX * NX * NX);
-  const F2 = new Float32Array(NX * NX), C2 = new Float32Array(NX * NX), T2 = new Float32Array(NX * NX), B2 = new Float32Array(NX * NX);
-  const TX = new Float32Array(NX * NX), TZ = new Float32Array(NX * NX);
-  for (let k = 0; k < NX; k++) for (let i = 0; i < NX; i++) {
+/**
+ * Sample the signed field on the block grid (cell 2.3 / n, origin two cells outside the cube). `dom` (extended mode
+ * only, from scenes/crystal-cave-extended.js) enlarges the same grid toward +x / +z: { nx, ny, nz } (point counts, the
+ * cell size stays the block's; px / pz pad the −x / −z side by that many cells, a multiple of 4, so the block's grid
+ * points and its 4-cell blocks are a subset), noBox (no cube cut: the field is the
+ * cave air alone), keep(i0, k0, i1, k1) (false: a column range outside the camera's view, filled as solid rock).
+ */
+function buildField(shape, dom = null) {
+  const D = CAVE_DIMS, h = 2.3 / D.n, M = 2, N0 = D.n + 2 * M + 1;
+  const NX = dom ? dom.nx : N0, NY = dom ? dom.ny : N0, NZ = dom ? dom.nz : N0;
+  const noBox = !!(dom && dom.noBox), keep = dom && dom.keep;
+  const ox = -HW - (M + (dom ? dom.px || 0 : 0)) * h, oy = -M * h, oz = -HW - (M + (dom ? dom.pz || 0 : 0)) * h;
+  const SY = NX, SZ = NX * NY;
+  const S = new Float32Array(NX * NY * NZ);
+  const F2 = new Float32Array(NX * NZ), C2 = new Float32Array(NX * NZ), T2 = new Float32Array(NX * NZ), B2 = new Float32Array(NX * NZ);
+  const TX = new Float32Array(NY * NZ), TZ = new Float32Array(NX * NY);
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
     const x = ox + i * h, z = oz + k * h, q = i + k * NX;
-    F2[q] = shape.floor(x, z); C2[q] = shape.ceil(x, z); T2[q] = shape.top(x, z); B2[q] = rrSdf(x, z, HW, HW, shape.R);
+    F2[q] = shape.floor(x, z); C2[q] = shape.ceil(x, z); T2[q] = shape.top(x, z); B2[q] = noBox ? -1e9 : rrSdf(x, z, HW, HW, shape.R);
   }
-  for (let b = 0; b < NX; b++) for (let a = 0; a < NX; a++) {
-    TX[a + b * NX] = shape.tX(oy + a * h, oz + b * h);    // (y index a, z index b)
-    TZ[a + b * NX] = shape.tZ(ox + a * h, oy + b * h);    // (x index a, y index b)
-  }
-  const done = new Uint8Array(NX * NX * NX);
+  for (let b = 0; b < NZ; b++) for (let a = 0; a < NY; a++) TX[a + b * NY] = shape.tX(oy + a * h, oz + b * h);    // (y index a, z index b)
+  for (let b = 0; b < NY; b++) for (let a = 0; a < NX; a++) TZ[a + b * NX] = shape.tZ(ox + a * h, oy + b * h);    // (x index a, y index b)
+  const done = new Uint8Array(NX * NY * NZ);
   const evalAt = (i, j, k) => {
-    const idx = i + NX * (j + NX * k);
+    const idx = i + SY * j + SZ * k;
     if (done[idx]) return S[idx];
     done[idx] = 1;
     const x = ox + i * h, y = oy + j * h, z = oz + k * h, q = i + k * NX;
+    if (noBox) return (S[idx] = shape.air(x, y, z, F2[q], C2[q], TX[j + k * NY], TZ[i + j * NX]));
     const box = Math.max(B2[q], -y, y - T2[q]);
-    return (S[idx] = box > 0.06 ? box : Math.max(box, shape.air(x, y, z, F2[q], C2[q], TX[j + k * NX], TZ[i + j * NX])));
+    return (S[idx] = box > 0.06 ? box : Math.max(box, shape.air(x, y, z, F2[q], C2[q], TX[j + k * NY], TZ[i + j * NX])));
   };
   // coarse-to-fine: blocks whose corners are all clearly on one side of the surface are filled by interpolation.
   // Level 1: blocks of 4³ cells (margin 0.12); level 2: the remaining blocks split into 2³-cell sub-blocks (margin 0.06).
   const fillBlock = (i0, j0, k0, bs) => {
     const c = [];
-    for (let q = 0; q < 8; q++) c.push(S[i0 + (q & 1) * bs + NX * (j0 + ((q >> 1) & 1) * bs + NX * (k0 + ((q >> 2) & 1) * bs))]);
+    for (let q = 0; q < 8; q++) c.push(S[i0 + (q & 1) * bs + SY * (j0 + ((q >> 1) & 1) * bs) + SZ * (k0 + ((q >> 2) & 1) * bs)]);
     for (let k = 0; k <= bs; k++) for (let j = 0; j <= bs; j++) for (let i = 0; i <= bs; i++) {
-      const idx = i0 + i + NX * (j0 + j + NX * (k0 + k));
+      const idx = i0 + i + SY * (j0 + j) + SZ * (k0 + k);
       if (done[idx]) continue;
       const tx = i / bs, ty = j / bs, tz = k / bs;
       const a = c[0] + (c[1] - c[0]) * tx, b = c[2] + (c[3] - c[2]) * tx, d = c[4] + (c[5] - c[4]) * tx, e = c[6] + (c[7] - c[6]) * tx;
@@ -413,26 +422,34 @@ function buildField(shape) {
     }
     return pos === 8 || neg === 8;
   };
-  const BS = 2, NB = (NX - 1) / BS, far = new Uint8Array(NB * NB * NB);
+  const BS = 2, NBX = (NX - 1) / BS, NBY = (NY - 1) / BS, NBZ = (NZ - 1) / BS, far = new Uint8Array(NBX * NBY * NBZ);
   const farLater = [];
-  for (let kb = 0; kb < NB / 2; kb++) for (let jb = 0; jb < NB / 2; jb++) for (let ib = 0; ib < NB / 2; ib++) {
-    const i0 = ib * 4, j0 = jb * 4, k0 = kb * 4;
-    if (isFar(i0, j0, k0, 4, 0.12)) {
-      for (let q = 0; q < 8; q++) far[(ib * 2 + (q & 1)) + NB * ((jb * 2 + ((q >> 1) & 1)) + NB * (kb * 2 + ((q >> 2) & 1)))] = 1;
-      farLater.push(i0, j0, k0, 4);
-      continue;
-    }
-    for (let q = 0; q < 8; q++) {
-      const si = ib * 2 + (q & 1), sj = jb * 2 + ((q >> 1) & 1), sk = kb * 2 + ((q >> 2) & 1);
-      if (isFar(si * 2, sj * 2, sk * 2, 2, 0.06)) { far[si + NB * (sj + NB * sk)] = 1; farLater.push(si * 2, sj * 2, sk * 2, 2); continue; }
-      for (let k = sk * 2; k <= sk * 2 + 2; k++) for (let j = sj * 2; j <= sj * 2 + 2; j++) for (let i = si * 2; i <= si * 2 + 2; i++) evalAt(i, j, k);
+  for (let kb = 0; kb < NBZ / 2; kb++) for (let ib = 0; ib < NBX / 2; ib++) {
+    const outside = keep && !keep(ib * 4, kb * 4, ib * 4 + 4, kb * 4 + 4);
+    for (let jb = 0; jb < NBY / 2; jb++) {
+      const i0 = ib * 4, j0 = jb * 4, k0 = kb * 4;
+      if (outside) {   // outside the view: solid rock, no surface
+        for (let q = 0; q < 8; q++) far[(ib * 2 + (q & 1)) + NBX * ((jb * 2 + ((q >> 1) & 1)) + NBY * (kb * 2 + ((q >> 2) & 1)))] = 1;
+        for (let k = k0; k <= k0 + 4; k++) for (let j = j0; j <= j0 + 4; j++) for (let i = i0; i <= i0 + 4; i++) { const idx = i + SY * j + SZ * k; if (!done[idx]) { done[idx] = 1; S[idx] = -0.3; } }
+        continue;
+      }
+      if (isFar(i0, j0, k0, 4, 0.12)) {
+        for (let q = 0; q < 8; q++) far[(ib * 2 + (q & 1)) + NBX * ((jb * 2 + ((q >> 1) & 1)) + NBY * (kb * 2 + ((q >> 2) & 1)))] = 1;
+        farLater.push(i0, j0, k0, 4);
+        continue;
+      }
+      for (let q = 0; q < 8; q++) {
+        const si = ib * 2 + (q & 1), sj = jb * 2 + ((q >> 1) & 1), sk = kb * 2 + ((q >> 2) & 1);
+        if (isFar(si * 2, sj * 2, sk * 2, 2, 0.06)) { far[si + NBX * (sj + NBY * sk)] = 1; farLater.push(si * 2, sj * 2, sk * 2, 2); continue; }
+        for (let k = sk * 2; k <= sk * 2 + 2; k++) for (let j = sj * 2; j <= sj * 2 + 2; j++) for (let i = si * 2; i <= si * 2 + 2; i++) evalAt(i, j, k);
+      }
     }
   }
   for (let q = 0; q < farLater.length; q += 4) fillBlock(farLater[q], farLater[q + 1], farLater[q + 2], farLater[q + 3]);
-  const G = { S, NX, h, ox, oy, oz, far, NB, BS, F2, C2, T2 };
+  const G = { S, NX, NY, NZ, h, ox, oy, oz, far, NB: NBX, NBX, NBY, NBZ, BS, F2, C2, T2 };
   const bil = (A, x, z) => {
     let fx = (x - ox) / h, fz = (z - oz) / h;
-    fx = Math.max(0, Math.min(NX - 1.001, fx)); fz = Math.max(0, Math.min(NX - 1.001, fz));
+    fx = Math.max(0, Math.min(NX - 1.001, fx)); fz = Math.max(0, Math.min(NZ - 1.001, fz));
     const i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k, o = i + k * NX;
     const a = A[o] + (A[o + 1] - A[o]) * tx, b = A[o + NX] + (A[o + NX + 1] - A[o + NX]) * tx;
     return a + (b - a) * tz;
@@ -440,9 +457,9 @@ function buildField(shape) {
   G.floorAt = (x, z) => bil(F2, x, z); G.ceilAt = (x, z) => bil(C2, x, z); G.topAt = (x, z) => bil(T2, x, z);
   G.at = (x, y, z) => {   // trilinear sample (clamped)
     let fx = (x - ox) / h, fy = (y - oy) / h, fz = (z - oz) / h;
-    fx = Math.max(0, Math.min(NX - 1.001, fx)); fy = Math.max(0, Math.min(NX - 1.001, fy)); fz = Math.max(0, Math.min(NX - 1.001, fz));
+    fx = Math.max(0, Math.min(NX - 1.001, fx)); fy = Math.max(0, Math.min(NY - 1.001, fy)); fz = Math.max(0, Math.min(NZ - 1.001, fz));
     const i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz), tx = fx - i, ty = fy - j, tz = fz - k;
-    const o = i + NX * (j + NX * k), sy = NX, sz = NX * NX;
+    const o = i + SY * j + SZ * k, sy = SY, sz = SZ;
     const a = S[o] + (S[o + 1] - S[o]) * tx, b = S[o + sy] + (S[o + sy + 1] - S[o + sy]) * tx;
     const c = S[o + sz] + (S[o + sz + 1] - S[o + sz]) * tx, d = S[o + sz + sy] + (S[o + sz + sy + 1] - S[o + sz + sy]) * tx;
     const e = a + (b - a) * ty, f = c + (d - c) * ty;
@@ -457,17 +474,17 @@ function buildField(shape) {
 
 /** Naive surface nets: one vertex per sign-changing cell, a quad per sign-changing grid edge. */
 function surfaceNets(G) {
-  const { S, NX, h, ox, oy, oz } = G, NC = NX - 1;
-  const cellV = new Int32Array(NC * NC * NC).fill(-1);
+  const { S, NX, NY, NZ, h, ox, oy, oz } = G, NCX = NX - 1, NCY = NY - 1;
+  const cellV = new Int32Array(NCX * NCY * (NZ - 1)).fill(-1);
   const P = [];
-  const sy = NX, sz = NX * NX;
+  const sy = NX, sz = NX * NY;
   const cOff = [0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1];
   const cPos = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
   const EDG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   const v = new Float32Array(8);
-  const { far, NB, BS } = G;
+  const { far, NBX, NBY, NBZ, BS } = G;
   const nearCells = [];
-  for (let kb = 0; kb < NB; kb++) for (let jb = 0; jb < NB; jb++) for (let ib = 0; ib < NB; ib++) if (!far[ib + NB * (jb + NB * kb)]) nearCells.push(ib, jb, kb);
+  for (let kb = 0; kb < NBZ; kb++) for (let jb = 0; jb < NBY; jb++) for (let ib = 0; ib < NBX; ib++) if (!far[ib + NBX * (jb + NBY * kb)]) nearCells.push(ib, jb, kb);
   const forNear = (fn) => {
     for (let q = 0; q < nearCells.length; q += 3) {
       const i0 = nearCells[q] * BS, j0 = nearCells[q + 1] * BS, k0 = nearCells[q + 2] * BS;
@@ -475,7 +492,7 @@ function surfaceNets(G) {
     }
   };
   forNear((i, j, k) => {
-    const o = i + NX * (j + NX * k);
+    const o = i + sy * j + sz * k;
     let mask = 0;
     for (let c = 0; c < 8; c++) { v[c] = S[o + cOff[c]]; if (v[c] < 0) mask |= 1 << c; }
     if (mask === 0 || mask === 255) return;
@@ -486,14 +503,14 @@ function surfaceNets(G) {
       const t = v[a] / (v[a] - v[b]);
       sx += cPos[a][0] + (cPos[b][0] - cPos[a][0]) * t; syy += cPos[a][1] + (cPos[b][1] - cPos[a][1]) * t; szz += cPos[a][2] + (cPos[b][2] - cPos[a][2]) * t; cnt++;
     }
-    cellV[i + NC * (j + NC * k)] = P.length / 3;
+    cellV[i + NCX * (j + NCY * k)] = P.length / 3;
     P.push(ox + (i + sx / cnt) * h, oy + (j + syy / cnt) * h, oz + (k + szz / cnt) * h);
   });
   const I = [];
-  const cv = (i, j, k) => cellV[i + NC * (j + NC * k)];
+  const cv = (i, j, k) => cellV[i + NCX * (j + NCY * k)];
   forNear((i, j, k) => {
     if (i < 1 || j < 1 || k < 1) return;
-    const o = i + NX * (j + NX * k), s0 = S[o] < 0;
+    const o = i + sy * j + sz * k, s0 = S[o] < 0;
     // edge along x from (i,j,k): cells sharing it differ in j, k
     if ((S[o + 1] < 0) !== s0) { const a = cv(i, j - 1, k - 1), b = cv(i, j, k - 1), c = cv(i, j, k), d = cv(i, j - 1, k); if (a >= 0 && b >= 0 && c >= 0 && d >= 0) I.push(a, b, c, a, c, d); }
     if ((S[o + sy] < 0) !== s0) { const a = cv(i - 1, j, k - 1), b = cv(i, j, k - 1), c = cv(i, j, k), d = cv(i - 1, j, k); if (a >= 0 && b >= 0 && c >= 0 && d >= 0) I.push(a, b, c, a, c, d); }
@@ -727,8 +744,9 @@ function appendMesh(rb, m, attr) {
   for (const i of m.indices) rb.I.push(i + b0);
 }
 
-function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
-  const rng = E.makeNoise(seed + 501), rnd = () => rng.rand();
+function buildSpeleothems(rb, shape, pal, G, visAt, seed, X = null) {
+  let rng = E.makeNoise(seed + 501);
+  const rnd = () => rng.rand();
   const vn = shape.vn;
   const col = (k) => E.color(pal[k]);
   const cream = col('cream'), flow = col('flow'), calc = col('calcite'), moon = col('moon'), lime = col('lime'), mud = col('mud');
@@ -737,7 +755,7 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
   // march up / down to the rock surface
   const ceilingAt = (x, z) => { const c = G.ceilAt(x, z); for (let y = c - 0.3; y < c + 0.2; y += 0.005) if (G.at(x, y, z) < 0) return y; return null; };
   const floorAt = (x, z) => { const f = G.floorAt(x, z); for (let y = f + 0.25; y > f - 0.15; y -= 0.005) if (G.at(x, y, z) < 0) return y; return null; };
-  const inBox = (x, z, m = 0.06) => rrSdf(x, z, HW, HW, shape.R) < -m;
+  let inBox = (x, z, m = 0.06) => rrSdf(x, z, HW, HW, shape.R) < -m;
   const drips = [];
   const tips = [];   // stalactite tips (for picking / pairing)
 
@@ -774,7 +792,7 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
     { a: [-0.2, -0.8], b: [0.6, 0.95], n: 18 },
     { a: [-0.85, -0.2], b: [0.2, 0.6], n: 14 },
   ];
-  for (const j of joints) {
+  const doJoints = (joints) => { for (const j of joints) {
     for (let i = 0; i < j.n; i++) {
       const u = (i + rnd() * 0.8) / j.n;
       const x = j.a[0] + (j.b[0] - j.a[0]) * u + (rnd() - 0.5) * 0.06, z = j.a[1] + (j.b[1] - j.a[1]) * u + (rnd() - 0.5) * 0.06;
@@ -783,7 +801,8 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
       const big = rnd() < 0.3;
       stalactite(x, z, big ? 0.16 + 0.3 * rnd() : 0.04 + 0.12 * rnd(), big ? 0.028 + 0.018 * rnd() : 0.01 + 0.012 * rnd());
     }
-  }
+  } };
+  doJoints(joints);
   // the front lip of the ceiling slab: a fringe seen from outside
   for (let i = 0; i < 34; i++) {
     const side = rnd() < 0.55, t = -0.95 + rnd() * 1.95, inset = 0.06 + rnd() * 0.18;
@@ -792,7 +811,8 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
   }
   // over the pools: the drip sources
   const dripSpots = [[0.12, 0.3], [0.42, 0.44], [0.3, 0.12], [0.2, 0.58], [-0.32, -0.02], [-0.55, -0.42], [-0.06, -0.46]];
-  dripSpots.forEach(([x, z], i) => {
+  const doDrips = (dripSpots, i0 = 0) => { dripSpots.forEach(([x, z], ii) => {
+    const i = ii + i0;
     const L = 0.12 + 0.2 * rnd(), tip = stalactite(x, z, L, 0.016 + 0.014 * rnd(), { drop: false });
     if (!tip) return;
     const pool = shape.pools.find((p) => shape.poolDn(p, x, z) < 0.95);
@@ -800,11 +820,12 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
     const h = tip[1] - pool.level;
     if (h < 0.2) return;
     drips.push({ x: tip[0], z: tip[2], tip: tip[1], level: pool.level, period: 2.2 + 2.4 * hash1(i * 3.3 + seed), phase: 7 * hash1(i * 9.1), fall: Math.sqrt((2 * h) / GRAV) });
-  });
+  }); };
+  doDrips(dripSpots);
 
   // ── soda straws: clusters of thin hollow tubes, each with a drop ──
   const strawSpots = [[0.55, 0.62], [-0.45, 0.4], [0.82, -0.1], [-0.1, 0.1], [0.3, -0.62], [0.68, 0.92], [0.95, 0.55]];
-  for (const [cx, cz] of strawSpots) {
+  const doStraws = (strawSpots) => { for (const [cx, cz] of strawSpots) {
     const n = 10 + Math.floor(rnd() * 12);
     for (let i = 0; i < n; i++) {
       const x = cx + (rnd() - 0.5) * 0.12, z = cz + (rnd() - 0.5) * 0.12;
@@ -819,7 +840,8 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
         appendMesh(rb, E.transformMesh(dm, E.mat4.trs([pts[2][0], y0 - L - r * 0.9, pts[2][2]], [0, 0, 0], [1, 1.3, 1])), () => ({ c: [0.6, 0.66, 0.7], a: [1, 0, vis(pts[2]), 1], b: [0, 1] }));
       }
     }
-  }
+  } };
+  doStraws(strawSpots);
 
   // ── curtains (draperies): folded banded sheets hanging along inclined ceiling lines ──
   const curtains = [
@@ -829,7 +851,7 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
     { pts: [[0.05, 1.02], [0.35, 1.0], [0.6, 1.03]], L: 0.14, fold: 0.014 },
     { pts: [[0.98, 0.2], [1.0, -0.15], [0.97, -0.4]], L: 0.12, fold: 0.012 },
   ];
-  for (const cu of curtains) {
+  const doCurtains = (curtains) => { for (const cu of curtains) {
     const path = E.catmullRom ? E.catmullRom(cu.pts.map(([x, z]) => [x, 0, z]), 60) : null;
     const P0 = path && path.length > 4 ? path : (() => { const a = []; for (let i = 0; i <= 60; i++) { const t = i / 60, s = t * (cu.pts.length - 1), k = Math.min(cu.pts.length - 2, Math.floor(s)), f = s - k; a.push([cu.pts[k][0] + (cu.pts[k + 1][0] - cu.pts[k][0]) * f, 0, cu.pts[k][1] + (cu.pts[k + 1][1] - cu.pts[k][1]) * f]); } return a; })();
     const NA = P0.length, NV = 12, ph = rnd() * 6.28;
@@ -880,7 +902,8 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
       const a2 = mk(a, i), b2 = mk(b, i + 1), c2 = mk(c, i + 1), d2 = mk(d, i);
       rb.t(a2, b2, c2); rb.t(a2, c2, d2);
     }
-  }
+  } };
+  doCurtains(curtains);
 
   // ── stalagmites: stacked plates, splash cups, fried-egg feet ──
   const stalagmite = (m) => {
@@ -903,7 +926,7 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
       return { c: mix3(mix3(calc, cream, 0.5), mix3(flow, tan, 0.5), 0.35 * bands * (1 - u * 0.5)), a: [0.3 + 0.5 * u, 0.06, vis(p), 0.85], b: [0, 0] };
     }, { tipEnd: top, rough: (i, k, a) => 1 + 0.07 * Math.sin(a * 4 + i * 0.5 + m.ph) });
   };
-  for (const m of shape.mites) stalagmite(m);
+  for (const m of shape.mites) if (!m.ext) stalagmite(m);
   // a stalactite reaching down to the tall stalagmite (a column about to form)
   { const m = shape.mites.find((q) => q.pair); if (m) { const yc = ceilingAt(m.x, m.z), yf = floorAt(m.x, m.z); if (yc !== null && yf !== null) stalactite(m.x + 0.004, m.z, Math.max(0.1, yc - yf - m.h - 0.03), 0.04); } }
 
@@ -951,7 +974,7 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
   }
 
   // ── cave pearls in the shallow gour ──
-  for (const pl of shape.pools.filter((p) => p.pearls)) {
+  const doPearls = (pools) => { for (const pl of pools) {
     for (let i = 0; i < 14; i++) {
       const a = rnd() * 6.28, d = Math.sqrt(rnd()) * pl.r * 0.45;
       const x = pl.x + Math.cos(a) * d, z = pl.z + Math.sin(a) * d, r = 0.006 + 0.007 * rnd();
@@ -959,30 +982,48 @@ function buildSpeleothems(rb, shape, pal, G, visAt, seed) {
       const m = E.icosphere({ radius: r, detail: 2 });
       appendMesh(rb, E.transformMesh(m, E.mat4.trs([x, y, z], [0, 0, 0], [1, 0.92, 1])), () => ({ c: mix3(moon, cream, rnd() * 0.5), a: [1, 0, vis([x, y, z]), 1], b: [0.2, 0.45] }));
     }
-  }
+  } };
+  doPearls(shape.pools.filter((p) => p.pearls && !p.ext));
 
   // ── breakdown blocks (angular limestone fallen from the roof) ──
   const blocks = [[-0.7, 0.88, 0.07], [0.88, 0.22, 0.05], [-0.15, 0.62, 0.035], [0.6, -0.3, 0.045], [-0.78, -0.62, 0.06], [0.95, 0.85, 0.04]];
-  blocks.forEach(([x, z, r], i) => {
+  const doBlocks = (blocks, i0 = 0) => { blocks.forEach(([x, z, r], ii) => {
+    const i = ii + i0;
     if (!inBox(x, z, 0.04)) return;
     const y0 = floorAt(x, z);
     if (y0 === null) return;
     const m = E.icosphere({ radius: r, detail: 1, flat: true, displace: (v) => 0.22 * vn(v[0] * 2 + i * 3, v[1] * 2, v[2] * 2) });
     const M = E.mat4.trs([x, y0 + r * 0.2, z], [0.3 * i, i * 1.1, 0.25], [1.3, 0.6, 1.0]);
     appendMesh(rb, E.transformMesh(m, M), (p, nr) => ({ c: mix3(lime, mud, 0.3 * cl(0.3 - (p[1] - y0) / r)).map((v) => v * (0.85 + 0.2 * vn(p[0] * 40, p[1] * 40, p[2] * 40))), a: [0.2, 0.15, vis(p) * 0.8, 0], b: [0, 0] }));
-  });
+  }); };
+  doBlocks(blocks);
+
+  // ── extended mode (scenes/crystal-cave-extended.js): the same generators continue past the open sides, with their
+  //    own random stream, after everything above (so the block's own speleothems stay exactly as they are) ──
+  if (X && X.speleo) {
+    rng = E.makeNoise(seed + 9501);
+    inBox = X.inDomain;
+    const L = X.speleo(shape, G);
+    doJoints(L.joints || []);
+    doDrips(L.drips || [], 40);
+    doStraws(L.straws || []);
+    doCurtains(L.curtains || []);
+    for (const m of shape.mites) if (m.ext) stalagmite(m);
+    doPearls(shape.pools.filter((p) => p.pearls && p.ext));
+    doBlocks(L.blocks || [], 7);
+  }
 
   return { drips: drips.slice(0, MAX_DRIP), tips };
 }
 
 /** Rock mesh: surface nets of the field + vertex paint, then speleothems. */
-function buildRock(shape, pal, seed) {
+function buildRock(shape, pal, seed, X = null) {
   const t0 = performance.now();
-  const G = buildField(shape);
+  const G = buildField(shape, X ? X.dom : null);
   const t1 = performance.now();
   const { P, I } = surfaceNets(G);
   const t2 = performance.now();
-  const visAt = buildVisibility(G);
+  const visAt = X ? X.vis(buildVisibility(G), G) : buildVisibility(G);
   const t3 = performance.now();
   const paint = makePaint(shape, pal, G, visAt);
   const rb = new RB();
@@ -990,12 +1031,13 @@ function buildRock(shape, pal, seed) {
     const p = [P[i], P[i + 1], P[i + 2]];
     const nr = G.grad(p[0], p[1], p[2]);
     const pt = paint(p, nr);
+    if (X && X.paintPost) X.paintPost(p, nr, pt);
     rb.v(p, nr, pt.c, pt.a, [0, 0]);
   }
   rb.I = I;
   const rockVerts = rb.count;
   const t4 = performance.now();
-  const sp = buildSpeleothems(rb, shape, pal, G, visAt, seed);
+  const sp = buildSpeleothems(rb, shape, pal, G, visAt, seed, X);
   const t5 = performance.now();
   rb.orient();
   const t6 = performance.now();
@@ -1070,14 +1112,16 @@ function prism(mb, pts, radii, o) {
   return { length: len };
 }
 
-function buildCrystals(shape, G, base, seed) {
-  const rng = E.makeNoise(seed + 101), rnd = () => rng.rand();
+function buildCrystals(shape, G, base, seed, X = null) {
+  let rng = E.makeNoise(seed + 101);
+  const rnd = () => rng.rand();
   const mb = new MB();
   const tv = () => { const k = 0.88 + 0.22 * rnd(); return [k * (0.97 + 0.06 * rnd()), k, k * (0.97 + 0.06 * rnd())]; };
   const W = (p) => [p[0], p[1] + base, p[2]];
   const segs = [], picks = [];
   // giant selenite beams
-  CAVE_BEAMS.forEach((bm, bi) => {
+  const doBeams = (beams, bi0 = 0) => beams.forEach((bm, bii) => {
+    const bi = bi0 + bii;
     const freeA = G.at(...bm.a) > -0.01, freeB = G.at(...bm.b) > -0.01;
     // start / end slightly inside the rock when buried
     const pts = [];
@@ -1101,11 +1145,13 @@ function buildCrystals(shape, G, base, seed) {
     segs.push({ a: W(bm.a), b: W(bm.b), r: bm.r, key: 0 });
     picks.push({ type: 'seg', a: W(bm.a), b: W(bm.b), r: bm.r * 1.4, key: 0, i: bi });
   });
+  doBeams(CAVE_BEAMS);
   // surface root + normal for clusters
   const rootOf = (cfg) => {
     let p0, dir;
     if (cfg.at === 'floor') { p0 = [cfg.x, 1.2, cfg.z]; dir = [0, -1, 0]; }
     else if (cfg.at === 'ceil') { p0 = [cfg.x, 1.2, cfg.z]; dir = [0, 1, 0]; }
+    else if (cfg.at === 'wallz') { p0 = [cfg.x, cfg.y, 0]; dir = [0, 0, -1]; }   // the −z wall at (x, y) (extended mode)
     else { p0 = [0, cfg.y, cfg.z]; dir = [-1, 0, 0]; }
     for (let t = 0; t < 1.4; t += 0.005) {
       const q = V.add(p0, V.scale(dir, t));
@@ -1113,7 +1159,7 @@ function buildCrystals(shape, G, base, seed) {
     }
     return null;
   };
-  CAVE_CLUSTERS.forEach((cfg) => {
+  const doClusters = (clusters) => clusters.forEach((cfg) => {
     const rt = rootOf(cfg);
     if (!rt) return;
     const up = V.norm(V.add(rt.n, cfg.at === 'floor' ? [0, 0.6, 0] : [0, 0, 0]));
@@ -1132,6 +1178,7 @@ function buildCrystals(shape, G, base, seed) {
     }
     picks.push({ type: 'sphere', c: W(V.add(rt.p, V.scale(up, cfg.lmax * 0.45))), r: cfg.lmax * 0.55, key: cfg.key === 3 ? 2 : 0 });
   });
+  doClusters(CAVE_CLUSTERS);
   // geode pockets: amethyst points lining the hollow, pointing at its centre
   const pocketInfo = [];
   shape.pockets.forEach((k, ki) => {
@@ -1153,6 +1200,13 @@ function buildCrystals(shape, G, base, seed) {
     pocketInfo.push({ c: W(k.c), r: k.r, li: k.li, wall: k.wall });
     picks.push({ type: 'sphere', c: W(k.c), r: k.r * 1.1, key: 1 });
   });
+  // extended mode: more beams and clusters past the open sides (own random stream, after the block's crystals)
+  if (X && X.crystals) {
+    rng = E.makeNoise(seed + 9101);
+    const L = X.crystals(shape, G);
+    doBeams(L.beams || [], 20);
+    doClusters(L.clusters || []);
+  }
   return { mesh: mb.mesh(), segs: segs.slice(0, MAX_SEG), picks, pockets: pocketInfo };
 }
 
@@ -1789,17 +1843,21 @@ export function createCrystalCave(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
   const D = CAVE_DIMS, base = D.base;
   const seed = opts.seed ?? 11;
+  // opts.extended: hooks from scenes/crystal-cave-extended.js (the same cave continuing past the open sides). Off by
+  // default; the block is then built exactly as before.
+  const X = opts.extended || null;
   const shape = makeShape(seed);
-  const rock = buildRock(shape, pal, seed);
-  const cr = buildCrystals(shape, rock.G, base, seed);
+  if (X && X.extendShape) X.extendShape(shape);
+  const rock = buildRock(shape, pal, seed, X);
+  const cr = buildCrystals(shape, rock.G, base, seed, X);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
 
-  if (opts.environment !== false) scene.setEnvironment(CAVE_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#05070A', roughness: 0.95, specular: 0, castShadow: false, receiveShadow: false });
+  if (opts.environment !== false) scene.setEnvironment(X && X.env ? { ...CAVE_ENV, ...X.env } : CAVE_ENV);
+  if (opts.floor !== false && !X) add(E.plane({ width: 240, depth: 240 }), { color: '#05070A', roughness: 0.95, specular: 0, castShadow: false, receiveShadow: false });
   // the rock is drawn by our own pipeline, so fit the key-light shadow map to the cube ourselves
   const prevFit = scene.shadow.fit;
-  scene.shadow.fit = { center: [0, base + 1.15, 0], radius: 2.05 };
+  scene.shadow.fit = X && X.shadowFit ? X.shadowFit : { center: [0, base + 1.15, 0], radius: 2.05 };
 
   const colors = { crystal: pal.crystal, accent: pal.accent };
   const glow = opts.glow ?? 1, lightK = opts.light ?? 1, hazeK = opts.haze ?? 0.2;
@@ -1952,10 +2010,11 @@ export function createCrystalCave(engine, scene, opts = {}) {
     { shaderLocation: 4, offset: 52, format: 'float32x2' }] }];
   const ROCK_POS = [{ arrayStride: 60, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }];
   const POS = [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }];
+  const CMN = X && X.wgsl ? X.wgsl(COMMON_WGSL) : COMMON_WGSL;
   const ready = (async () => {
     const [mOp, mTr, mSh] = await Promise.all([
-      compile('crystal-cave-opaque', E.WGSL.frame + COMMON_WGSL + ROCK_WGSL + CRYSTAL_VS_WGSL),
-      compile('crystal-cave-trans', E.WGSL.frame + E.WGSL.trans + COMMON_WGSL + CRYSTAL_VS_WGSL + CRYSTAL_FS_WGSL + POOL_WGSL + BEAM_WGSL + LIFE_WGSL),
+      compile('crystal-cave-opaque', E.WGSL.frame + CMN + ROCK_WGSL + CRYSTAL_VS_WGSL),
+      compile('crystal-cave-trans', E.WGSL.frame + E.WGSL.trans + CMN + CRYSTAL_VS_WGSL + CRYSTAL_FS_WGSL + POOL_WGSL + BEAM_WGSL + LIFE_WGSL),
       compile('crystal-cave-shadow', E.WGSL.frameStruct + /* wgsl */`
 @vertex fn vs_sh(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.lightViewProj * vec4f(p, 1.0); }`),
     ]);
@@ -2119,7 +2178,7 @@ export function createCrystalCave(engine, scene, opts = {}) {
     // rock: march the field from where the ray enters the cube
     let rockS = Infinity;
     {
-      const lo = [-HW, base, -HW], hi = [HW, base + 2.3, HW];
+      const [lo, hi] = X && X.pickBox ? X.pickBox : [[-HW, base, -HW], [HW, base + 2.3, HW]];
       let t0 = 0, t1 = 60;
       for (let k = 0; k < 3; k++) {
         if (Math.abs(d[k]) < 1e-9) { if (o[k] < lo[k] || o[k] > hi[k]) t1 = -1; continue; }
@@ -2184,7 +2243,7 @@ export function createCrystalCave(engine, scene, opts = {}) {
     poolVerts: GB.pool.count, totalVerts: rock.rb.count + cr.mesh.positions.length / 3, triangles: (rock.rb.I.length + cr.mesh.indices.length) / 3,
     drips: drips.length, lights: lights.length, buildMs: rock.timing,
   };
-  return { update, setCrystalColor, onTap, chime, dispose, items, lights, ready, dims: D, shape, stats };
+  return { update, setCrystalColor, onTap, chime, dispose, items, lights, ready, dims: D, shape, stats, G: rock.G };
 }
 
 /** Internals for offline checks (no GPU needed). */

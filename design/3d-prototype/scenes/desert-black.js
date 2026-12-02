@@ -174,19 +174,27 @@ function sampleTerrain(shape, grid) {
 }
 
 /** Vertex colours + glint mask (0..1, how much bare glassy sand shows). */
-function terrainColors(shape, grid, T, pal) {
+/** Sand colour at (x, z) from the dune info (slip, u, prof, crest); shared with scenes/desert-black-extended.js. */
+function makeSandColor(shape, pal) {
   const c = (k) => E.color(pal[k]);
   const sand = c('sand'), crest = c('crest'), slipC = c('slip'), ash = c('ash');
-  const nz = shape.noise, n = grid.gx.length, out = new Float32Array(n * 3), mask = new Float32Array(n);
-  for (let k = 0; k < n; k++) {
-    const x = grid.gx[k], z = grid.gz[k], slip = T.SLIP[k], u = T.U[k], prof = T.PROF[k];
+  const nz = shape.noise;
+  return (x, z, slip, u, prof, crestM) => {
     const patch = nz.fbm2(x * 2.6 + 7, z * 2.6 - 2, { octaves: 3 });
     let col = mix3(sand, slipC, 0.6 * slip * sm(0.0, 0.25, prof));
-    col = mix3(col, crest, 0.6 * (1 - slip) * sm(0.75, 1.0, u) + 0.3 * T.CREST[k]);
+    col = mix3(col, crest, 0.6 * (1 - slip) * sm(0.75, 1.0, u) + 0.3 * crestM);
     const ashW = sm(0.28, 0.04, prof) * sm(-0.15, 0.25, patch);
     col = mix3(col, ash, ashW * 0.5);
     const g = 1 + 0.03 * nz.fbm2(x * 9 + 2, z * 9, { octaves: 2 });
-    out[k * 3] = col[0] * g; out[k * 3 + 1] = col[1] * g; out[k * 3 + 2] = col[2] * g;
+    return [col[0] * g, col[1] * g, col[2] * g];
+  };
+}
+function terrainColors(shape, grid, T, pal) {
+  const color = makeSandColor(shape, pal);
+  const n = grid.gx.length, out = new Float32Array(n * 3), mask = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const col = color(grid.gx[k], grid.gz[k], T.SLIP[k], T.U[k], T.PROF[k], T.CREST[k]);
+    out[k * 3] = col[0]; out[k * 3 + 1] = col[1]; out[k * 3 + 2] = col[2];
     mask[k] = 1;
   }
   return { colors: out, mask };
@@ -266,9 +274,9 @@ function groundMin(shape, x, z, r) {
   return { lo, hi };
 }
 
-function buildColumns(shape, pal, seed) {
+function buildColumns(shape, pal, seed, list = BLACK_DESERT_OUTCROPS) {
   const rng = E.makeNoise(seed + 211), rand = rng.rand, parts = [], centres = [];
-  for (const [cx, cz, cr, tall, rings, keep, lean, toppled] of BLACK_DESERT_OUTCROPS) {
+  for (const [cx, cz, cr, tall, rings, keep, lean, toppled] of list) {
     centres.push([cx, cz, (rings * 1.6 + 1) * cr]);
     for (let q = -rings; q <= rings; q++) for (let rr = Math.max(-rings, -q - rings); rr <= Math.min(rings, -q + rings); rr++) {
       const ring = Math.max(Math.abs(q), Math.abs(rr), Math.abs(-q - rr));
@@ -300,11 +308,15 @@ function buildColumns(shape, pal, seed) {
   return { mesh: parts.length ? E.mergeMeshes(parts) : null, centres };
 }
 
-function buildRocks(shape, grid, pal, count, centres, seed) {
+/**
+ * o (for the extended world; defaults = the block): boulders ([[x, z, rad]]), spread(rand) → [x, z] (the sparse spread),
+ * inside(x, z) → bool (where fragments may lie), tries (6000).
+ */
+function buildRocks(shape, grid, pal, count, centres, seed, o = {}) {
   const rng = E.makeNoise(seed + 47), rand = rng.rand;
   const { hw, hd, r } = grid, parts = [];
   // a few rough basalt boulders
-  const BOULDERS = [[-0.86, 0.5, 0.07], [-0.2, 0.62, 0.05], [0.82, -0.42, 0.06], [-0.3, -0.24, 0.04]];
+  const BOULDERS = o.boulders || [[-0.86, 0.5, 0.07], [-0.2, 0.62, 0.05], [0.82, -0.42, 0.06], [-0.3, -0.24, 0.04]];
   BOULDERS.forEach(([x, z, rad], i) => {
     const m = E.icosphere({ radius: rad, detail: 2, flat: true, color: shadeHex(pal.basalt, 0.85 + 0.2 * rand()),
       displace: (v) => 0.22 * rng.simplex3(v[0] * 2.1 + i * 3.7, v[1] * 2.1, v[2] * 2.1) + 0.06 * rng.simplex3(v[0] * 7 + i, v[1] * 7, v[2] * 7) });
@@ -312,13 +324,14 @@ function buildRocks(shape, grid, pal, count, centres, seed) {
     parts.push(E.transformMesh(m, E.mat4.trs([x, y + rad * 0.2, z], [rand() * 0.5, rand() * 6.283, rand() * 0.5], [1.15, 0.72, 1])));
   });
   // lava-rock fragments: talus around the outcrops, a sparse spread elsewhere
-  for (let tries = 0, n = 0; tries < 6000 && n < count; tries++) {
+  for (let tries = 0, n = 0; tries < (o.tries ?? 6000) && n < count; tries++) {
     let x, z;
     if (rand() < 0.6 && centres.length) {
       const c = centres[Math.floor(rand() * centres.length)], a = rand() * 6.283, d = c[2] + Math.abs(rng.simplex2(tries * 0.37, 3.1)) * 0.32 + rand() * 0.06;
       x = c[0] + Math.cos(a) * d; z = c[1] + Math.sin(a) * d;
-    } else { x = (rand() * 2 - 1) * hw; z = (rand() * 2 - 1) * hd; }
-    if (rrSdf(x, z, hw, hd, r) > -0.06) continue;
+    } else if (o.spread) [x, z] = o.spread(rand);
+    else { x = (rand() * 2 - 1) * hw; z = (rand() * 2 - 1) * hd; }
+    if (o.inside ? !o.inside(x, z) : rrSdf(x, z, hw, hd, r) > -0.06) continue;
     if (centres.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2] * 0.9)) continue;
     const rad = 0.006 + 0.013 * rand() ** 1.6;
     const i = n++;
@@ -338,7 +351,13 @@ function buildRocks(shape, grid, pal, count, centres, seed) {
  *       sheen (1; blue-violet grazing sheen, 0 = off), haze (1; blowing grit, 0 = off), drift (1; grit speed),
  *       rocks (110; lava fragments), outcrops (true),
  *       floor (true), environment (true), autoUpdate (true)
- * Returns { update(t, dt), setGlint(v), setSheen(v), setHaze(v), dispose(), items, ready, dims, shape }.
+ *       extended (false): the same world without the block-only parts, for scenes/desert-black-extended.js — no floor
+ *         (and its contact shadow), no side cut / bottom cap, no proxy surface. The caller then supplies
+ *         sandMesh({shape, pal, grid, T, colors}) → the (larger) world-space sand surface drawn by this block's sand
+ *         shader, which this block also draws into the key-light shadow map (sunk 3 mm, as the proxy), and
+ *         windArea({shape, pal}) → createSandWind overrides (cx, cz, hw, hd, r, height, crest, counts, nh, tries).
+ *         Individual switches: skirt, proxy (each true unless extended).
+ * Returns { update(t, dt), setGlint(v), setSheen(v), setHaze(v), dispose(), items, ready, dims, shape, pal, centres, wind, sandMesh }.
  */
 export function createBlackDesert(engine, scene, opts = {}) {
   const pal = { ...BLACK_DESERT_PALETTE, ...(opts.palette || {}) };
@@ -350,15 +369,20 @@ export function createBlackDesert(engine, scene, opts = {}) {
   const terrainMesh = buildTerrain(grid, T, colors);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
+  const ext = !!opts.extended;
+  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
 
   if (opts.environment !== false) { scene.setEnvironment(BLACK_DESERT_ENV); if (scene.shadow) scene.shadow.softness = 4; }   // softer floor shadow on the pale ground
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
+  if (opts.floor !== undefined ? opts.floor !== false : !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.95, castShadow: false });
   // shadow caster / fallback: the dune surface sunk and inset 3 mm, hidden under the sand shader's surface
-  const proxy = buildTerrain(grid, T, colors), PP = proxy.positions, sIn = 1 - 0.003 / grid.hw;
-  for (let k = 0; k < PP.length; k += 3) { PP[k] *= sIn; PP[k + 1] -= 0.003; PP[k + 2] *= sIn; }
-  proxy.bounds = E.computeBounds(PP);
-  add(proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
-  add(buildSkirt(shape, grid, colors, pal), { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (want('proxy')) {
+    const proxy = buildTerrain(grid, T, colors), PP = proxy.positions, sIn = 1 - 0.003 / grid.hw;
+    for (let k = 0; k < PP.length; k += 3) { PP[k] *= sIn; PP[k + 1] -= 0.003; PP[k + 2] *= sIn; }
+    proxy.bounds = E.computeBounds(PP);
+    add(proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.4 }, { position: [0, base, 0] });
+  }
+  const shadowSand = !want('proxy');   // no proxy: the sand surface itself casts the dune shadows
+  if (want('skirt')) add(buildSkirt(shape, grid, colors, pal), { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
   let centres = [];
   if (opts.outcrops !== false) {
     const cols = buildColumns(shape, pal, seed);
@@ -369,9 +393,13 @@ export function createBlackDesert(engine, scene, opts = {}) {
   if (rocks) add(rocks, { color: '#FFFFFF', roughness: 0.84 }, { position: [0, base, 0] });
 
   // sand surface in world space (base baked in), drawn by the shared granular sand shader
-  const sandMesh = buildTerrain(grid, T, colors);
-  for (let k = 1; k < sandMesh.positions.length; k += 3) sandMesh.positions[k] += base;
-  sandMesh.bounds = E.computeBounds(sandMesh.positions);
+  let sandMesh;
+  if (ext && opts.sandMesh) sandMesh = opts.sandMesh({ shape, pal, grid, T, colors });
+  else {
+    sandMesh = buildTerrain(grid, T, colors);
+    for (let k = 1; k < sandMesh.positions.length; k += 3) sandMesh.positions[k] += base;
+    sandMesh.bounds = E.computeBounds(sandMesh.positions);
+  }
 
   const dev = engine.device;
   let glint = Math.max(0, opts.glint ?? 1), sheen = Math.max(0, opts.sheen ?? 1);
@@ -400,9 +428,10 @@ export function createBlackDesert(engine, scene, opts = {}) {
     crest: (x, z) => { const q = shape.raw(x, z); return Math.min(1, q.crest * 1.3) * Math.min(1, q.prof * 1.2); },
     wind: WIND, color: E.color(pal.grit), strength: opts.haze ?? 1, speed: opts.drift ?? 1, seed: seed + 5,
     shadeFloor: 0.3, glintShare: 0.12, glint: 1.4,
+    ...(ext && opts.windArea ? opts.windArea({ shape, pal }) : {}),
   });
 
-  let pipe = null;
+  let pipe = null, shadowPipe = null;
   const report = (m) => { E.gpuErrors.push('desert-black: ' + m); console.error('[desert-black] ' + m); };
   const ready = (async () => {
     try {
@@ -428,13 +457,35 @@ export function createBlackDesert(engine, scene, opts = {}) {
       if (err) { report('pipeline ' + err.message); return false; }
       if (!p || disposed) return false;
       pipe = p;
+      if (shadowSand) {
+        const sm2 = dev.createShaderModule({ label: 'desert-black-shadow', code: E.WGSL.frameStruct + /* wgsl */`
+@vertex fn vs_sh(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.lightViewProj * vec4f(p - vec3f(0.0, 0.003, 0.0), 1.0); }` });
+        dev.pushErrorScope('validation');
+        try {
+          shadowPipe = await dev.createRenderPipelineAsync({ label: 'desert-black-shadow',
+            layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.shadowFrame] }),
+            vertex: { module: sm2, entryPoint: 'vs_sh', buffers: [{ arrayStride: 44, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
+            primitive: { cullMode: 'none' },
+            depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.0 } });
+        } catch (e) { report('shadow pipeline ' + (e.message || e)); }
+        const e2 = await dev.popErrorScope();
+        if (e2) { report('shadow pipeline ' + e2.message); shadowPipe = null; }
+        if (disposed) return false;
+      }
       const wOk = await wind.ready;
       scene.changed();
-      return !!wOk;
+      return !!wOk && (!shadowSand || !!shadowPipe);
     } catch (e) { report(e.message || String(e)); return false; }
   })();
 
-  const prevO = scene.onOpaque, prevT = scene.onTransparent;
+  const prevO = scene.onOpaque, prevT = scene.onTransparent, prevS = scene.onShadow;
+  const onShadow = (ctx) => {
+    if (prevS) prevS(ctx);
+    if (!shadowPipe || disposed) return;
+    const p = ctx.pass, g = engine.upload(sandMesh);
+    p.setPipeline(shadowPipe); p.setBindGroup(0, ctx.bindGroups.shadowFrame);
+    p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
+  };
   const onOpaque = (ctx) => {
     if (prevO) prevO(ctx);
     if (!pipe || disposed) return;
@@ -448,6 +499,7 @@ export function createBlackDesert(engine, scene, opts = {}) {
     if (!disposed) wind.draw(ctx);
   };
   scene.onOpaque = onOpaque; scene.onTransparent = onTransparent;
+  if (shadowSand) scene.onShadow = onShadow;
 
   // glints and grit animate from the frame time; nothing to step on the CPU
   const update = () => {};
@@ -464,14 +516,15 @@ export function createBlackDesert(engine, scene, opts = {}) {
     for (const it of items) scene.remove(it);
     if (scene.onOpaque === onOpaque) scene.onOpaque = prevO || null;
     if (scene.onTransparent === onTransparent) scene.onTransparent = prevT || null;
+    if (shadowSand && scene.onShadow === onShadow) scene.onShadow = prevS || null;
     if (opts.autoUpdate !== false) scene.update = prevUpdate || null;
     ubuf.destroy();
     wind.dispose();
     scene.changed();
   };
 
-  return { update, setGlint, setSheen, setHaze, dispose, items, ready, dims: D, shape };
+  return { update, setGlint, setSheen, setHaze, dispose, items, ready, dims: D, shape, pal, centres, wind, sandMesh };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _blackDesertInternal = { makeShape, buildGrid, sampleTerrain, terrainColors, buildTerrain, buildSkirt, buildColumns, buildRocks };
+export const _blackDesertInternal = { makeShape, makeSandColor, buildGrid, sampleTerrain, terrainColors, buildTerrain, buildSkirt, buildColumns, buildRocks, WIND, LAM, WW, RIP };

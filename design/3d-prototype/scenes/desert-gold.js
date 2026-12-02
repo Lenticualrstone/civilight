@@ -145,18 +145,36 @@ function footprintGrid(nx, nz) {
  * Sand surface (world coordinates): colour = baked albedo (troughs / crests / rock contact),
  * uv = (crest mask, slip-face flag) for the sand shader. Also the side cut and the haze shell grid.
  */
-function buildGeometry(dunes, pal, rocks) {
-  const D = DESERT_GOLD_DIMS, base = D.base;
-  const G = footprintGrid(D.nx, D.nz);
-  const { gx, gz, ring, quads, dx, hw, hd, r } = G;
+/**
+ * Baked sand albedo at (x, z) for a dune sample s (troughs / crests / rock contact). Shared by the block and
+ * scenes/desert-gold-extended.js, so the continued world is coloured by the same rule.
+ * rocks: [{x, z, reach}]; y: height above the slab bottom used for the trough tint (defaults to s.y).
+ */
+function makeSandColor(dunes, pal, rocks) {
+  const D = DESERT_GOLD_DIMS;
   const col = (k) => E.color(pal[k]);
-  const sand = col('sand'), deep = col('sandDeep'), hi = col('sandHi'), cutC = col('cut');
+  const sand = col('sand'), deep = col('sandDeep'), hi = col('sandHi');
   const nz = dunes.noise;
   const contact = (x, z) => {
     let ao = 1;
     for (const rk of rocks) { const d = Math.max(0, Math.hypot(x - rk.x, z - rk.z) - rk.reach); ao *= 1 - 0.38 * Math.exp(-d / 0.045); }
     return ao;
   };
+  return (x, z, s, y = s.y, ao = contact(x, z)) => {
+    let c = mix3(deep, sand, cl(s.s / 0.35 + (y - D.trough) * 4));
+    c = mix3(c, hi, cl(s.s - 0.55) * 1.4 * 0.55 + s.crest * 0.25);
+    const g = (1 + 0.045 * nz.fbm2(x * 9 + 2, z * 9, { octaves: 2 })) * ao;
+    return [c[0] * g, c[1] * g, c[2] * g];
+  };
+}
+
+function buildGeometry(dunes, pal, rocks) {
+  const D = DESERT_GOLD_DIMS, base = D.base;
+  const G = footprintGrid(D.nx, D.nz);
+  const { gx, gz, ring, quads, dx, hw, hd, r } = G;
+  const cutC = E.color(pal.cut);
+  const nz = dunes.noise;
+  const sandColor = makeSandColor(dunes, pal, rocks);
 
   const TP = [], TN = [], TU = [], TC = [];
   const e = dx * 0.7;
@@ -164,10 +182,7 @@ function buildGeometry(dunes, pal, rocks) {
     const x = gx[k], z = gz[k], s = dunes.sample(x, z), y = s.y;
     const n = V.norm([-(dunes.height(x + e, z) - dunes.height(x - e, z)) / (2 * e), 1, -(dunes.height(x, z + e) - dunes.height(x, z - e)) / (2 * e)]);
     TP.push(x, base + y, z); TN.push(...n); TU.push(s.crest, s.slip);
-    let c = mix3(deep, sand, cl(s.s / 0.35 + (y - D.trough) * 4));
-    c = mix3(c, hi, cl(s.s - 0.55) * 1.4 * 0.55 + s.crest * 0.25);
-    const g = (1 + 0.045 * nz.fbm2(x * 9 + 2, z * 9, { octaves: 2 })) * contact(x, z);
-    TC.push(c[0] * g, c[1] * g, c[2] * g);
+    TC.push(...sandColor(x, z, s, y));
   }
   const TI = quads.slice();
   orient(TP, TI, () => [0, 1, 0]);
@@ -474,6 +489,7 @@ struct WindU {
   col: vec4f,    // grain colour (linear), glint share
   hm: vec4f,     // heightmap origin x, z, cell size, n
   misc: vec4f,   // lift scale, shade floor, sheet strength, glint strength
+  ext: vec4f,    // area centre x, z (0, 0 for the block), unused, unused
 };
 @group(1) @binding(0) var<uniform> W: WindU;
 @group(1) @binding(1) var<storage, read> HM: array<vec2f>;   // (world y of the sand, crest mask)
@@ -487,7 +503,7 @@ fn swH(a: u32) -> f32 {
 }
 fn swH2(a: u32, b: u32) -> f32 { return swH(a * 9781u + b * 6271u + 17u); }
 fn swRR(p: vec2f) -> f32 {
-  let qq = abs(p) - (W.dims.xy - vec2f(W.dims.z));
+  let qq = abs(p - W.ext.xy) - (W.dims.xy - vec2f(W.dims.z));
   return length(max(qq, vec2f(0.0))) + min(max(qq.x, qq.y), 0.0) - W.dims.z;
 }
 fn swGround(p: vec2f) -> vec2f {
@@ -537,7 +553,7 @@ fn swState(id: u32, pt: vec4f, t: f32) -> PState {
     return s;
   }
   // saltation / sheet: a fresh random start on the sand each cycle
-  let sp = vec2f((r1 * 2.0 - 1.0) * W.dims.x, (r2 * 2.0 - 1.0) * W.dims.y);
+  let sp = W.ext.xy + vec2f((r1 * 2.0 - 1.0) * W.dims.x, (r2 * 2.0 - 1.0) * W.dims.y);
   let xz = sp + wd * speed * life * a + sd * 0.01 * sin(a * 6.0 + h * 20.0);
   let gr = swGround(xz).x;
   if (kind == 2) {
@@ -632,13 +648,15 @@ struct WOut {
 /**
  * Blown sand for a dune block. cfg: { hw, hd, r, base, height(x, z) (above base), crest(x, z) 0..1 (where sand
  * is shed), wind (radians), color (linear rgb of the grains), glintShare, glint, lift, shadeFloor, sheets,
- * strength, speed, seed, counts: {salt, plume, sheet}, label }.
+ * strength, speed, seed, counts: {salt, plume, sheet}, label,
+ * cx, cz (area centre, default 0), nh (heightmap resolution, default 129), tries (spindrift source attempts, 400000),
+ * crestMap (false: weight spindrift sources by the heightmap's crest channel instead of calling crest()) }.
  * Returns { ready, draw(ctx), setStrength(v), dispose() }. draw() belongs inside scene.onTransparent.
  */
 export function createSandWind(engine, cfg) {
   const dev = engine.device, label = cfg.label || 'sand-wind';
-  const NH = 129, hw = cfg.hw, hd = cfg.hd;
-  const cell = (2 * Math.max(hw, hd)) / (NH - 1), ox = -Math.max(hw, hd), oz = ox;
+  const NH = cfg.nh ?? 129, hw = cfg.hw, hd = cfg.hd, cx = cfg.cx ?? 0, cz = cfg.cz ?? 0;
+  const cell = (2 * Math.max(hw, hd)) / (NH - 1), ox = cx - Math.max(hw, hd), oz = cz - Math.max(hw, hd);
   const hm = new Float32Array(NH * NH * 2);
   for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) {
     const x = ox + i * cell, z = oz + j * cell, k = (j * NH + i) * 2;
@@ -647,21 +665,23 @@ export function createSandWind(engine, cfg) {
   let s = (cfg.seed ?? 9) * 2654435761 >>> 0;
   const rand = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const cnt = { salt: 2600, plume: 2400, sheet: 110, ...(cfg.counts || {}) };
+  // crestMap: take the spindrift weight from the heightmap's crest channel (nearest cell) instead of cfg.crest — cheap for big areas
+  const crestMap = cfg.crestMap ? (x, z) => { const i = Math.min(NH - 1, Math.max(0, Math.round((x - ox) / cell))), j = Math.min(NH - 1, Math.max(0, Math.round((z - oz) / cell))); return hm[(j * NH + i) * 2 + 1]; } : null;
   const pts = [];
   for (let i = 0; i < cnt.salt; i++) pts.push(0, 0, 0, rand());
   for (let i = 0; i < cnt.sheet; i++) pts.push(0, 0, 2, rand());
   // spindrift sources: rejection-sample crest points, weighted by the crest mask
   let tries = 0, placed = 0;
-  while (placed < cnt.plume && tries < 400000) {
+  while (placed < cnt.plume && tries < (cfg.tries ?? 400000)) {
     tries++;
-    const x = (rand() * 2 - 1) * hw, z = (rand() * 2 - 1) * hd;
-    if (rrSdf(x, z, hw, hd, cfg.r) > -0.05) continue;
-    if (rand() > cfg.crest(x, z)) continue;
+    const x = cx + (rand() * 2 - 1) * hw, z = cz + (rand() * 2 - 1) * hd;
+    if (rrSdf(x - cx, z - cz, hw, hd, cfg.r) > -0.05) continue;
+    if (rand() > (crestMap ? crestMap(x, z) : cfg.crest(x, z))) continue;
     pts.push(x, z, 1, rand()); placed++;
   }
   const count = pts.length / 4;
   const S = GPUShaderStage, U = GPUBufferUsage;
-  const ubuf = dev.createBuffer({ label, size: 80, usage: U.UNIFORM | U.COPY_DST });
+  const ubuf = dev.createBuffer({ label, size: 96, usage: U.UNIFORM | U.COPY_DST });
   const hbuf = dev.createBuffer({ label: label + '-hm', size: hm.byteLength, usage: U.STORAGE | U.COPY_DST });
   const pbuf = dev.createBuffer({ label: label + '-pt', size: pts.length * 4, usage: U.STORAGE | U.COPY_DST });
   dev.queue.writeBuffer(hbuf, 0, hm);
@@ -673,6 +693,7 @@ export function createSandWind(engine, cfg) {
     col[0], col[1], col[2], cfg.glintShare ?? 0,
     ox, oz, cell, NH,
     cfg.lift ?? 1, cfg.shadeFloor ?? 0.3, cfg.sheets ?? 1, cfg.glint ?? 0,
+    cx, cz, 0, 0,
   ]);
   dev.queue.writeBuffer(ubuf, 0, u);
   const layout = dev.createBindGroupLayout({ label, entries: [
@@ -730,7 +751,13 @@ export function createSandWind(engine, cfg) {
  * opts: palette (partial DESERT_GOLD_PALETTE), seed (5), wind (travel direction in radians, -0.35),
  *       haze (drifting sand 0..1.5, default 1), sparkle (grain glints 0..2, default 1), subsurface (default 1),
  *       ripples (slope scale, default 1), rocks (true), floor (true), environment (true)
- * Returns { update(t, dt), dispose(), setHaze(v), setSparkle(v), items, ready, dims }.
+ *       extended (false): the same world without the block-only parts, for scenes/desert-gold-extended.js —
+ *         no floor (and its contact shadow), no side cut / bottom cap, no proxy surface. The caller then supplies
+ *         sandMesh({dunes, pal, rockDefs}) → the (larger) sand surface drawn by this block's own sand shader, which
+ *         this block also draws into the key-light shadow map (sunk 3 mm, as the proxy), and windArea({dunes, pal})
+ *         → createSandWind overrides (cx, cz, hw, hd, r, height, crest, counts, nh) so the blown sand covers it.
+ *         Individual switches: skirt, proxy (each true unless extended).
+ * Returns { update(t, dt), dispose(), setHaze(v), setSparkle(v), items, ready, dims, dunes, pal, rockDefs, windAngle, wind }.
  */
 export function createDesertGold(engine, scene, opts = {}) {
   const pal = { ...DESERT_GOLD_PALETTE, ...(opts.palette || {}) };
@@ -745,14 +772,18 @@ export function createDesertGold(engine, scene, opts = {}) {
     for (let a = 0; a < 12; a++) g0 = Math.min(g0, dunes.height(x + Math.cos(a * 0.5236) * rad, z + Math.sin(a * 0.5236) * rad));
     return { x, z, rad, h, i, g0, reach: rad * 0.95 };
   });
-  const geo = buildGeometry(dunes, pal, rockDefs);
+  const ext = !!opts.extended;
+  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
+  const geo = ext && opts.sandMesh ? null : buildGeometry(dunes, pal, rockDefs);
+  const sandMesh = geo ? geo.sand : opts.sandMesh({ dunes, pal, rockDefs });
 
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   if (opts.environment !== false) scene.setEnvironment(DESERT_GOLD_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
-  add(geo.proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.45 });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 });
+  if (opts.floor !== undefined ? opts.floor !== false : !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.94, castShadow: false });
+  if (geo && want('proxy')) add(geo.proxy, { color: '#FFFFFF', roughness: 0.9, specular: 0.45 });
+  if (geo && want('skirt')) add(geo.skirt, { color: '#FFFFFF', roughness: 0.92, specular: 0.4 });
+  const shadowSand = !(geo && want('proxy'));   // no proxy: the sand surface itself casts the dune shadows
   for (const rk of rockDefs) {
     const m = buildRock(rng, rk.i, rk.rad, rk.h + (rk.g0 < dunes.height(rk.x, rk.z) ? dunes.height(rk.x, rk.z) - rk.g0 : 0), pal);
     add(m, { color: '#FFFFFF', roughness: 0.86, specular: 0.5 }, { position: [rk.x, base + rk.g0, rk.z], rotation: [0, rk.i * 1.7 + 0.4, 0] });
@@ -782,8 +813,9 @@ export function createDesertGold(engine, scene, opts = {}) {
     height: dunes.height, crest: (x, z) => { const s = dunes.sample(x, z); return Math.min(1, s.crest * 1.3) * Math.min(1, (s.y - D.trough) / 0.09); },
     wind: windAngle, color: E.color(pal.haze), strength: opts.haze ?? 1, speed: opts.drift ?? 1, seed: seed + 3,
     shadeFloor: 0.22, glintShare: 0.03, glint: 0.6,
+    ...(ext && opts.windArea ? opts.windArea({ dunes, pal }) : {}),
   });
-  let sandPipe = null, disposed = false;
+  let sandPipe = null, shadowPipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('desert-gold: ' + m); console.error('[desert-gold] ' + m); };
   const compile = async (label, code, desc) => {
     const m = dev.createShaderModule({ label, code });
@@ -800,7 +832,7 @@ export function createDesertGold(engine, scene, opts = {}) {
   };
   const ms = { count: engine.formats.sampleCount };
   const ready = (async () => {
-    const [sp] = await Promise.all([
+    const [sp, shp] = await Promise.all([
       compile('desert-gold-sand', E.WGSL.frame + COMMON_WGSL + SAND_WGSL, (m) => ({
         label: 'desert-gold-sand',
         layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.frame, layout1] }),
@@ -810,19 +842,34 @@ export function createDesertGold(engine, scene, opts = {}) {
         depthStencil: { format: engine.formats.depth, depthWriteEnabled: true, depthCompare: 'less' },
         multisample: ms,
       })),
+      shadowSand ? compile('desert-gold-shadow', E.WGSL.frameStruct + /* wgsl */`
+@vertex fn vs_sh(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.lightViewProj * vec4f(p - vec3f(0.0, 0.003, 0.0), 1.0); }`, (m) => ({
+        label: 'desert-gold-shadow',
+        layout: dev.createPipelineLayout({ bindGroupLayouts: [engine.layouts.shadowFrame] }),
+        vertex: { module: m, entryPoint: 'vs_sh', buffers: [{ arrayStride: 44, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
+        primitive: { cullMode: 'none' },
+        depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.0 },
+      })) : null,
     ]);
     if (disposed) return false;
-    sandPipe = sp;
+    sandPipe = sp; shadowPipe = shp;
     const wOk = await wind.ready;
     scene.changed();
-    return !!(sp && wOk);
+    return !!(sp && wOk && (!shadowSand || shp));
   })();
 
-  const prevO = scene.onOpaque, prevT = scene.onTransparent;
+  const prevO = scene.onOpaque, prevT = scene.onTransparent, prevS = scene.onShadow;
+  const onShadow = (ctx) => {
+    if (prevS) prevS(ctx);
+    if (!shadowPipe || disposed) return;
+    const p = ctx.pass, g = engine.upload(sandMesh);
+    p.setPipeline(shadowPipe); p.setBindGroup(0, ctx.bindGroups.shadowFrame);
+    p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
+  };
   const onOpaque = (ctx) => {
     if (prevO) prevO(ctx);
     if (!sandPipe || disposed) return;
-    const p = ctx.pass, g = engine.upload(geo.sand);
+    const p = ctx.pass, g = engine.upload(sandMesh);
     p.setPipeline(sandPipe);
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1);
     p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
@@ -832,6 +879,7 @@ export function createDesertGold(engine, scene, opts = {}) {
     if (!disposed) wind.draw(ctx);
   };
   scene.onOpaque = onOpaque; scene.onTransparent = onTransparent;
+  if (shadowSand) scene.onShadow = onShadow;
 
   const write = () => { if (!disposed) { dev.queue.writeBuffer(ubuf, 0, u); scene.changed(); } };
   const setHaze = (v) => { wind.setStrength(v); scene.changed(); };
@@ -845,13 +893,14 @@ export function createDesertGold(engine, scene, opts = {}) {
     for (const it of items) scene.remove(it);
     if (scene.onOpaque === onOpaque) scene.onOpaque = prevO || null;
     if (scene.onTransparent === onTransparent) scene.onTransparent = prevT || null;
+    if (shadowSand && scene.onShadow === onShadow) scene.onShadow = prevS || null;
     ubuf.destroy();
     wind.dispose();
     scene.changed();
   };
 
-  return { update, dispose, setHaze, setSparkle, items, ready, dims: D };
+  return { update, dispose, setHaze, setSparkle, items, ready, dims: D, dunes, pal, rockDefs, windAngle, wind, sandMesh };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _desertGoldInternal = { makeDunes, buildGeometry, buildRock, rrSdf, COMMON_WGSL, SAND_WGSL, SANDWIND_WGSL };
+export const _desertGoldInternal = { makeDunes, buildGeometry, buildRock, makeSandColor, rrSdf, rawMesh, orient, COMMON_WGSL, SAND_WGSL, SANDWIND_WGSL };

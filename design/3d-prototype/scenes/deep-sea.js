@@ -105,6 +105,27 @@ function makeShape(seed) {
   return { height, noise: n };
 }
 
+/** Linear floor colours of the palette (silt, dark silt, mats, rust). */
+export function floorColors(pal) { return { silt: E.color(pal.silt), siltD: E.color(pal.siltDark), mat: E.color(pal.mat), rust: E.color(pal.rust) }; }
+/**
+ * Floor colour at (x, z): silt with darker patches, bacterial mats and rust near the vents (linear rgb). Shared with
+ * the extended scene: vents (default the block's) and detail (fades the fine grain on large far cells).
+ */
+export function floorColor(shape, fc, x, z, vents = VENTS, detail = 1) {
+  const nse = shape.noise;
+  let c = mix3(fc.silt, fc.siltD, sm(-0.1, 0.45, nse.fbm2(x * 2.4 + 17, z * 2.4, { octaves: 3 })));
+  for (const [vx, vz, , vr] of vents) {
+    const d = Math.hypot(x - vx, z - vz);
+    if (d > vr * 4.2 && d > vr * 1.9) continue;
+    const near = 1 - sm(vr * 1.6, vr * 4.2, d);
+    const patch = sm(-0.05, 0.3, nse.fbm2(x * 9 + vx * 5, z * 9, { octaves: 3 }));
+    c = mix3(c, fc.mat, near * patch * 0.85);
+    c = mix3(c, fc.rust, (1 - sm(vr * 0.9, vr * 1.9, d)) * 0.8);
+  }
+  const g = 1 + 0.06 * nse.value2(x * 26, z * 26) * detail;
+  return [c[0] * g, c[1] * g, c[2] * g];
+}
+
 function buildBlock(shape, pal) {
   const { slab, nx, nz, level, base } = DEEP_SEA_DIMS;
   const hw = slab.width / 2, hd = slab.depth / 2, r = slab.radius;
@@ -127,23 +148,14 @@ function buildBlock(shape, pal) {
   }
 
   // floor surface: silt with darker patches, bacterial mats and rust near the vents
-  const silt = col('silt'), siltD = col('siltDark'), mat = col('mat'), rust = col('rust');
+  const fc = floorColors(pal);
   const TP = [], TN = [], TU = [], TC = [];
   const e = dx * 0.7;
   for (let k = 0; k < gx.length; k++) {
     const x = gx[k], z = gz[k], y = H(x, z);
     const n = V.norm([-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)]);
     TP.push(x, y, z); TN.push(...n); TU.push((x + hw) / slab.width, (z + hd) / slab.depth);
-    let c = mix3(silt, siltD, sm(-0.1, 0.45, nse.fbm2(x * 2.4 + 17, z * 2.4, { octaves: 3 })));
-    for (const [vx, vz, , vr] of VENTS) {
-      const d = Math.hypot(x - vx, z - vz);
-      const near = 1 - sm(vr * 1.6, vr * 4.2, d);
-      const patch = sm(-0.05, 0.3, nse.fbm2(x * 9 + vx * 5, z * 9, { octaves: 3 }));
-      c = mix3(c, mat, near * patch * 0.85);
-      c = mix3(c, rust, (1 - sm(vr * 0.9, vr * 1.9, d)) * 0.8);
-    }
-    const g = 1 + 0.06 * nse.value2(x * 26, z * 26);
-    TC.push(c[0] * g, c[1] * g, c[2] * g);
+    TC.push(...floorColor(shape, fc, x, z));
   }
   const TI = quadIdx.slice();
   orient(TP, TI, () => [0, 1, 0]);
@@ -236,9 +248,9 @@ function buildChimney(height, r0, seed, pal) {
   return { body: m, ember, top: height };
 }
 
-function buildWorms(shape, pal, seed) {
+function buildWorms(shape, pal, seed, vent = VENTS[0]) {
   const n = E.makeNoise(seed);
-  const [vx, vz, , vr] = VENTS[0];
+  const [vx, vz, , vr] = vent;
   const tubes = [], plumes = [];
   const tip = E.icosphere({ radius: 0.0095, detail: 1 });
   for (let k = 0; k < 30; k++) {
@@ -364,6 +376,7 @@ fn dsPathToEye(wp: vec3f) -> f32 {
   let t2 = (dsBoxHi() - o) * inv;
   let tn = min(t1, t2);
   let te = max(max(tn.x, tn.y), tn.z);
+  if (DU.dims.w > 0.5) { return min(len, 40.0); }   // extended: the water goes on past the glass, all the way to the eye
   return clamp(len - max(te, 0.0), 0.0, 4.2);
 }
 // in-scatter of the water column at height y: cold blue under the surface, near black at the floor
@@ -714,7 +727,12 @@ export function derivePalette(p = {}) {
  * opts: palette (partial DEEP_SEA_PALETTE; jellies = up to 4 colours), seed, floor (true), environment (true),
  *       jellies (count 0..4, default 4), glow (1; jelly / speck brightness and their lights), plume (1; 0 = off),
  *       specks (true), absorption (0.42), refraction (1), caustics (0.25), swell (0.0018), autoUpdate (true)
- * Returns { update(t, dt), setGlow(k), setJellyColors([hex...]), dispose(), items, lights, ready, dims }.
+ *       extended (false): the same contents without the block-only parts, for scenes/deep-sea-extended.js — no floor,
+ *         no silt mesh (top, cut sides, bottom cap: the caller draws the floor from shape.height / floorColor), no water
+ *         body (the caller draws the water volume first; jellies and specks then take their whole path to the eye);
+ *         boulders smooth (rockDetail 4, rockFlat false).
+ *       rockDetail (2), rockFlat (true): icosphere detail / flat shading of the boulders (same displacement either way).
+ * Returns { update(t, dt), setGlow(k), setJellyColors([hex...]), dispose(), items, lights, ready, dims, shape, pal, ventTops }.
  */
 export function createDeepSea(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
@@ -732,10 +750,14 @@ export function createDeepSea(engine, scene, opts = {}) {
   const nJ = Math.max(0, Math.min(4, opts.jellies ?? 4));
   const plumeK = opts.plume ?? 1;
 
+  const ext = !!opts.extended;
   if (opts.environment !== false) scene.setEnvironment(DEEP_SEA_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.95 }, { position: [0, base, 0] });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: pal.floor, roughness: 0.92, castShadow: false });
+  if (!ext) {
+    add(geo.terrain, { color: '#FFFFFF', roughness: 0.95 }, { position: [0, base, 0] });
+    add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  }
+  const rockDetail = opts.rockDetail ?? (ext ? 4 : 2), rockFlat = opts.rockFlat ?? !ext;
 
   // vent chimneys with ember-lit mouths
   const ventTops = [];
@@ -752,7 +774,7 @@ export function createDeepSea(engine, scene, opts = {}) {
 
   const rockRng = E.makeNoise(seed + 31);
   ROCKS.forEach(([x, z, rad, sy], i) => {
-    const m = E.icosphere({ radius: rad, detail: 2, flat: true, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.2 + i * 3, v[1] * 2.2, v[2] * 2.2) });
+    const m = E.icosphere({ radius: rad, detail: rockDetail, flat: rockFlat, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.2 + i * 3, v[1] * 2.2, v[2] * 2.2) });
     add(m, { color: pal.rock, roughness: 0.82, clearcoat: 0.08 }, { position: [x, base + shape.height(x, z) - rad * sy * 0.25, z], rotation: [0.2 * i, i * 1.3, 0.1 * i], scale: [1.1, sy, 1] });
   });
 
@@ -772,7 +794,7 @@ export function createDeepSea(engine, scene, opts = {}) {
   const ubuf = dev.createBuffer({ label: 'deep-sea', size: U.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const deep = E.color(pal.water), dep = E.color(pal.depth), spark = E.color(pal.spark);
   const jcol = pal.jellies.slice(0, 4).map((c) => E.color(c));
-  U.set([geo.hw, geo.hd, geo.r, 0], 0);
+  U.set([geo.hw, geo.hd, geo.r, ext ? 1 : 0], 0);
   U.set([0, base, 0, base + level], 4);
   U.set([deep[0], deep[1], deep[2], opts.absorption ?? 0.42], 8);
   U.set([dep[0], dep[1], dep[2], opts.refraction ?? 1.0], 12);
@@ -841,13 +863,13 @@ export function createDeepSea(engine, scene, opts = {}) {
     // two modules: a failure in the glow pass never takes the water down with it
     const [mw, mg] = await Promise.all([compile('deep-sea-water', WATER_WGSL), compile('deep-sea-glow', GLOW_WGSL)]);
     // one after another: error scopes are a stack, so parallel pops could blame the wrong pipeline
-    const a = mw ? await makePipe('deep-sea-water', mw, 'vs_water', 'fs_water', 'back', null) : null;
+    const a = mw && !ext ? await makePipe('deep-sea-water', mw, 'vs_water', 'fs_water', 'back', null) : null;
     const b = mg && jellyMesh ? await makePipe('deep-sea-jelly', mg, 'vs_jelly', 'fs_jelly', 'none', additive) : null;
     const c = mg && speckMesh ? await makePipe('deep-sea-speck', mg, 'vs_speck', 'fs_speck', 'none', additive) : null;
     if (disposed) return false;
     pWater = a; pJelly = b; pSpeck = c;
     scene.changed();
-    return !!a;
+    return ext ? !!(mg && (b || !jellyMesh) && (c || !speckMesh)) : !!a;
   })();
 
   const prevTrans = scene.onTransparent;
@@ -898,7 +920,7 @@ export function createDeepSea(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, setGlow, setJellyColors, dispose, items, lights, ready, dims: D };
+  return { update, setGlow, setJellyColors, dispose, items, lights, ready, dims: D, shape, pal, ventTops };
 }
 
 /** Internals for offline checks (no GPU needed). */

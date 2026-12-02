@@ -312,14 +312,19 @@ const DEPTH_WGSL = /* wgsl */`
  * Build the columnar-basalt cliff diorama into `scene`.
  * opts: palette (partial BASALT_PALETTE), seed (17), glass (share of glass columns, 0.08), surf (wave set strength, 1;
  *       0 = calm), swell (0.0055), spray (1), floor (true), environment (true), autoUpdate (true)
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, setSurf(v), dispose(), sim, items, ready, dims }.
+ *       extended (false): the same world without the block-only parts, for scenes/basalt-cliffs-extended.js — no floor,
+ *         no cut faces / bottom cap, no glass water walls; the bed (terrain) and the sea surface are left to the caller
+ *         (it draws them from simTex); columns, glass, steppe, debris, sim, surf sets and spray stay as they are.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, setSurf(v), dispose(), sim, items, ready, dims }
+ *         (+ in extended mode: shape, pal, geo, cols, simTex, wet, inside, bedS, setAmp(t), surf(), spray(x, z, out, k)).
  */
 export function createBasaltCliffs(engine, scene, opts = {}) {
   const pal = { ...BASALT_PALETTE, ...(opts.palette || {}) };
   const D = BASALT_DIMS, base = D.base, level = D.level;
   const seed = opts.seed ?? 17;
   const shape = makeShape(seed);
-  const geo = buildGeometry(shape, pal);
+  const ext = !!opts.extended;
+  const geo = buildGeometry(shape, pal, ext ? { skirt: false, sea: false } : undefined);
   const cols = buildColumns(shape, pal, seed, opts.glass ?? 0.08);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
@@ -332,14 +337,16 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
       const c = mix3(mix3(grav, bed, cl(below / 0.08)), deep, cl((below - 0.1) / 0.2));
       C[i] = c[0] * nn; C[i + 1] = c[1] * nn; C[i + 2] = c[2] * nn;
     }
-    const cut = E.color(pal.cut), S = geo.skirt.colors;
+    const cut = E.color(pal.cut), S = ext ? [] : geo.skirt.colors;
     for (let i = 0; i < S.length; i += 3) { S[i] = cut[0]; S[i + 1] = cut[1]; S[i + 2] = cut[2]; }
   }
 
   if (opts.environment !== false) { scene.setEnvironment(BASALT_ENV); if (scene.shadow) scene.shadow.softness = 3; }
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#141B22', roughness: 0.92, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.8 }, { position: [0, base, 0] });
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: '#141B22', roughness: 0.92, castShadow: false });
+  if (!ext) {
+    add(geo.terrain, { color: '#FFFFFF', roughness: 0.8 }, { position: [0, base, 0] });
+    add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, { position: [0, base, 0] });
+  }
   add(cols.basalt, { color: '#FFFFFF', roughness: 0.58, specular: 0.8, clearcoat: 0.12, clearcoatRoughness: 0.35 }, { position: [0, base, 0] });
   if (cols.debris) add(cols.debris, { color: '#FFFFFF', roughness: 0.7, specular: 0.6 }, { position: [0, base, 0] });
   const steppe = buildSteppe(cols.grassCols, pal, seed);
@@ -512,7 +519,7 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
     if (prevT) prevT(ctx);
     if (disposed) return;
     const p = ctx.pass;
-    if (pWater) {
+    if (pWater && !ext) {
       const g = engine.upload(geo.sea);
       p.setPipeline(pWater);
       p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bgW); p.setBindGroup(2, ctx.bindGroups.trans);
@@ -632,7 +639,10 @@ export function createBasaltCliffs(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, onPointer, setSurf, dispose, sim, items, ready, dims: D, glassCount: cols.glass.length, shoreCount: shore.length };
+  const out = { update, onPointer, setSurf, dispose, sim, items, ready, dims: D, glassCount: cols.glass.length, shoreCount: shore.length };
+  if (ext) Object.assign(out, { shape, pal, geo, cols, simTex, wet, inside, bedS, hitWater, setAmp, surf: () => surf, prepassMesh,
+    spray: (x, z, o, k) => { if (sprayU[6] > 0) { burst({ x, z, out: o }, k); writeSpray(); } } });
+  return out;
 }
 
 /** Internals for offline checks (no GPU needed). */

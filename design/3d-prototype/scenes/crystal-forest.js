@@ -373,6 +373,9 @@ function leafCluster(mb, p, dir, count, size, tint, al, rnd, upBias = 0.35) {
 function buildTree(mb, cfg, y0, tint, rnd) {
   const { sp, x, z, h } = cfg;
   const info = { cfg, segs: [], leaves: [], x, z, y0, h };
+  // extended world only (absent on the block's own trees): lod < 1 thins the shard leaves of far trees, ls scales them
+  const lk = cfg.lod ?? 1, ls = cfg.ls ?? 1;
+  const LC = lk === 1 && ls === 1 ? leafCluster : (m, p, d, count, size, ...r) => leafCluster(m, p, d, Math.max(1, Math.round(count * lk)), size * ls, ...r);
   const up = [0, 1, 0];
   const leafAt = (p) => info.leaves.push(p);
   const addSeg = (a, b, r) => info.segs.push({ a, b, r });
@@ -426,16 +429,17 @@ function buildTree(mb, cfg, y0, tint, rnd) {
         for (let k = 1; k < br.length; k++) {
           const nd = 1 + Math.floor(rnd() * 2);
           for (let q = 0; q < nd; q++) {
+            if (lk < 1 && rnd() > lk) continue;
             const ld = V.norm(V.add(childDir(d, 0.7 + 0.5 * rnd(), rnd() * 6.28), [0, 0.5, 0]));
-            const sz = (0.03 + 0.025 * rnd()) * (0.7 + 0.5 * (1 - u));
+            const sz = (0.03 + 0.025 * rnd()) * (0.7 + 0.5 * (1 - u)) * ls;
             leaf(mb, br[k], ld, sz, sz * 0.22, tint.map((c) => c * (0.9 + 0.25 * rnd())), u + 0.1, rnd, 4);
             leafAt(br[k]);
           }
         }
-        leafCluster(mb, e.end, d, 3 + Math.floor(rnd() * 3), 0.04 * (0.8 + 0.5 * (1 - u)), tint, Math.min(1, u + 0.2), rnd, 0.6);
+        LC(mb, e.end, d, 3 + Math.floor(rnd() * 3), 0.04 * (0.8 + 0.5 * (1 - u)), tint, Math.min(1, u + 0.2), rnd, 0.6);
       }
     }
-    leafCluster(mb, tr[tr.length - 1], [0, 1, 0], 6, 0.05, tint, 1, rnd, 0.9);
+    LC(mb, tr[tr.length - 1], [0, 1, 0], 6, 0.05, tint, 1, rnd, 0.9);
     return info;
   }
 
@@ -463,10 +467,10 @@ function buildTree(mb, cfg, y0, tint, rnd) {
     const endDir = V.norm(V.sub(pts[pts.length - 1], pts[pts.length - 2]));
     if (depth === 0) {
       const lu = P.leafUp ?? 0.35;
-      leafCluster(mb, e.end, endDir, P.cluster + Math.floor(rnd() * 5), P.leaf * (0.9 + 0.3 * rnd()), tint, 1, rnd, lu);
+      LC(mb, e.end, endDir, P.cluster + Math.floor(rnd() * 5), P.leaf * (0.9 + 0.3 * rnd()), tint, 1, rnd, lu);
       leafAt(e.end);
       for (let k = 1; k < pts.length - 1; k++) {
-        leafCluster(mb, pts[k], endDir, P.sprig + 2, P.leaf * 0.75, tint, alEnd - 0.05, rnd, lu);
+        LC(mb, pts[k], endDir, P.sprig + 2, P.leaf * 0.75, tint, alEnd - 0.05, rnd, lu);
         leafAt(pts[k]);
       }
       return;
@@ -480,7 +484,7 @@ function buildTree(mb, cfg, y0, tint, rnd) {
       grow(pts[at], dd, len * P.ratio * (0.8 + 0.4 * rnd()), rr[at] * 0.82, depth - 1, alEnd);
     }
     // small sprigs along the limb
-    if (depth === 1) for (let k = 1; k < pts.length - 1; k++) if (rnd() < 0.6) { leafCluster(mb, pts[k], endDir, P.sprig + 1, P.leaf * 0.7, tint, alEnd, rnd); leafAt(pts[k]); }
+    if (depth === 1) for (let k = 1; k < pts.length - 1; k++) if (rnd() < 0.6) { LC(mb, pts[k], endDir, P.sprig + 1, P.leaf * 0.7, tint, alEnd, rnd); leafAt(pts[k]); }
   };
   const top = tr[tr.length - 1], td = V.norm(V.sub(top, tr[tr.length - 2]));
   const nk0 = P.kids[0];
@@ -706,6 +710,7 @@ struct CfU {
   segA: array<vec4f, ${MAX_SEG}>,    // mirror: base xyz, radius
   segB: array<vec4f, ${MAX_SEG}>,    // mirror: tip xyz, 0
   segC: array<vec4f, ${MAX_SEG}>,    // mirror: glow colour
+  ext: vec4f,      // extended world: half size of the outer mote field (motes past the block's own ${MOTES}), 0, 0, 0
 };
 @group(1) @binding(0) var<uniform> CF: CfU;
 
@@ -1084,7 +1089,7 @@ struct MoOut {
   // rise slowly through a loop of the canopy height, fade in and out at the ends
   let cyc = fract(t * (0.018 + 0.02 * h2.x) + h2.y);
   let y = CF.pond.w + 0.05 + cyc * (1.15 + 0.4 * h1.y);
-  let r0 = vec2f(h1.x * 2.0 - 1.0, h2.y * 2.0 - 1.0) * 0.95;
+  let r0 = vec2f(h1.x * 2.0 - 1.0, h2.y * 2.0 - 1.0) * select(0.95, CF.ext.x, ii >= ${MOTES}u);
   let sw = vec2f(sin(t * 0.4 + fi * 1.7 + cyc * 6.0), cos(t * 0.33 + fi * 2.3 + cyc * 5.0)) * 0.05;
   let P = vec3f(r0.x + sw.x, y, r0.y + sw.y);
   let size = 0.006 + 0.008 * h1.x;
@@ -1116,7 +1121,13 @@ struct MoOut {
  * opts: palette (partial CRYSTAL_FOREST_PALETTE), seed (5), floor (true), environment (true), autoUpdate (true),
  *       glow (inner glow, 1), pulse (glow breathing amplitude, 0.12), wind (grass sway, 0.3), sparkle (1), chime (1),
  *       light (crown light multiplier, 1), haze (0.25), grass (density multiplier, 1), butterflies (6), sound (false)
- * Returns { update(t, dt), onPointer(event, viewport) -> bool, chime(point), dispose(), items, lights, ready, dims }.
+ *       extended (false): the same world without the block-only parts, for scenes/crystal-forest-extended.js — no floor,
+ *         no cut sides / bottom cap, and the ground top replaced by opts.ground (a mesh in the same local frame, drawn
+ *         with the same material and the same glint / chime overlay); opts.extraCrystal / opts.extraGrass (world-space
+ *         meshes in the crystal / grass vertex format) are drawn by the block's own crystal and grass pipelines;
+ *         opts.extraMotes more light motes over a field of half size opts.moteArea.
+ * Returns { update(t, dt), onPointer(event, viewport) -> bool, chime(point), dispose(), items, lights, ready, dims,
+ *           shape, groundCol, pal, trees, crowns }.
  */
 export function createCrystalForest(engine, scene, opts = {}) {
   const pal = { ...CRYSTAL_FOREST_PALETTE, ...(opts.palette || {}) };
@@ -1127,14 +1138,16 @@ export function createCrystalForest(engine, scene, opts = {}) {
   const cr = buildCrystals(shape, pal, seed);
   const grass = buildGrass(shape, pal, cr.trees, cr.rocks, seed, opts.grass ?? 1);
   const pond = buildPondMesh();
-  const groundWorld = { ...blk.top, positions: blk.top.positions.map((v, i) => (i % 3 === 1 ? v + base : v)) };
+  const ext = !!opts.extended;
+  const topMesh = ext ? opts.ground || null : blk.top;
+  const groundWorld = topMesh ? { ...topMesh, positions: topMesh.positions.map((v, i) => (i % 3 === 1 ? v + base : v)) } : null;
 
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   if (opts.environment !== false) scene.setEnvironment(CRYSTAL_FOREST_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#0B1628', roughness: 0.92, castShadow: false });
-  add(blk.top, { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.18, clearcoatRoughness: 0.3 }, { position: [0, base, 0] });
-  add(blk.skirt, { color: '#FFFFFF', roughness: 0.85 }, { position: [0, base, 0] });
+  if (opts.floor !== false && !ext) add(E.plane({ width: 240, depth: 240 }), { color: '#0B1628', roughness: 0.92, castShadow: false });
+  if (topMesh) add(topMesh, { color: '#FFFFFF', roughness: 0.72, clearcoat: 0.18, clearcoatRoughness: 0.3 }, { position: [0, base, 0] });
+  if (!ext) add(blk.skirt, { color: '#FFFFFF', roughness: 0.85 }, { position: [0, base, 0] });
   add(buildRocks(shape, pal, cr.rocks, seed), { color: '#FFFFFF', roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.2 });
 
   // ── crown lights (shadow-less), biggest trees first; slot 0 is the chime flash ──
@@ -1197,13 +1210,15 @@ export function createCrystalForest(engine, scene, opts = {}) {
     buffers.push(vb, ib);
     return { vb, ib, count: m.indices.length };
   };
-  const G = { crystal: vbOf(cr.mesh), grass: vbOf(grass), ground: vbOf(groundWorld), pond: vbOf(pond) };
+  const G = { crystal: vbOf(cr.mesh), grass: vbOf(grass), ground: groundWorld ? vbOf(groundWorld) : null, pond: vbOf(pond),
+    crystal2: ext && opts.extraCrystal ? vbOf(opts.extraCrystal) : null, grass2: ext && opts.extraGrass ? vbOf(opts.extraGrass) : null };
+  const nMotes = MOTES + (ext ? Math.max(0, Math.round(opts.extraMotes ?? 0)) : 0);
 
-  const UF = 48 + MAX_BF * 12 + MAX_SEG * 12;
+  const UF = 48 + MAX_BF * 12 + MAX_SEG * 12 + 4;
   const U = new Float32Array(UF);
   const ubuf = dev.createBuffer({ label: 'crystal-forest', size: U.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   buffers.push(ubuf);
-  const OFF = { rip: 16, ripC: 32, bfP: 48, bfD: 48 + MAX_BF * 4, bfC: 48 + MAX_BF * 8, segA: 48 + MAX_BF * 12, segB: 48 + MAX_BF * 12 + MAX_SEG * 4, segC: 48 + MAX_BF * 12 + MAX_SEG * 8 };
+  const OFF = { rip: 16, ripC: 32, bfP: 48, bfD: 48 + MAX_BF * 4, bfC: 48 + MAX_BF * 8, segA: 48 + MAX_BF * 12, segB: 48 + MAX_BF * 12 + MAX_SEG * 4, segC: 48 + MAX_BF * 12 + MAX_SEG * 8, ext: 48 + MAX_BF * 12 + MAX_SEG * 12 };
   const glow = opts.glow ?? 1, pulseAmp = opts.pulse ?? 0.12;
   const deep = E.color(pal.water);
   const chimes = [[0, -10, 0, -100], [0, -10, 0, -100], [0, -10, 0, -100], [0, -10, 0, -100]];
@@ -1215,6 +1230,7 @@ export function createCrystalForest(engine, scene, opts = {}) {
     U.set([Pd.x, Pd.z, Pd.r * 1.5, base + D.level], 4);
     U.set([deep[0], deep[1], deep[2], mirror.length], 8);
     U.set([nBf, opts.sparkle ?? 1, opts.chime ?? 1, 1], 12);
+    U.set([ext ? opts.moteArea ?? 0.95 : 0, 0, 0, 0], OFF.ext);
     mirror.forEach((s, i) => {
       U.set([s.a[0], s.a[1], s.a[2], s.r * 1.1], OFF.segA + i * 4);
       U.set([s.b[0], s.b[1], s.b[2], 0], OFF.segB + i * 4);
@@ -1306,7 +1322,9 @@ export function createCrystalForest(engine, scene, opts = {}) {
     const p = ctx.pass;
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1);
     p.setPipeline(pipes.grass); draw(p, G.grass);
+    if (G.grass2) draw(p, G.grass2);
     p.setPipeline(pipes.crDepth); draw(p, G.crystal);   // crystal front faces into depth (no colour)
+    if (G.crystal2) draw(p, G.crystal2);
   };
   const prevTrans = scene.onTransparent;
   const onTransparent = (ctx) => {
@@ -1315,10 +1333,11 @@ export function createCrystalForest(engine, scene, opts = {}) {
     const p = ctx.pass;
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setPipeline(pipes.crystal); draw(p, G.crystal);
+    if (G.crystal2) draw(p, G.crystal2);
     p.setPipeline(pipes.pond); draw(p, G.pond);
-    p.setPipeline(pipes.ground); draw(p, G.ground);
+    if (G.ground) { p.setPipeline(pipes.ground); draw(p, G.ground); }
     if (nBf) { p.setPipeline(pipes.bf); p.draw(12, nBf); }
-    p.setPipeline(pipes.mote); p.draw(6, MOTES);
+    p.setPipeline(pipes.mote); p.draw(6, nMotes);
   };
   scene.onOpaque = onOpaque;
   scene.onTransparent = onTransparent;
@@ -1447,8 +1466,9 @@ export function createCrystalForest(engine, scene, opts = {}) {
   };
 
   const stats = { crystalVerts: cr.mesh.positions.length / 3, grassVerts: grass.positions.length / 3, groundVerts: blk.top.positions.length / 3 + blk.skirt.positions.length / 3 };
-  return { update, onPointer, chime, dispose, items, lights, ready, dims: D, stats, butterflies, _uniform: U };
+  return { update, onPointer, chime, dispose, items, lights, ready, dims: D, stats, butterflies, _uniform: U,
+    shape, groundCol: blk.groundCol, pal, trees: cr.trees, crowns, pick };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _crystalForestInternal = { makeShape, buildBlock, buildCrystals, buildGrass, buildRocks, buildPondMesh, COMMON_WGSL, CRYSTAL_VS_WGSL, CRYSTAL_FS_WGSL, GRASS_WGSL, GROUND_WGSL, POND_WGSL, LIFE_WGSL };
+export const _crystalForestInternal = { makeShape, buildBlock, buildCrystals, buildGrass, buildRocks, buildPondMesh, MB, prism, leaf, leafCluster, shardCluster, buildTree, rawMesh, orient, rrSdf, FALLEN, OUTCROPS, SHRUBS, MOTES, COMMON_WGSL, CRYSTAL_VS_WGSL, CRYSTAL_FS_WGSL, GRASS_WGSL, GROUND_WGSL, POND_WGSL, LIFE_WGSL };

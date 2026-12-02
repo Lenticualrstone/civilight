@@ -131,6 +131,33 @@ function makeShape(seed) {
   return { noise: n, field, at, heightF, height: (x, z) => heightF(x, z, field(x, z)), total, halfW };
 }
 
+// ───────────────────────────── terrain colour ─────────────────────────────
+/**
+ * The terrain's vertex colour rule, (x, z, y above the block bottom, unit normal) -> linear rgb.
+ * Shared by the block and the extended world (scenes/river-extended.js) so both colour the same ground the same way.
+ */
+export function riverTerrainColor(shape, pal) {
+  const { level } = RIVER_DIMS;
+  const col = (k) => E.color(pal[k]);
+  const grass = col('grass'), dry = col('grassDry'), soil = col('soil'), wetC = col('wet'), bedC = col('bed'), deepC = col('deepBed'), peb = col('pebble');
+  const n = shape.noise;
+  return (x, z, y, nrm) => {
+    const below = level - y, nn = n.value2(x * 19, z * 19), patch = n.fbm2(x * 2.4 + 3, z * 2.4 - 5, { octaves: 3 });
+    let c;
+    if (below > 0.008) {
+      // gravel bed: speckled, a little darker and cooler with depth
+      c = mix3(bedC, deepC, cl((below - 0.02) / 0.13));
+      c = mix3(c, peb, 0.35 * cl(0.5 + n.value2(x * 46, z * 46)));
+    } else if (y < level + 0.022) c = mix3(wetC, soil, cl((y - level + 0.004) / 0.026));
+    else {
+      const g = mix3(grass, dry, cl(0.45 + 0.7 * patch));
+      c = mix3(soil, g, cl((y - level - 0.026) / 0.03) * cl((nrm[1] - 0.8) / 0.1));
+    }
+    const v = 1 + 0.06 * nn;
+    return [c[0] * v, c[1] * v, c[2] * v];
+  };
+}
+
 // ───────────────────────────── terrain + sides + water mesh ─────────────────────────────
 function buildGeometry(shape, pal) {
   const { slab, nx, nz, level, base } = RIVER_DIMS;
@@ -156,28 +183,16 @@ function buildGeometry(shape, pal) {
   }
 
   // terrain surface: grid normals from neighbours (heights already sampled)
-  const grass = col('grass'), dry = col('grassDry'), soil = col('soil'), wetC = col('wet'), bedC = col('bed'), deepC = col('deepBed'), peb = col('pebble');
   const TP = [], TN = [], TU = [], TC = [];
   const n = shape.noise;
+  const colorAt = riverTerrainColor(shape, pal);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const k = j * W + i, x = gx[k], z = gz[k], y = gy[k];
     const kl = j * W + Math.max(0, i - 1), kr = j * W + Math.min(nx, i + 1), kd = Math.max(0, j - 1) * W + i, ku = Math.min(nz, j + 1) * W + i;
     const sx = (gy[kr] - gy[kl]) / Math.max(1e-6, gx[kr] - gx[kl]), sz = (gy[ku] - gy[kd]) / Math.max(1e-6, gz[ku] - gz[kd]);
     const nrm = V.norm([-sx, 1, -sz]);
     TP.push(x, y, z); TN.push(...nrm); TU.push((x + hw) / slab.width, (z + hd) / slab.depth);
-    const below = level - y, nn = n.value2(x * 19, z * 19), patch = n.fbm2(x * 2.4 + 3, z * 2.4 - 5, { octaves: 3 });
-    let c;
-    if (below > 0.008) {
-      // gravel bed: speckled, a little darker and cooler with depth
-      c = mix3(bedC, deepC, cl((below - 0.02) / 0.13));
-      c = mix3(c, peb, 0.35 * cl(0.5 + n.value2(x * 46, z * 46)));
-    } else if (y < level + 0.022) c = mix3(wetC, soil, cl((y - level + 0.004) / 0.026));
-    else {
-      const g = mix3(grass, dry, cl(0.45 + 0.7 * patch));
-      c = mix3(soil, g, cl((y - level - 0.026) / 0.03) * cl((nrm[1] - 0.8) / 0.1));
-    }
-    const v = 1 + 0.06 * nn;
-    TC.push(c[0] * v, c[1] * v, c[2] * v);
+    TC.push(...colorAt(x, z, y, nrm));
   }
   const TI = quadIdx.slice();
   orient(TP, TI, () => [0, 1, 0]);
@@ -632,7 +647,12 @@ export function derivePalette(p = {}) {
  * Build the river diorama into `scene`.
  * opts: palette (partial RIVER_PALETTE), seed (5), floor (true), environment (true), bridge (true), grass (true),
  *       flow (speed multiplier, 1), ripples (1), foam (1), absorption (0.9), refraction (1), caustics (1.1), autoUpdate (true)
- * Returns { update(t, dt), setFlow(k), dispose(), items, ready, dims }.
+ *       extended (false): the same world without the block-only parts, for scenes/river-extended.js — no floor, no cut
+ *         sides / bottom cap; the terrain surface and the water (top and glass walls) are left to the caller, which
+ *         draws them from the same functions and the same flow texture (dataTex). Individual switches: floor, skirt,
+ *         terrain, water (each true unless extended).
+ *       rockDetail (2), rockFlat (true): icosphere detail / faceting of the boulders (same displacement and placement).
+ * Returns { update(t, dt), setFlow(k), dispose(), items, ready, dims, shape, pal, geo, boulders, bridge, dataTex, uniforms }.
  */
 export function createRiver(engine, scene, opts = {}) {
   const pal = derivePalette(opts.palette || {});
@@ -640,20 +660,22 @@ export function createRiver(engine, scene, opts = {}) {
   const seed = opts.seed ?? 5;
   const shape = makeShape(seed);
   const geo = buildGeometry(shape, pal);
+  const ext = !!opts.extended;
+  const want = (k) => (opts[k] !== undefined ? opts[k] !== false : !ext);
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   const at0 = { position: [0, base, 0] };
 
   if (opts.environment !== false) scene.setEnvironment(RIVER_ENV);
-  if (opts.floor !== false) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
-  add(geo.terrain, { color: '#FFFFFF', roughness: 0.86 }, at0);
-  add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, at0);
+  if (want('floor')) add(E.plane({ width: 240, depth: 240 }), { color: '#0C1A2A', roughness: 0.92, castShadow: false });
+  if (want('terrain')) add(geo.terrain, { color: '#FFFFFF', roughness: 0.86 }, at0);
+  if (want('skirt')) add(geo.skirt, { color: '#FFFFFF', roughness: 0.9 }, at0);
 
   // boulders that break the surface
   const boulders = placeBoulders(shape);
   const rockRng = E.makeNoise(seed + 31);
   for (const b of boulders) {
-    const m = E.icosphere({ radius: b.rad, detail: 2, flat: true, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.1 + b.i * 3, v[1] * 2.1, v[2] * 2.1) });
+    const m = E.icosphere({ radius: b.rad, detail: opts.rockDetail ?? 2, flat: opts.rockFlat ?? true, displace: (v) => 0.2 * rockRng.simplex3(v[0] * 2.1 + b.i * 3, v[1] * 2.1, v[2] * 2.1) });
     add(m, { color: pal.rock, roughness: 0.74, clearcoat: 0.2 }, { position: [b.x, base + b.y, b.z], scale: [1.2, b.sy, 1], rotation: [0.05 * b.i, b.i * 1.3, 0.04] });
   }
   add(buildPebbles(shape, geo.gy, pal, seed), { color: '#FFFFFF', roughness: 0.62, clearcoat: 0.12 }, at0);
@@ -696,6 +718,7 @@ export function createRiver(engine, scene, opts = {}) {
   let pipe = null, disposed = false;
   const report = (m) => { E.gpuErrors.push('river: ' + m); console.error('[river] ' + m); };
   const ready = (async () => {
+    if (!want('water')) return true;   // extended mode: the caller draws the water from dataTex
     const code = E.WGSL.frame + E.WGSL.trans + WATER_WGSL;
     const mod = dev.createShaderModule({ label: 'river-water', code });
     const info = await mod.getCompilationInfo();
@@ -731,7 +754,7 @@ export function createRiver(engine, scene, opts = {}) {
     p.setBindGroup(0, ctx.bindGroups.frame); p.setBindGroup(1, bg1); p.setBindGroup(2, ctx.bindGroups.trans);
     p.setVertexBuffer(0, g.vb); p.setIndexBuffer(g.ib, 'uint32'); p.drawIndexed(g.count);
   };
-  scene.onTransparent = onTransparent;
+  if (want('water')) scene.onTransparent = onTransparent;
 
   // the water is driven by F.camPos.w; nothing to advance per frame
   const update = () => { };
@@ -750,8 +773,8 @@ export function createRiver(engine, scene, opts = {}) {
     scene.changed();
   };
 
-  return { update, setFlow, dispose, items, ready, dims: D };
+  return { update, setFlow, dispose, items, ready, dims: D, shape, pal, geo, boulders, bridge, dataTex, uniforms: uni };
 }
 
 /** Internals for offline checks (no GPU needed). */
-export const _riverInternal = { makeShape, buildGeometry, buildPebbles, buildGrass, buildBridge, placeBoulders, bakeData, WATER_WGSL };
+export const _riverInternal = { makeShape, buildGeometry, buildPebbles, buildGrass, buildBridge, placeBoulders, bakeData, WATER_WGSL, rrSdf, rawMesh, orient, BOULDERS, BRIDGE_AT };
