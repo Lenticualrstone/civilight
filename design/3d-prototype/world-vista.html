@@ -19,7 +19,7 @@ body { background: var(--bg); color: var(--fg); font: 400 14px/1.45 var(--body);
 h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
 .sub { color: var(--mute); font-size: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
+.seg { display: inline-flex; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
 .seg button { appearance: none; border: 0; background: transparent; color: var(--mute); font: 500 13px/1 var(--body); padding: 8px 11px; border-radius: 8px; min-height: 34px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: #262B33; color: var(--fg); }
 .seg button:focus-visible, .tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -52,7 +52,7 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
 <canvas id="gpu"></canvas>
 <div class="app">
   <div class="top">
-    <div><h1>세계 전경</h1><div class="sub">블록 세계를 넓혀 홈 화면 전체에 깔기 · 정사각형으로 그린 뒤 화면에 맞춰 자름</div></div>
+    <div><h1>세계 전경</h1><div class="sub">블록 세계를 그대로 가운데 두고 바깥으로 확장해 홈 화면 전체에 깔기 · 정사각형으로 그린 뒤 화면에 맞춰 자름</div></div>
     <div class="row">
       <div class="seg" role="group" aria-label="세계" id="worlds"></div>
       <div class="seg" role="group" aria-label="자르기" id="crops">
@@ -72,7 +72,7 @@ h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .01em; }
       <div class="ui" id="ui" hidden>
         <div class="bar glass"><b>서재</b><div class="dots"><i></i><i></i></div></div>
         <div class="foot">
-          <div class="info"><strong id="ui-title">물빛 부두</strong><blockquote id="ui-line">하얀 모래와 청록 얕은 물, 낡은 부두가 수평선을 향해 뻗은 바닷가</blockquote></div>
+          <div class="info"><strong id="ui-title">물빛 부두</strong><blockquote id="ui-line">하얀 모래와 청록 얕은 물, 낡은 부두가 바다로 뻗은 바닷가</blockquote></div>
           <div class="nav glass"><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
@@ -88,16 +88,39 @@ const stage = $('stage'), wrap = $('wrap');
 const COVER = 390 / 844;
 // each wide world: its module, factory, opts, camera tilt and viewport extras (tilt-shift / grade)
 const WORLDS = {
-  coastExt: { label: '해안 · 블록 확장', title: '물빛 부두', line: '서재의 해안 블록이 그대로 가운데에 있고, 같은 세계가 수평선까지 이어진다', file: './scenes/coast-extended.js', fn: 'createCoastExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
-  coast: { label: '해안', title: '물빛 부두', line: '하얀 모래와 청록 얕은 물, 낡은 부두가 수평선을 향해 뻗은 바닷가', file: './scenes/coast-wide.js', fn: 'createCoastWide', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
-  aquarium: { label: '아쿠아리움', title: '맑은 물의 정원', line: '빛줄기가 내려앉는 수초 사이로 작은 물고기 떼가 지나간다', file: './scenes/aquarium-wide.js', fn: 'createAquariumWide', opts: {}, tilt: 2, vp: (w) => w.viewport || {} },
-  crystal: { label: '크리스탈 동굴', title: '수정의 방', line: '천장 틈으로 내린 빛이 거대한 셀레나이트 기둥을 지나 고인 물에 닿는다', file: './scenes/crystal-cave-wide.js', fn: 'createCrystalCaveWide', opts: {}, tilt: 2, vp: (w) => w.viewport || {} },
-  mesa: { label: '메사 협곡', title: '붉은 탁자의 땅', line: '말굽처럼 굽은 강을 따라 지층이 천 년을 쌓아 올린 협곡', file: './scenes/mesa-canyon-wide.js', fn: 'createMesaCanyonWide', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
-  uwcave: { label: '수중동굴', title: '잠긴 동굴', line: '무너진 천장으로 떨어지는 한 줄기 빛, 그 아래 물에 잠긴 종유석', file: './scenes/underwater-cave-wide.js', fn: 'createUnderwaterCaveWide', opts: {}, tilt: 2, vp: () => ({}) },
+  coast: { label: '해안', title: '물빛 부두', line: '하얀 모래와 청록 얕은 물, 낡은 부두가 바다로 뻗은 바닷가', file: './scenes/coast-extended.js', fn: 'createCoastExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  island: { label: '섬', title: '야자섬', line: '석호를 둘러싼 작은 섬들, 야자수 그늘 아래 잔잔한 물', file: './scenes/island-extended.js', fn: 'createIslandExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  resort: { label: '휴양지', title: '흰 테라스', line: '언덕을 따라 층층이 오른 하얀 빌라와 바다를 향한 수영장', file: './scenes/resort-extended.js', fn: 'createResortExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  river: { label: '강', title: '자갈 여울', line: '풀밭 사이로 굽이치는 맑은 강과 숲이 덮인 골짜기', file: './scenes/river-extended.js', fn: 'createRiverExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  forest: { label: '우거진 숲', title: '오솔길', line: '가문비와 참나무 사이로 이어지는 이끼 낀 숲길', file: './scenes/forest-extended.js', fn: 'createForestExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  rainforest: { label: '열대우림', title: '초록 계류', line: '거대한 잎과 덩굴 아래를 흐르는 열대의 시냇물', file: './scenes/rainforest-extended.js', fn: 'createRainforestExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  mountains: { label: '산맥', title: '능선의 아침', line: '침엽수 비탈 위로 눈 덮인 봉우리가 겹겹이 이어진다', file: './scenes/mountains-extended.js', fn: 'createMountainsExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  glacier: { label: '빙하', title: '얼음 바다', line: '부서진 얼음판과 압력 능선, 푸른 빙벽이 닫은 바다', file: './scenes/glacier-extended.js', fn: 'createGlacierExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  snowfield: { label: '빙원', title: '눈보라', line: '끝없이 부는 바람이 눈 능선과 얼음 덩이를 깎아 간다', file: './scenes/snowfield-extended.js', fn: 'createSnowfieldExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  gold: { label: '황금사막', title: '모래의 바다', line: '바람이 능선에서 모래를 날리는 금빛 사구와 사암 뷰트', file: './scenes/desert-gold-extended.js', fn: 'createDesertGoldExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  black: { label: '검은사막', title: '검은 기둥', line: '검은 모래 사이로 솟은 현무암 주상절리', file: './scenes/desert-black-extended.js', fn: 'createBlackDesertExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  mesa: { label: '메사 협곡', title: '붉은 탁자의 땅', line: '말굽처럼 굽은 강을 따라 지층이 쌓아 올린 협곡', file: './scenes/mesa-canyon-extended.js', fn: 'createMesaCanyonExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  basalt: { label: '주상절리 절벽', title: '유리 기둥의 만', line: '검은 기둥 절벽에 파도가 부서지고 에메랄드 유리 기둥이 자란다', file: './scenes/basalt-cliffs-extended.js', fn: 'createBasaltCliffsExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  trav: { label: '트래버틴 테라스', title: '층층 온천', line: '김이 오르는 하얀 석회 계단을 따라 푸른 물이 흘러내린다', file: './scenes/travertine-extended.js', fn: 'createTravertineExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  lava: { label: '용암지대', title: '불의 들판', line: '식어 가는 용암 들판 위로 새 용암이 빛나며 번진다', file: './scenes/lava-field-extended.js', fn: 'createLavaFieldExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  cforest: { label: '크리스탈 숲', title: '수정 숲', line: '나무와 바위 사이로 빛나는 수정이 자라는 골짜기', file: './scenes/crystal-forest-extended.js', fn: 'createCrystalForestExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  ruinsO: { label: '폐허 · 자연잠식', title: '초록에 잠긴 거리', line: '무너진 건물과 차 사이로 나무와 담쟁이가 도시를 덮었다', file: './scenes/ruins-extended.js', fn: 'createRuinsExtended', opts: {"kind": "overgrown"}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  ruinsF: { label: '폐허 · 침수', title: '물에 잠긴 거리', line: '바다가 차오른 도시, 떠다니는 판자 사이로 잠긴 길', file: './scenes/ruins-extended.js', fn: 'createRuinsExtended', opts: {"kind": "flooded"}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  ruinsS: { label: '폐허 · 초자연', title: '거꾸로 내리는 비', line: '잔해가 바람을 타고 흐르고 빗방울이 하늘로 올라간다', file: './scenes/ruins-extended.js', fn: 'createRuinsExtended', opts: {"kind": "supernatural"}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  aquarium: { label: '아쿠아리움', title: '맑은 물의 정원', line: '수초와 점판암 사이를 작은 물고기 떼가 지나간다', file: './scenes/aquarium-extended.js', fn: 'createAquariumExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  deep: { label: '심해', title: '열수구', line: '어둠 속 굴뚝에서 불씨와 연기가 오르고 해파리가 떠다닌다', file: './scenes/deep-sea-extended.js', fn: 'createDeepSeaExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  coral: { label: '산호초 지대', title: '산호 능선', line: '빛이 닿는 얕은 바다, 산호 사이로 물고기 떼와 가오리', file: './scenes/coral-reef-extended.js', fn: 'createCoralReefExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  cave: { label: '크리스탈 동굴', title: '수정의 방', line: '천장 틈 빛이 거대한 셀레나이트 기둥을 지나 고인 물에 닿는다', file: './scenes/crystal-cave-extended.js', fn: 'createCrystalCaveExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  uwcave: { label: '수중동굴', title: '잠긴 동굴', line: '무너진 천장으로 떨어지는 빛, 물에 잠긴 종유석', file: './scenes/underwater-cave-extended.js', fn: 'createUnderwaterCaveExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  cavelake: { label: '동굴 속 깊은 호수', title: '반딧불 호수', line: '반딧불이 별처럼 박힌 천장 아래 고요한 지하 호수', file: './scenes/cave-lake-extended.js', fn: 'createCaveLakeExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  mine: { label: '버려진 광산', title: '마지막 갱도', line: '낡은 갱목과 녹슨 수레가 남은 버려진 갱도', file: './scenes/mine-extended.js', fn: 'createMineExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  lab: { label: '연구소', title: '자기 테이프의 시대', line: '릴이 돌아가는 메인프레임과 콘솔이 늘어선 연구소', file: './scenes/lab-extended.js', fn: 'createLabExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  station: { label: '우주정거장', title: '궤도 위에서', line: '구름 덮인 행성 위로 태양전지판을 편 정거장', file: './scenes/space-station-extended.js', fn: 'createSpaceStationExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
+  cyber: { label: '사이버펑크 도시', title: '네온 거리', line: '젖은 거리 위로 네온과 모노레일이 지나가는 밤의 도시', file: './scenes/cyber-city-extended.js', fn: 'createCyberCityExtended', opts: {}, tilt: 1.5, vp: (w) => w.viewport || {} },
 };
-let crop = 'full', showUI = false, ts = true, key = 'coastExt';
-try { key = localStorage.getItem('vista-world') || 'coastExt'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
-if (!WORLDS[key]) key = 'coastExt';
+let crop = 'full', showUI = false, ts = true, key = 'coast';
+try { key = localStorage.getItem('vista-world') || 'coast'; crop = localStorage.getItem('vista-crop') || 'full'; } catch {}
+if (!WORLDS[key]) key = 'coast';
 
 for (const [k, v] of Object.entries(WORLDS)) {
   const b = document.createElement('button'); b.id = 'world-' + k; b.textContent = v.label; b.dataset.world = k;
