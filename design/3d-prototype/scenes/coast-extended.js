@@ -44,7 +44,7 @@ const sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2
  * the horizon at `horizon` (NDC, +1 = top; 0.62 ≈ 19 % from the top). The look-down angle at the block centre follows
  * from the fov: tan(pitch) = horizon · tan(fov / 2), depression = pitch + atan(-block · tan(fov / 2)).
  */
-export function coastExtendedCamera({ fov = 64, yaw = 0.62, horizon = 0.62, block = -0.08, distance = 6.0 } = {}) {
+export function coastExtendedCamera({ fov = 56, yaw = 0.62, horizon = 0.72, block = -0.05, distance = 3.3 } = {}) {
   const t = Math.tan((fov * Math.PI) / 360);
   const pitch = Math.atan(horizon * t), dep = pitch + Math.atan(-block * t);
   const C = [0, COAST_DIMS.base + COAST_DIMS.level, 0];
@@ -95,13 +95,16 @@ export function makeExtendedShape(shape, seed = 7) {
     const u = -s;
     const dune = 0.05 * sm(0.22, 0.75, u) * (0.6 + 0.4 * n.fbm2(x * 2.3 + 11, z * 2.3, { octaves: 3 }));
     const raw = level - 0.015 + u * 0.16 + dune;
-    // the block caps the dunes at level + 0.13; outside the cap rolls on as dunes, then hills, then far ranges
+    // the block caps the dunes at level + 0.13; outside the cap rolls on as the block's dunes (hummocks, ridges,
+    // blowouts at the block's own scale), then hills, then far ranges
     const roll = sm(0.35, 1.3, u) * (0.035 + 0.075 * n2.fbm2(x * 0.75 + 5.3, z * 0.75 - 2.1, { octaves: 4 }));
-    const hills = 0.16 * sm(1.2, 5, u) * n2.fbm2(x * 0.33 + 8.1, z * 0.33 - 0.7, { octaves: 3 })   // big rolling dunes
-      + 1.1 * sm(2.5, 14, u) * Math.max(0, 0.3 + n2.fbm2(x * 0.1 - 7, z * 0.1 + 4, { octaves: 4 }))
+    const rid = 1 - Math.abs(n2.fbm2(x * 0.45 - 3.3, z * 0.8 + 7.7, { octaves: 2 }) * 1.6);
+    const dunes = sm(1.0, 2.6, u) * (0.1 * n2.fbm2(x * 0.33 + 8.1, z * 0.33 - 0.7, { octaves: 3 }) + 0.05 * sm(0.2, 1, rid))
+      + 0.018 * sm(0.6, 1.6, u) * n.fbm2(x * 2.3 + 31, z * 2.3 - 5, { octaves: 2 });   // hummocks
+    const hills = 1.1 * sm(3, 14, u) * Math.max(0, 0.3 + n2.fbm2(x * 0.1 - 7, z * 0.1 + 4, { octaves: 4 }))
       + 9 * sm(25, 150, u) * Math.max(0, 0.25 + n2.fbm2(x * 0.011 + 1.3, z * 0.011 - 3.7, { octaves: 5 }));
-    const cap = level + 0.13 + W * roll + Wf * hills;
-    return Math.min(cap, raw + Wf * hills);
+    const cap = level + 0.13 + W * (roll + dunes) + Wf * hills;
+    return Math.min(cap, raw + W * dunes + Wf * hills);
   };
   return { heightAt, coastAt, sdf, hw, hd, r };
 }
@@ -229,83 +232,157 @@ function buildSea(ext, cam, lim, o) {
   return { mesh: CI.rawMesh(P, Nn, U, C, I), grid: [NX, NZ] };
 }
 
-// ───────────────────────────── more rocks of the same kind ─────────────────────────────
-function placeRocks(ext, cam, lim, seed, count) {
-  const { level } = COAST_DIMS;
-  const rnd = E.makeNoise(seed + 509).rand, rn = E.makeNoise(seed + 510);
+// ───────────────────────────── the block's elements, continued at the block's density ─────────────────────────────
+/**
+ * Dart-throwing over the visible ground (camera wedge, within `reach` of the eye) with per-zone densities taken from the
+ * block itself: the block holds 5 boulders on its ~2.3 x 1.2 shore band (≈ 1.8 / unit²) and 2 sea stacks offshore.
+ * Rocky stretches alternate with open sand (low-frequency noise); bigger boulders bring smaller satellites, as the
+ * block's back-left cluster does. Pebbles line the wet sand. Everything fades in from the old border.
+ */
+function scatter(ext, cam, lim, seed, reach, fn) {
+  const rnd = E.makeNoise(seed).rand;
   const { eye, fwd, right } = camFrame(cam);
-  const out = [];
-  for (let k = 0; k < count * 40 && out.length < count; k++) {
-    const rho = 1.25 + 42 * rnd() ** 2.1, th = rnd() * Math.PI * 2;
-    const x = rho * Math.cos(th), z = rho * Math.sin(th);
-    const dxe = x - eye[0], dze = z - eye[2], a = Math.atan2(dxe * right[0] + dze * right[1], dxe * fwd[0] + dze * fwd[1]);
-    if (Math.abs(a) > lim) continue;
-    const sd = ext.sdf(x, z);
-    const s = ext.coastAt(x, z);
-    // mostly on the waterline (as the block's), some on the dunes, a few offshore stacks
-    let p, kind;
-    // rocky stretches alternate with open sand (low-frequency noise), as on the block's own shore
-    const rocky = sm(-0.15, 0.3, rn.fbm2(x * 0.45 + 1.7, z * 0.45 - 3.3, { octaves: 2 }));
-    if (Math.abs(s) < 0.32) { p = 0.15 + 0.8 * rocky; kind = 0; } else if (s < 0 && s > -2.5) { p = 0.05 * rocky; kind = 0; } else if (s > 0.3 && s < 1.2) { p = 0.08 * rocky; kind = 1; } else continue;
-    if (rnd() > p) continue;
-    const grow = 1 + 0.035 * Math.max(0, rho - 2);
-    const rad = (kind ? 0.08 + 0.07 * rnd() : 0.07 + 0.1 * rnd() ** 1.5) * grow;
-    if (sd < rad * 1.6 + 0.06) continue;
-    if (out.some((q) => Math.hypot(q.x - x, q.z - z) < (q.rad + rad) * 1.25)) continue;
-    const y0 = ext.heightAt(x, z);
-    let sy = kind ? Math.max(1, (level + 0.1 * grow - y0) / (rad * 1.55)) : 0.6 + 0.3 * rnd();
-    if (kind && sy > 6) continue;
-    const lift = kind ? 0.55 : 0.45;
-    out.push({ x, z, rad, sy, lift, y: y0 + rad * sy * lift, stack: sy > 1.5, i: out.length, dist: Math.hypot(dxe, dze, y0 - eye[1]) });
+  const S = reach, N = Math.round((fn.candidates || 30) * (2 * S) * (2 * S));
+  for (let k = 0; k < N; k++) {
+    const x = eye[0] + (rnd() * 2 - 1) * S, z = eye[2] + (rnd() * 2 - 1) * S;
+    const dxe = x - eye[0], dze = z - eye[2], d = Math.hypot(dxe, dze);
+    if (d > S) continue;
+    const a = Math.atan2(dxe * right[0] + dze * right[1], dxe * fwd[0] + dze * fwd[1]);
+    if (Math.abs(a) > lim && d > 1.2) continue;
+    fn(x, z, d, rnd);
   }
-  return out;
-}
-function buildRocks(rocks, seed, pxScale) {
-  const { base } = COAST_DIMS;
-  const rng = E.makeNoise(seed + 31 + 1000);
-  const parts = [];
-  let verts = 0;
-  for (const rk of rocks) {
-    const px = (rk.rad * Math.max(1, rk.sy) * pxScale) / rk.dist;
-    const detail = px > 45 ? 4 : px > 14 ? 3 : 2;
-    const i = rk.i + 7;   // continue the block's rock index (the block uses 0..6)
-    const m = E.icosphere({ radius: rk.rad, detail, displace: (v) => 0.22 * rng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
-    const rot = rk.stack ? [0.04 * i, i * 1.3, 0.03] : [0.2 * i, i * 1.3, 0.1 * i];
-    parts.push(E.transformMesh(m, E.mat4.trs([rk.x, base + rk.y, rk.z], rot, [1.15, rk.sy, 1])));
-    verts += m.positions.length / 3;
-  }
-  return parts.length ? { mesh: E.mergeMeshes(parts), verts } : null;
 }
 
-// ───────────────────────────── vegetation ─────────────────────────────
-function plantVegetation(ext, cam, lim, seed, budget, rocks) {
+function placeRocks(ext, cam, lim, seed, o = {}) {
   const { level } = COAST_DIMS;
-  const rnd = E.makeNoise(seed + 313).rand, nn = E.makeNoise(seed + 17);
-  const { eye, fwd, right } = camFrame(cam);
-  const out = [];
-  let pines = 0;
-  const nearRock = (x, z, pad) => rocks.some((q) => Math.hypot(q.x - x, q.z - z) < q.rad * 1.3 + pad);
-  for (let k = 0; k < budget * 30 && out.length < budget; k++) {
-    const rho = 1.2 + 30 * rnd() ** 2.3, th = rnd() * Math.PI * 2;
-    const x = rho * Math.cos(th), z = rho * Math.sin(th);
-    const dxe = x - eye[0], dze = z - eye[2], a = Math.atan2(dxe * right[0] + dze * right[1], dxe * fwd[0] + dze * fwd[1]);
-    if (Math.abs(a) > lim) continue;
-    const sd = ext.sdf(x, z); if (sd < 0.03) continue;
-    const s = ext.coastAt(x, z), u = -s;
-    if (u < 0.28) continue;
-    const y = ext.heightAt(x, z);
-    if (y < level + 0.035) continue;
-    const dens = sm(0.28, 0.9, u) * (0.5 + 0.5 * nn.fbm2(x * 1.3, z * 1.3, { octaves: 2 })) * sm(0.03, 0.7, sd);
-    if (rnd() > dens) continue;
-    if (nearRock(x, z, 0.02)) continue;
-    const far = cl((rho - 3) / 10);
-    const r = rnd();
-    let it;
-    if (u > 4 && r < 0.035 && pines < 14) { pines++; it = { species: 'pinyon', scale: 0.3 + 0.25 * rnd(), tint: [0.86 + 0.08 * rnd(), 0.9, 0.84] }; }
-    else if (u > 1.1 && r < 0.18) it = { species: 'sage', scale: 0.06 + 0.05 * rnd() + 0.05 * far, tint: [0.95, 1, 0.92] };
-    else it = { species: 'grass', scale: 0.06 + 0.04 * rnd() + 0.05 * far, tint: [1.0, 1.02, 0.9] };
-    out.push({ pos: [x, COAST_DIMS.base + y - 0.004, z], yaw: rnd() * 6.283, ...it });
+  const rn = E.makeNoise(seed + 510);
+  const { eye } = camFrame(cam);
+  const rocks = [], pebbles = [];
+  const grid = new Map(), cellK = (x, z) => Math.floor(x / 0.4) + ',' + Math.floor(z / 0.4);
+  const free = (x, z, rad) => {
+    const ci = Math.floor(x / 0.4), cj = Math.floor(z / 0.4);
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) for (const q of grid.get(i + ',' + j) || []) if (Math.hypot(q.x - x, q.z - z) < (q.rad + rad) * 1.15) return false;
+    return true;
+  };
+  const push = (rk) => { rk.i = rocks.length; rocks.push(rk); const k = cellK(rk.x, rk.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(rk); };
+  const place = (x, z, rad, stack, rnd) => {
+    if (ext.sdf(x, z) < rad * 1.4 + 0.03 || !free(x, z, rad)) return null;
+    const y0 = ext.heightAt(x, z);
+    let sy = 0.6 + 0.3 * rnd(), lift = 0.45;
+    if (stack) { sy = Math.max(1, (level + 0.1 - y0) / (rad * 1.45)); lift = 0.45; if (sy > 4.5) return null; }   // the block's sea-stack rule
+    const rk = { x, z, rad, sy, lift, y: y0 + rad * sy * lift, stack: sy > 1.5, dist: Math.hypot(x - eye[0], z - eye[2], y0 - eye[1]), tint: 0.9 + 0.2 * rnd() };
+    push(rk);
+    return rk;
+  };
+  const dens = o.rockDensity ?? 1;
+  const fn = (x, z, d, rnd) => {
+    const s = ext.coastAt(x, z);
+    const rocky = sm(-0.2, 0.25, rn.fbm2(x * 0.55 + 1.7, z * 0.55 - 3.3, { octaves: 2 }));
+    const fall = 1 / (1 + (d / 10) ** 2);
+    let rate = 0, stack = false;
+    if (s > -1.1 && s < 0.12) rate = 2.2 * (0.6 + 1.3 * rocky);              // shore band: boulders on the beach and at the waterline
+    else if (s >= 0.12 && s < 0.3) rate = 1.8 * (0.5 + rocky);               // boulders in the surf
+    else if (s >= 0.3 && s < 1.9) { rate = 1.3 * (0.5 + rocky) * sm(1.9, 1.1, s); stack = true; }   // offshore stacks (the block: 2 in ~2 unit² of sea)
+    else if (s <= -1.1 && s > -6) rate = 0.25 * rocky * rocky;               // outcrops in the dunes
+    if (rnd() > (rate * dens * fall) / fn.candidates) return;
+    const big = rnd();
+    const rad = stack ? 0.08 + 0.08 * rnd() : 0.06 + 0.12 * big ** 1.6;
+    const rk = place(x, z, rad, stack, rnd);
+    if (!rk || stack || rad < 0.12) return;
+    // satellites around a big boulder (the block's back-left cluster)
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let q = 0; q < n; q++) {
+      const ang = rnd() * 6.283, r2 = 0.03 + 0.05 * rnd(), dd = rad * 1.05 + r2 * (1.1 + rnd());
+      place(x + Math.cos(ang) * dd, z + Math.sin(ang) * dd, r2, false, rnd);
+    }
+  };
+  fn.candidates = 30;
+  scatter(ext, cam, lim, seed + 509, o.reach ?? 18, fn);
+  // pebbles on the wet sand and in the swash (only near: they are a few pixels at most further away)
+  const pf = (x, z, d, rnd) => {
+    const s = ext.coastAt(x, z);
+    if (s < -0.22 || s > 0.1) return;
+    const rocky = sm(-0.3, 0.2, rn.fbm2(x * 0.55 + 1.7, z * 0.55 - 3.3, { octaves: 2 }));
+    if (rnd() > (60 * (0.3 + rocky) * sm(9, 4, d)) / pf.candidates) return;
+    const rad = 0.008 + 0.016 * rnd() ** 2;
+    if (ext.sdf(x, z) < 0.25 * rnd() + 0.03 || !free(x, z, rad * 0.5)) return;
+    const y0 = ext.heightAt(x, z);
+    pebbles.push({ x, z, rad, sy: 0.45 + 0.25 * rnd(), y: y0 + rad * 0.12, rot: rnd() * 6.283, tint: 0.85 + 0.35 * rnd(), dist: Math.hypot(x - eye[0], z - eye[2]) });
+  };
+  pf.candidates = 120;
+  scatter(ext, cam, lim, seed + 911, 9, pf);
+  return { rocks, pebbles };
+}
+function buildRocks(rocks, pebbles, seed, pxScale, flat, pal) {
+  const { base } = COAST_DIMS;
+  const rng = E.makeNoise(seed + 31 + 1000);
+  const sand = E.color(pal.sand);
+  const parts = [];
+  const paint = (m, c) => { for (let k = 0; k < m.colors.length; k += 3) { m.colors[k] = c[0]; m.colors[k + 1] = c[1]; m.colors[k + 2] = c[2]; } return m; };
+  for (const rk of rocks) {
+    const px = (rk.rad * Math.max(1, rk.sy) * pxScale) / rk.dist;
+    const detail = flat ? 2 : px > 45 ? 4 : px > 14 ? 3 : 2;
+    const i = rk.i + 7;   // continue the block's rock index (the block uses 0..6): same displacement rule
+    const m = E.icosphere({ radius: rk.rad, detail, flat, displace: (v) => 0.22 * rng.simplex3(v[0] * 2.1 + i * 3, v[1] * 2.1, v[2] * 2.1) });
+    const rot = rk.stack ? [0.04 * i, i * 1.3, 0.03] : [0.2 * i, i * 1.3, 0.1 * i];
+    parts.push(paint(E.transformMesh(m, E.mat4.trs([rk.x, base + rk.y, rk.z], rot, [1.15, rk.sy, 1])), [rk.tint, rk.tint, rk.tint]));
   }
+  const pebbleParts = [];
+  for (const pb of pebbles) {
+    const m = E.icosphere({ radius: pb.rad, detail: pb.dist < 3.5 ? 2 : 1, flat, displace: (v) => 0.12 * rng.simplex3(v[0] * 1.7 + pb.x * 9, v[1] * 1.7, v[2] * 1.7 + pb.z * 9) });
+    const t = pb.tint, c = [t * (0.75 + 0.25 * sand[0] / sand[2] * 0.6), t * 0.98, t * 0.95];
+    pebbleParts.push(paint(E.transformMesh(m, E.mat4.trs([pb.x, base + pb.y, pb.z], [0, pb.rot, 0], [1.25, pb.sy, 1])), c));
+  }
+  return {
+    mesh: parts.length ? E.mergeMeshes(parts) : null,
+    pebbles: pebbleParts.length ? E.mergeMeshes(pebbleParts) : null,
+  };
+}
+
+// ───────────────────────────── vegetation (clumps, via scenes/vegetation.js) ─────────────────────────────
+function plantVegetation(ext, cam, lim, seed, budget, rocks) {
+  const { level, base } = COAST_DIMS;
+  const nn = E.makeNoise(seed + 17);
+  const out = [];
+  const hitsRock = (x, z, pad) => rocks.some((q) => Math.abs(q.x - x) < 0.4 && Math.hypot(q.x - x, q.z - z) < q.rad * 1.25 + pad);
+  const ok = (x, z) => {
+    const sd = ext.sdf(x, z); if (sd < 0.03) return null;
+    const u = -ext.coastAt(x, z); if (u < 0.3) return null;
+    const y = ext.heightAt(x, z); if (y < level + 0.035) return null;
+    return { y, u, sd };
+  };
+  let pines = 0;
+  const fn = (x, z, d, rnd) => {
+    if (out.length >= budget) return;
+    const g = ok(x, z); if (!g) return;
+    const patch = 0.45 + 0.55 * nn.fbm2(x * 0.9, z * 0.9, { octaves: 3 });   // grass patches and open sand, like the block's grass colour patches
+    const fall = 1 / (1 + (d / 7) ** 2);
+    const rate = 11 * sm(0.3, 0.8, g.u) * sm(0.03, 0.6, g.sd) * cl(patch * 1.5) * fall;
+    if (rnd() > rate / fn.candidates) return;
+    const far = cl((d - 3) / 10), r = rnd();
+    // a clump: dune grass tufts (most), sage, or a small pine grove further back
+    if (g.u > 2.6 && r < 0.05 && pines < 24) {
+      const n = 2 + Math.floor(rnd() * 4);
+      for (let q = 0; q < n; q++) {
+        const px = x + (rnd() - 0.5) * 0.6, pz = z + (rnd() - 0.5) * 0.6, gg = ok(px, pz);
+        if (!gg || hitsRock(px, pz, 0.05)) continue;
+        pines++;
+        out.push({ pos: [px, base + gg.y - 0.006, pz], yaw: rnd() * 6.283, species: 'pinyon', scale: 0.24 + 0.22 * rnd(), tint: [0.86 + 0.08 * rnd(), 0.9, 0.84] });
+      }
+      return;
+    }
+    const sage = g.u > 0.7 && r < 0.3;
+    const n = sage ? 2 + Math.floor(rnd() * 3) : 4 + Math.floor(rnd() * 7), R = sage ? 0.08 : 0.06 + 0.07 * rnd();
+    for (let q = 0; q < n; q++) {
+      const ang = rnd() * 6.283, rr = R * Math.sqrt(rnd()), px = x + Math.cos(ang) * rr, pz = z + Math.sin(ang) * rr, gg = ok(px, pz);
+      if (!gg || hitsRock(px, pz, 0.015)) continue;
+      out.push(sage
+        ? { pos: [px, base + gg.y - 0.004, pz], yaw: rnd() * 6.283, species: 'sage', scale: 0.07 + 0.06 * rnd() + 0.05 * far, tint: [0.95, 1, 0.92] }
+        : { pos: [px, base + gg.y - 0.003, pz], yaw: rnd() * 6.283, species: 'grass', scale: 0.07 + 0.05 * rnd() + 0.05 * far, tint: [1.0, 1.02, 0.9] });
+    }
+  };
+  fn.candidates = 12;
+  scatter(ext, cam, lim, seed + 313, 22, fn);
   return out;
 }
 
@@ -671,9 +748,9 @@ function outlineMesh(ext, hw, r) {
 // ───────────────────────────── createCoastExtended ─────────────────────────────
 /**
  * opts: seed (7), palette (block palette keys), camera (partial coastExtendedCamera() args or OrbitCamera options:
- *       the grids are culled to its view wedge), sky (partial COAST_EXT_SKY), rocks (count outside, 45),
- *       blockRocks (false: the block's rocks are drawn smooth at detail 4 — same placement and displacement;
- *       true: exactly the block's faceted detail-2 rocks), vegetation (true) / plants (budget, 900), outline (false),
+ *       the grids are culled to its view wedge), sky (partial COAST_EXT_SKY), rockDensity (1 = the block's own), rockReach (18),
+ *       blockRocks (false: all rocks, the block's and the new ones, smooth at detail 2–4 — same placement and
+ *       displacement rule; true: every rock as the block's faceted detail-2 icospheres), vegetation (true) / plants (budget, 2600), outline (false),
  *       swell (0.0035), outerSwell (0.006), autoUpdate (true), pxScale (900), wedgeMargin (0.32 rad)
  * Returns { update, onPointer, dispose, ready, stats, camera, viewport, coast, setOutline(on), ext }.
  */
@@ -700,14 +777,15 @@ export function createCoastExtended(engine, scene, opts = {}) {
   const tTerr = performance.now();
   const sea = buildSea(ext, camOpt, lim, opts);
   const tSea = performance.now();
-  const rocks = placeRocks(ext, camOpt, lim, seed, opts.rocks ?? 45);
-  const rockBuilt = buildRocks(rocks, seed, opts.pxScale ?? 900);
+  const { rocks, pebbles } = placeRocks(ext, camOpt, lim, seed, { rockDensity: opts.rockDensity, reach: opts.rockReach });
+  const rockBuilt = buildRocks(rocks, pebbles, seed, opts.pxScale ?? 1100, blockRocks, coast.pal);
   const tRocks = performance.now();
   const items = [];
   const add = (m, mat, tr) => { const it = scene.add(m, mat, tr); items.push(it); return it; };
   add(terr.mesh, { color: '#FFFFFF', roughness: 0.82, castShadow: false }, { position: [0, base, 0] });   // the block terrain's material
-  if (rockBuilt) add(rockBuilt.mesh, { color: coast.pal.rock, roughness: 0.78, clearcoat: 0.15 });        // the block rocks' material
-  const plants = opts.vegetation === false ? [] : plantVegetation(ext, camOpt, lim, seed, opts.plants ?? 900, rocks);
+  if (rockBuilt.mesh) add(rockBuilt.mesh, { color: coast.pal.rock, roughness: 0.78, clearcoat: 0.15 });   // the block rocks' material
+  if (rockBuilt.pebbles) add(rockBuilt.pebbles, { color: coast.pal.rock, roughness: 0.6, clearcoat: 0.25 });
+  const plants = opts.vegetation === false ? [] : plantVegetation(ext, camOpt, lim, seed, opts.plants ?? 3200, rocks);
   const { eye } = camFrame(camOpt);
   const veg = plants.length ? createVegetation(engine, scene, { instances: plants, seed: seed + 3, wind: { dir: [-0.45, -0.9], strength: 0.7 },
     lod: { eye, near: 0.05, far: 0.016 }, autoUpdate: opts.autoUpdate }) : null;
@@ -886,9 +964,9 @@ export function createCoastExtended(engine, scene, opts = {}) {
   const stats = {
     buildMs: Math.round(tEnd - t0),
     phases: { block: Math.round(tBlock - t0), terrain: Math.round(tTerr - tBlock), sea: Math.round(tSea - tTerr), rocks: Math.round(tRocks - tSea), vegetation: Math.round(tVeg - tRocks) },
-    get vertices() { return vc(terr.mesh) + vc(sea.mesh) + (rockBuilt ? vc(rockBuilt.mesh) : 0) + blockVerts + (veg ? veg.stats.drawnVertices : 0); },
+    get vertices() { return vc(terr.mesh) + vc(sea.mesh) + (rockBuilt.mesh ? vc(rockBuilt.mesh) : 0) + (rockBuilt.pebbles ? vc(rockBuilt.pebbles) : 0) + blockVerts + (veg ? veg.stats.drawnVertices : 0); },
     terrain: vc(terr.mesh), terrainGrid: terr.grid, sea: vc(sea.mesh), seaGrid: sea.grid,
-    rocks: rocks.length, rockVertices: rockBuilt ? vc(rockBuilt.mesh) : 0, block: blockVerts,
+    rocks: rocks.length, pebbles: pebbles.length, rockVertices: (rockBuilt.mesh ? vc(rockBuilt.mesh) : 0) + (rockBuilt.pebbles ? vc(rockBuilt.pebbles) : 0), block: blockVerts,
     plants: veg ? veg.stats.perSpecies : {}, get vegetationVertices() { return veg ? veg.stats.drawnVertices : 0; },
     triangles: (terr.mesh.indices.length + sea.mesh.indices.length) / 3,
   };
