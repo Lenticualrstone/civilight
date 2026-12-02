@@ -52,14 +52,18 @@ jobs:
           buildMethod: Civilight.Unity.Editor.CivilightAndroidExporter.ExportAndroidLibrary
 
       - name: Assemble unityLibrary-release.aar
-        working-directory: unity-export
+        working-directory: civilight-unity/build/android-library
         run: |
-          chmod +x gradlew
-          ./gradlew :unityLibrary:assembleRelease --no-daemon
+          if [ -f ./gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :unityLibrary:assembleRelease --no-daemon
+          else
+            gradle :unityLibrary:assembleRelease --no-daemon
+          fi
 
       - name: Upload unityLibrary-release.aar artifact
         uses: actions/upload-artifact@v4
         with:
           name: civilight-unity-aar
-          path: unity-export/unityLibrary/build/outputs/aar/unityLibrary-release.aar
+          path: civilight-unity/build/android-library/unityLibrary/build/outputs/aar/unityLibrary-release.aar
           retention-days: 30
