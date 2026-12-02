@@ -44,7 +44,7 @@ const sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2
  * the horizon at `horizon` (NDC, +1 = top; 0.62 ≈ 19 % from the top). The look-down angle at the block centre follows
  * from the fov: tan(pitch) = horizon · tan(fov / 2), depression = pitch + atan(-block · tan(fov / 2)).
  */
-export function coastExtendedCamera({ fov = 60, yaw = 0.62, horizon = 0.8, block = -0.05, distance = 3.1 } = {}) {
+export function coastExtendedCamera({ fov = 60, yaw = 0.62, horizon = 1.02, block = 0.02, distance = 2.3 } = {}) {
   const t = Math.tan((fov * Math.PI) / 360);
   const pitch = Math.atan(horizon * t), dep = pitch + Math.atan(-block * t);
   const C = [0, COAST_DIMS.base + COAST_DIMS.level, 0];
@@ -153,7 +153,7 @@ function wedge(xs, zs, cam, lim) {
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const dx = xs[i] - eye[0], dz = zs[j] - eye[2], k = j * NX + i;
     ang[k] = Math.atan2(dx * right[0] + dz * right[1], dx * fwd[0] + dz * fwd[1]);
-    near[k] = dx * dx + dz * dz < 2.5 ? 1 : 0;
+    near[k] = dx * dx + dz * dz < 20 ? 1 : 0;   // steep look-down: the bottom corners sit at wide horizontal angles close to the eye
   }
   return (i, j) => {
     const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
