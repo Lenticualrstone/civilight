@@ -261,7 +261,7 @@ export function makeExtendedShape(shape, seed = 4, yaw = 0.62) {
       h += (aaO - aa) * (0.035 + 0.02 * (1 - Math.abs(n.simplex2(x * 14, z * 14))) + 0.012 * n.fbm2(x * 30, z * 30, { octaves: 2 }));
       aa = aaO;
     }
-    return { ...s, h, heat: cl(heat), vent, aa, sd, ext: 1, lava };
+    return { ...s, h, heat: cl(heat), vent, aa, sd, ext: 1, lava, flank: Wf * flankOf(x, z) };
   };
   return { sample, aaAt, sdf, tube, tubeL0, lavaTube, tubeW, skylights, breakouts, chan, chanW, chanL, featsOf, feats, ahead, across, TC };
 }
@@ -272,6 +272,7 @@ function terrainAlbedo(shape, pal) {
   const nz = shape.noise;
   const fresh = c('fresh'), sheen = c('sheen'), old = c('old'), aaC = c('aa'), aaR = c('aaRust'), scorch = c('scorch');
   const sul = c('sulphur'), sulD = c('sulphurDark'), salt = c('salt');
+  const cinder = c('cutClinker'), cinderD = mix3(c('aaRust'), c('old'), 0.5);
   return (x, z, s) => {
     const age = cl(nz.fbm2(x * 2.2 + 7, z * 2.2, { octaves: 3 }) * 1.6 + 0.1) * (1 - s.heat);
     let col = mix3(fresh, sheen, cl(0.4 + 0.6 * nz.fbm2(x * 9, z * 9, { octaves: 2 })) * 0.6);
@@ -284,6 +285,12 @@ function terrainAlbedo(shape, pal) {
       let vc = mix3(sulD, sul, cl(v * 1.6 + nn * 0.3));
       vc = mix3(vc, salt, cl((nn - 0.3) * 2) * 0.5 * (1 - v));
       col = mix3(col, vc, sm(0.08, 0.5, v));
+    }
+    // the volcano flank: older cinder and ash, reddish-brown with darker streaks down the slope (reads at dusk)
+    if (s.flank > 0.01) {
+      const k = sm(0.02, 0.45, s.flank) * (1 - s.heat) * (1 - 0.6 * s.aa);
+      const streak = cl(0.5 + 0.8 * nz.fbm2(x * 3.1 + z * 0.4, z * 3.1 - x * 0.4, { octaves: 3 }));
+      col = mix3(col, mix3(cinderD, cinder, streak), k * 0.85);
     }
     return mul3(col, 0.85 + 0.3 * nz.value2(x * 70, z * 70));
   };
@@ -454,7 +461,7 @@ function buildOuterRocks(ext, shape, pal, seed, cam, lim, o) {
     const f = ext.featsOf(ci, cj);
     for (const v of f.vents) {
       const key = v.x + ',' + v.z; if (seen.has(key)) continue; seen.add(key);
-      if (ext.sdf(v.x, v.z) < 0.3 || Math.hypot(v.x - eye[0], v.z - eye[2]) > 7 || !inView(v.x, v.z)) continue;
+      if (ext.sdf(v.x, v.z) < 0.3 || Math.hypot(v.x - eye[0], v.z - eye[2]) > 4.5 || !inView(v.x, v.z)) continue;
       for (let k = 0; k < 70; k++) {
         const a = R() * 6.28, d = 0.015 + 0.08 * Math.sqrt(R()) * v.k;
         const x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;

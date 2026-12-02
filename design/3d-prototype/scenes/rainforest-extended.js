@@ -262,6 +262,22 @@ function growOutside(api, ext, cam, lim, seed, o) {
     stat.rocks++;
   }
 
+  // ── pebbles in the bed (the block's rule: ~420 on its ~0.6 unit² of bed), thinning with distance ──
+  const peb = E.icosphere({ radius: 1, detail: 1 });
+  let nPeb = 0;
+  K.scatter(cam, lim, seed + 913, 5.5, 900, (x, z, d) => {
+    if (nPeb > (o.pebbles ?? 700) || !outside(x, z, 0.0) || d < 0.8 || R() > sm(5.5, 1.5, d)) return;
+    const fd = ext.fieldAt(x, z);
+    if (fd.u > 1.3) return;
+    const y = ext.heightAt(x, z);
+    if (y > L + 0.008) return;
+    const sz = R.r(0.006, 0.016) * (1 + 0.5 * sm(2, 5, d));
+    const pc = mix3(api.c.pebble, api.c.rock, R()).map((v) => v * R.r(0.75, 1.15));
+    api.rocks.add(peb, E.mat4.trs([x, y + sz * 0.1, z], [R() * 0.5, R() * 6, R() * 0.5], [sz * R.r(1, 1.5), sz * R.r(0.4, 0.7), sz]), () => pc);
+    nPeb++;
+  });
+  stat.pebbles = nPeb;
+
   // ── ground plants: ferns, prayer plants, monstera (the block: ~200 ferns + 150 prayer plants on 5.3 unit²) ──
   const b2 = count();
   K.scatter(cam, lim, seed + 917, 6, 70, (x, z, d) => {

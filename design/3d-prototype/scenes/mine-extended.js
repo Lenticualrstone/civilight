@@ -91,6 +91,8 @@ export function makeMineExtension(opts = {}) {
   const dxw = 2.3 / 280;   // the block wall's column spacing
   let gridInfo = null;
   const X = {
+    // no open side any more: the block's sky light through its cut front does not reach into a closed mine
+    env: { sunIntensity: 0 },
     wallFade: (x) => (Math.abs(x) <= HW ? sm(1.15, 0.97, Math.abs(x)) : sm(1.15, 1.45, Math.abs(x))),
     wallRanges: [[box.x0, -HW, Math.round((-HW - box.x0) / dxw), false, true], [HW, box.x1, Math.round((box.x1 - HW) / dxw), true, false]],
     extendShape(shape) {
@@ -209,10 +211,10 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
   };
   for (let x = 1.19; x < GAL.x1 - 0.12; x += 0.088) tie(x + R.s() * 0.008, TRACK_Z + R.s() * 0.01, R.s() * (R() < 0.2 ? 0.14 : 0.03));
   for (let x = -1.45; x > GAL.x0 + 0.12; x -= 0.088) { if (R() < 0.08) continue; tie(x + R.s() * 0.008, TRACK_Z + R.s() * 0.01, R.s() * (R() < 0.2 ? 0.14 : 0.03)); }
-  // spur: leaves the main line toward the stope on a gentle curve (centre line, then rails offset by half the gauge)
+  // spur: leaves the main line down the left gallery and curves out into the stope (centre line, then rails offset by half the gauge)
   const spurC = [];
   {
-    const p0 = [1.3, TRACK_Z], p1 = [2.05, TRACK_Z + 0.02], p2 = [2.2, 0.75], p3 = [2.12, 1.7];
+    const p0 = [-1.62, TRACK_Z], p1 = [-1.62, 0.9], p2 = [-1.3, 1.6], p3 = [-0.45, 2.25];
     for (let i = 0; i <= 120; i++) {
       const t = i / 120, u = 1 - t;
       spurC.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
@@ -245,7 +247,7 @@ function extDecor(shape, pal, seed, H, { ex, ax, bx }) {
     RB.add(m, M4.multiply(M4.translation([x, y, z]), M4.multiply(M4.rotY(R() * 6.28), M4.multiply(M4.rotX(R.s() * tiltK), M4.rotZ(R.s() * tiltK)))), paint(R() * 10));
   };
   let nr = 0;
-  for (let k = 0; k < 2600 && nr < 520; k++) {
+  for (let k = 0; k < 2600 && nr < 300; k++) {
     const x = R.r(GAL.x0, GAL.x1), z = R.r(WALL_Z + 0.03, ex[2] + 0.6);
     if (rrSd(x, z) < 0.05) continue;
     if (Math.hypot(x - ex[0], z - ex[2]) < 0.5) continue;

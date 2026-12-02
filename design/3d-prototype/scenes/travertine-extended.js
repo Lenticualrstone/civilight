@@ -45,7 +45,7 @@ export const TRAVERTINE_EXT_VIEWPORT = { radius: 0 };
 function samplePolar(shape, cam, lim, o) {
   const D = TRAVERTINE_DIMS, { slab } = D, hw = slab.width / 2, hd = slab.depth / 2, rr = slab.radius;
   const { eye, fwd, right } = K.camFrame(cam);
-  const dth = o.dtheta ?? 0.0046, r0 = o.r0 ?? 0.35, rMax = o.rMax ?? 10;
+  const dth = o.dtheta ?? 0.0052, r0 = o.r0 ?? 0.35, rMax = o.rMax ?? 10;
   const NT = Math.ceil((2 * lim) / dth) + 1, NR = Math.ceil(Math.log(rMax / r0) / Math.log(1 + dth)) + 1;
   const N = NT * NR;
   const gx = new Float32Array(N), gz = new Float32Array(N), SD = new Float32Array(N), RAD = new Float32Array(N);
@@ -268,7 +268,7 @@ function plantBanks(shape, cam, lim, seed, o) {
 // ───────────────────────────── createTravertineExtended ─────────────────────────────
 /**
  * opts: seed (11), palette, steam (1), flow (1), camera (partial travertineExtendedCamera() args or OrbitCamera
- *       options: the grid is culled to its view wedge), dtheta (0.0046: polar cell / distance), rMax (10),
+ *       options: the grid is culled to its view wedge), dtheta (0.0052: polar cell / distance), rMax (10),
  *       vegetation (true), plants (900), drips (true), outline (false), wedgeMargin (0.22), autoUpdate (true)
  * Returns { update, onPointer, dispose, ready, stats, camera, viewport, block, setOutline(on) }.
  */

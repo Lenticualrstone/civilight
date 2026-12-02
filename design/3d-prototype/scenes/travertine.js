@@ -143,13 +143,14 @@ function makeShape(seed, extended = false) {
     const ca = ia + 0.5 + 0.55 * (h1 - 0.5), cq = il + 0.5 + 0.7 * (h2 - 0.5) + 0.5 * (ia & 1);
     const u = ca * D.cellA, v = cq * D.cellL;
     const x = dv[0] * u + dl[0] * v, z = dv[2] * u + dl[1] * v;
-    const fan = fanW(u) - Math.abs(v);
+    const fan = fanW(u, v) - Math.abs(v);
     c = { ia, il, ca, cq, x, z, u, v, L: hill(u, v) + 0.004 * (h3 - 0.5), depth: 0.01 + 0.016 * h4, wet: h3 > 0.12 && fan > -0.05, id: 0, h3, h4 };
     cache.set(key, c);
     return c;
   };
   // travertine fan: wider toward the bottom; soil banks outside it
-  const fanW = (u) => 0.78 + 0.22 * sm(-1.5, 1.5, u) + 0.06 * n.simplex2(u * 1.7 + 3, 1.3);
+  // (extended: above the spring the deposit narrows to a tongue between soil banks)
+  const fanW = (u, v = 0) => 0.78 + 0.22 * sm(-1.5, 1.5, u) + 0.06 * n.simplex2(u * 1.7 + 3, 1.3) - (extended ? 0.52 * extW(u, v) * sm(-1.75, -3.3, u) : 0);
   const sample = (x, z) => {
     // domain warp: wavy rims, no two lobes alike
     const wx = x + 0.04 * n.fbm2(x * 2.6 + 5, z * 2.6, { octaves: 2 }), wz = z + 0.04 * n.fbm2(x * 2.6 - 2, z * 2.6 + 7, { octaves: 2 });
@@ -200,7 +201,7 @@ function makeShape(seed, extended = false) {
     // no film under the pool's own water (the water surface draws there)
     if (X.wet && h < X.L + 0.0004) film *= cl((h - X.L + 0.0006) / 0.001);
     // soil banks outside the travertine fan
-    const fw = fanW(u), av = Math.abs(v);
+    const fw = fanW(u, v), av = Math.abs(v);
     let soil = hill(u, v) + 0.035 + 0.05 * sm(fw - 0.05, fw + 0.35, av) - 0.25 * (1 - sm(fw - 0.2, fw + 0.02, av)) + 0.012 * n.fbm2(x * 4 + 9, z * 4, { octaves: 3 });
     if (extended) {
       // valley walls: the soil banks climb on both sides (gullies and spurs)

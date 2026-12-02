@@ -1417,7 +1417,7 @@ export function createMine(engine, scene, opts = {}) {
   const T0 = [0, base, 0];
   const R = rng(seed + 1);
 
-  if (opts.environment !== false) scene.setEnvironment(MINE_ENV);
+  if (opts.environment !== false) scene.setEnvironment(X && X.env ? { ...MINE_ENV, ...X.env } : MINE_ENV);
   if (opts.floor !== false && !X) add(E.plane({ width: 240, depth: 240 }), { color: '#08090B', roughness: 0.95, castShadow: false });
   if (blk.top) add(blk.top, { color: '#FFFFFF', roughness: 0.9 }, { position: T0 });
   if (blk.skirt) add(blk.skirt, { color: '#FFFFFF', roughness: 0.86 }, { position: T0 });
