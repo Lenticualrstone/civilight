@@ -311,7 +311,7 @@ function terrainAlbedo(shape, pal) {
 function buildOuterTerrain(ext, shape, pal, cam, lim, o) {
   const D = LAVA_DIMS, base = D.base;
   const { eye, fwd, right } = K.camFrame(cam);
-  const dth = o.dtheta ?? 0.0058, r0 = o.r0 ?? 0.35, rMax = o.rMax ?? 14;
+  const dth = o.dtheta ?? 0.0062, r0 = o.r0 ?? 0.35, rMax = o.rMax ?? 14;
   const NT = Math.ceil((2 * lim) / dth) + 1, NR = Math.ceil(Math.log(rMax / r0) / Math.log(1 + dth)) + 1, N = NT * NR;
   const gx = new Float32Array(N), gz = new Float32Array(N), SD = new Float32Array(N);
   for (let j = 0; j < NR; j++) {
@@ -486,7 +486,7 @@ function buildOuterRocks(ext, shape, pal, seed, cam, lim, o) {
 // ───────────────────────────── createLavaFieldExtended ─────────────────────────────
 /**
  * opts: seed (4), palette, flow / glow / plate / light / haze / fx (as the block), camera (partial lavaExtendedCamera()
- *       args or OrbitCamera options: the grid is culled to its view wedge), dtheta (0.0058), rMax (14), clinkers (1400),
+ *       args or OrbitCamera options: the grid is culled to its view wedge), dtheta (0.0062), rMax (14), clinkers (1400),
  *       outline (false), wedgeMargin (0.22), autoUpdate (true)
  * Returns { update, onPointer, dispose, ready, stats, camera, viewport, block, setOutline(on) }.
  */
