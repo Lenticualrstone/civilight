@@ -15,6 +15,8 @@ data class GridSlotDto(
     val y: Float,
     val w: Float,
     val h: Float,
+    val scale: Float = 1f,
+    val alpha: Float = 1f,
 )
 
 /**
@@ -95,6 +97,8 @@ object UnityBridgeProtocol {
         rootHeightPx: Float,
         slotId: String,
         biomeId: String,
+        scale: Float = 1f,
+        alpha: Float = 1f,
     ): GridSlotDto? {
         if (rootWidthPx <= 1f || rootHeightPx <= 1f || widthPx <= 1f || heightPx <= 1f) return null
         val x = (leftPx / rootWidthPx).coerceIn(0f, 1f)
@@ -103,6 +107,15 @@ object UnityBridgeProtocol {
         val y = (1f - (bottomFromTop / rootHeightPx)).coerceIn(0f, 1f)
         val h = (heightPx / rootHeightPx).coerceIn(0f, 1f - y)
         if (w <= 0.005f || h <= 0.005f) return null
-        return GridSlotDto(slotId = slotId, biomeId = biomeId, x = x, y = y, w = w, h = h)
+        return GridSlotDto(
+            slotId = slotId,
+            biomeId = biomeId,
+            x = x,
+            y = y,
+            w = w,
+            h = h,
+            scale = scale.coerceIn(0.2f, 1.2f),
+            alpha = alpha.coerceIn(0f, 1f),
+        )
     }
 }

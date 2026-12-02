@@ -10,29 +10,24 @@ import io.github.lenticualrstone.civilight.model.app.LibraryStyle
  * + 5 tactile kinetic workspace views.
  */
 object AtelierRegistry {
-    val spatialStyles: List<LibraryStyle> = listOf(
-        LibraryStyle.CD_JEWEL_CASE,
-    )
+    /** (0.10.0) Unified single library view: Horizontal Swipe with 3D landscape blocks. */
+    val spatialStyles: List<LibraryStyle> = emptyList()
 
     val kineticStyles: List<LibraryStyle> = listOf(
-        LibraryStyle.KINETIC_DECK,
         LibraryStyle.HORIZONTAL_SWIPE,
-        LibraryStyle.BENTO_MOSAIC,
-        LibraryStyle.FILM_REEL,
-        LibraryStyle.PULSE_TIMELINE,
-        LibraryStyle.LIST,
     )
 
-    val allStyles: List<LibraryStyle> = spatialStyles + kineticStyles
+    val allStyles: List<LibraryStyle> = listOf(LibraryStyle.HORIZONTAL_SWIPE)
 
+    /** Legacy stored styles gracefully route to HorizontalSwipeView without breaking saved settings. */
     val renderers: Map<LibraryStyle, ShelfViewRenderer> = mapOf(
-        LibraryStyle.CD_JEWEL_CASE to { input: ShelfViewInput -> CdJewelCaseView(input) },
-        LibraryStyle.KINETIC_DECK to { input: ShelfViewInput -> KineticDeckView(input) },
+        LibraryStyle.CD_JEWEL_CASE to { input: ShelfViewInput -> HorizontalSwipeView(input) },
+        LibraryStyle.KINETIC_DECK to { input: ShelfViewInput -> HorizontalSwipeView(input) },
         LibraryStyle.HORIZONTAL_SWIPE to { input: ShelfViewInput -> HorizontalSwipeView(input) },
-        LibraryStyle.BENTO_MOSAIC to { input: ShelfViewInput -> BentoMosaicView(input) },
-        LibraryStyle.FILM_REEL to { input: ShelfViewInput -> FilmReelView(input) },
-        LibraryStyle.PULSE_TIMELINE to { input: ShelfViewInput -> PulseTimelineView(input) },
-        LibraryStyle.LIST to { input: ShelfViewInput -> StudioListView(input) },
+        LibraryStyle.BENTO_MOSAIC to { input: ShelfViewInput -> HorizontalSwipeView(input) },
+        LibraryStyle.FILM_REEL to { input: ShelfViewInput -> HorizontalSwipeView(input) },
+        LibraryStyle.PULSE_TIMELINE to { input: ShelfViewInput -> HorizontalSwipeView(input) },
+        LibraryStyle.LIST to { input: ShelfViewInput -> HorizontalSwipeView(input) },
     )
 
     /** 24x24 outline stroke SVG path for each Atelier view. */

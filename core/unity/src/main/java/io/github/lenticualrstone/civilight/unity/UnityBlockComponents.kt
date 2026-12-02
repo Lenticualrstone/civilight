@@ -127,6 +127,8 @@ fun UnityHeroBlock(
 fun UnityGridBlockSlot(
     slotId: String,
     biomeId: String,
+    scale: Float = 1f,
+    alpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
@@ -150,6 +152,8 @@ fun UnityGridBlockSlot(
                     rootHeightPx = rootView.height.toFloat(),
                     slotId = slotId,
                     biomeId = biomeId,
+                    scale = scale,
+                    alpha = alpha,
                 )
                 if (dto != null) UnityRuntimeHost.upsertGridSlot(dto)
             }

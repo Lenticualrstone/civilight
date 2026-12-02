@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.lenticualrstone.civilight.feature.library.projectsettings
 
 import androidx.compose.foundation.background
@@ -170,9 +172,27 @@ internal fun ProjectSettingsScreen(route: ProjectSettings, services: LibraryServ
             val openOneLiner = {
                 if (enabled) sheets.open(ProjectOneLinerSheet(route.projectKey))
             }
+            var showBiomePicker by androidx.compose.runtime.remember { mutableStateOf(false) }
             val openCover = {
                 if (enabled) {
                     sheets.open(ImagePickSheet(route.projectKey, ImageOwnerKind.PROJECT, route.projectKey, ImageSlot.PROJECT_COVER))
+                }
+            }
+            val openBiome3d = {
+                if (enabled) showBiomePicker = true
+            }
+            if (showBiomePicker) {
+                androidx.compose.material3.ModalBottomSheet(
+                    onDismissRequest = { showBiomePicker = false },
+                ) {
+                    io.github.lenticualrstone.civilight.unity.BiomePickerContent(
+                        selectedBiomeId = shown.biome3dKey,
+                        onSelect = { key ->
+                            vm.updateBiome3d(key)
+                            showBiomePicker = false
+                        },
+                        modifier = Modifier.fillMaxHeight(0.72f),
+                    )
                 }
             }
             val openRating = {
@@ -239,6 +259,7 @@ internal fun ProjectSettingsScreen(route: ProjectSettings, services: LibraryServ
                                     onRename = openRename,
                                     onOneLiner = openOneLiner,
                                     onCover = openCover,
+                                    onBiome3d = openBiome3d,
                                     onRating = openRating,
                                 )
                                 ProjectSettingsCategory.STRUCTURE -> StructureCategoryCards(
@@ -299,6 +320,7 @@ internal fun ProjectSettingsScreen(route: ProjectSettings, services: LibraryServ
                             onRename = openRename,
                             onOneLiner = openOneLiner,
                             onCover = openCover,
+                            onBiome3d = openBiome3d,
                             onRating = openRating,
                         )
                         StructureCategoryCards(
@@ -517,6 +539,7 @@ private fun OverviewCategoryCards(
     onRename: () -> Unit,
     onOneLiner: () -> Unit,
     onCover: () -> Unit,
+    onBiome3d: () -> Unit,
     onRating: () -> Unit,
 ) {
     SettingsGroupCard(title = "작품 기본 정보 · 표지 · 등급", icon = IconId.Book) {
@@ -542,6 +565,15 @@ private fun OverviewCategoryCards(
                 onClick = onCover,
                 value = ui.cover.value,
                 subtitle = ui.cover.sub,
+            )
+        }
+        Box(Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)) {
+            val biomeLabel = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(ui.biome3dKey)?.label
+            SettingsValueRow(
+                title = "3D 풍경 블록",
+                onClick = onBiome3d,
+                value = biomeLabel ?: "사용 안 함",
+                subtitle = if (biomeLabel != null) "서재 가로 스와이프에 3D 블록 표시" else "32종 Unity URP 풍경 블록 중 선택",
             )
         }
         Box(Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)) {

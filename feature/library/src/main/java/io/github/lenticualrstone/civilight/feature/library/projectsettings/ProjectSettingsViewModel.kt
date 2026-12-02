@@ -48,6 +48,19 @@ internal class ProjectSettingsViewModel(projectKey: Key, private val services: L
         }
     }
 
+    /** Updates the project's 3D landscape block (0.10.0, Unity URP) as an undoable edit. */
+    fun updateBiome3d(biomeKey: String?) {
+        val ctx = services.deps.stores.actionContext()
+        val next = biomeKey?.let { io.github.lenticualrstone.civilight.model.project.Biome3dConfig(biomeKey = it) }
+        edit("3D 풍경 블록") { d ->
+            if (d.project.biome3d?.biomeKey == biomeKey) {
+                d
+            } else {
+                d.copy(project = d.project.copy(biome3d = next, updatedAt = ctx.now, updatedBy = ctx.device))
+            }
+        }
+    }
+
     /** One switch (LIB-25): hiding off asks first; the rating never changes. */
     fun switch(protection: Protection, on: Boolean) {
         val before = doc.value?.project?.protections ?: return

@@ -28,6 +28,8 @@ data class ProjectSettingsUi(
     val oneLiner: String = "",
     val countsSummary: String = "",
     val kindFieldCounts: Map<EntityKind, Int> = emptyMap(),
+    /** (0.10.0) Selected 32-biome Unity URP landscape block key; null = standard 2D cover. */
+    val biome3dKey: String? = null,
 )
 
 object ProjectSettingsState {
@@ -53,6 +55,7 @@ object ProjectSettingsState {
             oneLiner = doc.project.oneLiner.orEmpty(),
             countsSummary = "씬 ${counts.scenes}개 · 인물 ${counts.characters} · 페이지 ${counts.pages}",
             kindFieldCounts = kindCounts,
+            biome3dKey = doc.project.biome3d?.biomeKey,
         )
     }
 }

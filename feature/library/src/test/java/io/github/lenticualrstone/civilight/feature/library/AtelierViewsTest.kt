@@ -17,16 +17,15 @@ import org.junit.Test
 
 class AtelierViewsTest {
     @Test
-    fun `all 7 Atelier views are registered and grouped 1 physical 3D + 6 kinetic`() {
+    fun `unified horizontal swipe view is listed while all legacy styles remain routed`() {
         assertEquals(7, LibraryStyle.entries.size)
-        assertEquals(1, AtelierRegistry.spatialStyles.size)
-        assertEquals(6, AtelierRegistry.kineticStyles.size)
+        assertEquals(0, AtelierRegistry.spatialStyles.size)
+        assertEquals(listOf(LibraryStyle.HORIZONTAL_SWIPE), AtelierRegistry.kineticStyles)
         assertEquals(LibraryStyle.entries.toSet(), ShelfViewRenderers.available)
 
         val entries = ViewPick.entries()
-        assertEquals(7, entries.size)
-        assertEquals(1, entries.count { it.group == PickGroup.SPATIAL })
-        assertEquals(6, entries.count { it.group == PickGroup.KINETIC })
+        assertEquals(1, entries.size)
+        assertEquals(LibraryStyle.HORIZONTAL_SWIPE, entries.single().style)
         entries.forEach { e ->
             assertTrue("glyph present for ${e.style}", e.glyph.isNotBlank())
             assertTrue("label present for ${e.style}", e.label.isNotBlank())

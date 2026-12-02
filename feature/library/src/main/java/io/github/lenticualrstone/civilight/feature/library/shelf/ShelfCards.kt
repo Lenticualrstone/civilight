@@ -21,6 +21,8 @@ data class ProjectCardUi(
     val cover: CoverUi,
     /** A hidden project shown because the group is open (`ED`: after the visible cards, `숨김 풀기` in its ⋯). */
     val hiddenOpen: Boolean,
+    /** (0.10.0) Optional 32-biome Unity URP landscape block key; null = standard 2D cover. */
+    val biomeId: String? = null,
 )
 
 /** One card of the card view's project row (LIB-04). */
@@ -99,6 +101,6 @@ object ShelfCards {
 
     fun card(row: ProjectRowUi, doc: ProjectDoc?, hiddenOpen: Boolean, fileExists: (String) -> Boolean = { true }): ProjectCardUi {
         val cover = cover(doc, row.title, fileExists)
-        return ProjectCardUi(row, chip(row.writing, cover.holo), cover, hiddenOpen)
+        return ProjectCardUi(row, chip(row.writing, cover.holo), cover, hiddenOpen, biomeId = doc?.project?.biome3d?.biomeKey)
     }
 }

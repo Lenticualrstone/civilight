@@ -173,6 +173,28 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
     val scope = rememberCoroutineScope()
     val haptics = io.github.lenticualrstone.civilight.designsystem.theme.rememberHaptics()
     val motion = CivilightTheme.motion
+    val baseBg = CivilightTheme.colors.bg
+
+    // (0.10.0) Smooth ambient background color crossfade as the user swipes between blocks.
+    val ambientColor: androidx.compose.ui.graphics.Color = run {
+        if (items.isEmpty()) baseBg
+        else {
+            fun pageTint(idx: Int): androidx.compose.ui.graphics.Color {
+                val safe = idx.coerceIn(0, items.lastIndex)
+                val biomeId = (items[safe] as? ShelfCardItem.Project)?.card?.biomeId
+                val spec = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
+                return if (spec != null) {
+                    androidx.compose.ui.graphics.lerp(baseBg, androidx.compose.ui.graphics.Color(spec.accentHex), 0.28f)
+                } else {
+                    baseBg
+                }
+            }
+            val cur = pagerState.currentPage
+            val off = pagerState.currentPageOffsetFraction
+            val next = if (off >= 0f) (cur + 1).coerceAtMost(items.lastIndex) else (cur - 1).coerceAtLeast(0)
+            androidx.compose.ui.graphics.lerp(pageTint(cur), pageTint(next), abs(off).coerceIn(0f, 1f))
+        }
+    }
 
     LaunchedEffect(pagerState.currentPage, input.preview) {
         if (!input.preview && items.size > 1) {
@@ -180,58 +202,102 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
         }
     }
 
-    AtelierStageFrame(input, items, pagerState.currentPage) { tilt ->
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .padding(top = input.barTop.dp, bottom = (input.barBottom + 126f).dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val (cardW, cardH) = AtelierCoverBox.deck(maxWidth, maxHeight)
-            val targetPx = with(density) { cardW.roundToPx() }
-            val sidePad = ((maxWidth - cardW) / 2f).coerceAtLeast(16.dp)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(ambientColor, baseBg),
+                ),
+            ),
+    ) {
+        AtelierStageFrame(input, items, pagerState.currentPage) { tilt ->
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = input.barTop.dp, bottom = (input.barBottom + 126f).dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val (cardW, cardH) = AtelierCoverBox.deck(maxWidth, maxHeight)
+                val targetPx = with(density) { cardW.roundToPx() }
+                val sidePad = ((maxWidth - cardW) / 2f).coerceAtLeast(16.dp)
 
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = sidePad),
-                pageSize = PageSize.Fixed(cardW),
-                pageSpacing = 18.dp,
-                verticalAlignment = Alignment.CenterVertically,
-                userScrollEnabled = !input.preview,
-            ) { page ->
-                val item = items[page]
-                val focused = page == pagerState.currentPage
-                AtelierCoverCard(
-                    item = item,
-                    tilt = tilt,
-                    focused = focused,
-                    sheenBias = {
-                        val off = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                        (-off * 0.45f).coerceIn(-1f, 1f)
-                    },
-                    targetWidthPx = targetPx,
-                    input = input,
-                    modifier = Modifier
-                        .size(cardW, cardH)
-                        .graphicsLayer {
-                            val dist = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-                            val s = 1f - dist * 0.08f
-                            scaleX = s
-                            scaleY = s
-                            alpha = 1f - dist * 0.30f
-                        },
-                    onClick = {
-                        if (focused) {
-                            item.trigger(input)
-                        } else {
-                            scope.launch {
-                                if (motion.reduced) pagerState.scrollToPage(page)
-                                else pagerState.animateScrollToPage(page)
-                            }
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = sidePad),
+                    pageSize = PageSize.Fixed(cardW),
+                    pageSpacing = 18.dp,
+                    verticalAlignment = Alignment.CenterVertically,
+                    userScrollEnabled = !input.preview,
+                ) { page ->
+                    val item = items[page]
+                    val focused = page == pagerState.currentPage
+                    val dist = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    val cardScale = 1f - dist * 0.22f
+                    val cardAlpha = 1f - dist * 0.48f
+                    val projectBiomeId = (item as? ShelfCardItem.Project)?.card?.biomeId
+
+                    if (projectBiomeId != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(cardW, cardH)
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                    alpha = cardAlpha
+                                }
+                                .clip(RoundedCornerShape(24.dp))
+                                .clickable {
+                                    if (focused) {
+                                        item.trigger(input)
+                                    } else {
+                                        scope.launch {
+                                            if (motion.reduced) pagerState.scrollToPage(page)
+                                            else pagerState.animateScrollToPage(page)
+                                        }
+                                    }
+                                },
+                        ) {
+                            io.github.lenticualrstone.civilight.unity.UnityGridBlockSlot(
+                                slotId = "shelf_${item.key}",
+                                biomeId = projectBiomeId,
+                                scale = cardScale,
+                                alpha = cardAlpha,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
-                    },
-                )
+                    } else {
+                        AtelierCoverCard(
+                            item = item,
+                            tilt = tilt,
+                            focused = focused,
+                            sheenBias = {
+                                val off = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                (-off * 0.45f).coerceIn(-1f, 1f)
+                            },
+                            targetWidthPx = targetPx,
+                            input = input,
+                            modifier = Modifier
+                                .size(cardW, cardH)
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                    alpha = cardAlpha
+                                },
+                            onClick = {
+                                if (focused) {
+                                    item.trigger(input)
+                                } else {
+                                    scope.launch {
+                                        if (motion.reduced) pagerState.scrollToPage(page)
+                                        else pagerState.animateScrollToPage(page)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }

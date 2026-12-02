@@ -19,6 +19,11 @@ versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Li
   - `UnityRuntimeHost`: `core/unity/libs/unityLibrary-release.aar` 링크 시 라이브 URP 자동 구동, 미탑재/GPU 실패 시 2D 폴백 무중단 전환
   - `MainActivity` 생명주기(`onResume`/`onPause`/`onWindowFocusChanged`/폴더블 `onConfigurationChanged`/`onDestroy`) 및 `CivilightRoot` 단일 투명 `UnityViewportOverlay` 마운트
   - Compose 컴포넌트: `UnityHeroBlock`, `UnityGridBlockSlot`, `UnityListBlockThumbnail`, `BiomePickerContent`
+- **서재 가로 스와이프 단일화 & 전환 연출 (`feature/library`)**:
+  - 서재 보기 목록을 **'가로 스와이프'** 단일 보기로 통합 (기존 저장된 다른 보기 스타일도 크래시 없이 가로 스와이프로 자동 라우팅)
+  - 양옆 스와이프 시 인접 블록의 대표 분위기에 맞춰 **주변 배경 색상이 부드럽게 크로스페이드(lerp)**
+  - 옆으로 밀려나는 블록이 **작아지고 흐려지며(`scale 1.0 → 0.78`, `alpha 1.0 → 0.52`), 가운데로 올수록 커지고 또렷해지는** 연출 (Unity `CivilightDirector`의 `GridSlotDto` 스케일/알파와 1:1 동기화)
+  - 프로젝트 설정 › 기본 정보에 **`3D 풍경 블록`** 행 및 32종 카테고리 필터 피커 시트(`BiomePickerContent`) 연결 (실행 취소 지원, 기존 표지와 작품별 혼용 가능)
 - **데이터 모델 확장 (`:core:model`)**:
   - `Project` 및 `Place`에 optional `biome3d: Biome3dConfig? = null` 추가 (`minReaderVersion = "1.0"` 유지, 미지정 시 기존 파일과 바이트 호환)
 
@@ -30,8 +35,8 @@ versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Li
 ## 확인
 
 - 32종 풍경 추출기 검증: 32/32 완료 (실패 0)
-- 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test` 통과
+- 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test`, `:feature:library:testDebugUnitTest` (229개) 통과
 - 릴리스 빌드: `:app:assembleRelease` + `lintVitalRelease` 성공, 서명 인증서 = 릴리스 키 일치 (`CN=Civilight, O=Civilight`, SHA-256 `9fa77f5fad67016b17b555f50b0ed7c9ff94e2b9bec6e0491e9cdca726a74535`)
 - APK 크기: 23 MB
-- APK SHA-256: `ca3f0b09fa008bb873ab7adbf43cd8176460c5e533e052781cb36903bb3df925`
+- APK SHA-256: `cbd09deebb1c7334a0e74265f7eb94cb925179b714a8bfbcdfb1efbae39c84e2`
 - 에뮬레이터 실행 없음

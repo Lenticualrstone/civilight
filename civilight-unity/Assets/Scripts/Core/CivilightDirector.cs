@@ -32,6 +32,8 @@ namespace Civilight.Unity.Core
         public float y; // normalized 0..1 from bottom (Unity viewport space)
         public float w;
         public float h;
+        public float scale = 1f; // swipe scale transition (1.0 focused -> 0.78 side)
+        public float alpha = 1f; // swipe fade transition
     }
 
     /// <summary>
@@ -158,7 +160,12 @@ namespace Civilight.Unity.Core
                     Mathf.Clamp01(dto.w),
                     Mathf.Clamp01(dto.h)
                 );
-                slot.Camera.enabled = dto.w > 0.01f && dto.h > 0.01f && !_isPaused;
+                if (slot.BiomeInstance != null)
+                {
+                    float s = Mathf.Clamp(dto.scale <= 0f ? 1f : dto.scale, 0.25f, 1.2f);
+                    slot.BiomeInstance.transform.localScale = Vector3.one * s;
+                }
+                slot.Camera.enabled = dto.w > 0.01f && dto.h > 0.01f && dto.alpha > 0.02f && !_isPaused;
             }
 
             // Cull slots no longer visible on screen
