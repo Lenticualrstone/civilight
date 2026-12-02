@@ -48,6 +48,7 @@ jobs:
           unityVersion: 6000.0.32f1
           projectPath: civilight-unity
           targetPlatform: Android
+          versioning: None
           buildMethod: Civilight.Unity.Editor.CivilightAndroidExporter.ExportAndroidLibrary
 
       - name: Assemble unityLibrary-release.aar
