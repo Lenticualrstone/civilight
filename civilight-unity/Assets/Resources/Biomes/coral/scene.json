@@ -306,17 +306,17 @@
       "itemIndex": 0
     },
     {
-      "name": "item:1",
+      "name": "item:floor-top",
       "role": "item",
       "itemIndex": 1
     },
     {
-      "name": "item:2",
+      "name": "item:floor-skirt",
       "role": "item",
       "itemIndex": 2
     },
     {
-      "name": "item:3",
+      "name": "item:rocks",
       "role": "item",
       "itemIndex": 3
     }
@@ -369,7 +369,7 @@
       "cull": "none",
       "instances": 1,
       "indexCount": 585333,
-      "exported": "custom:reef:1",
+      "exported": "custom:reef:sway",
       "skip": ""
     },
     {
@@ -423,7 +423,7 @@
   "hiddenItems": 0,
   "sidecar": {
     "file": "coral.data.bin",
-    "bytes": 7344,
+    "bytes": 601488,
     "entries": [
       {
         "name": "coral-reef-water",
@@ -452,13 +452,92 @@
         "label": "coral-reef-life",
         "offset": 112,
         "byteLength": 7232
+      },
+      {
+        "name": "coral-height",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "r32float",
+        "width": 385,
+        "height": 385,
+        "depth": 0,
+        "bytesPerPixel": 4,
+        "stride": 0,
+        "label": "coral-height",
+        "offset": 7344,
+        "byteLength": 592900
+      },
+      {
+        "name": "coral-rocks",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "coral-rocks",
+        "offset": 600256,
+        "byteLength": 308
+      },
+      {
+        "name": "coral-obstacles",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "coral-obstacles",
+        "offset": 600576,
+        "byteLength": 752
+      },
+      {
+        "name": "coral-hosts",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "coral-hosts",
+        "offset": 601328,
+        "byteLength": 112
+      },
+      {
+        "name": "coral-vents",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "coral-vents",
+        "offset": 601440,
+        "byteLength": 48
       }
     ],
     "skipped": []
   },
   "adapter": {
-    "used": false,
-    "meta": {}
+    "used": true,
+    "meta": {
+      "heightEntry": "coral-height",
+      "heightSize": 385,
+      "half": 1.15,
+      "rocksEntry": "coral-rocks",
+      "rockStride": 7,
+      "obstaclesEntry": "coral-obstacles",
+      "hostsEntry": "coral-hosts",
+      "ventsEntry": "coral-vents"
+    }
   },
   "stats": {
     "nodes": 9,
@@ -472,7 +551,7 @@
       "item": 3,
       "custom": 5
     },
-    "glbBytes": 52891524,
-    "sidecarBytes": 7344
+    "glbBytes": 52891576,
+    "sidecarBytes": 601488
   }
 }
