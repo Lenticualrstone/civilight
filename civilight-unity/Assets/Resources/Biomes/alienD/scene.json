@@ -139,10 +139,10 @@
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
   "stats": {
-    "nodes": 0,
-    "vertices": 0,
-    "triangles": 0,
+    "nodes": 2,
+    "vertices": 26085,
+    "triangles": 49784,
     "skippedFloor": 1,
-    "glbBytes": 236
+    "glbBytes": 1676912
   }
 }

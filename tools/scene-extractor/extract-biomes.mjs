@@ -53,7 +53,7 @@ if (!globalThis.document) {
 // ───────────────────────────── Biome Catalog (from viewer.html) ─────────────────────────────
 export const BIOMES = [
   { id: 'coast',      label: '해안',              category: '자연',     file: 'coast',           fn: 'createCoast',          dims: 'COAST_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'cave',       label: '크리스탈 동굴',      category: '지하',     file: 'crystal-cave',    fn: 'createCrystalCave',    dims: 'CAVE_DIMS',            lift: 1.10, pitch: 0.20, dist: 8.6,  cube: true,  hint: '짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기' },
+  { id: 'cave',       label: '크리스탈 동굴',      category: '지하',     file: 'crystal-cave',    fn: 'createCrystalCave',    dims: 'CAVE_DIMS',            lift: 1.10, pitch: 0.20, dist: 8.6,  cube: true,  capture: 'custom', hint: '짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기' },
   { id: 'island',     label: '섬',                category: '자연',     file: 'island',          fn: 'createIsland',         dims: 'ISLAND_DIMS',          lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
   { id: 'mountains',  label: '산맥',              category: '자연',     file: 'mountains',       fn: 'createMountains',      dims: 'MOUNTAIN_DIMS',        lift: 0.50, pitch: 0.42, dist: 7.0,  cube: false },
   { id: 'river',      label: '강',                category: '자연',     file: 'river',           fn: 'createRiver',          dims: 'RIVER_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
@@ -78,7 +78,7 @@ export const BIOMES = [
   { id: 'cyber',      label: '사이버펑크 도시',     category: '인공',     file: 'cyber-city',      fn: 'createCyberCity',      dims: 'CYBER_CITY_DIMS',      lift: 0.90, pitch: 0.42, dist: 6.6,  cube: false, hint: '누르기 · 신호 파동·경적 / 끌기 · 돌리기' },
   { id: 'alienS',     label: '외계 바다 · 저층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 0.98, pitch: 0.36, dist: 8.6,  cube: true,  opts: { kind: 'shallow' }, hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기' },
   { id: 'alienM',     label: '외계 바다 · 중층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 1.02, pitch: 0.32, dist: 8.8,  cube: true,  opts: { kind: 'mid' },     hint: '누르기 · 빛 파동 / 끌기 · 돌리기' },
-  { id: 'alienD',     label: '외계 바다 · 심층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 1.00, pitch: 0.24, dist: 9.0,  cube: true,  opts: { kind: 'deep', creaturePhase: 14 }, hint: '누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기' },
+  { id: 'alienD',     label: '외계 바다 · 심층',    category: '외계',     file: 'alien-ocean',     fn: 'createAlienOcean',     dims: 'ALIEN_OCEAN_DIMS',     lift: 1.00, pitch: 0.24, dist: 9.0,  cube: true,  opts: { kind: 'deep', creaturePhase: 14 }, capture: 'custom', hint: '누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기' },
   { id: 'mine',       label: '버려진 광산',        category: '지하',     file: 'mine',            fn: 'createMine',           dims: 'MINE_DIMS',            lift: 1.00, pitch: 0.17, dist: 8.8,  cube: true,  hint: '누르기 · 먼지·랜턴 흔들림 / 끌기 · 돌리기' },
   { id: 'lava',       label: '용암지대',           category: '자연',     file: 'lava-field',      fn: 'createLavaField',      dims: 'LAVA_DIMS',            lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false, hint: '누르기 · 용암 튀김 / 끌기 · 돌리기' },
   { id: 'mesa',       label: '메사 협곡',          category: '자연',     file: 'mesa-canyon',     fn: 'createMesaCanyon',     dims: 'MESA_DIMS',            lift: 0.45, pitch: 0.46, dist: 6.7,  cube: false, hint: '짧게 누르기 · 강은 물결, 바위는 낙석 / 끌기 · 돌리기' },
@@ -88,20 +88,44 @@ export const BIOMES = [
 
 // ───────────────────────────── Mock WebGPU Device / Engine / Scene ─────────────────────────────
 function createMockDevice() {
+  // Buffers keep the bytes written to them and pipelines keep their descriptor, so the draws a scene issues
+  // from its own onOpaque / onTransparent hooks can be decoded back into meshes (see captureCustomDraws).
   const noopBuf = (desc = {}) => ({
     size: desc.size || 0,
     usage: desc.usage || 0,
+    label: desc.label || '',
+    _bytes: null,
     destroy() {},
     getMappedRange: () => new ArrayBuffer(desc.size || 16),
     unmap() {},
   });
+  const toBytes = (data, dataOffset = 0, size) => {
+    const bytes = ArrayBuffer.isView(data)
+      ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      : new Uint8Array(data);
+    const unit = ArrayBuffer.isView(data) && data.BYTES_PER_ELEMENT ? data.BYTES_PER_ELEMENT : 1;
+    const start = dataOffset * unit;
+    const end = size == null ? bytes.byteLength : start + size * unit;
+    return bytes.slice(start, end);
+  };
+  const pipeline = (d = {}) => ({ label: d.label || '', desc: d, getBindGroupLayout: () => ({}) });
   const noopTex = () => ({
     createView: () => ({}),
     destroy() {},
   });
   return {
     queue: {
-      writeBuffer() {},
+      writeBuffer(buf, offset, data, dataOffset, size) {
+        if (!buf || data == null) return;
+        const src = toBytes(data, dataOffset, size);
+        const need = (offset || 0) + src.byteLength;
+        if (!buf._bytes || buf._bytes.byteLength < need) {
+          const grown = new Uint8Array(Math.max(need, buf.size || 0));
+          if (buf._bytes) grown.set(buf._bytes);
+          buf._bytes = grown;
+        }
+        buf._bytes.set(src, offset || 0);
+      },
       writeTexture() {},
       submit() {},
     },
@@ -112,8 +136,8 @@ function createMockDevice() {
     createBindGroupLayout: () => ({}),
     createPipelineLayout: () => ({}),
     createBindGroup: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createRenderPipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
+    createRenderPipeline: (d) => pipeline(d),
+    createRenderPipelineAsync: async (d) => pipeline(d),
     createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
     createCommandEncoder: () => ({
       beginRenderPass: () => ({
@@ -154,8 +178,8 @@ function createMockEngine(E) {
       if (!mesh) return { vb: {}, ib: {}, count: 0, bounds: null };
       if (!uploaded.has(mesh)) {
         const entry = {
-          vb: { destroy() {} },
-          ib: { destroy() {} },
+          vb: { destroy() {}, _mesh: mesh },
+          ib: { destroy() {}, _mesh: mesh },
           count: mesh.indices ? mesh.indices.length : 0,
           bounds: mesh.bounds || null,
           mesh,
@@ -236,6 +260,123 @@ function eulerXYZToQuat(rx, ry, rz) {
     cx * cy * sz + sx * sy * cz,
     cx * cy * cz - sx * sy * sz,
   ];
+}
+
+// ───────────────────────────── Custom-pass Capture ─────────────────────────────
+// Some scenes (crystal cave, the deep alien ocean) draw all of their geometry from scene.onOpaque /
+// scene.onTransparent with their own pipelines instead of scene.add, so scene.items holds nothing but the
+// skipped floor. Replay those hooks once into a recording pass and decode each static draw back into a mesh.
+// Opt-in per biome (`capture: 'custom'`) so the other biomes keep extracting exactly as before.
+const CAPTURE_SKIP_LABEL = /shadow|depth|fish|bub|speck|mote|drop|lant|spark|particle|beam|haze|bird|creature/i;
+const WATER_LABEL = /pool|water|lake|sea|ocean|river/i;
+const CRYSTAL_LABEL = /crystal|glass|gem|ice/i;
+
+function computeNormals(positions, indices) {
+  const n = new Float32Array(positions.length);
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3;
+    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
+    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const o of [a, b, c]) { n[o] += nx; n[o + 1] += ny; n[o + 2] += nz; }
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
+    n[i] /= l; n[i + 1] /= l; n[i + 2] /= l;
+    if (n[i] === 0 && n[i + 1] === 0 && n[i + 2] === 0) n[i + 1] = 1;
+  }
+  return n;
+}
+
+function decodeGpuMesh(vb, ib, indexFormat, layout, firstIndex, count) {
+  if (!vb || !vb._bytes || !ib || !ib._bytes || !layout || !layout.arrayStride) return null;
+  const strideF = layout.arrayStride / 4;
+  const f32 = new Float32Array(vb._bytes.buffer, vb._bytes.byteOffset, Math.floor(vb._bytes.byteLength / 4));
+  const vCount = Math.floor(f32.length / strideF);
+  const attrs = layout.attributes || [];
+  const at = (pred) => attrs.find(pred);
+  const posA = at((a) => a.shaderLocation === 0 && a.format === 'float32x3');
+  if (!posA || vCount === 0) return null;
+  const nrmA = at((a) => a.shaderLocation === 1 && a.format === 'float32x3');
+  const uvA = at((a) => a.format === 'float32x2');
+  const colA = at((a) => a.shaderLocation >= 2 && a.format === 'float32x3');
+  const read = (a, comps) => {
+    const out = new Float32Array(vCount * comps), o = a.offset / 4;
+    for (let v = 0; v < vCount; v++) for (let c = 0; c < comps; c++) out[v * comps + c] = f32[v * strideF + o + c];
+    return out;
+  };
+  const allIdx = indexFormat === 'uint16'
+    ? new Uint16Array(ib._bytes.buffer, ib._bytes.byteOffset, Math.floor(ib._bytes.byteLength / 2))
+    : new Uint32Array(ib._bytes.buffer, ib._bytes.byteOffset, Math.floor(ib._bytes.byteLength / 4));
+  const indices = Uint32Array.from(allIdx.subarray(firstIndex, firstIndex + count));
+  const positions = read(posA, 3);
+  return {
+    positions,
+    normals: nrmA ? read(nrmA, 3) : computeNormals(positions, indices),
+    uvs: uvA ? read(uvA, 2) : null,
+    colors: colA ? read(colA, 3) : null,
+    indices,
+  };
+}
+
+function captureCustomDraws(engine, scene) {
+  const draws = [];
+  let pipe = null, ib = null, ibFormat = 'uint32';
+  const vbs = [];
+  const pass = {
+    setPipeline(p) { pipe = p; }, setVertexBuffer(slot, b) { vbs[slot] = b; },
+    setIndexBuffer(b, fmt) { ib = b; ibFormat = fmt || 'uint32'; },
+    setBindGroup() {}, setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {},
+    draw() {}, drawIndirect() {}, drawIndexedIndirect() {}, end() {},
+    drawIndexed(count, inst = 1, firstIndex = 0) { draws.push({ pipe, vb: vbs[0], ib, ibFormat, count, inst, firstIndex }); },
+  };
+  const ctx = {
+    engine, device: engine.device, viewport: { px: { x: 0, y: 0 } }, scene, time: 0, dt: 1 / 60,
+    camera: { eye: [0, 2, 7], target: [0, 0.5, 0] }, width: 1024, height: 1024,
+    bindGroups: { frame: {}, trans: {}, empty: {}, shadowFrame: {} }, layouts: engine.layouts, formats: engine.formats, pass,
+  };
+  for (const hook of ['onOpaque', 'onTransparent']) {
+    if (typeof scene[hook] !== 'function') continue;
+    try { scene[hook](ctx); } catch (err) { console.warn(`[capture] ${hook} threw: ${err.message}`); }
+  }
+
+  const out = [];
+  const seen = new Set();
+  for (const d of draws) {
+    const desc = d.pipe && d.pipe.desc;
+    if (!desc || !desc.fragment) continue;                          // shadow / depth-only pipelines
+    const target = (desc.fragment.targets || [])[0] || {};
+    if (target.writeMask === 0) continue;                           // depth pre-pass
+    if (target.blend && target.blend.color && target.blend.color.dstFactor === 'one') continue;   // additive light effects
+    if (d.inst > 1) continue;                                       // instanced, animated life
+    const label = d.pipe.label || '';
+    if (CAPTURE_SKIP_LABEL.test(label)) continue;
+    const key = d.vb;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+
+    let mesh = null;
+    if (d.vb._mesh) {
+      const m = d.vb._mesh;
+      const full = m.indices && d.firstIndex === 0 && d.count >= m.indices.length;
+      mesh = full ? m : { ...m, indices: Uint32Array.from(m.indices).subarray(d.firstIndex, d.firstIndex + d.count) };
+    } else {
+      mesh = decodeGpuMesh(d.vb, d.ib, d.ibFormat, (desc.vertex?.buffers || [])[0], d.firstIndex, d.count);
+    }
+    if (!mesh || !mesh.positions || !mesh.indices || mesh.indices.length === 0) continue;
+
+    let material;
+    const role = label.split('-').pop();   // 'cave-pool' -> 'pool', 'alien-ocean-life' -> 'life'
+    if (WATER_LABEL.test(role)) {
+      material = { name: 'water', water: true, color: '#FFFFFF', roughness: 0.08, metal: 0, vertexColors: false, castShadow: false, receiveShadow: true };
+    } else if (CRYSTAL_LABEL.test(role)) {
+      material = { name: 'crystal', color: '#FFFFFF', roughness: 0.08, metal: 0, transmission: 0.85, ior: 1.55, vertexColors: true, castShadow: true };
+    } else {
+      material = { name: label || 'custom', color: '#FFFFFF', roughness: 0.8, metal: 0, vertexColors: true, castShadow: true };
+    }
+    out.push({ mesh, material, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], matrix: null, visible: true, label });
+  }
+  return out;
 }
 
 // ───────────────────────────── Minimal glTF 2.0 (.glb) Writer ─────────────────────────────
@@ -337,9 +478,10 @@ function buildGlb(items, E) {
     const emi = toLinearRGB(mat.emissive || [0, 0, 0], E);
     const emiStr = mat.emissiveStrength ?? 1;
     const isTrans = (mat.transmission ?? 0) > 0;
+    const isWater = !!mat.water;
     const matIdx = materials.length;
     materials.push({
-      name: `mat_${matIdx}`,
+      name: mat.name ? `${mat.name}_${matIdx}` : `mat_${matIdx}`,
       pbrMetallicRoughness: {
         baseColorFactor: [base[0], base[1], base[2], isTrans ? Math.max(0.18, 1 - mat.transmission * 0.75) : 1.0],
         metallicFactor: Math.min(1, Math.max(0, mat.metal ?? 0)),
@@ -350,7 +492,7 @@ function buildGlb(items, E) {
         Math.min(1, emi[1] * emiStr),
         Math.min(1, emi[2] * emiStr),
       ],
-      alphaMode: isTrans ? 'BLEND' : 'OPAQUE',
+      alphaMode: isTrans || isWater ? 'BLEND' : 'OPAQUE',
       doubleSided: !!mat.doubleSided,
       extras: {
         transmission: mat.transmission ?? 0,
@@ -359,6 +501,7 @@ function buildGlb(items, E) {
         emissiveStrength: emiStr,
         castShadow: mat.castShadow !== false,
         receiveShadow: mat.receiveShadow !== false,
+        water: !!mat.water,
       },
     });
 
@@ -475,6 +618,13 @@ async function main() {
             position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], matrix: null, visible: true,
           });
         }
+      }
+
+      if (b.capture === 'custom') {
+        const captured = captureCustomDraws(engine, scene);
+        const have = new Set(itemsToExport.map((it) => it.mesh));
+        for (const it of captured) if (!have.has(it.mesh)) itemsToExport.push(it);
+        console.log(`[capture] ${b.id}: ${captured.length} custom-pass meshes (${captured.map((c) => c.label).join(', ')})`);
       }
 
       const { glb, stats } = buildGlb(itemsToExport, E);
