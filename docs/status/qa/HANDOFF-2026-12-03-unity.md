@@ -21,6 +21,27 @@ What "done" means: the static frame, the motion and the press reactions match th
 
 Every other biome still runs through the generic v2 loader: its static glb scene with Civilight/Standard, but none of its own shaders, motion or press reactions.
 
+## Cave wall cutaway (Unity only)
+- Added in this round; it is not in the web prototype. When the camera orbits behind the −x or −z wall, the wall rock and wall crystals on the camera's side dissolve.
+- The floor, a low lip, the far walls and the shadows stay.
+- Taps pass through the cut rock.
+- Code: `Shaders/Civilight/Core/Cutaway.hlsl`, `CaveBiome.OnBeginCameraCut`.
+
+## Advanced options (고급, biome tune)
+- Contract: `docs/spec/biome-tune.md`. Manifest: `app/src/main/assets/biome-tune.json`, which lists the 13 ported biomes.
+- UI: the image picker's 3D tab has a 고급 section, collapsed by default (`feature/canvas/.../image/pick/BiomeTuneSection.kt`). Its controls:
+  - water / light / sky colour, each with a 밝기 slider
+  - the prototype's numeric params
+  - 기본값, which resets everything
+- Storage: the tune is saved per image as `ImageUse.tune` in `assets/index.json`. It survives `.civilight` export and import.
+- Unity: `Scripts/Civilight/Core/BiomeTune.cs` (`ICivTunable`). `setTune` applies a tune live, and a setHero or grid slot sent without `tune` clears it.
+- Limits:
+  - Live preview works only for the project cover's shelf card. For places, terms, factions and pages, the tune is saved but not shown live.
+  - While a slider moves, the sky colour reaches the card background only after 고르기.
+  - The project settings biome picker has no 고급.
+  - Params baked into the glb were left out of the manifest: mountains relief, snowLine, trees and stones; black relief; coral density; basalt glass; gold wind.
+- Unverified on a device: the coral hue shift, glacier `iceDepth` changes while live, and the 고급 layout on the cover screen (10:16).
+
 ## Remaining (19)
 Spec for these: `docs/spec/unity-parity.md` §3.3.
 - deep, cavelake, cforest (crystal), uwcave
