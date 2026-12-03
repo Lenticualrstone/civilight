@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "aquarium",
   "label": "아쿠아리움",
   "category": "수중",
   "cube": true,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1.15,
     "base": 0.012,
     "targetY": 1.162,
     "pitch": 0.38,
     "distance": 10.2,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 7.139999999999999,
+    "minDistance": 7.14,
     "maxDistance": 22.44,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -34,27 +40,465 @@
   },
   "environment": {
     "skyTop": "#06182C",
+    "skyTopLinear": [
+      0.001821,
+      0.009134,
+      0.025187
+    ],
     "skyHorizon": "#2C4762",
+    "skyHorizonLinear": [
+      0.025187,
+      0.06301,
+      0.122139
+    ],
     "ground": "#08131F",
+    "groundLinear": [
+      0.002428,
+      0.006512,
+      0.013702
+    ],
     "sunDir": [
       0.3,
       0.92,
       0.24
     ],
+    "sunDirNormalized": [
+      0.300904,
+      0.922772,
+      0.240723
+    ],
     "sunColor": "#FFF4E6",
+    "sunColorLinear": [
+      1,
+      0.904661,
+      0.791298
+    ],
     "sunIntensity": 3.2,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 1.1,
+    "softboxDir": [
+      0.165356,
+      0.977322,
+      0.132285
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
-    "fogColor": "#13283F"
+    "fogColor": "#13283F",
+    "fogColorLinear": [
+      0.006512,
+      0.021219,
+      0.049707
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 11
+    },
+    {
+      "key": "fish",
+      "label": "물고기 수",
+      "isBool": false,
+      "min": 0,
+      "max": 32,
+      "step": 1,
+      "defaultValue": 22
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1.2
+    },
+    {
+      "key": "shafts",
+      "label": "빛줄기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "sway",
+      "label": "수초 흔들림",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "defaultValue": 0.18
+    },
+    {
+      "key": "waves",
+      "label": "수면 물결",
+      "isBool": false,
+      "min": 0,
+      "max": 0.01,
+      "step": 0.0001,
+      "defaultValue": 0.0022
+    }
+  ],
+  "palette": {
+    "name": "AQUARIUM_PALETTE",
+    "hidden": false,
+    "hasDerive": true,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#2C8AC0",
+        "linear": [
+          0.025187,
+          0.254152,
+          0.527115
+        ]
+      },
+      {
+        "key": "shallow",
+        "color": "#3E9FB8",
+        "linear": [
+          0.048172,
+          0.346704,
+          0.47932
+        ]
+      },
+      {
+        "key": "glass",
+        "color": "#CFE9E2",
+        "linear": [
+          0.62396,
+          0.814847,
+          0.760525
+        ]
+      },
+      {
+        "key": "sand",
+        "color": "#D8C8A2",
+        "linear": [
+          0.686685,
+          0.57758,
+          0.361307
+        ]
+      },
+      {
+        "key": "sandDark",
+        "color": "#B3A07A",
+        "linear": [
+          0.450786,
+          0.351533,
+          0.194618
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#B9A47C",
+        "linear": [
+          0.48515,
+          0.371238,
+          0.201556
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#6C7078",
+        "linear": [
+          0.14996,
+          0.162029,
+          0.187821
+        ]
+      },
+      {
+        "key": "pebble",
+        "color": "#9A948A",
+        "linear": [
+          0.323143,
+          0.296138,
+          0.254152
+        ]
+      },
+      {
+        "key": "kelp",
+        "color": "#7A8A34",
+        "linear": [
+          0.194618,
+          0.254152,
+          0.03434
+        ]
+      },
+      {
+        "key": "kelpTip",
+        "color": "#A8A848",
+        "linear": [
+          0.391572,
+          0.391572,
+          0.064803
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#4F9A55",
+        "linear": [
+          0.078187,
+          0.323143,
+          0.090842
+        ]
+      },
+      {
+        "key": "grassTip",
+        "color": "#8CC06A",
+        "linear": [
+          0.262251,
+          0.527115,
+          0.144128
+        ]
+      },
+      {
+        "key": "fish",
+        "color": "#46D2F0",
+        "linear": [
+          0.061246,
+          0.64448,
+          0.871367
+        ]
+      },
+      {
+        "key": "accent",
+        "color": "#D8443A",
+        "linear": [
+          0.686685,
+          0.057805,
+          0.042311
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 3,
+      "label": "aquarium-kelp",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 17148,
+      "exported": "custom:kelp",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "aquarium-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 22,
+      "indexCount": 1167,
+      "exported": "custom:fish",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 5,
+      "label": "aquarium-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 32832,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "aquarium.data.bin",
+    "bytes": 1664,
+    "entries": [
+      {
+        "name": "aquarium-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "aquarium-water",
+        "offset": 0,
+        "byteLength": 96
+      },
+      {
+        "name": "aquarium-life",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "aquarium-life",
+        "offset": 96,
+        "byteLength": 1568
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 12,
-    "vertices": 58238,
-    "triangles": 56544,
-    "skippedFloor": 1,
-    "glbBytes": 3261492
+    "nodes": 16,
+    "meshes": 16,
+    "materials": 8,
+    "vertices": 70562,
+    "uniqueVertices": 70562,
+    "triangles": 73595,
+    "roles": {
+      "floor": 1,
+      "item": 12,
+      "custom": 3
+    },
+    "glbBytes": 4012192,
+    "sidecarBytes": 1664
   }
 }

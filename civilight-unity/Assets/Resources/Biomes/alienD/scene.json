@@ -1,17 +1,23 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "alienD",
   "label": "외계 바다 · 심층",
   "category": "외계",
   "cube": true,
   "hint": "누르기 · 빛 파동 (무언가 다가옴) / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1,
     "base": 0.012,
     "targetY": 1.012,
     "pitch": 0.24,
     "distance": 9,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 6.3,
     "maxDistance": 19.8,
     "minPitch": 0.08,
@@ -31,125 +37,476 @@
   },
   "environment": {
     "skyTop": "#03070C",
+    "skyTopLinear": [
+      0.000911,
+      0.002125,
+      0.003677
+    ],
     "skyHorizon": "#060D14",
+    "skyHorizonLinear": [
+      0.001821,
+      0.004025,
+      0.006995
+    ],
     "ground": "#010203",
+    "groundLinear": [
+      0.000304,
+      0.000607,
+      0.000911
+    ],
     "sunDir": [
       0.2,
       0.95,
       0.2
     ],
+    "sunDirNormalized": [
+      0.201773,
+      0.958423,
+      0.201773
+    ],
     "sunColor": "#8FB4E0",
+    "sunColorLinear": [
+      0.274677,
+      0.456411,
+      0.745404
+    ],
     "sunIntensity": 0.12,
-    "ambient": 0.22,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.22,
+    "ambientIsColor": false,
+    "softbox": 0.25,
+    "softboxDir": [
+      0.109349,
+      0.98797,
+      0.109349
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.02,
     "fogColor": "#03070B",
-    "softbox": 0.25
+    "fogColorLinear": [
+      0.000911,
+      0.002125,
+      0.003347
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.14,
         1.18,
-        0.01999999999999999
+        0.02
+      ],
+      "end": [
+        -0.14,
+        1.18,
+        0.02
       ],
       "color": "#2EF2E0",
+      "colorLinear": [
+        0.027321,
+        0.887923,
+        0.745404
+      ],
       "intensity": 0.55,
       "radius": 0.8,
       "size": 0.1,
-      "_base": 0.55
+      "haze": 0,
+      "hazeRadius": 0.4,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
         0.42,
         0.75,
         -0.42
       ],
+      "end": [
+        0.42,
+        0.75,
+        -0.42
+      ],
       "color": "#8A5CFF",
+      "colorLinear": [
+        0.254152,
+        0.107023,
+        1
+      ],
       "intensity": 0.5,
       "radius": 0.75,
       "size": 0.1,
-      "_base": 0.5
+      "haze": 0,
+      "hazeRadius": 0.375,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         0.36,
         1.562,
         0.34
       ],
+      "end": [
+        0.36,
+        1.562,
+        0.34
+      ],
       "color": "#5CF6FF",
+      "colorLinear": [
+        0.107023,
+        0.921582,
+        1
+      ],
       "intensity": 0.9,
       "radius": 0.8,
       "size": 0.04,
       "haze": 0.5,
-      "hazeRadius": 0.22
+      "hazeRadius": 0.22,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.08,
         0.562,
         0.58
       ],
+      "end": [
+        -0.08,
+        0.562,
+        0.58
+      ],
       "color": "#7A6CFF",
+      "colorLinear": [
+        0.194618,
+        0.14996,
+        1
+      ],
       "intensity": 0.9,
       "radius": 0.8,
       "size": 0.04,
       "haze": 0.5,
-      "hazeRadius": 0.22
+      "hazeRadius": 0.22,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 4,
       "type": "point",
+      "isLine": false,
       "position": [
         0.68,
         1.032,
         -0.02
       ],
+      "end": [
+        0.68,
+        1.032,
+        -0.02
+      ],
       "color": "#3CFFC0",
+      "colorLinear": [
+        0.045186,
+        1,
+        0.527115
+      ],
       "intensity": 0.9,
       "radius": 0.8,
       "size": 0.04,
       "haze": 0.5,
-      "hazeRadius": 0.22
+      "hazeRadius": 0.22,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 5,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.42,
         1.872,
         0.62
       ],
+      "end": [
+        -0.42,
+        1.872,
+        0.62
+      ],
       "color": "#FF7AE0",
+      "colorLinear": [
+        1,
+        0.194618,
+        0.745404
+      ],
       "intensity": 0.9,
       "radius": 0.8,
       "size": 0.04,
       "haze": 0.5,
-      "hazeRadius": 0.22
+      "hazeRadius": 0.22,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 6,
       "type": "point",
+      "isLine": false,
       "position": [
         0,
         1.162,
         0
       ],
+      "end": [
+        0,
+        1.162,
+        0
+      ],
       "color": "#3CF0FF",
+      "colorLinear": [
+        0.045186,
+        0.871367,
+        1
+      ],
       "intensity": 0,
       "radius": 1.2,
       "size": 0.06,
       "haze": 0.8,
-      "hazeRadius": 0.45
+      "hazeRadius": 0.45,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 23
+    },
+    {
+      "key": "glow",
+      "label": "발광",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "creaturePhase",
+      "label": "거대 생물 위치(시점)",
+      "isBool": false,
+      "min": 0,
+      "max": 60,
+      "step": 0.5,
+      "defaultValue": 14
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "alien-ocean-life",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 116520,
+      "exported": "custom:life",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 6,
+      "label": "alien-ocean-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 3,
+      "indexCount": 4368,
+      "exported": "custom:fish",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "alien-ocean-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 32832,
+      "exported": "custom:water",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 8,
+      "label": "alien-ocean-speck",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 3660,
+      "exported": "custom:speck",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 9,
+      "label": "alien-ocean-lant",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 5,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "alienD.data.bin",
+    "bytes": 9280,
+    "entries": [
+      {
+        "name": "alien-ocean-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "alien-ocean-water",
+        "offset": 0,
+        "byteLength": 2176
+      },
+      {
+        "name": "alien-ocean-life",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "alien-ocean-life",
+        "offset": 2176,
+        "byteLength": 7104
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 2,
-    "vertices": 26085,
-    "triangles": 49784,
-    "skippedFloor": 1,
-    "glbBytes": 1677432
+    "nodes": 5,
+    "meshes": 5,
+    "materials": 5,
+    "vertices": 29387,
+    "uniqueVertices": 29387,
+    "triangles": 52462,
+    "roles": {
+      "floor": 1,
+      "custom": 4
+    },
+    "glbBytes": 1932000,
+    "sidecarBytes": 9280
   }
 }

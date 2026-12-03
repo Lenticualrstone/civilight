@@ -1,17 +1,23 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "ruinsF",
   "label": "폐허 · 침수",
   "category": "인공",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.74,
     "base": 0.012,
     "targetY": 0.752,
     "pitch": 0.52,
     "distance": 7.4,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.18,
     "maxDistance": 16.28,
     "minPitch": 0.08,
@@ -32,28 +38,610 @@
   },
   "environment": {
     "skyTop": "#24323E",
+    "skyTopLinear": [
+      0.017642,
+      0.031896,
+      0.048172
+    ],
     "skyHorizon": "#8E9EA6",
+    "skyHorizonLinear": [
+      0.270498,
+      0.341914,
+      0.381326
+    ],
     "ground": "#141A20",
+    "groundLinear": [
+      0.006995,
+      0.01033,
+      0.014444
+    ],
     "sunDir": [
       -0.4,
       0.82,
       0.42
     ],
+    "sunDirNormalized": [
+      -0.398252,
+      0.816416,
+      0.418164
+    ],
     "sunColor": "#EAF0F2",
+    "sunColorLinear": [
+      0.822786,
+      0.871367,
+      0.887923
+    ],
     "sunIntensity": 2.6,
-    "ambient": 1.55,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.55,
+    "ambientIsColor": false,
+    "softbox": 0.95,
+    "softboxDir": [
+      -0.228368,
+      0.943584,
+      0.239786
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.04,
     "fogColor": "#5E6E78",
-    "softbox": 0.95
+    "fogColorLinear": [
+      0.111932,
+      0.155926,
+      0.187821
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 4.5,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "fish",
+      "label": "물고기",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "particles",
+      "label": "물안개",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수(탁도)",
+      "isBool": false,
+      "min": 0,
+      "max": 3.75,
+      "step": 0.01,
+      "defaultValue": 1.25
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1.3
+    },
+    {
+      "key": "swell",
+      "label": "너울 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 0.008,
+      "step": 0.0001,
+      "defaultValue": 0.002
+    }
+  ],
+  "palette": {
+    "name": "RUINS_PALETTE",
+    "hidden": true,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [
+    "anim:9",
+    "anim:10",
+    "anim:11",
+    "anim:12",
+    "anim:13",
+    "anim:14",
+    "anim:15",
+    "anim:16",
+    "anim:17",
+    "anim:18",
+    "anim:19",
+    "anim:20",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:25",
+    "anim:26",
+    "anim:27",
+    "anim:28",
+    "anim:29",
+    "anim:30",
+    "anim:31",
+    "anim:32",
+    "anim:33",
+    "anim:34",
+    "anim:35",
+    "anim:36",
+    "anim:37",
+    "anim:38",
+    "anim:39",
+    "anim:40",
+    "anim:41",
+    "anim:42",
+    "anim:43"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "anim:9",
+      "role": "anim",
+      "itemIndex": 9
+    },
+    {
+      "name": "anim:10",
+      "role": "anim",
+      "itemIndex": 10
+    },
+    {
+      "name": "anim:11",
+      "role": "anim",
+      "itemIndex": 11
+    },
+    {
+      "name": "anim:12",
+      "role": "anim",
+      "itemIndex": 12
+    },
+    {
+      "name": "anim:13",
+      "role": "anim",
+      "itemIndex": 13
+    },
+    {
+      "name": "anim:14",
+      "role": "anim",
+      "itemIndex": 14
+    },
+    {
+      "name": "anim:15",
+      "role": "anim",
+      "itemIndex": 15
+    },
+    {
+      "name": "anim:16",
+      "role": "anim",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:17",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:18",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    },
+    {
+      "name": "anim:20",
+      "role": "anim",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    },
+    {
+      "name": "anim:26",
+      "role": "anim",
+      "itemIndex": 26
+    },
+    {
+      "name": "anim:27",
+      "role": "anim",
+      "itemIndex": 27
+    },
+    {
+      "name": "anim:28",
+      "role": "anim",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    },
+    {
+      "name": "anim:30",
+      "role": "anim",
+      "itemIndex": 30
+    },
+    {
+      "name": "anim:31",
+      "role": "anim",
+      "itemIndex": 31
+    },
+    {
+      "name": "anim:32",
+      "role": "anim",
+      "itemIndex": 32
+    },
+    {
+      "name": "anim:33",
+      "role": "anim",
+      "itemIndex": 33
+    },
+    {
+      "name": "anim:34",
+      "role": "anim",
+      "itemIndex": 34
+    },
+    {
+      "name": "anim:35",
+      "role": "anim",
+      "itemIndex": 35
+    },
+    {
+      "name": "anim:36",
+      "role": "anim",
+      "itemIndex": 36
+    },
+    {
+      "name": "anim:37",
+      "role": "anim",
+      "itemIndex": 37
+    },
+    {
+      "name": "anim:38",
+      "role": "anim",
+      "itemIndex": 38
+    },
+    {
+      "name": "anim:39",
+      "role": "anim",
+      "itemIndex": 39
+    },
+    {
+      "name": "anim:40",
+      "role": "anim",
+      "itemIndex": 40
+    },
+    {
+      "name": "anim:41",
+      "role": "anim",
+      "itemIndex": 41
+    },
+    {
+      "name": "anim:42",
+      "role": "anim",
+      "itemIndex": 42
+    },
+    {
+      "name": "anim:43",
+      "role": "anim",
+      "itemIndex": 43
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:9",
+      "anim:10",
+      "anim:11",
+      "anim:12",
+      "anim:13",
+      "anim:14",
+      "anim:15",
+      "anim:16",
+      "anim:17",
+      "anim:18",
+      "anim:19",
+      "anim:20",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24",
+      "anim:25",
+      "anim:26",
+      "anim:27",
+      "anim:28",
+      "anim:29",
+      "anim:30",
+      "anim:31",
+      "anim:32",
+      "anim:33",
+      "anim:34",
+      "anim:35",
+      "anim:36",
+      "anim:37",
+      "anim:38",
+      "anim:39",
+      "anim:40",
+      "anim:41",
+      "anim:42",
+      "anim:43"
+    ],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": true
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "ruins-foliage",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 124986,
+      "exported": "custom:foliage",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "ruins-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 54,
+      "indexCount": 855,
+      "exported": "custom:fish",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 6,
+      "label": "ruins-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 77952,
+      "exported": "custom:water",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "ruins-particles",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 110,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "ruinsF.data.bin",
+    "bytes": 201056,
+    "entries": [
+      {
+        "name": "ruins-sim",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 112,
+        "height": 112,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "ruins-sim",
+        "offset": 0,
+        "byteLength": 200704
+      },
+      {
+        "name": "ruins-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "ruins-water",
+        "offset": 200704,
+        "byteLength": 128
+      },
+      {
+        "name": "ruins-wind",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "ruins-wind",
+        "offset": 200832,
+        "byteLength": 32
+      },
+      {
+        "name": "ruins-particles",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "ruins-particles",
+        "offset": 200864,
+        "byteLength": 192
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 43,
-    "vertices": 239699,
-    "triangles": 452893,
-    "skippedFloor": 1,
-    "glbBytes": 16051928
+    "nodes": 47,
+    "meshes": 47,
+    "materials": 15,
+    "vertices": 312461,
+    "uniqueVertices": 312461,
+    "triangles": 520826,
+    "roles": {
+      "floor": 1,
+      "item": 8,
+      "anim": 35,
+      "custom": 3
+    },
+    "glbBytes": 20063404,
+    "sidecarBytes": 201056
   }
 }

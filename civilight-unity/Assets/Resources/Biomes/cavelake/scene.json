@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "cavelake",
   "label": "동굴 속 깊은 호수",
   "category": "지하",
   "cube": true,
   "hint": "물 누르기 · 물결 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1,
     "base": 0.012,
     "targetY": 1.012,
     "pitch": 0.13,
     "distance": 8.4,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.88,
-    "maxDistance": 18.480000000000004,
+    "maxDistance": 18.48,
     "minPitch": 0.03,
     "maxPitch": 1.35
   },
@@ -34,95 +40,826 @@
   },
   "environment": {
     "skyTop": "#081420",
+    "skyTopLinear": [
+      0.002428,
+      0.006995,
+      0.014444
+    ],
     "skyHorizon": "#25313C",
+    "skyHorizonLinear": [
+      0.0185,
+      0.030713,
+      0.045186
+    ],
     "ground": "#080B0F",
+    "groundLinear": [
+      0.002428,
+      0.003347,
+      0.004777
+    ],
     "sunDir": [
       0.4,
       0.86,
       0.3
     ],
+    "sunDirNormalized": [
+      0.402096,
+      0.864507,
+      0.301572
+    ],
     "sunColor": "#DCE6F5",
+    "sunColorLinear": [
+      0.715694,
+      0.791298,
+      0.913099
+    ],
     "sunIntensity": 1.8,
-    "ambient": 0.9,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.9,
+    "ambientIsColor": false,
+    "softbox": 0.9,
+    "softboxDir": [
+      0.226132,
+      0.959219,
+      0.169599
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.02,
     "fogColor": "#10161E",
-    "softbox": 0.9
+    "fogColorLinear": [
+      0.005182,
+      0.008023,
+      0.012983
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.39999999999999997,
+        0.4,
+        0.5445,
+        0.465
+      ],
+      "end": [
+        0.4,
         0.5445,
         0.465
       ],
       "color": "#FFB35C",
+      "colorLinear": [
+        1,
+        0.450786,
+        0.107023
+      ],
       "intensity": 3,
       "radius": 1.25,
       "size": 0.02,
       "haze": 0.55,
-      "hazeRadius": 0.22
+      "hazeRadius": 0.22,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.3563623627708427,
+        0.356362,
         0.5029,
-        0.7794261315526729
+        0.779426
+      ],
+      "end": [
+        0.356362,
+        0.5029,
+        0.779426
       ],
       "color": "#FFA04A",
+      "colorLinear": [
+        1,
+        0.351533,
+        0.068478
+      ],
       "intensity": 1.2,
       "radius": 0.85,
       "size": 0.015,
       "haze": 0.45,
-      "hazeRadius": 0.16
+      "hazeRadius": 0.16,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.8,
-        0.5286776961274806,
+        0.528678,
+        0.92
+      ],
+      "end": [
+        -0.8,
+        0.528678,
         0.92
       ],
       "color": "#FFAA55",
+      "colorLinear": [
+        1,
+        0.401978,
+        0.090842
+      ],
       "intensity": 1,
       "radius": 0.8,
       "size": 0.015,
       "haze": 0.4,
-      "hazeRadius": 0.14
+      "hazeRadius": 0.14,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.5,
         1.262,
         -0.5
       ],
+      "end": [
+        -0.5,
+        1.262,
+        -0.5
+      ],
       "color": "#6E9CC4",
+      "colorLinear": [
+        0.155926,
+        0.332452,
+        0.552011
+      ],
       "intensity": 1.2,
       "radius": 1.5,
-      "size": 0.3
+      "size": 0.3,
+      "haze": 0,
+      "hazeRadius": 0.75,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 4,
       "type": "point",
+      "isLine": false,
       "position": [
         0.1,
         1.462,
         0.75
       ],
+      "end": [
+        0.1,
+        1.462,
+        0.75
+      ],
       "color": "#8FB4D8",
+      "colorLinear": [
+        0.274677,
+        0.456411,
+        0.686685
+      ],
       "intensity": 0.85,
       "radius": 1.35,
-      "size": 0.4
+      "size": 0.4,
+      "haze": 0,
+      "hazeRadius": 0.675,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 9
+    },
+    {
+      "key": "lamp",
+      "label": "랜턴 밝기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "fill",
+      "label": "보조광",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "glint",
+      "label": "반짝임",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 0.35
+    },
+    {
+      "key": "mirror",
+      "label": "수면 거울",
+      "isBool": false,
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "defaultValue": 1.8
+    },
+    {
+      "key": "reflection",
+      "label": "반사 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "flow",
+      "label": "강물 흐름",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수",
+      "isBool": false,
+      "min": 0,
+      "max": 5,
+      "step": 0.05,
+      "defaultValue": 1.9
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "ripple",
+      "label": "잔물결",
+      "isBool": false,
+      "min": 0,
+      "max": 0.04,
+      "step": 0.001,
+      "defaultValue": 0.008
+    },
+    {
+      "key": "glowworms",
+      "label": "반딧불이 벌레",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "drips",
+      "label": "물방울",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "CAVE_LAKE_PALETTE",
+    "hidden": false,
+    "hasDerive": true,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#2E8C98",
+        "linear": [
+          0.027321,
+          0.262251,
+          0.313989
+        ]
+      },
+      {
+        "key": "scat",
+        "color": "#0C3A3A",
+        "linear": [
+          0.003677,
+          0.042311,
+          0.042311
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#5A544C",
+        "linear": [
+          0.102242,
+          0.088656,
+          0.072272
+        ]
+      },
+      {
+        "key": "rockLight",
+        "color": "#7A7166",
+        "linear": [
+          0.194618,
+          0.165132,
+          0.132868
+        ]
+      },
+      {
+        "key": "wetRock",
+        "color": "#38332E",
+        "linear": [
+          0.039546,
+          0.033105,
+          0.027321
+        ]
+      },
+      {
+        "key": "roof",
+        "color": "#56504A",
+        "linear": [
+          0.093059,
+          0.08022,
+          0.068478
+        ]
+      },
+      {
+        "key": "calcite",
+        "color": "#D9C8A6",
+        "linear": [
+          0.693872,
+          0.57758,
+          0.381326
+        ]
+      },
+      {
+        "key": "ochre",
+        "color": "#B07A48",
+        "linear": [
+          0.434154,
+          0.194618,
+          0.064803
+        ]
+      },
+      {
+        "key": "bacon",
+        "color": "#9A5A32",
+        "linear": [
+          0.323143,
+          0.102242,
+          0.031896
+        ]
+      },
+      {
+        "key": "flow",
+        "color": "#CDAA7A",
+        "linear": [
+          0.610496,
+          0.401978,
+          0.194618
+        ]
+      },
+      {
+        "key": "gour",
+        "color": "#C9B48E",
+        "linear": [
+          0.584078,
+          0.456411,
+          0.270498
+        ]
+      },
+      {
+        "key": "gourPool",
+        "color": "#B9A37C",
+        "linear": [
+          0.48515,
+          0.366253,
+          0.201556
+        ]
+      },
+      {
+        "key": "sand",
+        "color": "#9C8868",
+        "linear": [
+          0.332452,
+          0.246201,
+          0.138432
+        ]
+      },
+      {
+        "key": "wetSand",
+        "color": "#6A5844",
+        "linear": [
+          0.144128,
+          0.097587,
+          0.057805
+        ]
+      },
+      {
+        "key": "mud",
+        "color": "#433628",
+        "linear": [
+          0.056128,
+          0.036889,
+          0.021219
+        ]
+      },
+      {
+        "key": "bed",
+        "color": "#5D5A50",
+        "linear": [
+          0.109462,
+          0.102242,
+          0.08022
+        ]
+      },
+      {
+        "key": "deepBed",
+        "color": "#26302E",
+        "linear": [
+          0.019382,
+          0.029557,
+          0.027321
+        ]
+      },
+      {
+        "key": "top",
+        "color": "#5E5A52",
+        "linear": [
+          0.111932,
+          0.102242,
+          0.084376
+        ]
+      },
+      {
+        "key": "moss",
+        "color": "#4A5436",
+        "linear": [
+          0.068478,
+          0.088656,
+          0.036889
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#7D766B",
+        "linear": [
+          0.205079,
+          0.181164,
+          0.147027
+        ]
+      },
+      {
+        "key": "cutBand",
+        "color": "#655F56",
+        "linear": [
+          0.130136,
+          0.114435,
+          0.093059
+        ]
+      },
+      {
+        "key": "wood",
+        "color": "#6E5640",
+        "linear": [
+          0.155926,
+          0.093059,
+          0.051269
+        ]
+      },
+      {
+        "key": "woodDark",
+        "color": "#3E3127",
+        "linear": [
+          0.048172,
+          0.030713,
+          0.020289
+        ]
+      },
+      {
+        "key": "boat",
+        "color": "#4F6E6A",
+        "linear": [
+          0.078187,
+          0.155926,
+          0.144128
+        ]
+      },
+      {
+        "key": "iron",
+        "color": "#2A2826",
+        "linear": [
+          0.023153,
+          0.021219,
+          0.019382
+        ]
+      },
+      {
+        "key": "rope",
+        "color": "#A89270",
+        "linear": [
+          0.391572,
+          0.287441,
+          0.162029
+        ]
+      },
+      {
+        "key": "lamp",
+        "color": "#FFB35C",
+        "linear": [
+          1,
+          0.450786,
+          0.107023
+        ]
+      },
+      {
+        "key": "glowworm",
+        "color": "#7DF2D2",
+        "linear": [
+          0.205079,
+          0.887923,
+          0.64448
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#040507",
+        "linear": [
+          0.001214,
+          0.001518,
+          0.002125
+        ]
+      }
+    ]
+  },
+  "animated": [
+    "anim:12",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:25"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "anim:12",
+      "role": "anim",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "item:14",
+      "role": "item",
+      "itemIndex": 14
+    },
+    {
+      "name": "item:15",
+      "role": "item",
+      "itemIndex": 15
+    },
+    {
+      "name": "item:16",
+      "role": "item",
+      "itemIndex": 16
+    },
+    {
+      "name": "item:17",
+      "role": "item",
+      "itemIndex": 17
+    },
+    {
+      "name": "item:18",
+      "role": "item",
+      "itemIndex": 18
+    },
+    {
+      "name": "item:19",
+      "role": "item",
+      "itemIndex": 19
+    },
+    {
+      "name": "item:20",
+      "role": "item",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:12",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24",
+      "anim:25"
+    ],
+    "materials": [],
+    "lights": [
+      0,
+      1,
+      2
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "cave-lake-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 169029,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "cavelake.data.bin",
+    "bytes": 256,
+    "entries": [
+      {
+        "name": "cave-lake",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cave-lake",
+        "offset": 0,
+        "byteLength": 256
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 25,
-    "vertices": 322884,
-    "triangles": 612228,
-    "skippedFloor": 1,
-    "glbBytes": 21594968
+    "nodes": 27,
+    "meshes": 23,
+    "materials": 17,
+    "vertices": 353491,
+    "uniqueVertices": 352843,
+    "triangles": 668573,
+    "roles": {
+      "floor": 1,
+      "item": 19,
+      "anim": 6,
+      "custom": 1
+    },
+    "glbBytes": 23571196,
+    "sidecarBytes": 256
   }
 }

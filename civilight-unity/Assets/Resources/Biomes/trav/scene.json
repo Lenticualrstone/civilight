@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "trav",
   "label": "트래버틴 테라스",
   "category": "자연",
   "cube": false,
   "hint": "웅덩이 누르기 · 물결 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.45,
     "base": 0.012,
     "targetY": 0.462,
     "pitch": 0.44,
     "distance": 6.7,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 4.6899999999999995,
-    "maxDistance": 14.740000000000002,
+    "minDistance": 4.69,
+    "maxDistance": 14.74,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -33,28 +39,524 @@
   },
   "environment": {
     "skyTop": "#0F2C4A",
+    "skyTopLinear": [
+      0.004777,
+      0.025187,
+      0.068478
+    ],
     "skyHorizon": "#557595",
+    "skyHorizonLinear": [
+      0.090842,
+      0.177888,
+      0.300544
+    ],
     "ground": "#0B1520",
+    "groundLinear": [
+      0.003347,
+      0.007499,
+      0.014444
+    ],
     "sunDir": [
-      -0.49742010582458684,
-      0.6963881481544215,
-      0.5173169100575703
+      -0.49742,
+      0.696388,
+      0.517317
+    ],
+    "sunDirNormalized": [
+      -0.49742,
+      0.696388,
+      0.517317
     ],
     "sunColor": "#FFF6EA",
+    "sunColorLinear": [
+      1,
+      0.921582,
+      0.822786
+    ],
     "sunIntensity": 3.1,
-    "ambient": 1.6,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.6,
+    "ambientIsColor": false,
+    "softbox": 1.3,
+    "softboxDir": [
+      -0.299873,
+      0.901562,
+      0.311868
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.02,
     "fogColor": "#1E3550",
-    "softbox": 1.3
+    "fogColorLinear": [
+      0.012983,
+      0.035601,
+      0.08022
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 11
+    },
+    {
+      "key": "steam",
+      "label": "김",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "flow",
+      "label": "물 흐름",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 0.7
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물빛 진하기",
+      "isBool": false,
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "defaultValue": 26
+    },
+    {
+      "key": "bump",
+      "label": "석회 결 깊이",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "drips",
+      "label": "석회 고드름",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "film",
+      "label": "흘러넘치는 물막",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "greenery",
+      "label": "나무·덤불",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "TRAVERTINE_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "calcite",
+        "color": "#F3F0E8",
+        "linear": [
+          0.896269,
+          0.871367,
+          0.806952
+        ]
+      },
+      {
+        "key": "cream",
+        "color": "#ECE5D6",
+        "linear": [
+          0.838799,
+          0.783538,
+          0.672443
+        ]
+      },
+      {
+        "key": "stain",
+        "color": "#D3CBBB",
+        "linear": [
+          0.651406,
+          0.597202,
+          0.496933
+        ]
+      },
+      {
+        "key": "algae",
+        "color": "#D8C39C",
+        "linear": [
+          0.686685,
+          0.545724,
+          0.332452
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#E2D6BE",
+        "linear": [
+          0.760525,
+          0.672443,
+          0.514918
+        ]
+      },
+      {
+        "key": "water",
+        "color": "#1FB2C8",
+        "linear": [
+          0.013702,
+          0.445201,
+          0.57758
+        ]
+      },
+      {
+        "key": "milk",
+        "color": "#A9E6EC",
+        "linear": [
+          0.396755,
+          0.791298,
+          0.838799
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#8C7A5C",
+        "linear": [
+          0.262251,
+          0.194618,
+          0.107023
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#7D8E53",
+        "linear": [
+          0.205079,
+          0.270498,
+          0.0865
+        ]
+      },
+      {
+        "key": "grassDry",
+        "color": "#A6A170",
+        "linear": [
+          0.381326,
+          0.3564,
+          0.162029
+        ]
+      },
+      {
+        "key": "leaf",
+        "color": "#4F6A3A",
+        "linear": [
+          0.078187,
+          0.144128,
+          0.042311
+        ]
+      },
+      {
+        "key": "leafDry",
+        "color": "#6E7F45",
+        "linear": [
+          0.155926,
+          0.212231,
+          0.059511
+        ]
+      },
+      {
+        "key": "bark",
+        "color": "#5C4A3A",
+        "linear": [
+          0.107023,
+          0.068478,
+          0.042311
+        ]
+      },
+      {
+        "key": "pine",
+        "color": "#355139",
+        "linear": [
+          0.035601,
+          0.082283,
+          0.040915
+        ]
+      },
+      {
+        "key": "steam",
+        "color": "#F4F7F8",
+        "linear": [
+          0.904661,
+          0.930111,
+          0.938686
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#0E1620",
+        "linear": [
+          0.004391,
+          0.008023,
+          0.014444
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "trav-rock",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 1382400,
+      "exported": "custom:rock",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 6,
+      "label": "trav-rock",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 40320,
+      "exported": "custom:rock:1",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "trav-pool",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 891498,
+      "exported": "custom:pool",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 8,
+      "label": "trav-film",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 266202,
+      "exported": "custom:film",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 9,
+      "label": "trav-steam",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 560,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "trav.data.bin",
+    "bytes": 400,
+    "entries": [
+      {
+        "name": "trav-rock",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "trav-rock",
+        "offset": 0,
+        "byteLength": 32
+      },
+      {
+        "name": "trav-pool",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "trav-pool",
+        "offset": 32,
+        "byteLength": 192
+      },
+      {
+        "name": "trav-film",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "trav-film",
+        "offset": 224,
+        "byteLength": 32
+      },
+      {
+        "name": "trav-steam",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "trav-steam",
+        "offset": 256,
+        "byteLength": 144
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 3,
-    "vertices": 380950,
-    "triangles": 696496,
-    "skippedFloor": 1,
-    "glbBytes": 25124668
+    "nodes": 8,
+    "meshes": 8,
+    "materials": 7,
+    "vertices": 837336,
+    "uniqueVertices": 837336,
+    "triangles": 1556638,
+    "roles": {
+      "floor": 1,
+      "item": 3,
+      "custom": 4
+    },
+    "glbBytes": 55536488,
+    "sidecarBytes": 400
   }
 }

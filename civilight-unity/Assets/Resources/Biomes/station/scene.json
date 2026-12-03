@@ -1,17 +1,23 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "station",
   "label": "우주정거장",
   "category": "외계",
   "cube": true,
   "hint": "누르기 · 자세 제어 분사 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1.1,
     "base": 0,
     "targetY": 1.1,
     "pitch": 0.36,
     "distance": 6.8,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 4.76,
     "maxDistance": 14.96,
     "minPitch": 0.08,
@@ -39,109 +45,581 @@
   },
   "environment": {
     "skyTop": "#000000",
+    "skyTopLinear": [
+      0,
+      0,
+      0
+    ],
     "skyHorizon": "#04070C",
+    "skyHorizonLinear": [
+      0.001214,
+      0.002125,
+      0.003677
+    ],
     "ground": "#2C5179",
+    "groundLinear": [
+      0.025187,
+      0.082283,
+      0.191202
+    ],
     "sunDir": [
       -0.62,
       0.4,
       0.68
     ],
+    "sunDirNormalized": [
+      -0.617903,
+      0.398647,
+      0.6777
+    ],
     "sunColor": "#FFF7EC",
+    "sunColorLinear": [
+      1,
+      0.930111,
+      0.838799
+    ],
     "sunIntensity": 4.6,
-    "ambient": 0.85,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.85,
+    "ambientIsColor": false,
+    "softbox": 0,
+    "softboxDir": [
+      -0.426099,
+      0.774621,
+      0.467334
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0,
-    "fogColor": null,
-    "softbox": 0
+    "fogColor": "#04070C",
+    "fogColorLinear": [
+      0.001214,
+      0.002125,
+      0.003677
+    ],
+    "fogColorIsDefault": true
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 1.1,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.85,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
-        -0.8799999999999999,
+        -0.88,
+        1.644,
+        -0.05
+      ],
+      "end": [
+        -0.88,
         1.644,
         -0.05
       ],
       "color": "#FF2A1E",
+      "colorLinear": [
+        1,
+        0.023153,
+        0.012983
+      ],
       "intensity": 0.05,
       "radius": 0.55,
       "size": 0.01,
       "haze": 0.9,
-      "hazeRadius": 0.1
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.8799999999999999,
+        0.88,
+        1.644,
+        -0.05
+      ],
+      "end": [
+        0.88,
         1.644,
         -0.05
       ],
       "color": "#2DFF6A",
+      "colorLinear": [
+        0.026241,
+        1,
+        0.144128
+      ],
       "intensity": 0,
       "radius": 0.55,
       "size": 0.01,
       "haze": 0.9,
-      "hazeRadius": 0.1
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.05,
         1.746,
         0
       ],
+      "end": [
+        -0.05,
+        1.746,
+        0
+      ],
       "color": "#FFFFFF",
+      "colorLinear": [
+        1,
+        1,
+        1
+      ],
       "intensity": 0.09,
       "radius": 0.55,
       "size": 0.01,
       "haze": 0.9,
-      "hazeRadius": 0.1
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.29399999499320983,
+        0.294,
         1.15,
-        0.5600000023841858
+        0.56
+      ],
+      "end": [
+        0.294,
+        1.15,
+        0.56
       ],
       "color": "#FFB066",
+      "colorLinear": [
+        1,
+        0.434154,
+        0.132868
+      ],
       "intensity": 0.0025,
       "radius": 0.2,
-      "size": 0.04
+      "size": 0.04,
+      "haze": 0,
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 4,
       "type": "point",
+      "isLine": false,
       "position": [
         0.2,
         1.154,
         0.11
       ],
+      "end": [
+        0.2,
+        1.154,
+        0.11
+      ],
       "color": "#FFB066",
+      "colorLinear": [
+        1,
+        0.434154,
+        0.132868
+      ],
       "intensity": 0.0011,
       "radius": 0.15,
-      "size": 0.03
+      "size": 0.03,
+      "haze": 0,
+      "hazeRadius": 0.075,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 5,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.5498907797783613,
-        1.3984003464505077,
-        0.5415815918147564
+        0.549891,
+        1.3984,
+        0.541582
+      ],
+      "end": [
+        0.549891,
+        1.3984,
+        0.541582
       ],
       "color": "#DDE8FF",
+      "colorLinear": [
+        0.723055,
+        0.806952,
+        1
+      ],
       "intensity": 0.008,
       "radius": 0.45,
       "size": 0.01,
       "haze": 0.25,
-      "hazeRadius": 0.04
+      "hazeRadius": 0.04,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 7
+    },
+    {
+      "key": "glow",
+      "label": "창·항법등 밝기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "spin",
+      "label": "행성 회전 속도",
+      "isBool": false,
+      "min": 0,
+      "max": 10,
+      "step": 0.1,
+      "defaultValue": 1
+    },
+    {
+      "key": "planet",
+      "label": "행성·우주 배경",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "stars",
+      "label": "별",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "astronaut",
+      "label": "우주비행사",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [
+    "anim:19",
+    "anim:20",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:27",
+    "anim:28",
+    "anim:29"
+  ],
+  "nodeIndex": [
+    {
+      "name": "item:0",
+      "role": "item",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "item:14",
+      "role": "item",
+      "itemIndex": 14
+    },
+    {
+      "name": "item:15",
+      "role": "item",
+      "itemIndex": 15
+    },
+    {
+      "name": "item:16",
+      "role": "item",
+      "itemIndex": 16
+    },
+    {
+      "name": "item:17",
+      "role": "item",
+      "itemIndex": 17
+    },
+    {
+      "name": "item:18",
+      "role": "item",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    },
+    {
+      "name": "anim:20",
+      "role": "anim",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "item:25",
+      "role": "item",
+      "itemIndex": 25
+    },
+    {
+      "name": "item:26",
+      "role": "item",
+      "itemIndex": 26
+    },
+    {
+      "name": "anim:27",
+      "role": "anim",
+      "itemIndex": 27
+    },
+    {
+      "name": "anim:28",
+      "role": "anim",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:19",
+      "anim:20",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24"
+    ],
+    "materials": [
+      "anim:27",
+      "anim:28",
+      "anim:29"
+    ],
+    "lights": [
+      0,
+      1,
+      2,
+      5
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 2,
+      "label": "space-backdrop",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less-equal",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 3
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 3,
+      "label": "space-stars",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less-equal",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 21600,
+      "exported": "custom:stars",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "station.data.bin",
+    "bytes": 192,
+    "entries": [
+      {
+        "name": "space-station",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "space-station",
+        "offset": 0,
+        "byteLength": 192
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 30,
-    "vertices": 538725,
-    "triangles": 713940,
-    "skippedFloor": 0,
-    "glbBytes": 32323300
+    "nodes": 31,
+    "meshes": 25,
+    "materials": 19,
+    "vertices": 553125,
+    "uniqueVertices": 384123,
+    "triangles": 721140,
+    "roles": {
+      "item": 21,
+      "anim": 9,
+      "custom": 1
+    },
+    "glbBytes": 24381084,
+    "sidecarBytes": 192
   }
 }

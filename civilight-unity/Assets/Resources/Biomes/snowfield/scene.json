@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "snowfield",
   "label": "빙원",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.3,
     "base": 0.012,
     "targetY": 0.312,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -31,28 +37,403 @@
   },
   "environment": {
     "skyTop": "#3A4654",
+    "skyTopLinear": [
+      0.042311,
+      0.061246,
+      0.088656
+    ],
     "skyHorizon": "#56626F",
+    "skyHorizonLinear": [
+      0.093059,
+      0.122139,
+      0.158961
+    ],
     "ground": "#4E5965",
+    "groundLinear": [
+      0.076185,
+      0.099899,
+      0.130136
+    ],
     "sunDir": [
-      -0.2599870009749187,
-      0.9299535034872093,
-      -0.2599870009749187
+      -0.259987,
+      0.929954,
+      -0.259987
+    ],
+    "sunDirNormalized": [
+      -0.259987,
+      0.929954,
+      -0.259987
     ],
     "sunColor": "#E6ECF4",
+    "sunColorLinear": [
+      0.791298,
+      0.838799,
+      0.904661
+    ],
     "sunIntensity": 1.75,
-    "ambient": 1.3,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.3,
+    "ambientIsColor": false,
+    "softbox": 0.9,
+    "softboxDir": [
+      -0.142469,
+      0.979492,
+      -0.142469
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.022,
     "fogColor": "#56626F",
-    "softbox": 0.9
+    "fogColorLinear": [
+      0.093059,
+      0.122139,
+      0.158961
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 4,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 4
+    },
+    {
+      "key": "blizzard",
+      "label": "눈보라",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "drift",
+      "label": "땅 날림눈",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "speed",
+      "label": "바람 속도",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "haze",
+      "label": "화이트아웃",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "iceDepth",
+      "label": "얼음 푸른 정도",
+      "isBool": false,
+      "min": 0.03,
+      "max": 0.6,
+      "step": 0.01,
+      "defaultValue": 0.2
+    },
+    {
+      "key": "ice",
+      "label": "얼음 능선·덩어리",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "SNOWFIELD_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "snow",
+        "color": "#E0E6EC",
+        "linear": [
+          0.745404,
+          0.791298,
+          0.838799
+        ]
+      },
+      {
+        "key": "crest",
+        "color": "#EBF0F4",
+        "linear": [
+          0.83077,
+          0.871367,
+          0.904661
+        ]
+      },
+      {
+        "key": "hollow",
+        "color": "#CBD6E1",
+        "linear": [
+          0.597202,
+          0.672443,
+          0.752942
+        ]
+      },
+      {
+        "key": "bank",
+        "color": "#DCE3EA",
+        "linear": [
+          0.715694,
+          0.768151,
+          0.822786
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#D2DCE6",
+        "linear": [
+          0.64448,
+          0.715694,
+          0.791298
+        ]
+      },
+      {
+        "key": "ice",
+        "color": "#B4E0F3",
+        "linear": [
+          0.456411,
+          0.745404,
+          0.896269
+        ]
+      },
+      {
+        "key": "iceDeep",
+        "color": "#3A95D4",
+        "linear": [
+          0.042311,
+          0.300544,
+          0.658375
+        ]
+      },
+      {
+        "key": "block",
+        "color": "#C6E6F5",
+        "linear": [
+          0.564712,
+          0.791298,
+          0.913099
+        ]
+      },
+      {
+        "key": "flake",
+        "color": "#F4F7FB",
+        "linear": [
+          0.904661,
+          0.930111,
+          0.964686
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#6E7B88",
+        "linear": [
+          0.155926,
+          0.198069,
+          0.246201
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 2,
+      "label": "snowfield-drift",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 5860,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 3,
+      "label": "snowfield-blizzard",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 24140,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "snowfield.data.bin",
+    "bytes": 227040,
+    "entries": [
+      {
+        "name": "snowfield-drift",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "snowfield-drift",
+        "offset": 0,
+        "byteLength": 80
+      },
+      {
+        "name": "snowfield-drift-hm",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "snowfield-drift-hm",
+        "offset": 80,
+        "byteLength": 133128
+      },
+      {
+        "name": "snowfield-drift-pt",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "snowfield-drift-pt",
+        "offset": 133216,
+        "byteLength": 93760
+      },
+      {
+        "name": "snowfield-blizzard",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "snowfield-blizzard",
+        "offset": 226976,
+        "byteLength": 64
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 4,
-    "vertices": 117868,
-    "triangles": 209356,
-    "skippedFloor": 1,
-    "glbBytes": 7705156
+    "nodes": 5,
+    "meshes": 5,
+    "materials": 5,
+    "vertices": 117872,
+    "uniqueVertices": 117872,
+    "triangles": 209358,
+    "roles": {
+      "floor": 1,
+      "item": 4
+    },
+    "glbBytes": 7707904,
+    "sidecarBytes": 227040
   }
 }

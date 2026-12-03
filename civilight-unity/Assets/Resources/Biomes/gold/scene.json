@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "gold",
   "label": "황금사막",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.26,
     "base": 0.012,
     "targetY": 0.272,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -33,28 +39,413 @@
   },
   "environment": {
     "skyTop": "#16223C",
+    "skyTopLinear": [
+      0.008023,
+      0.015996,
+      0.045186
+    ],
     "skyHorizon": "#4A3236",
+    "skyHorizonLinear": [
+      0.068478,
+      0.031896,
+      0.036889
+    ],
     "ground": "#120D0B",
+    "groundLinear": [
+      0.006049,
+      0.004025,
+      0.003347
+    ],
     "sunDir": [
-      -0.8068366490548788,
-      0.37820467924447443,
-      0.4538456150933693
+      -0.806837,
+      0.378205,
+      0.453846
+    ],
+    "sunDirNormalized": [
+      -0.806837,
+      0.378205,
+      0.453846
     ],
     "sunColor": "#FFDDB8",
+    "sunColorLinear": [
+      1,
+      0.723055,
+      0.47932
+    ],
     "sunIntensity": 5.2,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 0.8,
+    "softboxDir": [
+      -0.561873,
+      0.764466,
+      0.316054
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
     "fogColor": "#241B1F",
-    "softbox": 0.8
+    "fogColorLinear": [
+      0.017642,
+      0.01096,
+      0.013702
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "wind",
+      "label": "바람 방향",
+      "isBool": false,
+      "min": -3.14,
+      "max": 3.14,
+      "step": 0.01,
+      "defaultValue": -0.35
+    },
+    {
+      "key": "haze",
+      "label": "날리는 모래",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "sparkle",
+      "label": "모래 반짝임",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "subsurface",
+      "label": "모래 속 빛",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "ripples",
+      "label": "바람 물결무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "rocks",
+      "label": "사암 바위",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "DESERT_GOLD_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "sand",
+        "color": "#D9A86A",
+        "linear": [
+          0.693872,
+          0.391572,
+          0.144128
+        ]
+      },
+      {
+        "key": "sandDeep",
+        "color": "#CB9A5E",
+        "linear": [
+          0.597202,
+          0.323143,
+          0.111932
+        ]
+      },
+      {
+        "key": "sandHi",
+        "color": "#E2B677",
+        "linear": [
+          0.760525,
+          0.467784,
+          0.184475
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#B98C57",
+        "linear": [
+          0.48515,
+          0.262251,
+          0.095307
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#A45E3A",
+        "linear": [
+          0.371238,
+          0.111932,
+          0.042311
+        ]
+      },
+      {
+        "key": "rockLight",
+        "color": "#C98D5E",
+        "linear": [
+          0.584078,
+          0.266356,
+          0.111932
+        ]
+      },
+      {
+        "key": "rockDark",
+        "color": "#5E3527",
+        "linear": [
+          0.111932,
+          0.035601,
+          0.020289
+        ]
+      },
+      {
+        "key": "sss",
+        "color": "#FF8A3A",
+        "linear": [
+          1,
+          0.254152,
+          0.042311
+        ]
+      },
+      {
+        "key": "haze",
+        "color": "#E6B67C",
+        "linear": [
+          0.791298,
+          0.467784,
+          0.201556
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#15100D",
+        "linear": [
+          0.007499,
+          0.005182,
+          0.004025
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": false,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 2,
+      "label": "desert-gold-sand",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 884736,
+      "exported": "custom:sand",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 3,
+      "label": "desert-gold-wind",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 5110,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "gold.data.bin",
+    "bytes": 215088,
+    "entries": [
+      {
+        "name": "desert-gold",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "desert-gold",
+        "offset": 0,
+        "byteLength": 112
+      },
+      {
+        "name": "desert-gold-wind",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "desert-gold-wind",
+        "offset": 112,
+        "byteLength": 80
+      },
+      {
+        "name": "desert-gold-wind-hm",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "desert-gold-wind-hm",
+        "offset": 192,
+        "byteLength": 133128
+      },
+      {
+        "name": "desert-gold-wind-pt",
+        "kind": "storage",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "desert-gold-wind-pt",
+        "offset": 133328,
+        "byteLength": 81760
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 6,
-    "vertices": 168106,
-    "triangles": 329472,
-    "skippedFloor": 1,
-    "glbBytes": 11360196
+    "nodes": 8,
+    "meshes": 8,
+    "materials": 5,
+    "vertices": 316335,
+    "uniqueVertices": 316335,
+    "triangles": 624386,
+    "roles": {
+      "floor": 1,
+      "item": 6,
+      "custom": 1
+    },
+    "glbBytes": 21423956,
+    "sidecarBytes": 215088
   }
 }

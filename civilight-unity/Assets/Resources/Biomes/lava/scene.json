@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "lava",
   "label": "용암지대",
   "category": "자연",
   "cube": false,
   "hint": "누르기 · 용암 튀김 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.3,
     "base": 0.012,
     "targetY": 0.312,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -30,85 +36,579 @@
   },
   "environment": {
     "skyTop": "#1A1530",
+    "skyTopLinear": [
+      0.01033,
+      0.007499,
+      0.029557
+    ],
     "skyHorizon": "#5A3432",
+    "skyHorizonLinear": [
+      0.102242,
+      0.03434,
+      0.031896
+    ],
     "ground": "#120A08",
+    "groundLinear": [
+      0.006049,
+      0.003035,
+      0.002428
+    ],
     "sunDir": [
       -0.78,
       0.3,
       0.42
     ],
+    "sunDirNormalized": [
+      -0.83395,
+      0.32075,
+      0.44905
+    ],
     "sunColor": "#E89A6E",
+    "sunColorLinear": [
+      0.806952,
+      0.323143,
+      0.155926
+    ],
     "sunIntensity": 1.4,
-    "ambient": 0.8,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.8,
+    "ambientIsColor": false,
+    "softbox": 0.12,
+    "softboxDir": [
+      -0.597255,
+      0.734752,
+      0.321599
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
     "fogColor": "#2A2024",
-    "softbox": 0.12
+    "fogColorLinear": [
+      0.023153,
+      0.014444,
+      0.017642
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
-        -0.49000000000000005,
-        0.6839999999999999,
-        -0.49000000000000005
+        -0.49,
+        0.684,
+        -0.49
+      ],
+      "end": [
+        -0.49,
+        0.684,
+        -0.49
       ],
       "color": "#FF6A1E",
+      "colorLinear": [
+        1,
+        0.144128,
+        0.012983
+      ],
       "intensity": 0.992,
       "radius": 1.9,
       "size": 0.08,
       "haze": 0.25,
-      "hazeRadius": 0.4
+      "hazeRadius": 0.4,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.033976325031388685,
+        0.033976,
         0.585,
-        -0.020728059112403927
+        -0.020728
+      ],
+      "end": [
+        0.033976,
+        0.585,
+        -0.020728
       ],
       "color": "#FF7A26",
+      "colorLinear": [
+        1,
+        0.194618,
+        0.019382
+      ],
       "intensity": 0.496,
       "radius": 1.2,
       "size": 0.08,
       "haze": 0.15,
-      "hazeRadius": 0.25
+      "hazeRadius": 0.25,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.6102637845523501,
-        0.45999999999999996,
-        0.584605436212051
+        0.610264,
+        0.46,
+        0.584605
+      ],
+      "end": [
+        0.610264,
+        0.46,
+        0.584605
       ],
       "color": "#FF7020",
+      "colorLinear": [
+        1,
+        0.162029,
+        0.014444
+      ],
       "intensity": 0.279,
       "radius": 0.8,
       "size": 0.08,
       "haze": 0.2,
-      "hazeRadius": 0.18
+      "hazeRadius": 0.18,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.34,
-        0.513060627598554,
+        0.513061,
+        0.56
+      ],
+      "end": [
+        -0.34,
+        0.513061,
         0.56
       ],
       "color": "#FF7A2A",
+      "colorLinear": [
+        1,
+        0.194618,
+        0.023153
+      ],
       "intensity": 0.186,
       "radius": 0.7,
       "size": 0.08,
       "haze": 0.125,
-      "hazeRadius": 0.12
+      "hazeRadius": 0.12,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 4
+    },
+    {
+      "key": "flow",
+      "label": "용암 흐름",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "glow",
+      "label": "용암 빛",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "light",
+      "label": "빛 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.02,
+      "defaultValue": 0.62
+    },
+    {
+      "key": "haze",
+      "label": "빛 번짐",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "defaultValue": 0.25
+    },
+    {
+      "key": "plate",
+      "label": "껍질 조각 크기",
+      "isBool": false,
+      "min": 0.01,
+      "max": 0.1,
+      "step": 0.002,
+      "defaultValue": 0.034
+    },
+    {
+      "key": "fx",
+      "label": "연기·불티·증기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "shimmer",
+      "label": "열 아지랑이",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "LAVA_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "fresh",
+        "color": "#131218",
+        "linear": [
+          0.006512,
+          0.006049,
+          0.009134
+        ]
+      },
+      {
+        "key": "sheen",
+        "color": "#2A2833",
+        "linear": [
+          0.023153,
+          0.021219,
+          0.033105
+        ]
+      },
+      {
+        "key": "old",
+        "color": "#2B201C",
+        "linear": [
+          0.024158,
+          0.014444,
+          0.011612
+        ]
+      },
+      {
+        "key": "aa",
+        "color": "#1C1714",
+        "linear": [
+          0.011612,
+          0.008568,
+          0.006995
+        ]
+      },
+      {
+        "key": "aaRust",
+        "color": "#4A2B1E",
+        "linear": [
+          0.068478,
+          0.024158,
+          0.012983
+        ]
+      },
+      {
+        "key": "scorch",
+        "color": "#3A1912",
+        "linear": [
+          0.042311,
+          0.009721,
+          0.006049
+        ]
+      },
+      {
+        "key": "sulphur",
+        "color": "#E2C030",
+        "linear": [
+          0.760525,
+          0.527115,
+          0.029557
+        ]
+      },
+      {
+        "key": "sulphurDark",
+        "color": "#A8701C",
+        "linear": [
+          0.391572,
+          0.162029,
+          0.011612
+        ]
+      },
+      {
+        "key": "salt",
+        "color": "#C9C5B6",
+        "linear": [
+          0.584078,
+          0.55834,
+          0.467784
+        ]
+      },
+      {
+        "key": "cutBasalt",
+        "color": "#3A3736",
+        "linear": [
+          0.042311,
+          0.038204,
+          0.036889
+        ]
+      },
+      {
+        "key": "cutClinker",
+        "color": "#5A3428",
+        "linear": [
+          0.102242,
+          0.03434,
+          0.021219
+        ]
+      },
+      {
+        "key": "cutVesic",
+        "color": "#454040",
+        "linear": [
+          0.059511,
+          0.051269,
+          0.051269
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#0D0A0A",
+        "linear": [
+          0.004025,
+          0.003035,
+          0.003035
+        ]
+      },
+      {
+        "key": "lava",
+        "color": "#FF6A1A",
+        "linear": [
+          1,
+          0.144128,
+          0.01033
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "lava-terrain",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 614400,
+      "exported": "custom:terrain",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "lava-surface",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 124524,
+      "exported": "custom:surface",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 6,
+      "label": "lava-shimmer",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 21,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "lava-fx",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1800,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 1,
+  "sidecar": {
+    "file": "lava.data.bin",
+    "bytes": 368,
+    "entries": [
+      {
+        "name": "lava-u",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "lava-u",
+        "offset": 0,
+        "byteLength": 32
+      },
+      {
+        "name": "lava-fx",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "lava-fx",
+        "offset": 32,
+        "byteLength": 336
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 5,
-    "vertices": 529522,
-    "triangles": 419920,
-    "skippedFloor": 1,
-    "glbBytes": 28346196
+    "nodes": 9,
+    "meshes": 9,
+    "materials": 9,
+    "vertices": 675377,
+    "uniqueVertices": 675377,
+    "triangles": 707738,
+    "roles": {
+      "floor": 1,
+      "item": 6,
+      "custom": 2
+    },
+    "glbBytes": 38226156,
+    "sidecarBytes": 368
   }
 }

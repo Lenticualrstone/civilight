@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "uwcave",
   "label": "수중동굴",
   "category": "수중",
   "cube": true,
   "hint": "누르기 · 거품 / 바닥 누르기 · 실트 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1,
     "base": 0.012,
     "targetY": 1.012,
     "pitch": 0.34,
     "distance": 8.2,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 5.739999999999999,
+    "minDistance": 5.74,
     "maxDistance": 18.04,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -32,63 +38,627 @@
   },
   "environment": {
     "skyTop": "#0B1822",
+    "skyTopLinear": [
+      0.003347,
+      0.009134,
+      0.015996
+    ],
     "skyHorizon": "#3A4852",
+    "skyHorizonLinear": [
+      0.042311,
+      0.064803,
+      0.084376
+    ],
     "ground": "#0A0D11",
+    "groundLinear": [
+      0.003035,
+      0.004025,
+      0.005605
+    ],
     "sunDir": [
       0.24,
       0.94,
       -0.17
     ],
+    "sunDirNormalized": [
+      0.243671,
+      0.954376,
+      -0.1726
+    ],
     "sunColor": "#FFF3DC",
+    "sunColorLinear": [
+      1,
+      0.896269,
+      0.715694
+    ],
     "sunIntensity": 4.4,
-    "ambient": 0.78,
-    "fog": 0.02,
-    "fogColor": "#0E1A24",
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.78,
+    "ambientIsColor": false,
     "softbox": 0.95,
     "softboxDir": [
-      0.3,
-      0.55,
-      0.85
-    ]
+      0.284108,
+      0.520865,
+      0.804973
+    ],
+    "softboxDirIsDefault": false,
+    "fog": 0.02,
+    "fogColor": "#0E1A24",
+    "fogColorLinear": [
+      0.004391,
+      0.01033,
+      0.017642
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "line",
+      "isLine": true,
       "position": [
-        0.005106382978723359,
+        0.005106,
         1.762,
-        -0.1386170212765957
+        -0.138617
       ],
       "end": [
-        -0.39536314899567904,
-        0.23349433310025744,
-        0.14504889720527261
+        -0.395363,
+        0.233494,
+        0.145049
       ],
       "color": "#9FE6E2",
+      "colorLinear": [
+        0.346704,
+        0.791298,
+        0.760525
+      ],
       "intensity": 0.5,
       "radius": 0.95,
-      "size": 0.12
+      "size": 0.12,
+      "haze": 0,
+      "hazeRadius": 0.475,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
-        -0.39536314899567904,
-        0.3134943331002574,
-        0.14504889720527261
+        -0.395363,
+        0.313494,
+        0.145049
+      ],
+      "end": [
+        -0.395363,
+        0.313494,
+        0.145049
       ],
       "color": "#E4F4DE",
+      "colorLinear": [
+        0.775822,
+        0.904661,
+        0.730461
+      ],
       "intensity": 0.4,
       "radius": 0.85,
-      "size": 0.12
+      "size": 0.12,
+      "haze": 0,
+      "hazeRadius": 0.425,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "beam",
+      "label": "햇빛 기둥",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "darkness",
+      "label": "깊은 곳 어둠",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "defaultValue": 0.6
+    },
+    {
+      "key": "fish",
+      "label": "눈먼 물고기 수",
+      "isBool": false,
+      "min": 0,
+      "max": 16,
+      "step": 1,
+      "defaultValue": 6
+    },
+    {
+      "key": "halocline",
+      "label": "염분층 일렁임",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "motes",
+      "label": "떠다니는 입자",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "defaultValue": 0.55
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "ripple",
+      "label": "수면 잔물결",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "defaultValue": 0.25
+    },
+    {
+      "key": "guideLine",
+      "label": "가이드 라인",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "UNDERWATER_CAVE_PALETTE",
+    "hidden": false,
+    "hasDerive": true,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#5DBBD8",
+        "linear": [
+          0.109462,
+          0.496933,
+          0.686685
+        ]
+      },
+      {
+        "key": "scat",
+        "color": "#062A3E",
+        "linear": [
+          0.001821,
+          0.023153,
+          0.048172
+        ]
+      },
+      {
+        "key": "beam",
+        "color": "#DDF7F2",
+        "linear": [
+          0.723055,
+          0.930111,
+          0.887923
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#C2B79F",
+        "linear": [
+          0.539479,
+          0.473531,
+          0.346704
+        ]
+      },
+      {
+        "key": "rockDark",
+        "color": "#6E6554",
+        "linear": [
+          0.155926,
+          0.130136,
+          0.088656
+        ]
+      },
+      {
+        "key": "flow",
+        "color": "#DCCBA6",
+        "linear": [
+          0.715694,
+          0.597202,
+          0.381326
+        ]
+      },
+      {
+        "key": "flowOchre",
+        "color": "#B78E5E",
+        "linear": [
+          0.473531,
+          0.270498,
+          0.111932
+        ]
+      },
+      {
+        "key": "stain",
+        "color": "#4C463D",
+        "linear": [
+          0.072272,
+          0.061246,
+          0.046665
+        ]
+      },
+      {
+        "key": "silt",
+        "color": "#A99D88",
+        "linear": [
+          0.396755,
+          0.337164,
+          0.246201
+        ]
+      },
+      {
+        "key": "siltDark",
+        "color": "#7B725F",
+        "linear": [
+          0.198069,
+          0.168269,
+          0.114435
+        ]
+      },
+      {
+        "key": "top",
+        "color": "#9A968A",
+        "linear": [
+          0.323143,
+          0.304987,
+          0.254152
+        ]
+      },
+      {
+        "key": "moss",
+        "color": "#55603C",
+        "linear": [
+          0.090842,
+          0.116971,
+          0.045186
+        ]
+      },
+      {
+        "key": "litter",
+        "color": "#6E5A40",
+        "linear": [
+          0.155926,
+          0.102242,
+          0.051269
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#C4BEB0",
+        "linear": [
+          0.552011,
+          0.514918,
+          0.434154
+        ]
+      },
+      {
+        "key": "cutBand",
+        "color": "#A39C8C",
+        "linear": [
+          0.366253,
+          0.332452,
+          0.262251
+        ]
+      },
+      {
+        "key": "root",
+        "color": "#4A3A2A",
+        "linear": [
+          0.068478,
+          0.042311,
+          0.023153
+        ]
+      },
+      {
+        "key": "wood",
+        "color": "#6B5A45",
+        "linear": [
+          0.147027,
+          0.102242,
+          0.059511
+        ]
+      },
+      {
+        "key": "line",
+        "color": "#EDE6CC",
+        "linear": [
+          0.846873,
+          0.791298,
+          0.603827
+        ]
+      },
+      {
+        "key": "marker",
+        "color": "#1F2226",
+        "linear": [
+          0.013702,
+          0.015996,
+          0.019382
+        ]
+      },
+      {
+        "key": "fish",
+        "color": "#F0D6CF",
+        "linear": [
+          0.871367,
+          0.672443,
+          0.62396
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#0A1016",
+        "linear": [
+          0.003035,
+          0.005182,
+          0.008023
+        ]
+      }
+    ]
+  },
+  "animated": [
+    "anim:14",
+    "anim:15",
+    "anim:16",
+    "anim:17",
+    "anim:18",
+    "anim:19"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "anim:14",
+      "role": "anim",
+      "itemIndex": 14
+    },
+    {
+      "name": "anim:15",
+      "role": "anim",
+      "itemIndex": 15
+    },
+    {
+      "name": "anim:16",
+      "role": "anim",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:17",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:18",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:14",
+      "anim:15",
+      "anim:16",
+      "anim:17",
+      "anim:18",
+      "anim:19"
+    ],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "underwater-cave-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 18180,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "uwcave.data.bin",
+    "bytes": 1200,
+    "entries": [
+      {
+        "name": "underwater-cave",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "underwater-cave",
+        "offset": 0,
+        "byteLength": 1200
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 19,
-    "vertices": 388170,
-    "triangles": 693881,
-    "skippedFloor": 1,
-    "glbBytes": 25437140
+    "nodes": 21,
+    "meshes": 16,
+    "materials": 14,
+    "vertices": 392763,
+    "uniqueVertices": 390668,
+    "triangles": 699943,
+    "roles": {
+      "floor": 1,
+      "item": 13,
+      "anim": 6,
+      "custom": 1
+    },
+    "glbBytes": 25576500,
+    "sidecarBytes": 1200
   }
 }

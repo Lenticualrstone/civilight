@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "island",
   "label": "섬",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.3,
     "base": 0.012,
     "targetY": 0.312,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -31,27 +37,551 @@
   },
   "environment": {
     "skyTop": "#06182C",
+    "skyTopLinear": [
+      0.001821,
+      0.009134,
+      0.025187
+    ],
     "skyHorizon": "#2C4762",
+    "skyHorizonLinear": [
+      0.025187,
+      0.06301,
+      0.122139
+    ],
     "ground": "#08131F",
+    "groundLinear": [
+      0.002428,
+      0.006512,
+      0.013702
+    ],
     "sunDir": [
       0.55,
       0.85,
       0.45
     ],
+    "sunDirNormalized": [
+      0.496423,
+      0.767199,
+      0.406164
+    ],
     "sunColor": "#FFF4E6",
+    "sunColorLinear": [
+      1,
+      0.904661,
+      0.791298
+    ],
     "sunIntensity": 3.2,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 1.1,
+    "softboxDir": [
+      0.290487,
+      0.926893,
+      0.237671
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
-    "fogColor": "#13283F"
+    "fogColor": "#13283F",
+    "fogColorLinear": [
+      0.006512,
+      0.021219,
+      0.049707
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 11
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수(탁도)",
+      "isBool": false,
+      "min": 0,
+      "max": 2.85,
+      "step": 0.01,
+      "defaultValue": 0.95
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1.15
+    },
+    {
+      "key": "swell",
+      "label": "너울 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 0.012,
+      "step": 0.0001,
+      "defaultValue": 0.003
+    },
+    {
+      "key": "sway",
+      "label": "야자수 흔들림",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "palms",
+      "label": "야자수",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "ISLAND_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#2C8AC0",
+        "linear": [
+          0.025187,
+          0.254152,
+          0.527115
+        ]
+      },
+      {
+        "key": "shallow",
+        "color": "#3A8CC2",
+        "linear": [
+          0.042311,
+          0.262251,
+          0.539479
+        ]
+      },
+      {
+        "key": "foam",
+        "color": "#F2F4F1",
+        "linear": [
+          0.887923,
+          0.904661,
+          0.879622
+        ]
+      },
+      {
+        "key": "sand",
+        "color": "#DCCDAE",
+        "linear": [
+          0.715694,
+          0.610496,
+          0.423268
+        ]
+      },
+      {
+        "key": "wetSand",
+        "color": "#A39073",
+        "linear": [
+          0.366253,
+          0.278894,
+          0.171441
+        ]
+      },
+      {
+        "key": "seabed",
+        "color": "#B4AE9C",
+        "linear": [
+          0.456411,
+          0.423268,
+          0.332452
+        ]
+      },
+      {
+        "key": "deepBed",
+        "color": "#5F8296",
+        "linear": [
+          0.114435,
+          0.223228,
+          0.304987
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#6C6862",
+        "linear": [
+          0.14996,
+          0.138432,
+          0.122139
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#5E7F3E",
+        "linear": [
+          0.111932,
+          0.212231,
+          0.048172
+        ]
+      },
+      {
+        "key": "wood",
+        "color": "#8A6E52",
+        "linear": [
+          0.254152,
+          0.155926,
+          0.084376
+        ]
+      },
+      {
+        "key": "post",
+        "color": "#5B4836",
+        "linear": [
+          0.104616,
+          0.064803,
+          0.036889
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#B49D78",
+        "linear": [
+          0.456411,
+          0.337164,
+          0.187821
+        ]
+      },
+      {
+        "key": "grassDeep",
+        "color": "#45652E",
+        "linear": [
+          0.059511,
+          0.130136,
+          0.027321
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#7A6A4E",
+        "linear": [
+          0.194618,
+          0.144128,
+          0.076185
+        ]
+      },
+      {
+        "key": "trunk",
+        "color": "#8C7659",
+        "linear": [
+          0.262251,
+          0.181164,
+          0.099899
+        ]
+      },
+      {
+        "key": "trunkDark",
+        "color": "#5C4A38",
+        "linear": [
+          0.107023,
+          0.068478,
+          0.039546
+        ]
+      },
+      {
+        "key": "leaf",
+        "color": "#3F6A2C",
+        "linear": [
+          0.049707,
+          0.144128,
+          0.025187
+        ]
+      },
+      {
+        "key": "leafTip",
+        "color": "#7C9C47",
+        "linear": [
+          0.201556,
+          0.332452,
+          0.06301
+        ]
+      },
+      {
+        "key": "coconut",
+        "color": "#5A4A2E",
+        "linear": [
+          0.102242,
+          0.068478,
+          0.027321
+        ]
+      },
+      {
+        "key": "bush",
+        "color": "#3E6230",
+        "linear": [
+          0.048172,
+          0.122139,
+          0.029557
+        ]
+      }
+    ]
+  },
+  "animated": [
+    "anim:palm:0:trunk",
+    "anim:palm:0:fronds",
+    "anim:palm:0:coconuts",
+    "anim:palm:1:trunk",
+    "anim:palm:1:fronds",
+    "anim:palm:1:coconuts",
+    "anim:palm:2:trunk",
+    "anim:palm:2:fronds",
+    "anim:palm:2:coconuts"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "anim:palm:0:trunk",
+      "role": "anim",
+      "itemIndex": 11
+    },
+    {
+      "name": "anim:palm:0:fronds",
+      "role": "anim",
+      "itemIndex": 12
+    },
+    {
+      "name": "anim:palm:0:coconuts",
+      "role": "anim",
+      "itemIndex": 13
+    },
+    {
+      "name": "anim:palm:1:trunk",
+      "role": "anim",
+      "itemIndex": 14
+    },
+    {
+      "name": "anim:palm:1:fronds",
+      "role": "anim",
+      "itemIndex": 15
+    },
+    {
+      "name": "anim:palm:1:coconuts",
+      "role": "anim",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:palm:2:trunk",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:palm:2:fronds",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:palm:2:coconuts",
+      "role": "anim",
+      "itemIndex": 19
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:palm:0:trunk",
+      "anim:palm:0:fronds",
+      "anim:palm:0:coconuts",
+      "anim:palm:1:trunk",
+      "anim:palm:1:fronds",
+      "anim:palm:1:coconuts",
+      "anim:palm:2:trunk",
+      "anim:palm:2:fronds",
+      "anim:palm:2:coconuts"
+    ],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "island-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 77952,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "island.data.bin",
+    "bytes": 200832,
+    "entries": [
+      {
+        "name": "island-sim",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 112,
+        "height": 112,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "island-sim",
+        "offset": 0,
+        "byteLength": 200704
+      },
+      {
+        "name": "island-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "island-water",
+        "offset": 200704,
+        "byteLength": 128
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": true,
+    "meta": {
+      "palmParts": [
+        "trunk",
+        "fronds",
+        "coconuts"
+      ]
+    }
+  },
   "stats": {
-    "nodes": 19,
-    "vertices": 32786,
-    "triangles": 50704,
-    "skippedFloor": 1,
-    "glbBytes": 2082236
+    "nodes": 21,
+    "meshes": 21,
+    "materials": 9,
+    "vertices": 46455,
+    "uniqueVertices": 46455,
+    "triangles": 76690,
+    "roles": {
+      "floor": 1,
+      "item": 10,
+      "anim": 9,
+      "custom": 1
+    },
+    "glbBytes": 2994752,
+    "sidecarBytes": 200832
   }
 }

@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "cyber",
   "label": "사이버펑크 도시",
   "category": "인공",
   "cube": false,
   "hint": "누르기 · 신호 파동·경적 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.9,
     "base": 0.012,
     "targetY": 0.912,
     "pitch": 0.42,
     "distance": 6.6,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 4.619999999999999,
+    "minDistance": 4.62,
     "maxDistance": 14.52,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -31,28 +37,81 @@
   },
   "environment": {
     "skyTop": "#0C1F45",
+    "skyTopLinear": [
+      0.003677,
+      0.013702,
+      0.059511
+    ],
     "skyHorizon": "#5872AA",
+    "skyHorizonLinear": [
+      0.097587,
+      0.168269,
+      0.401978
+    ],
     "ground": "#0B1019",
+    "groundLinear": [
+      0.003347,
+      0.005182,
+      0.009721
+    ],
     "sunDir": [
       -0.85,
       0.28,
       0.08
     ],
+    "sunDirNormalized": [
+      -0.946022,
+      0.311631,
+      0.089037
+    ],
     "sunColor": "#F6C0B4",
+    "sunColorLinear": [
+      0.921582,
+      0.527115,
+      0.456411
+    ],
     "sunIntensity": 1.3,
-    "ambient": 1.7,
-    "fog": 0.028,
-    "fogColor": "#2C3858",
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.7,
+    "ambientIsColor": false,
     "softbox": 0.3,
     "softboxDir": [
-      0.4,
-      0.5,
-      0.75
-    ]
+      0.405616,
+      0.50702,
+      0.76053
+    ],
+    "softboxDirIsDefault": false,
+    "fog": 0.028,
+    "fogColor": "#2C3858",
+    "fogColorLinear": [
+      0.025187,
+      0.039546,
+      0.097587
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.6,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "line",
+      "isLine": true,
       "position": [
         -1.05,
         0.482,
@@ -64,12 +123,23 @@
         -0.095
       ],
       "color": "#FFB878",
+      "colorLinear": [
+        1,
+        0.47932,
+        0.187821
+      ],
       "intensity": 0.05,
       "radius": 0.22,
-      "size": 0.01
+      "size": 0.01,
+      "haze": 0,
+      "hazeRadius": 0.11,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "line",
+      "isLine": true,
       "position": [
         0.14,
         0.552,
@@ -81,68 +151,135 @@
         0.82
       ],
       "color": "#FFC890",
+      "colorLinear": [
+        1,
+        0.57758,
+        0.278894
+      ],
       "intensity": 0.05,
       "radius": 0.2,
-      "size": 0.01
+      "size": 0.01,
+      "haze": 0,
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.605,
-        0.7969999999999999,
+        0.797,
+        -0.47
+      ],
+      "end": [
+        -0.605,
+        0.797,
         -0.47
       ],
       "color": "#45DDF5",
+      "colorLinear": [
+        0.059511,
+        0.723055,
+        0.913099
+      ],
       "intensity": 0.06,
       "radius": 0.32,
       "size": 0.012,
       "haze": 0.25,
-      "hazeRadius": 0.08
+      "hazeRadius": 0.08,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.755,
         0.552,
         0.48
       ],
+      "end": [
+        -0.755,
+        0.552,
+        0.48
+      ],
       "color": "#F04AA8",
+      "colorLinear": [
+        0.871367,
+        0.068478,
+        0.391572
+      ],
       "intensity": 0.05,
       "radius": 0.32,
       "size": 0.012,
       "haze": 0,
-      "hazeRadius": 0.08
+      "hazeRadius": 0.08,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 4,
       "type": "point",
+      "isLine": false,
       "position": [
         0.47,
         0.492,
         0.88
       ],
+      "end": [
+        0.47,
+        0.492,
+        0.88
+      ],
       "color": "#FFB048",
+      "colorLinear": [
+        1,
+        0.434154,
+        0.064803
+      ],
       "intensity": 0.05,
       "radius": 0.32,
       "size": 0.012,
       "haze": 0,
-      "hazeRadius": 0.08
+      "hazeRadius": 0.08,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 5,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.235,
         0.697,
         -0.3
       ],
+      "end": [
+        -0.235,
+        0.697,
+        -0.3
+      ],
       "color": "#56D8FF",
+      "colorLinear": [
+        0.093059,
+        0.686685,
+        1
+      ],
       "intensity": 0.04,
       "radius": 0.32,
       "size": 0.012,
       "haze": 0.3,
-      "hazeRadius": 0.08
+      "hazeRadius": 0.08,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 6,
       "type": "line",
+      "isLine": true,
       "position": [
         -1.05,
         0.844,
@@ -154,30 +291,337 @@
         0.2
       ],
       "color": "#CFE4FF",
+      "colorLinear": [
+        0.62396,
+        0.775822,
+        1
+      ],
       "intensity": 0.012,
       "radius": 0.2,
-      "size": 0.01
+      "size": 0.01,
+      "haze": 0,
+      "hazeRadius": 0.1,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 7,
       "type": "point",
+      "isLine": false,
       "position": [
         0,
         0.452,
         0.2
       ],
+      "end": [
+        0,
+        0.452,
+        0.2
+      ],
       "color": "#FFF0D8",
+      "colorLinear": [
+        1,
+        0.871367,
+        0.686685
+      ],
       "intensity": 0,
       "radius": 0.3,
-      "size": 0.01
+      "size": 0.01,
+      "haze": 0,
+      "hazeRadius": 0.15,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 3
+    },
+    {
+      "key": "traffic",
+      "label": "차량·모노레일 양",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "steam",
+      "label": "증기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": true,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [
+      6
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 9,
+      "label": "cyber-glow",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 18060,
+      "exported": "custom:glow",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 10,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 10,
+      "indexCount": 2352,
+      "exported": "custom:vehicles",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 11,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 2,
+      "indexCount": 2388,
+      "exported": "custom:vehicles:1",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 12,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 2,
+      "indexCount": 2064,
+      "exported": "custom:vehicles:2",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 13,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 3,
+      "indexCount": 792,
+      "exported": "custom:vehicles:3",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 14,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 2,
+      "indexCount": 1968,
+      "exported": "custom:vehicles:4",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 15,
+      "label": "cyber-vehicles",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 2052,
+      "exported": "custom:vehicles:5",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 16,
+      "label": "cyber-holo",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 12,
+      "exported": "custom:holo",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 17,
+      "label": "cyber-particles",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 315,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "cyber.data.bin",
+    "bytes": 1904,
+    "entries": [
+      {
+        "name": "cyber-city",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cyber-city",
+        "offset": 0,
+        "byteLength": 1904
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 9,
-    "vertices": 397876,
-    "triangles": 346104,
-    "skippedFloor": 1,
-    "glbBytes": 21674060
+    "nodes": 18,
+    "meshes": 18,
+    "materials": 12,
+    "vertices": 413488,
+    "uniqueVertices": 413488,
+    "triangles": 356002,
+    "roles": {
+      "floor": 1,
+      "item": 9,
+      "custom": 8
+    },
+    "glbBytes": 22494232,
+    "sidecarBytes": 1904
   }
 }

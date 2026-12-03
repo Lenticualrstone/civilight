@@ -1,17 +1,23 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "basalt",
   "label": "주상절리 절벽",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.55,
     "base": 0.012,
     "targetY": 0.562,
     "pitch": 0.36,
     "distance": 7.4,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.18,
     "maxDistance": 16.28,
     "minPitch": 0.08,
@@ -33,28 +39,791 @@
   },
   "environment": {
     "skyTop": "#1C2833",
+    "skyTopLinear": [
+      0.011612,
+      0.021219,
+      0.033105
+    ],
     "skyHorizon": "#56636F",
+    "skyHorizonLinear": [
+      0.093059,
+      0.124772,
+      0.158961
+    ],
     "ground": "#141A20",
+    "groundLinear": [
+      0.006995,
+      0.01033,
+      0.014444
+    ],
     "sunDir": [
-      0.3522082237986393,
-      0.5534700659692904,
-      0.7547319081399414
+      0.352208,
+      0.55347,
+      0.754732
+    ],
+    "sunDirNormalized": [
+      0.352208,
+      0.55347,
+      0.754732
     ],
     "sunColor": "#E4ECF4",
+    "sunColorLinear": [
+      0.775822,
+      0.838799,
+      0.904661
+    ],
     "sunIntensity": 3.4,
-    "ambient": 1.35,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.35,
+    "ambientIsColor": false,
+    "softbox": 1,
+    "softboxDir": [
+      0.226047,
+      0.845146,
+      0.484387
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
     "fogColor": "#3A4652",
-    "softbox": 1
+    "fogColorLinear": [
+      0.042311,
+      0.061246,
+      0.084376
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 3,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 17
+    },
+    {
+      "key": "glass",
+      "label": "유리 기둥 비율",
+      "isBool": false,
+      "min": 0,
+      "max": 0.4,
+      "step": 0.01,
+      "defaultValue": 0.08
+    },
+    {
+      "key": "surf",
+      "label": "파도 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "spray",
+      "label": "물보라",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수(탁도)",
+      "isBool": false,
+      "min": 0,
+      "max": 3.3,
+      "step": 0.01,
+      "defaultValue": 1.1
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 0.7
+    },
+    {
+      "key": "swell",
+      "label": "너울 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 0.022,
+      "step": 0.0001,
+      "defaultValue": 0.0055
+    }
+  ],
+  "palette": {
+    "name": "BASALT_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#2A78A0",
+        "linear": [
+          0.023153,
+          0.187821,
+          0.351533
+        ]
+      },
+      {
+        "key": "shallow",
+        "color": "#3C8FA8",
+        "linear": [
+          0.045186,
+          0.274677,
+          0.391572
+        ]
+      },
+      {
+        "key": "foam",
+        "color": "#F4F6F6",
+        "linear": [
+          0.904661,
+          0.921582,
+          0.921582
+        ]
+      },
+      {
+        "key": "sand",
+        "color": "#3A3B40",
+        "linear": [
+          0.042311,
+          0.043735,
+          0.051269
+        ]
+      },
+      {
+        "key": "wetSand",
+        "color": "#2A2B30",
+        "linear": [
+          0.023153,
+          0.024158,
+          0.029557
+        ]
+      },
+      {
+        "key": "seabed",
+        "color": "#4E5560",
+        "linear": [
+          0.076185,
+          0.090842,
+          0.116971
+        ]
+      },
+      {
+        "key": "deepBed",
+        "color": "#2C4656",
+        "linear": [
+          0.025187,
+          0.061246,
+          0.093059
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#7C7F52",
+        "linear": [
+          0.201556,
+          0.212231,
+          0.084376
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#3A3C42",
+        "linear": [
+          0.042311,
+          0.045186,
+          0.05448
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#2B2D33",
+        "linear": [
+          0.024158,
+          0.026241,
+          0.033105
+        ]
+      },
+      {
+        "key": "basalt",
+        "color": "#3B3D44",
+        "linear": [
+          0.043735,
+          0.046665,
+          0.057805
+        ]
+      },
+      {
+        "key": "basaltTop",
+        "color": "#565961",
+        "linear": [
+          0.093059,
+          0.099899,
+          0.119538
+        ]
+      },
+      {
+        "key": "wet",
+        "color": "#24262B",
+        "linear": [
+          0.017642,
+          0.019382,
+          0.024158
+        ]
+      },
+      {
+        "key": "algae",
+        "color": "#3E4A33",
+        "linear": [
+          0.048172,
+          0.068478,
+          0.033105
+        ]
+      },
+      {
+        "key": "moss",
+        "color": "#55603F",
+        "linear": [
+          0.090842,
+          0.116971,
+          0.049707
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#4A4236",
+        "linear": [
+          0.068478,
+          0.05448,
+          0.036889
+        ]
+      },
+      {
+        "key": "grassDry",
+        "color": "#A69A6C",
+        "linear": [
+          0.381326,
+          0.323143,
+          0.14996
+        ]
+      },
+      {
+        "key": "grassDead",
+        "color": "#8A7A5E",
+        "linear": [
+          0.254152,
+          0.194618,
+          0.111932
+        ]
+      },
+      {
+        "key": "glass",
+        "color": "#D2FBF6",
+        "linear": [
+          0.64448,
+          0.964686,
+          0.921582
+        ]
+      },
+      {
+        "key": "glassDeep",
+        "color": "#38CFC6",
+        "linear": [
+          0.039546,
+          0.62396,
+          0.564712
+        ]
+      },
+      {
+        "key": "glassCore",
+        "color": "#2A8E8C",
+        "linear": [
+          0.023153,
+          0.270498,
+          0.262251
+        ]
+      },
+      {
+        "key": "spray",
+        "color": "#EEF3F5",
+        "linear": [
+          0.854993,
+          0.896269,
+          0.913099
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "item:14",
+      "role": "item",
+      "itemIndex": 14
+    },
+    {
+      "name": "item:15",
+      "role": "item",
+      "itemIndex": 15
+    },
+    {
+      "name": "item:16",
+      "role": "item",
+      "itemIndex": 16
+    },
+    {
+      "name": "item:17",
+      "role": "item",
+      "itemIndex": 17
+    },
+    {
+      "name": "item:18",
+      "role": "item",
+      "itemIndex": 18
+    },
+    {
+      "name": "item:19",
+      "role": "item",
+      "itemIndex": 19
+    },
+    {
+      "name": "item:20",
+      "role": "item",
+      "itemIndex": 20
+    },
+    {
+      "name": "item:21",
+      "role": "item",
+      "itemIndex": 21
+    },
+    {
+      "name": "item:22",
+      "role": "item",
+      "itemIndex": 22
+    },
+    {
+      "name": "item:23",
+      "role": "item",
+      "itemIndex": 23
+    },
+    {
+      "name": "item:24",
+      "role": "item",
+      "itemIndex": 24
+    },
+    {
+      "name": "item:25",
+      "role": "item",
+      "itemIndex": 25
+    },
+    {
+      "name": "item:26",
+      "role": "item",
+      "itemIndex": 26
+    },
+    {
+      "name": "item:27",
+      "role": "item",
+      "itemIndex": 27
+    },
+    {
+      "name": "item:28",
+      "role": "item",
+      "itemIndex": 28
+    },
+    {
+      "name": "item:29",
+      "role": "item",
+      "itemIndex": 29
+    },
+    {
+      "name": "item:30",
+      "role": "item",
+      "itemIndex": 30
+    },
+    {
+      "name": "item:31",
+      "role": "item",
+      "itemIndex": 31
+    },
+    {
+      "name": "item:32",
+      "role": "item",
+      "itemIndex": 32
+    },
+    {
+      "name": "item:33",
+      "role": "item",
+      "itemIndex": 33
+    },
+    {
+      "name": "item:34",
+      "role": "item",
+      "itemIndex": 34
+    },
+    {
+      "name": "item:35",
+      "role": "item",
+      "itemIndex": 35
+    },
+    {
+      "name": "item:36",
+      "role": "item",
+      "itemIndex": 36
+    },
+    {
+      "name": "item:37",
+      "role": "item",
+      "itemIndex": 37
+    },
+    {
+      "name": "item:38",
+      "role": "item",
+      "itemIndex": 38
+    },
+    {
+      "name": "item:39",
+      "role": "item",
+      "itemIndex": 39
+    },
+    {
+      "name": "item:40",
+      "role": "item",
+      "itemIndex": 40
+    },
+    {
+      "name": "item:41",
+      "role": "item",
+      "itemIndex": 41
+    },
+    {
+      "name": "item:42",
+      "role": "item",
+      "itemIndex": 42
+    },
+    {
+      "name": "item:43",
+      "role": "item",
+      "itemIndex": 43
+    },
+    {
+      "name": "item:44",
+      "role": "item",
+      "itemIndex": 44
+    },
+    {
+      "name": "item:45",
+      "role": "item",
+      "itemIndex": 45
+    },
+    {
+      "name": "item:46",
+      "role": "item",
+      "itemIndex": 46
+    },
+    {
+      "name": "item:47",
+      "role": "item",
+      "itemIndex": 47
+    },
+    {
+      "name": "item:48",
+      "role": "item",
+      "itemIndex": 48
+    },
+    {
+      "name": "item:49",
+      "role": "item",
+      "itemIndex": 49
+    },
+    {
+      "name": "item:50",
+      "role": "item",
+      "itemIndex": 50
+    },
+    {
+      "name": "item:51",
+      "role": "item",
+      "itemIndex": 51
+    },
+    {
+      "name": "item:52",
+      "role": "item",
+      "itemIndex": 52
+    },
+    {
+      "name": "item:53",
+      "role": "item",
+      "itemIndex": 53
+    },
+    {
+      "name": "item:54",
+      "role": "item",
+      "itemIndex": 54
+    },
+    {
+      "name": "item:55",
+      "role": "item",
+      "itemIndex": 55
+    },
+    {
+      "name": "item:56",
+      "role": "item",
+      "itemIndex": 56
+    },
+    {
+      "name": "item:57",
+      "role": "item",
+      "itemIndex": 57
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 3,
+      "label": "basalt-depth",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "front",
+      "instances": 1,
+      "indexCount": 18288,
+      "exported": "",
+      "skip": "depth-prepass"
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 4,
+      "label": "basalt-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 77952,
+      "exported": "custom:water",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 5,
+      "label": "basalt-spray",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 2000,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [
+    {
+      "vertices": 4068,
+      "triangles": 6096
+    }
+  ],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "basalt.data.bin",
+    "bytes": 201184,
+    "entries": [
+      {
+        "name": "basalt-sim",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 112,
+        "height": 112,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "basalt-sim",
+        "offset": 0,
+        "byteLength": 200704
+      },
+      {
+        "name": "basalt-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "basalt-water",
+        "offset": 200704,
+        "byteLength": 128
+      },
+      {
+        "name": "basalt-spray",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "basalt-spray",
+        "offset": 200832,
+        "byteLength": 352
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 57,
-    "vertices": 58160,
-    "triangles": 89884,
-    "skippedFloor": 1,
-    "glbBytes": 3739400
+    "nodes": 59,
+    "meshes": 59,
+    "materials": 59,
+    "vertices": 71829,
+    "uniqueVertices": 71829,
+    "triangles": 115870,
+    "roles": {
+      "floor": 1,
+      "item": 57,
+      "custom": 1
+    },
+    "glbBytes": 4672556,
+    "sidecarBytes": 201184
   }
 }

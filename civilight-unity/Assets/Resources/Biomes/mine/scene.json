@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "mine",
   "label": "버려진 광산",
   "category": "지하",
   "cube": true,
   "hint": "누르기 · 먼지·랜턴 흔들림 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 1,
     "base": 0.012,
     "targetY": 1.012,
     "pitch": 0.17,
     "distance": 8.8,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 6.16,
-    "maxDistance": 19.360000000000003,
+    "maxDistance": 19.36,
     "minPitch": 0.07,
     "maxPitch": 1.35
   },
@@ -33,81 +39,718 @@
   },
   "environment": {
     "skyTop": "#070A10",
+    "skyTopLinear": [
+      0.002125,
+      0.003035,
+      0.005182
+    ],
     "skyHorizon": "#262C37",
+    "skyHorizonLinear": [
+      0.019382,
+      0.025187,
+      0.038204
+    ],
     "ground": "#06070A",
+    "groundLinear": [
+      0.001821,
+      0.002125,
+      0.003035
+    ],
     "sunDir": [
       0.42,
       0.62,
       0.66
     ],
+    "sunDirNormalized": [
+      0.420758,
+      0.621119,
+      0.661191
+    ],
     "sunColor": "#C4CEE0",
+    "sunColorLinear": [
+      0.552011,
+      0.617207,
+      0.745404
+    ],
     "sunIntensity": 2.4,
-    "ambient": 0.85,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 0.85,
+    "ambientIsColor": false,
+    "softbox": 0.45,
+    "softboxDir": [
+      0.262048,
+      0.872789,
+      0.411789
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.025,
     "fogColor": "#0C0E12",
-    "softbox": 0.45
+    "fogColorLinear": [
+      0.003677,
+      0.004391,
+      0.006049
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
         0.1,
         1.2964,
         0.1
       ],
+      "end": [
+        0.1,
+        1.2964,
+        0.1
+      ],
       "color": "#FFB25E",
+      "colorLinear": [
+        1,
+        0.445201,
+        0.111932
+      ],
       "intensity": 1.45,
       "radius": 2.1,
       "size": 0.03,
       "haze": 0.35,
-      "hazeRadius": 0.4
+      "hazeRadius": 0.4,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
-        0.44000000000000006,
-        0.453825710316931,
-        -0.5394999999999999
+        0.44,
+        0.453826,
+        -0.5395
+      ],
+      "end": [
+        0.44,
+        0.453826,
+        -0.5395
       ],
       "color": "#FF9F4A",
+      "colorLinear": [
+        1,
+        0.346704,
+        0.068478
+      ],
       "intensity": 0.45,
       "radius": 1.3,
       "size": 0.03,
-      "haze": 0.24499999999999997,
-      "hazeRadius": 0.25
+      "haze": 0.245,
+      "hazeRadius": 0.25,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         0.22,
-        1.0350000000000001,
+        1.035,
+        0.19
+      ],
+      "end": [
+        0.22,
+        1.035,
         0.19
       ],
       "color": "#FFC870",
+      "colorLinear": [
+        1,
+        0.57758,
+        0.162029
+      ],
       "intensity": 0.22,
       "radius": 0.9,
-      "size": 0.12
+      "size": 0.12,
+      "haze": 0,
+      "hazeRadius": 0.45,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.62,
         0.922,
         -0.05
       ],
+      "end": [
+        -0.62,
+        0.922,
+        -0.05
+      ],
       "color": "#A9B8D2",
+      "colorLinear": [
+        0.396755,
+        0.47932,
+        0.64448
+      ],
       "intensity": 0.16,
       "radius": 1.1,
-      "size": 0.2
+      "size": 0.2,
+      "haze": 0,
+      "hazeRadius": 0.55,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 3
+    },
+    {
+      "key": "lantern",
+      "label": "랜턴 밝기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "flicker",
+      "label": "랜턴 깜빡임",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "haze",
+      "label": "빛 번짐",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "defaultValue": 0.35
+    },
+    {
+      "key": "dust",
+      "label": "먼지",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "rust",
+      "label": "녹",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "defaultValue": 0
+    },
+    {
+      "key": "webs",
+      "label": "거미줄",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "MINE_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "rock",
+        "color": "#3E3934",
+        "linear": [
+          0.048172,
+          0.040915,
+          0.03434
+        ]
+      },
+      {
+        "key": "rockLight",
+        "color": "#5B544B",
+        "linear": [
+          0.104616,
+          0.088656,
+          0.07036
+        ]
+      },
+      {
+        "key": "iron",
+        "color": "#6A4530",
+        "linear": [
+          0.144128,
+          0.059511,
+          0.029557
+        ]
+      },
+      {
+        "key": "quartz",
+        "color": "#B3AA95",
+        "linear": [
+          0.450786,
+          0.401978,
+          0.300544
+        ]
+      },
+      {
+        "key": "gold",
+        "color": "#D6A63A",
+        "linear": [
+          0.672443,
+          0.381326,
+          0.042311
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#4A4139",
+        "linear": [
+          0.068478,
+          0.052861,
+          0.040915
+        ]
+      },
+      {
+        "key": "dust",
+        "color": "#6B6152",
+        "linear": [
+          0.147027,
+          0.119538,
+          0.084376
+        ]
+      },
+      {
+        "key": "ballast",
+        "color": "#36302B",
+        "linear": [
+          0.036889,
+          0.029557,
+          0.024158
+        ]
+      },
+      {
+        "key": "soot",
+        "color": "#221E1B",
+        "linear": [
+          0.015996,
+          0.012983,
+          0.01096
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#5F574E",
+        "linear": [
+          0.114435,
+          0.095307,
+          0.076185
+        ]
+      },
+      {
+        "key": "top",
+        "color": "#6E675E",
+        "linear": [
+          0.155926,
+          0.135633,
+          0.111932
+        ]
+      },
+      {
+        "key": "lichen",
+        "color": "#7D7A52",
+        "linear": [
+          0.205079,
+          0.194618,
+          0.084376
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#6E6440",
+        "linear": [
+          0.155926,
+          0.127438,
+          0.051269
+        ]
+      },
+      {
+        "key": "woodA",
+        "color": "#5B4029",
+        "linear": [
+          0.104616,
+          0.051269,
+          0.022174
+        ]
+      },
+      {
+        "key": "woodB",
+        "color": "#7E5E3E",
+        "linear": [
+          0.208637,
+          0.111932,
+          0.048172
+        ]
+      },
+      {
+        "key": "woodGrey",
+        "color": "#77706A",
+        "linear": [
+          0.184475,
+          0.162029,
+          0.144128
+        ]
+      },
+      {
+        "key": "rust",
+        "color": "#6E3418",
+        "linear": [
+          0.155926,
+          0.03434,
+          0.009134
+        ]
+      },
+      {
+        "key": "rustDark",
+        "color": "#3C2015",
+        "linear": [
+          0.045186,
+          0.014444,
+          0.007499
+        ]
+      },
+      {
+        "key": "steel",
+        "color": "#3A3532",
+        "linear": [
+          0.042311,
+          0.035601,
+          0.031896
+        ]
+      },
+      {
+        "key": "paint",
+        "color": "#4A2620",
+        "linear": [
+          0.068478,
+          0.019382,
+          0.014444
+        ]
+      },
+      {
+        "key": "bone",
+        "color": "#B5A88E",
+        "linear": [
+          0.462077,
+          0.391572,
+          0.270498
+        ]
+      }
+    ]
+  },
+  "animated": [
+    "anim:25",
+    "anim:26",
+    "anim:29",
+    "anim:30"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "item:14",
+      "role": "item",
+      "itemIndex": 14
+    },
+    {
+      "name": "item:15",
+      "role": "item",
+      "itemIndex": 15
+    },
+    {
+      "name": "item:16",
+      "role": "item",
+      "itemIndex": 16
+    },
+    {
+      "name": "item:17",
+      "role": "item",
+      "itemIndex": 17
+    },
+    {
+      "name": "item:18",
+      "role": "item",
+      "itemIndex": 18
+    },
+    {
+      "name": "item:19",
+      "role": "item",
+      "itemIndex": 19
+    },
+    {
+      "name": "item:20",
+      "role": "item",
+      "itemIndex": 20
+    },
+    {
+      "name": "item:21",
+      "role": "item",
+      "itemIndex": 21
+    },
+    {
+      "name": "item:22",
+      "role": "item",
+      "itemIndex": 22
+    },
+    {
+      "name": "item:23",
+      "role": "item",
+      "itemIndex": 23
+    },
+    {
+      "name": "item:24",
+      "role": "item",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    },
+    {
+      "name": "anim:26",
+      "role": "anim",
+      "itemIndex": 26
+    },
+    {
+      "name": "item:27",
+      "role": "item",
+      "itemIndex": 27
+    },
+    {
+      "name": "item:28",
+      "role": "item",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    },
+    {
+      "name": "anim:30",
+      "role": "anim",
+      "itemIndex": 30
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [
+      "anim:25",
+      "anim:26",
+      "anim:29",
+      "anim:30"
+    ],
+    "lights": [
+      0,
+      1,
+      2
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 2,
+      "label": "mine-webs",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 5292,
+      "exported": "custom:webs",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 3,
+      "label": "mine-dust",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 2870,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "mine.data.bin",
+    "bytes": 144,
+    "entries": [
+      {
+        "name": "mine-dust",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mine-dust",
+        "offset": 0,
+        "byteLength": 144
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 30,
-    "vertices": 742457,
-    "triangles": 1006956,
-    "skippedFloor": 1,
-    "glbBytes": 44800700
+    "nodes": 32,
+    "meshes": 29,
+    "materials": 29,
+    "vertices": 743541,
+    "uniqueVertices": 741542,
+    "triangles": 1008722,
+    "roles": {
+      "floor": 1,
+      "item": 26,
+      "anim": 4,
+      "custom": 1
+    },
+    "glbBytes": 44746756,
+    "sidecarBytes": 144
   }
 }

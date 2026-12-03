@@ -1,17 +1,23 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "alienS",
   "label": "외계 바다 · 저층",
   "category": "외계",
   "cube": true,
   "hint": "누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.98,
     "base": 0.012,
     "targetY": 0.992,
     "pitch": 0.36,
     "distance": 8.6,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 6.02,
     "maxDistance": 18.92,
     "minPitch": 0.08,
@@ -31,54 +37,362 @@
   },
   "environment": {
     "skyTop": "#0A2E40",
+    "skyTopLinear": [
+      0.003035,
+      0.027321,
+      0.051269
+    ],
     "skyHorizon": "#3B7C90",
+    "skyHorizonLinear": [
+      0.043735,
+      0.201556,
+      0.278894
+    ],
     "ground": "#0A1C26",
+    "groundLinear": [
+      0.003035,
+      0.011612,
+      0.019382
+    ],
     "sunDir": [
       0.32,
       0.9,
       0.28
     ],
+    "sunDirNormalized": [
+      0.321482,
+      0.904169,
+      0.281297
+    ],
     "sunColor": "#FFF8EA",
+    "sunColorLinear": [
+      1,
+      0.938686,
+      0.822786
+    ],
     "sunIntensity": 3.4,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 1.1,
+    "softboxDir": [
+      0.177964,
+      0.971638,
+      0.155719
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.02,
-    "fogColor": "#174252"
+    "fogColor": "#174252",
+    "fogColorLinear": [
+      0.008568,
+      0.05448,
+      0.084376
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
         0.14,
-        0.22773063375311242,
+        0.227731,
+        0.32
+      ],
+      "end": [
+        0.14,
+        0.227731,
         0.32
       ],
       "color": "#5CF0FF",
+      "colorLinear": [
+        0.107023,
+        0.871367,
+        1
+      ],
       "intensity": 0.5,
       "radius": 0.7,
       "size": 0.05,
-      "_base": 0.5
+      "haze": 0,
+      "hazeRadius": 0.35,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.34,
-        0.22059569824081035,
+        0.220596,
+        0.52
+      ],
+      "end": [
+        -0.34,
+        0.220596,
         0.52
       ],
       "color": "#FF5CCB",
+      "colorLinear": [
+        1,
+        0.107023,
+        0.597202
+      ],
       "intensity": 0.5,
       "radius": 0.7,
       "size": 0.05,
-      "_base": 0.5
+      "haze": 0,
+      "hazeRadius": 0.35,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 23
+    },
+    {
+      "key": "fish",
+      "label": "물고기 양",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "glow",
+      "label": "발광",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [
+      0,
+      1
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 6,
+      "label": "alien-ocean-life",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 202005,
+      "exported": "custom:life",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 7,
+      "label": "alien-ocean-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 24,
+      "indexCount": 1944,
+      "exported": "custom:fish",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 8,
+      "label": "alien-ocean-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 6,
+      "indexCount": 1965,
+      "exported": "custom:fish:1",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 9,
+      "label": "alien-ocean-fish",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 22,
+      "indexCount": 1311,
+      "exported": "custom:fish:2",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 10,
+      "label": "alien-ocean-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 32832,
+      "exported": "custom:water",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 11,
+      "label": "alien-ocean-speck",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 2520,
+      "exported": "custom:speck",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "alienS.data.bin",
+    "bytes": 9280,
+    "entries": [
+      {
+        "name": "alien-ocean-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "alien-ocean-water",
+        "offset": 0,
+        "byteLength": 2176
+      },
+      {
+        "name": "alien-ocean-life",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "alien-ocean-life",
+        "offset": 2176,
+        "byteLength": 7104
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 3,
-    "vertices": 45771,
-    "triangles": 89600,
-    "skippedFloor": 1,
-    "glbBytes": 3094004
+    "nodes": 10,
+    "meshes": 10,
+    "materials": 8,
+    "vertices": 91585,
+    "uniqueVertices": 91585,
+    "triangles": 170461,
+    "roles": {
+      "floor": 1,
+      "item": 3,
+      "custom": 6
+    },
+    "glbBytes": 6092312,
+    "sidecarBytes": 9280
   }
 }

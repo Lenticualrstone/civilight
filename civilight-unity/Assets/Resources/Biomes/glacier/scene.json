@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "glacier",
   "label": "빙하",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.3,
     "base": 0.012,
     "targetY": 0.312,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -31,28 +37,1138 @@
   },
   "environment": {
     "skyTop": "#1E3F66",
+    "skyTopLinear": [
+      0.012983,
+      0.049707,
+      0.132868
+    ],
     "skyHorizon": "#86A7C8",
+    "skyHorizonLinear": [
+      0.238398,
+      0.386429,
+      0.57758
+    ],
     "ground": "#0C1A2A",
+    "groundLinear": [
+      0.003677,
+      0.01033,
+      0.023153
+    ],
     "sunDir": [
-      -0.8728715609439696,
-      0.4364357804719848,
-      -0.2182178902359924
+      -0.872872,
+      0.436436,
+      -0.218218
+    ],
+    "sunDirNormalized": [
+      -0.872872,
+      0.436436,
+      -0.218218
     ],
     "sunColor": "#FFE6CC",
+    "sunColorLinear": [
+      1,
+      0.791298,
+      0.603827
+    ],
     "sunIntensity": 3,
-    "ambient": 1.35,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.35,
+    "ambientIsColor": false,
+    "softbox": 0.9,
+    "softboxDir": [
+      -0.591224,
+      0.792848,
+      -0.147806
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.02,
     "fogColor": "#2A4562",
-    "softbox": 0.9
+    "fogColorLinear": [
+      0.023153,
+      0.059511,
+      0.122139
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 23
+    },
+    {
+      "key": "drift",
+      "label": "유빙 흐름",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수(탁도)",
+      "isBool": false,
+      "min": 0,
+      "max": 15,
+      "step": 0.01,
+      "defaultValue": 5
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 0.45
+    },
+    {
+      "key": "swell",
+      "label": "너울 세기",
+      "isBool": false,
+      "min": 0,
+      "max": 0.0064,
+      "step": 0.0001,
+      "defaultValue": 0.0016
+    },
+    {
+      "key": "iceDepth",
+      "label": "얼음 푸른 정도(작을수록 진함)",
+      "isBool": false,
+      "min": 0.03,
+      "max": 0.5,
+      "step": 0.01,
+      "defaultValue": 0.13
+    },
+    {
+      "key": "slush",
+      "label": "살얼음",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "GLACIER_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#12507E",
+        "linear": [
+          0.006049,
+          0.08022,
+          0.208637
+        ]
+      },
+      {
+        "key": "shallow",
+        "color": "#3C86BA",
+        "linear": [
+          0.045186,
+          0.238398,
+          0.491021
+        ]
+      },
+      {
+        "key": "foam",
+        "color": "#E6EEF3",
+        "linear": [
+          0.791298,
+          0.854993,
+          0.896269
+        ]
+      },
+      {
+        "key": "seabed",
+        "color": "#55697A",
+        "linear": [
+          0.090842,
+          0.141263,
+          0.194618
+        ]
+      },
+      {
+        "key": "deepBed",
+        "color": "#3A5064",
+        "linear": [
+          0.042311,
+          0.08022,
+          0.127438
+        ]
+      },
+      {
+        "key": "bedRock",
+        "color": "#3A4752",
+        "linear": [
+          0.042311,
+          0.06301,
+          0.084376
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#2F3B46",
+        "linear": [
+          0.028426,
+          0.043735,
+          0.061246
+        ]
+      },
+      {
+        "key": "ice",
+        "color": "#C4E6F6",
+        "linear": [
+          0.552011,
+          0.791298,
+          0.921582
+        ]
+      },
+      {
+        "key": "iceDeep",
+        "color": "#2A88CE",
+        "linear": [
+          0.023153,
+          0.246201,
+          0.617207
+        ]
+      },
+      {
+        "key": "iceTop",
+        "color": "#EAF2F7",
+        "linear": [
+          0.822786,
+          0.887923,
+          0.930111
+        ]
+      },
+      {
+        "key": "iceTopGrey",
+        "color": "#CFDEE8",
+        "linear": [
+          0.62396,
+          0.730461,
+          0.806952
+        ]
+      },
+      {
+        "key": "iceRim",
+        "color": "#C4E2F2",
+        "linear": [
+          0.552011,
+          0.760525,
+          0.887923
+        ]
+      },
+      {
+        "key": "iceSide",
+        "color": "#D8EAF4",
+        "linear": [
+          0.686685,
+          0.822786,
+          0.904661
+        ]
+      },
+      {
+        "key": "iceSideLow",
+        "color": "#78BCE4",
+        "linear": [
+          0.187821,
+          0.502886,
+          0.775822
+        ]
+      },
+      {
+        "key": "keel",
+        "color": "#4FA3D0",
+        "linear": [
+          0.078187,
+          0.366253,
+          0.630757
+        ]
+      },
+      {
+        "key": "keelDeep",
+        "color": "#1A5689",
+        "linear": [
+          0.01033,
+          0.093059,
+          0.250158
+        ]
+      },
+      {
+        "key": "snow",
+        "color": "#F2F5F8",
+        "linear": [
+          0.887923,
+          0.913099,
+          0.938686
+        ]
+      },
+      {
+        "key": "snowShade",
+        "color": "#C8D8E7",
+        "linear": [
+          0.57758,
+          0.686685,
+          0.799103
+        ]
+      },
+      {
+        "key": "pancake",
+        "color": "#DCE6EC",
+        "linear": [
+          0.715694,
+          0.791298,
+          0.838799
+        ]
+      },
+      {
+        "key": "pancakeRim",
+        "color": "#F3F7FA",
+        "linear": [
+          0.896269,
+          0.930111,
+          0.955973
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#09131F",
+        "linear": [
+          0.002732,
+          0.006512,
+          0.013702
+        ]
+      }
+    ]
+  },
+  "animated": [
+    "anim:7",
+    "anim:8",
+    "anim:9",
+    "anim:10",
+    "anim:11",
+    "anim:12",
+    "anim:13",
+    "anim:14",
+    "anim:15",
+    "anim:16",
+    "anim:17",
+    "anim:18",
+    "anim:19",
+    "anim:20",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:25",
+    "anim:26",
+    "anim:27",
+    "anim:28",
+    "anim:29",
+    "anim:30",
+    "anim:31",
+    "anim:32",
+    "anim:33",
+    "anim:34",
+    "anim:35",
+    "anim:36",
+    "anim:37",
+    "anim:38",
+    "anim:39",
+    "anim:40",
+    "anim:41",
+    "anim:42",
+    "anim:43",
+    "anim:44",
+    "anim:45",
+    "anim:46",
+    "anim:47",
+    "anim:48",
+    "anim:49",
+    "anim:50",
+    "anim:51",
+    "anim:52",
+    "anim:53",
+    "anim:54",
+    "anim:55",
+    "anim:56",
+    "anim:57",
+    "anim:58",
+    "anim:59",
+    "anim:60",
+    "anim:61",
+    "anim:62",
+    "anim:63",
+    "anim:64",
+    "anim:65",
+    "anim:66",
+    "anim:67",
+    "anim:68",
+    "anim:69",
+    "anim:70",
+    "anim:71",
+    "anim:72",
+    "anim:73",
+    "anim:74",
+    "anim:75",
+    "anim:76",
+    "anim:77",
+    "anim:78",
+    "anim:79",
+    "anim:80",
+    "anim:81",
+    "anim:82",
+    "anim:83",
+    "anim:84",
+    "anim:85",
+    "anim:86",
+    "anim:87",
+    "anim:88",
+    "anim:89",
+    "anim:90",
+    "anim:91",
+    "anim:92",
+    "anim:93",
+    "anim:94",
+    "anim:95",
+    "anim:96",
+    "anim:97",
+    "anim:98",
+    "anim:99",
+    "anim:100",
+    "anim:101",
+    "anim:102"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "anim:7",
+      "role": "anim",
+      "itemIndex": 7
+    },
+    {
+      "name": "anim:8",
+      "role": "anim",
+      "itemIndex": 8
+    },
+    {
+      "name": "anim:9",
+      "role": "anim",
+      "itemIndex": 9
+    },
+    {
+      "name": "anim:10",
+      "role": "anim",
+      "itemIndex": 10
+    },
+    {
+      "name": "anim:11",
+      "role": "anim",
+      "itemIndex": 11
+    },
+    {
+      "name": "anim:12",
+      "role": "anim",
+      "itemIndex": 12
+    },
+    {
+      "name": "anim:13",
+      "role": "anim",
+      "itemIndex": 13
+    },
+    {
+      "name": "anim:14",
+      "role": "anim",
+      "itemIndex": 14
+    },
+    {
+      "name": "anim:15",
+      "role": "anim",
+      "itemIndex": 15
+    },
+    {
+      "name": "anim:16",
+      "role": "anim",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:17",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:18",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    },
+    {
+      "name": "anim:20",
+      "role": "anim",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    },
+    {
+      "name": "anim:26",
+      "role": "anim",
+      "itemIndex": 26
+    },
+    {
+      "name": "anim:27",
+      "role": "anim",
+      "itemIndex": 27
+    },
+    {
+      "name": "anim:28",
+      "role": "anim",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    },
+    {
+      "name": "anim:30",
+      "role": "anim",
+      "itemIndex": 30
+    },
+    {
+      "name": "anim:31",
+      "role": "anim",
+      "itemIndex": 31
+    },
+    {
+      "name": "anim:32",
+      "role": "anim",
+      "itemIndex": 32
+    },
+    {
+      "name": "anim:33",
+      "role": "anim",
+      "itemIndex": 33
+    },
+    {
+      "name": "anim:34",
+      "role": "anim",
+      "itemIndex": 34
+    },
+    {
+      "name": "anim:35",
+      "role": "anim",
+      "itemIndex": 35
+    },
+    {
+      "name": "anim:36",
+      "role": "anim",
+      "itemIndex": 36
+    },
+    {
+      "name": "anim:37",
+      "role": "anim",
+      "itemIndex": 37
+    },
+    {
+      "name": "anim:38",
+      "role": "anim",
+      "itemIndex": 38
+    },
+    {
+      "name": "anim:39",
+      "role": "anim",
+      "itemIndex": 39
+    },
+    {
+      "name": "anim:40",
+      "role": "anim",
+      "itemIndex": 40
+    },
+    {
+      "name": "anim:41",
+      "role": "anim",
+      "itemIndex": 41
+    },
+    {
+      "name": "anim:42",
+      "role": "anim",
+      "itemIndex": 42
+    },
+    {
+      "name": "anim:43",
+      "role": "anim",
+      "itemIndex": 43
+    },
+    {
+      "name": "anim:44",
+      "role": "anim",
+      "itemIndex": 44
+    },
+    {
+      "name": "anim:45",
+      "role": "anim",
+      "itemIndex": 45
+    },
+    {
+      "name": "anim:46",
+      "role": "anim",
+      "itemIndex": 46
+    },
+    {
+      "name": "anim:47",
+      "role": "anim",
+      "itemIndex": 47
+    },
+    {
+      "name": "anim:48",
+      "role": "anim",
+      "itemIndex": 48
+    },
+    {
+      "name": "anim:49",
+      "role": "anim",
+      "itemIndex": 49
+    },
+    {
+      "name": "anim:50",
+      "role": "anim",
+      "itemIndex": 50
+    },
+    {
+      "name": "anim:51",
+      "role": "anim",
+      "itemIndex": 51
+    },
+    {
+      "name": "anim:52",
+      "role": "anim",
+      "itemIndex": 52
+    },
+    {
+      "name": "anim:53",
+      "role": "anim",
+      "itemIndex": 53
+    },
+    {
+      "name": "anim:54",
+      "role": "anim",
+      "itemIndex": 54
+    },
+    {
+      "name": "anim:55",
+      "role": "anim",
+      "itemIndex": 55
+    },
+    {
+      "name": "anim:56",
+      "role": "anim",
+      "itemIndex": 56
+    },
+    {
+      "name": "anim:57",
+      "role": "anim",
+      "itemIndex": 57
+    },
+    {
+      "name": "anim:58",
+      "role": "anim",
+      "itemIndex": 58
+    },
+    {
+      "name": "anim:59",
+      "role": "anim",
+      "itemIndex": 59
+    },
+    {
+      "name": "anim:60",
+      "role": "anim",
+      "itemIndex": 60
+    },
+    {
+      "name": "anim:61",
+      "role": "anim",
+      "itemIndex": 61
+    },
+    {
+      "name": "anim:62",
+      "role": "anim",
+      "itemIndex": 62
+    },
+    {
+      "name": "anim:63",
+      "role": "anim",
+      "itemIndex": 63
+    },
+    {
+      "name": "anim:64",
+      "role": "anim",
+      "itemIndex": 64
+    },
+    {
+      "name": "anim:65",
+      "role": "anim",
+      "itemIndex": 65
+    },
+    {
+      "name": "anim:66",
+      "role": "anim",
+      "itemIndex": 66
+    },
+    {
+      "name": "anim:67",
+      "role": "anim",
+      "itemIndex": 67
+    },
+    {
+      "name": "anim:68",
+      "role": "anim",
+      "itemIndex": 68
+    },
+    {
+      "name": "anim:69",
+      "role": "anim",
+      "itemIndex": 69
+    },
+    {
+      "name": "anim:70",
+      "role": "anim",
+      "itemIndex": 70
+    },
+    {
+      "name": "anim:71",
+      "role": "anim",
+      "itemIndex": 71
+    },
+    {
+      "name": "anim:72",
+      "role": "anim",
+      "itemIndex": 72
+    },
+    {
+      "name": "anim:73",
+      "role": "anim",
+      "itemIndex": 73
+    },
+    {
+      "name": "anim:74",
+      "role": "anim",
+      "itemIndex": 74
+    },
+    {
+      "name": "anim:75",
+      "role": "anim",
+      "itemIndex": 75
+    },
+    {
+      "name": "anim:76",
+      "role": "anim",
+      "itemIndex": 76
+    },
+    {
+      "name": "anim:77",
+      "role": "anim",
+      "itemIndex": 77
+    },
+    {
+      "name": "anim:78",
+      "role": "anim",
+      "itemIndex": 78
+    },
+    {
+      "name": "anim:79",
+      "role": "anim",
+      "itemIndex": 79
+    },
+    {
+      "name": "anim:80",
+      "role": "anim",
+      "itemIndex": 80
+    },
+    {
+      "name": "anim:81",
+      "role": "anim",
+      "itemIndex": 81
+    },
+    {
+      "name": "anim:82",
+      "role": "anim",
+      "itemIndex": 82
+    },
+    {
+      "name": "anim:83",
+      "role": "anim",
+      "itemIndex": 83
+    },
+    {
+      "name": "anim:84",
+      "role": "anim",
+      "itemIndex": 84
+    },
+    {
+      "name": "anim:85",
+      "role": "anim",
+      "itemIndex": 85
+    },
+    {
+      "name": "anim:86",
+      "role": "anim",
+      "itemIndex": 86
+    },
+    {
+      "name": "anim:87",
+      "role": "anim",
+      "itemIndex": 87
+    },
+    {
+      "name": "anim:88",
+      "role": "anim",
+      "itemIndex": 88
+    },
+    {
+      "name": "anim:89",
+      "role": "anim",
+      "itemIndex": 89
+    },
+    {
+      "name": "anim:90",
+      "role": "anim",
+      "itemIndex": 90
+    },
+    {
+      "name": "anim:91",
+      "role": "anim",
+      "itemIndex": 91
+    },
+    {
+      "name": "anim:92",
+      "role": "anim",
+      "itemIndex": 92
+    },
+    {
+      "name": "anim:93",
+      "role": "anim",
+      "itemIndex": 93
+    },
+    {
+      "name": "anim:94",
+      "role": "anim",
+      "itemIndex": 94
+    },
+    {
+      "name": "anim:95",
+      "role": "anim",
+      "itemIndex": 95
+    },
+    {
+      "name": "anim:96",
+      "role": "anim",
+      "itemIndex": 96
+    },
+    {
+      "name": "anim:97",
+      "role": "anim",
+      "itemIndex": 97
+    },
+    {
+      "name": "anim:98",
+      "role": "anim",
+      "itemIndex": 98
+    },
+    {
+      "name": "anim:99",
+      "role": "anim",
+      "itemIndex": 99
+    },
+    {
+      "name": "anim:100",
+      "role": "anim",
+      "itemIndex": 100
+    },
+    {
+      "name": "anim:101",
+      "role": "anim",
+      "itemIndex": 101
+    },
+    {
+      "name": "anim:102",
+      "role": "anim",
+      "itemIndex": 102
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:7",
+      "anim:8",
+      "anim:9",
+      "anim:10",
+      "anim:11",
+      "anim:12",
+      "anim:13",
+      "anim:14",
+      "anim:15",
+      "anim:16",
+      "anim:17",
+      "anim:18",
+      "anim:19",
+      "anim:20",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24",
+      "anim:25",
+      "anim:26",
+      "anim:27",
+      "anim:28",
+      "anim:29",
+      "anim:30",
+      "anim:31",
+      "anim:32",
+      "anim:33",
+      "anim:34",
+      "anim:35",
+      "anim:36",
+      "anim:37",
+      "anim:38",
+      "anim:39",
+      "anim:40",
+      "anim:41",
+      "anim:42",
+      "anim:43",
+      "anim:44",
+      "anim:45",
+      "anim:46",
+      "anim:47",
+      "anim:48",
+      "anim:49",
+      "anim:50",
+      "anim:51",
+      "anim:52",
+      "anim:53",
+      "anim:54",
+      "anim:55",
+      "anim:56",
+      "anim:57",
+      "anim:58",
+      "anim:59",
+      "anim:60",
+      "anim:61",
+      "anim:62",
+      "anim:63",
+      "anim:64",
+      "anim:65",
+      "anim:66",
+      "anim:67",
+      "anim:68",
+      "anim:69",
+      "anim:70",
+      "anim:71",
+      "anim:72",
+      "anim:73",
+      "anim:74",
+      "anim:75",
+      "anim:76",
+      "anim:77",
+      "anim:78",
+      "anim:79",
+      "anim:80",
+      "anim:81",
+      "anim:82",
+      "anim:83",
+      "anim:84",
+      "anim:85",
+      "anim:86",
+      "anim:87",
+      "anim:88",
+      "anim:89",
+      "anim:90",
+      "anim:91",
+      "anim:92",
+      "anim:93",
+      "anim:94",
+      "anim:95",
+      "anim:96",
+      "anim:97",
+      "anim:98",
+      "anim:99",
+      "anim:100",
+      "anim:101",
+      "anim:102"
+    ],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "glacier-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 77952,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "glacier.data.bin",
+    "bytes": 128,
+    "entries": [
+      {
+        "name": "glacier-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "glacier-water",
+        "offset": 0,
+        "byteLength": 128
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 102,
-    "vertices": 439170,
-    "triangles": 663219,
-    "skippedFloor": 1,
-    "glbBytes": 27450956
+    "nodes": 104,
+    "meshes": 104,
+    "materials": 10,
+    "vertices": 452839,
+    "uniqueVertices": 452839,
+    "triangles": 689205,
+    "roles": {
+      "floor": 1,
+      "item": 6,
+      "anim": 96,
+      "custom": 1
+    },
+    "glbBytes": 28323556,
+    "sidecarBytes": 128
   }
 }

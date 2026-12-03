@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "river",
   "label": "강",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.22,
     "base": 0.012,
     "targetY": 0.232,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -33,27 +39,448 @@
   },
   "environment": {
     "skyTop": "#06182C",
+    "skyTopLinear": [
+      0.001821,
+      0.009134,
+      0.025187
+    ],
     "skyHorizon": "#2C4762",
+    "skyHorizonLinear": [
+      0.025187,
+      0.06301,
+      0.122139
+    ],
     "ground": "#08131F",
+    "groundLinear": [
+      0.002428,
+      0.006512,
+      0.013702
+    ],
     "sunDir": [
       0.55,
       0.85,
       0.45
     ],
+    "sunDirNormalized": [
+      0.496423,
+      0.767199,
+      0.406164
+    ],
     "sunColor": "#FFF4E6",
+    "sunColorLinear": [
+      1,
+      0.904661,
+      0.791298
+    ],
     "sunIntensity": 3.2,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 1.1,
+    "softboxDir": [
+      0.290487,
+      0.926893,
+      0.237671
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
-    "fogColor": "#13283F"
+    "fogColor": "#13283F",
+    "fogColorLinear": [
+      0.006512,
+      0.021219,
+      0.049707
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "flow",
+      "label": "물살 빠르기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "ripples",
+      "label": "잔물결",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "foam",
+      "label": "거품",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.01,
+      "defaultValue": 0.9
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1.1
+    },
+    {
+      "key": "bridge",
+      "label": "다리",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "grass",
+      "label": "풀",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "RIVER_PALETTE",
+    "hidden": false,
+    "hasDerive": true,
+    "entries": [
+      {
+        "key": "water",
+        "color": "#2D8CB8",
+        "linear": [
+          0.026241,
+          0.262251,
+          0.47932
+        ]
+      },
+      {
+        "key": "shallow",
+        "color": "#43A3B6",
+        "linear": [
+          0.056128,
+          0.366253,
+          0.467784
+        ]
+      },
+      {
+        "key": "foam",
+        "color": "#F2F4F1",
+        "linear": [
+          0.887923,
+          0.904661,
+          0.879622
+        ]
+      },
+      {
+        "key": "grass",
+        "color": "#7E9A5A",
+        "linear": [
+          0.208637,
+          0.323143,
+          0.102242
+        ]
+      },
+      {
+        "key": "grassDry",
+        "color": "#A3A86A",
+        "linear": [
+          0.366253,
+          0.391572,
+          0.144128
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#8A7456",
+        "linear": [
+          0.254152,
+          0.174647,
+          0.093059
+        ]
+      },
+      {
+        "key": "wet",
+        "color": "#6A5A46",
+        "linear": [
+          0.144128,
+          0.102242,
+          0.061246
+        ]
+      },
+      {
+        "key": "bed",
+        "color": "#A89A80",
+        "linear": [
+          0.391572,
+          0.323143,
+          0.215861
+        ]
+      },
+      {
+        "key": "deepBed",
+        "color": "#73808A",
+        "linear": [
+          0.171441,
+          0.215861,
+          0.254152
+        ]
+      },
+      {
+        "key": "pebble",
+        "color": "#9C978E",
+        "linear": [
+          0.332452,
+          0.309469,
+          0.270498
+        ]
+      },
+      {
+        "key": "rock",
+        "color": "#6F6B65",
+        "linear": [
+          0.158961,
+          0.147027,
+          0.130136
+        ]
+      },
+      {
+        "key": "wood",
+        "color": "#8A6E52",
+        "linear": [
+          0.254152,
+          0.155926,
+          0.084376
+        ]
+      },
+      {
+        "key": "post",
+        "color": "#5B4836",
+        "linear": [
+          0.104616,
+          0.064803,
+          0.036889
+        ]
+      },
+      {
+        "key": "stone",
+        "color": "#8C8780",
+        "linear": [
+          0.262251,
+          0.242281,
+          0.215861
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#7C6750",
+        "linear": [
+          0.201556,
+          0.135633,
+          0.08022
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "river-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 31590,
+      "exported": "custom:water",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "river.data.bin",
+    "bytes": 589952,
+    "entries": [
+      {
+        "name": "river-data",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 192,
+        "height": 192,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "river-data",
+        "offset": 0,
+        "byteLength": 589824
+      },
+      {
+        "name": "river-water",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "river-water",
+        "offset": 589824,
+        "byteLength": 128
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 11,
-    "vertices": 49345,
-    "triangles": 78154,
-    "skippedFloor": 1,
-    "glbBytes": 3127384
+    "nodes": 13,
+    "meshes": 13,
+    "materials": 10,
+    "vertices": 71526,
+    "uniqueVertices": 71526,
+    "triangles": 88686,
+    "roles": {
+      "floor": 1,
+      "item": 11,
+      "custom": 1
+    },
+    "glbBytes": 4233448,
+    "sidecarBytes": 589952
   }
 }

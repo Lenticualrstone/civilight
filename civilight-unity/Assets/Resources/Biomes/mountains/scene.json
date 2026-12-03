@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "mountains",
   "label": "산맥",
   "category": "자연",
   "cube": false,
   "hint": "끌기 · 돌리기 / 두 손가락 · 확대",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.5,
     "base": 0.012,
     "targetY": 0.512,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 30,
-    "yaw": 0.62,
     "minDistance": 5.04,
-    "maxDistance": 15.840000000000002,
+    "maxDistance": 15.84,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -32,27 +38,345 @@
   },
   "environment": {
     "skyTop": "#0A1A2C",
+    "skyTopLinear": [
+      0.003035,
+      0.01033,
+      0.025187
+    ],
     "skyHorizon": "#3A4E64",
+    "skyHorizonLinear": [
+      0.042311,
+      0.076185,
+      0.127438
+    ],
     "ground": "#09121B",
+    "groundLinear": [
+      0.002732,
+      0.006049,
+      0.01096
+    ],
     "sunDir": [
-      0.7543921235819712,
-      0.5762717610695614,
-      0.314330051492488
+      0.754392,
+      0.576272,
+      0.31433
+    ],
+    "sunDirNormalized": [
+      0.754392,
+      0.576272,
+      0.31433
     ],
     "sunColor": "#FFF0DE",
+    "sunColorLinear": [
+      1,
+      0.871367,
+      0.730461
+    ],
     "sunIntensity": 3.3,
-    "ambient": 1,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1,
+    "ambientIsColor": false,
+    "softbox": 1.1,
+    "softboxDir": [
+      0.479247,
+      0.854662,
+      0.199686
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.03,
-    "fogColor": "#17283A"
+    "fogColor": "#17283A",
+    "fogColorLinear": [
+      0.008568,
+      0.021219,
+      0.042311
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "relief",
+      "label": "산 높이",
+      "isBool": false,
+      "min": 0.3,
+      "max": 1.5,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "snowLine",
+      "label": "눈 높이(낮을수록 눈 많음)",
+      "isBool": false,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "defaultValue": 0.46
+    },
+    {
+      "key": "trees",
+      "label": "침엽수 수",
+      "isBool": false,
+      "min": 0,
+      "max": 120,
+      "step": 1,
+      "defaultValue": 24
+    },
+    {
+      "key": "stones",
+      "label": "돌 수",
+      "isBool": false,
+      "min": 0,
+      "max": 500,
+      "step": 5,
+      "defaultValue": 150
+    },
+    {
+      "key": "mist",
+      "label": "골짜기 안개",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "MOUNTAIN_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "rock",
+        "color": "#6B6660",
+        "linear": [
+          0.147027,
+          0.132868,
+          0.116971
+        ]
+      },
+      {
+        "key": "rockDark",
+        "color": "#4A4642",
+        "linear": [
+          0.068478,
+          0.061246,
+          0.05448
+        ]
+      },
+      {
+        "key": "scree",
+        "color": "#8C867D",
+        "linear": [
+          0.262251,
+          0.238398,
+          0.205079
+        ]
+      },
+      {
+        "key": "meadow",
+        "color": "#6E7A4C",
+        "linear": [
+          0.155926,
+          0.194618,
+          0.072272
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#7A6C55",
+        "linear": [
+          0.194618,
+          0.14996,
+          0.090842
+        ]
+      },
+      {
+        "key": "snow",
+        "color": "#EEF2F6",
+        "linear": [
+          0.854993,
+          0.887923,
+          0.921582
+        ]
+      },
+      {
+        "key": "conifer",
+        "color": "#2C4434",
+        "linear": [
+          0.025187,
+          0.057805,
+          0.03434
+        ]
+      },
+      {
+        "key": "trunk",
+        "color": "#4A3628",
+        "linear": [
+          0.068478,
+          0.036889,
+          0.021219
+        ]
+      },
+      {
+        "key": "cut",
+        "color": "#5F5953",
+        "linear": [
+          0.114435,
+          0.099899,
+          0.0865
+        ]
+      },
+      {
+        "key": "mist",
+        "color": "#C9D6E2",
+        "linear": [
+          0.584078,
+          0.672443,
+          0.760525
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#0C1520",
+        "linear": [
+          0.003677,
+          0.007499,
+          0.014444
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": false,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": false,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "mountain-mist",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 1764,
+      "exported": "custom:mist",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "mountains.data.bin",
+    "bytes": 64,
+    "entries": [
+      {
+        "name": "mountain-mist",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mountain-mist",
+        "offset": 0,
+        "byteLength": 64
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 4,
-    "vertices": 106498,
-    "triangles": 147840,
-    "skippedFloor": 1,
-    "glbBytes": 6466424
+    "nodes": 6,
+    "meshes": 6,
+    "materials": 6,
+    "vertices": 106886,
+    "uniqueVertices": 106886,
+    "triangles": 148430,
+    "roles": {
+      "floor": 1,
+      "item": 4,
+      "custom": 1
+    },
+    "glbBytes": 6494908,
+    "sidecarBytes": 64
   }
 }

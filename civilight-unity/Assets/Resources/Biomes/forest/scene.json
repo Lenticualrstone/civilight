@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "forest",
   "label": "우거진 숲",
   "category": "자연",
   "cube": false,
   "hint": "누르기 · 돌풍 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.78,
     "base": 0.012,
     "targetY": 0.792,
     "pitch": 0.44,
     "distance": 7.6,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 5.319999999999999,
+    "minDistance": 5.32,
     "maxDistance": 16.72,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -29,28 +35,263 @@
   },
   "environment": {
     "skyTop": "#141C28",
+    "skyTopLinear": [
+      0.006995,
+      0.011612,
+      0.021219
+    ],
     "skyHorizon": "#4E5048",
+    "skyHorizonLinear": [
+      0.076185,
+      0.08022,
+      0.064803
+    ],
     "ground": "#12110C",
+    "groundLinear": [
+      0.006049,
+      0.005605,
+      0.003677
+    ],
     "sunDir": [
       -0.72,
       0.52,
       -0.3
     ],
+    "sunDirNormalized": [
+      -0.768046,
+      0.5547,
+      -0.320019
+    ],
     "sunColor": "#FFCB8E",
+    "sunColorLinear": [
+      1,
+      0.597202,
+      0.270498
+    ],
     "sunIntensity": 4.2,
-    "ambient": 1.85,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.85,
+    "ambientIsColor": false,
+    "softbox": 0.9,
+    "softboxDir": [
+      -0.492659,
+      0.845665,
+      -0.205275
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.022,
     "fogColor": "#3E423E",
-    "softbox": 0.9
+    "fogColorLinear": [
+      0.048172,
+      0.05448,
+      0.048172
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.4,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": true,
+    "fitCenter": [
+      0,
+      0.912,
+      0
+    ],
+    "fitRadius": 1.9
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 4
+    },
+    {
+      "key": "wind",
+      "label": "바람",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "particles",
+      "label": "꽃가루·빛 티끌",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": true
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 3,
+      "label": "forest-foliage",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 1299756,
+      "exported": "custom:foliage",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "forest-foliage",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 323490,
+      "exported": "custom:foliage:1",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 5,
+      "label": "forest-particles",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1444,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "forest.data.bin",
+    "bytes": 640,
+    "entries": [
+      {
+        "name": "forest-wind",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "forest-wind",
+        "offset": 0,
+        "byteLength": 64
+      },
+      {
+        "name": "forest-particles",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "forest-particles",
+        "offset": 64,
+        "byteLength": 576
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 4,
-    "vertices": 156076,
-    "triangles": 281685,
-    "skippedFloor": 1,
-    "glbBytes": 10254008
+    "nodes": 7,
+    "meshes": 7,
+    "materials": 6,
+    "vertices": 1113598,
+    "uniqueVertices": 1113598,
+    "triangles": 822769,
+    "roles": {
+      "floor": 1,
+      "item": 4,
+      "custom": 2
+    },
+    "glbBytes": 58883576,
+    "sidecarBytes": 640
   }
 }

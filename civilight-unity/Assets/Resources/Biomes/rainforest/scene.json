@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "rainforest",
   "label": "열대우림",
   "category": "자연",
   "cube": false,
   "hint": "누르기 · 돌풍과 새 / 물 누르기 · 물결 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.9,
     "base": 0.012,
     "targetY": 0.912,
     "pitch": 0.44,
     "distance": 7.6,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 5.319999999999999,
+    "minDistance": 5.32,
     "maxDistance": 16.72,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -32,28 +38,401 @@
   },
   "environment": {
     "skyTop": "#16302C",
+    "skyTopLinear": [
+      0.008023,
+      0.029557,
+      0.025187
+    ],
     "skyHorizon": "#7A9682",
+    "skyHorizonLinear": [
+      0.194618,
+      0.304987,
+      0.223228
+    ],
     "ground": "#141C10",
+    "groundLinear": [
+      0.006995,
+      0.011612,
+      0.005182
+    ],
     "sunDir": [
       -0.3,
       0.88,
       0.36
     ],
+    "sunDirNormalized": [
+      -0.300904,
+      0.882652,
+      0.361085
+    ],
     "sunColor": "#FFEFC8",
+    "sunColorLinear": [
+      1,
+      0.863157,
+      0.57758
+    ],
     "sunIntensity": 3.5,
-    "ambient": 1.55,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.55,
+    "ambientIsColor": false,
+    "softbox": 0.75,
+    "softboxDir": [
+      -0.168001,
+      0.964952,
+      0.201601
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.035,
     "fogColor": "#58725A",
-    "softbox": 0.75
+    "fogColorLinear": [
+      0.097587,
+      0.168269,
+      0.102242
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.6,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": true,
+    "fitCenter": [
+      0,
+      0.962,
+      0
+    ],
+    "fitRadius": 1.95
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 3
+    },
+    {
+      "key": "wind",
+      "label": "바람",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "particles",
+      "label": "안개·물보라·티끌",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "flyers",
+      "label": "나비·새 양",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "물 흡수(탁도)",
+      "isBool": false,
+      "min": 0,
+      "max": 2.85,
+      "step": 0.01,
+      "defaultValue": 0.95
+    },
+    {
+      "key": "refraction",
+      "label": "굴절",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "caustics",
+      "label": "물빛 무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": true
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 7,
+      "label": "rainforest-foliage",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 1377780,
+      "exported": "custom:foliage",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 8,
+      "label": "rainforest-foliage",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 246132,
+      "exported": "custom:foliage:1",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 9,
+      "label": "rainforest-fly",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 12,
+      "indexCount": 66,
+      "exported": "custom:fly",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 10,
+      "label": "rainforest-fly",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 7,
+      "indexCount": 696,
+      "exported": "custom:fly:1",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 11,
+      "label": "rainforest-water",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 10752,
+      "exported": "custom:water",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 12,
+      "label": "rainforest-fall",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 2376,
+      "exported": "custom:fall",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 13,
+      "label": "rainforest-particles",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1361,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "rainforest.data.bin",
+    "bytes": 410384,
+    "entries": [
+      {
+        "name": "rainforest-water",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 160,
+        "height": 160,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "rainforest-water",
+        "offset": 0,
+        "byteLength": 409600
+      },
+      {
+        "name": "rainforest-wind",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "rainforest-wind",
+        "offset": 409600,
+        "byteLength": 64
+      },
+      {
+        "name": "rainforest-wateru",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "rainforest-wateru",
+        "offset": 409664,
+        "byteLength": 128
+      },
+      {
+        "name": "rainforest-fall",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "rainforest-fall",
+        "offset": 409792,
+        "byteLength": 16
+      },
+      {
+        "name": "rainforest-particles",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "rainforest-particles",
+        "offset": 409808,
+        "byteLength": 576
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 4,
-    "vertices": 136689,
-    "triangles": 250771,
-    "skippedFloor": 1,
-    "glbBytes": 9030012
+    "nodes": 11,
+    "meshes": 11,
+    "materials": 9,
+    "vertices": 1054209,
+    "uniqueVertices": 1054209,
+    "triangles": 796707,
+    "roles": {
+      "floor": 1,
+      "item": 4,
+      "custom": 6
+    },
+    "glbBytes": 55964500,
+    "sidecarBytes": 410384
   }
 }

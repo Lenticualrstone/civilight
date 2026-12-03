@@ -1,19 +1,25 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "mesa",
   "label": "메사 협곡",
   "category": "자연",
   "cube": false,
   "hint": "짧게 누르기 · 강은 물결, 바위는 낙석 / 끌기 · 돌리기",
+  "tap": true,
+  "tapType": "tap",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.45,
     "base": 0.012,
     "targetY": 0.462,
     "pitch": 0.46,
     "distance": 6.7,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 4.6899999999999995,
-    "maxDistance": 14.740000000000002,
+    "minDistance": 4.69,
+    "maxDistance": 14.74,
     "minPitch": 0.08,
     "maxPitch": 1.35
   },
@@ -33,28 +39,477 @@
   },
   "environment": {
     "skyTop": "#26375E",
+    "skyTopLinear": [
+      0.019382,
+      0.038204,
+      0.111932
+    ],
     "skyHorizon": "#7E5A4C",
+    "skyHorizonLinear": [
+      0.208637,
+      0.102242,
+      0.072272
+    ],
     "ground": "#1A120E",
+    "groundLinear": [
+      0.01033,
+      0.006049,
+      0.004391
+    ],
     "sunDir": [
-      -0.8435696142865323,
-      0.3189104639375915,
-      0.4320722414638336
+      -0.84357,
+      0.31891,
+      0.432072
+    ],
+    "sunDirNormalized": [
+      -0.84357,
+      0.31891,
+      0.432072
     ],
     "sunColor": "#FFD3A6",
+    "sunColorLinear": [
+      1,
+      0.651406,
+      0.381326
+    ],
     "sunIntensity": 4.7,
-    "ambient": 1.15,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.15,
+    "ambientIsColor": false,
+    "softbox": 0.55,
+    "softboxDir": [
+      -0.604693,
+      0.733771,
+      0.309721
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.025,
     "fogColor": "#2C1E1E",
-    "softbox": 0.55
+    "fogColorLinear": [
+      0.025187,
+      0.012983,
+      0.012983
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 7
+    },
+    {
+      "key": "haze",
+      "label": "먼지 안개·빛줄기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "varnish",
+      "label": "사막 니스 줄무늬",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "bump",
+      "label": "바위 결 깊이",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "flow",
+      "label": "강물 흐름",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "absorption",
+      "label": "강물 탁도",
+      "isBool": false,
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "defaultValue": 26
+    },
+    {
+      "key": "rocks",
+      "label": "떨어진 바위",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    },
+    {
+      "key": "scrub",
+      "label": "향나무·덤불",
+      "isBool": true,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "MESA_PALETTE",
+    "hidden": false,
+    "hasDerive": false,
+    "entries": [
+      {
+        "key": "sand",
+        "color": "#C98A5B",
+        "linear": [
+          0.584078,
+          0.254152,
+          0.104616
+        ]
+      },
+      {
+        "key": "soil",
+        "color": "#B07450",
+        "linear": [
+          0.434154,
+          0.174647,
+          0.08022
+        ]
+      },
+      {
+        "key": "wash",
+        "color": "#8D6A52",
+        "linear": [
+          0.266356,
+          0.144128,
+          0.084376
+        ]
+      },
+      {
+        "key": "varnish",
+        "color": "#2B1D18",
+        "linear": [
+          0.024158,
+          0.012286,
+          0.009134
+        ]
+      },
+      {
+        "key": "juniper",
+        "color": "#45553A",
+        "linear": [
+          0.059511,
+          0.090842,
+          0.042311
+        ]
+      },
+      {
+        "key": "juniperDry",
+        "color": "#5E6644",
+        "linear": [
+          0.111932,
+          0.132868,
+          0.057805
+        ]
+      },
+      {
+        "key": "bark",
+        "color": "#5A4636",
+        "linear": [
+          0.102242,
+          0.061246,
+          0.036889
+        ]
+      },
+      {
+        "key": "sage",
+        "color": "#7C876A",
+        "linear": [
+          0.201556,
+          0.242281,
+          0.144128
+        ]
+      },
+      {
+        "key": "sageDry",
+        "color": "#998F74",
+        "linear": [
+          0.318547,
+          0.274677,
+          0.174647
+        ]
+      },
+      {
+        "key": "water",
+        "color": "#4E9C84",
+        "linear": [
+          0.076185,
+          0.332452,
+          0.23074
+        ]
+      },
+      {
+        "key": "waterScatter",
+        "color": "#7DB89A",
+        "linear": [
+          0.205079,
+          0.47932,
+          0.323143
+        ]
+      },
+      {
+        "key": "dust",
+        "color": "#E2A472",
+        "linear": [
+          0.760525,
+          0.371238,
+          0.168269
+        ]
+      },
+      {
+        "key": "bounce",
+        "color": "#FF8A50",
+        "linear": [
+          1,
+          0.254152,
+          0.08022
+        ]
+      },
+      {
+        "key": "floor",
+        "color": "#140E0C",
+        "linear": [
+          0.006995,
+          0.004391,
+          0.003677
+        ]
+      }
+    ]
+  },
+  "animated": [],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    }
+  ],
+  "animatedDetail": {
+    "moved": [],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "mesa-rock",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 1161600,
+      "exported": "custom:rock",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "mesa-rock",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 36960,
+      "exported": "custom:rock:1",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 6,
+      "label": "mesa-river",
+      "blend": "none",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 21312,
+      "exported": "custom:river",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "mesa-dust",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 1764,
+      "exported": "custom:dust",
+      "skip": ""
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "mesa.data.bin",
+    "bytes": 1136,
+    "entries": [
+      {
+        "name": "mesa-rock",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mesa-rock",
+        "offset": 0,
+        "byteLength": 576
+      },
+      {
+        "name": "mesa-river",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mesa-river",
+        "offset": 576,
+        "byteLength": 192
+      },
+      {
+        "name": "mesa-dust",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mesa-dust",
+        "offset": 768,
+        "byteLength": 64
+      },
+      {
+        "name": "mesa-burst",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "mesa-burst",
+        "offset": 832,
+        "byteLength": 304
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 4,
-    "vertices": 351162,
-    "triangles": 551036,
-    "skippedFloor": 1,
-    "glbBytes": 22070044
+    "nodes": 9,
+    "meshes": 9,
+    "materials": 8,
+    "vertices": 558883,
+    "uniqueVertices": 558883,
+    "triangles": 958250,
+    "roles": {
+      "floor": 1,
+      "item": 4,
+      "custom": 4
+    },
+    "glbBytes": 36105624,
+    "sidecarBytes": 1136
   }
 }

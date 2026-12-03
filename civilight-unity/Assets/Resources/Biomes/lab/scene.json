@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "lab",
   "label": "연구소",
   "category": "인공",
   "cube": false,
   "hint": "누르기 · 실험 서지 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.33,
     "base": 0.012,
     "targetY": 0.342,
     "pitch": 0.52,
     "distance": 6.6,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 4.619999999999999,
+    "minDistance": 4.62,
     "maxDistance": 14.52,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -29,129 +35,718 @@
   },
   "environment": {
     "skyTop": "#2B3B4B",
+    "skyTopLinear": [
+      0.024158,
+      0.043735,
+      0.07036
+    ],
     "skyHorizon": "#A6B2BB",
+    "skyHorizonLinear": [
+      0.381326,
+      0.445201,
+      0.496933
+    ],
     "ground": "#17191B",
+    "groundLinear": [
+      0.008568,
+      0.009721,
+      0.01096
+    ],
     "sunDir": [
       -0.42,
       0.8,
       0.48
     ],
+    "sunDirNormalized": [
+      -0.410504,
+      0.781912,
+      0.469147
+    ],
     "sunColor": "#E9EFF5",
+    "sunColorLinear": [
+      0.814847,
+      0.863157,
+      0.913099
+    ],
     "sunIntensity": 2.5,
-    "ambient": 1.5,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.5,
+    "ambientIsColor": false,
+    "softbox": 0.95,
+    "softboxDir": [
+      -0.238751,
+      0.931958,
+      0.272858
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.018,
     "fogColor": "#6E7A84",
-    "softbox": 0.95
+    "fogColorLinear": [
+      0.155926,
+      0.194618,
+      0.23074
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 3.2,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "line",
+      "isLine": true,
       "position": [
         -0.93,
-        0.4640000000000001,
+        0.464,
         -0.7
       ],
       "end": [
         0.07,
-        0.4640000000000001,
+        0.464,
         -0.7
       ],
       "color": "#FFE4BC",
+      "colorLinear": [
+        1,
+        0.775822,
+        0.502886
+      ],
       "intensity": 0.8,
       "radius": 1,
-      "size": 0.02
+      "size": 0.02,
+      "haze": 0,
+      "hazeRadius": 0.5,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 1,
       "type": "line",
+      "isLine": true,
       "position": [
         -0.93,
-        0.4640000000000001,
+        0.464,
         -0.352
       ],
       "end": [
         0.07,
-        0.4640000000000001,
+        0.464,
         -0.352
       ],
       "color": "#FFE4BC",
+      "colorLinear": [
+        1,
+        0.775822,
+        0.502886
+      ],
       "intensity": 0.7,
       "radius": 1,
-      "size": 0.02
+      "size": 0.02,
+      "haze": 0,
+      "hazeRadius": 0.5,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 2,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.4,
         0.367,
         -0.48
       ],
+      "end": [
+        -0.4,
+        0.367,
+        -0.48
+      ],
       "color": "#86EAFF",
+      "colorLinear": [
+        0.238398,
+        0.822786,
+        1
+      ],
       "intensity": 1.3,
       "radius": 0.75,
       "size": 0.03,
       "haze": 0.55,
-      "hazeRadius": 0.16
+      "hazeRadius": 0.16,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 3,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.86,
         0.337,
         -0.5
       ],
+      "end": [
+        -0.86,
+        0.337,
+        -0.5
+      ],
       "color": "#7CFFA6",
+      "colorLinear": [
+        0.201556,
+        1,
+        0.381326
+      ],
       "intensity": 0.32,
       "radius": 0.42,
-      "size": 0.05
+      "size": 0.05,
+      "haze": 0,
+      "hazeRadius": 0.21,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 4,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.42,
         0.317,
         -0.8
       ],
+      "end": [
+        -0.42,
+        0.317,
+        -0.8
+      ],
       "color": "#FFB868",
+      "colorLinear": [
+        1,
+        0.47932,
+        0.138432
+      ],
       "intensity": 0.3,
       "radius": 0.55,
-      "size": 0.06
+      "size": 0.06,
+      "haze": 0,
+      "hazeRadius": 0.275,
+      "hazeRadiusIsDefault": true,
+      "visible": true
     },
     {
+      "index": 5,
       "type": "point",
+      "isLine": false,
       "position": [
         -0.6,
         0.526,
         -0.968
       ],
+      "end": [
+        -0.6,
+        0.526,
+        -0.968
+      ],
       "color": "#FF3A22",
+      "colorLinear": [
+        1,
+        0.042311,
+        0.015996
+      ],
       "intensity": 0,
       "radius": 1.3,
       "size": 0.02,
       "haze": 0.35,
-      "hazeRadius": 0.2
+      "hazeRadius": 0.2,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     },
     {
+      "index": 6,
       "type": "point",
+      "isLine": false,
       "position": [
         0.61,
-        0.9920000000000001,
+        0.992,
+        -0.61
+      ],
+      "end": [
+        0.61,
+        0.992,
         -0.61
       ],
       "color": "#FFA040",
+      "colorLinear": [
+        1,
+        0.351533,
+        0.051269
+      ],
       "intensity": 0,
       "radius": 0.5,
       "size": 0.01,
       "haze": 0.4,
-      "hazeRadius": 0.08
+      "hazeRadius": 0.08,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 3
+    },
+    {
+      "key": "steam",
+      "label": "냉각탑 증기",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    },
+    {
+      "key": "field",
+      "label": "격리장 빛",
+      "isBool": false,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "LAB_PALETTE",
+    "hidden": true,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [
+    "anim:17",
+    "anim:18",
+    "anim:19",
+    "anim:20",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:25",
+    "anim:26",
+    "anim:27",
+    "anim:28",
+    "anim:29",
+    "anim:30",
+    "anim:31",
+    "anim:32",
+    "anim:33",
+    "anim:34",
+    "anim:35",
+    "anim:36",
+    "anim:37",
+    "anim:38",
+    "anim:39",
+    "anim:40",
+    "anim:41",
+    "anim:42"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "item:9",
+      "role": "item",
+      "itemIndex": 9
+    },
+    {
+      "name": "item:10",
+      "role": "item",
+      "itemIndex": 10
+    },
+    {
+      "name": "item:11",
+      "role": "item",
+      "itemIndex": 11
+    },
+    {
+      "name": "item:12",
+      "role": "item",
+      "itemIndex": 12
+    },
+    {
+      "name": "item:13",
+      "role": "item",
+      "itemIndex": 13
+    },
+    {
+      "name": "item:14",
+      "role": "item",
+      "itemIndex": 14
+    },
+    {
+      "name": "item:15",
+      "role": "item",
+      "itemIndex": 15
+    },
+    {
+      "name": "item:16",
+      "role": "item",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:17",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:18",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    },
+    {
+      "name": "anim:20",
+      "role": "anim",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    },
+    {
+      "name": "anim:26",
+      "role": "anim",
+      "itemIndex": 26
+    },
+    {
+      "name": "anim:27",
+      "role": "anim",
+      "itemIndex": 27
+    },
+    {
+      "name": "anim:28",
+      "role": "anim",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    },
+    {
+      "name": "anim:30",
+      "role": "anim",
+      "itemIndex": 30
+    },
+    {
+      "name": "anim:31",
+      "role": "anim",
+      "itemIndex": 31
+    },
+    {
+      "name": "anim:32",
+      "role": "anim",
+      "itemIndex": 32
+    },
+    {
+      "name": "anim:33",
+      "role": "anim",
+      "itemIndex": 33
+    },
+    {
+      "name": "anim:34",
+      "role": "anim",
+      "itemIndex": 34
+    },
+    {
+      "name": "anim:35",
+      "role": "anim",
+      "itemIndex": 35
+    },
+    {
+      "name": "anim:36",
+      "role": "anim",
+      "itemIndex": 36
+    },
+    {
+      "name": "anim:37",
+      "role": "anim",
+      "itemIndex": 37
+    },
+    {
+      "name": "anim:38",
+      "role": "anim",
+      "itemIndex": 38
+    },
+    {
+      "name": "anim:39",
+      "role": "anim",
+      "itemIndex": 39
+    },
+    {
+      "name": "anim:40",
+      "role": "anim",
+      "itemIndex": 40
+    },
+    {
+      "name": "anim:41",
+      "role": "anim",
+      "itemIndex": 41
+    },
+    {
+      "name": "anim:42",
+      "role": "anim",
+      "itemIndex": 42
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:19",
+      "anim:20",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24",
+      "anim:25",
+      "anim:26",
+      "anim:27",
+      "anim:28",
+      "anim:29",
+      "anim:30",
+      "anim:31",
+      "anim:32",
+      "anim:33",
+      "anim:34",
+      "anim:35",
+      "anim:36",
+      "anim:37",
+      "anim:38",
+      "anim:39",
+      "anim:40"
+    ],
+    "materials": [
+      "anim:17",
+      "anim:18",
+      "anim:33",
+      "anim:38",
+      "anim:39",
+      "anim:40",
+      "anim:41",
+      "anim:42"
+    ],
+    "lights": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": false
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 4,
+      "label": "lab-led",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 76824,
+      "exported": "custom:led",
+      "skip": ""
+    },
+    {
+      "hook": "onOpaque",
+      "pass": "opaque",
+      "order": 5,
+      "label": "lab-crt",
+      "blend": "none",
+      "depthWrite": true,
+      "depthCompare": "less",
+      "doubleSided": false,
+      "cull": "back",
+      "instances": 1,
+      "indexCount": 6480,
+      "exported": "custom:crt",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 6,
+      "label": "lab-field",
+      "blend": "additive",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 1,
+      "indexCount": 2160,
+      "exported": "custom:field",
+      "skip": ""
+    },
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 7,
+      "label": "lab-steam",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 90,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 1,
+  "sidecar": {
+    "file": "lab.data.bin",
+    "bytes": 64,
+    "entries": [
+      {
+        "name": "lab-u",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "lab-u",
+        "offset": 0,
+        "byteLength": 64
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 41,
-    "vertices": 328246,
-    "triangles": 445680,
-    "skippedFloor": 1,
-    "glbBytes": 19858488
+    "nodes": 46,
+    "meshes": 38,
+    "materials": 33,
+    "vertices": 348657,
+    "uniqueVertices": 340546,
+    "triangles": 474270,
+    "roles": {
+      "floor": 1,
+      "item": 16,
+      "anim": 26,
+      "custom": 3
+    },
+    "glbBytes": 20603980,
+    "sidecarBytes": 64
   }
 }

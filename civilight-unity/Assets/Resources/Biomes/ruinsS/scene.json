@@ -1,18 +1,24 @@
 {
+  "schemaVersion": 2,
+  "extractor": "civilight-scene-extractor-0.10.0",
   "id": "ruinsS",
   "label": "폐허 · 초자연",
   "category": "인공",
   "cube": false,
   "hint": "누르기 · 시간 흔들림 / 끌기 · 돌리기",
+  "tap": false,
+  "tapType": "",
   "camera": {
+    "fov": 30,
+    "yaw": 0.62,
+    "near": 0.05,
+    "far": 200,
     "lift": 0.78,
     "base": 0.012,
     "targetY": 0.792,
     "pitch": 0.46,
     "distance": 7.6,
-    "fov": 30,
-    "yaw": 0.62,
-    "minDistance": 5.319999999999999,
+    "minDistance": 5.32,
     "maxDistance": 16.72,
     "minPitch": 0.08,
     "maxPitch": 1.35
@@ -32,43 +38,1494 @@
   },
   "environment": {
     "skyTop": "#2C3640",
+    "skyTopLinear": [
+      0.025187,
+      0.036889,
+      0.051269
+    ],
     "skyHorizon": "#64707A",
+    "skyHorizonLinear": [
+      0.127438,
+      0.162029,
+      0.194618
+    ],
     "ground": "#161A1E",
+    "groundLinear": [
+      0.008023,
+      0.01033,
+      0.012983
+    ],
     "sunDir": [
       -0.3,
       0.82,
       0.42
     ],
+    "sunDirNormalized": [
+      -0.309624,
+      0.846306,
+      0.433474
+    ],
     "sunColor": "#C6D0DA",
+    "sunColorLinear": [
+      0.564712,
+      0.630757,
+      0.701102
+    ],
     "sunIntensity": 2.1,
-    "ambient": 1.6,
+    "ambientColor": [
+      0,
+      0,
+      0
+    ],
+    "envIntensity": 1.6,
+    "ambientIsColor": false,
+    "softbox": 0.85,
+    "softboxDir": [
+      -0.175407,
+      0.953377,
+      0.245569
+    ],
+    "softboxDirIsDefault": true,
     "fog": 0.045,
     "fogColor": "#46515B",
-    "softbox": 0.85
+    "fogColorLinear": [
+      0.061246,
+      0.082283,
+      0.104616
+    ],
+    "fogColorIsDefault": false
+  },
+  "shadow": {
+    "enabled": true,
+    "softness": 2.4,
+    "bias": 0.0006,
+    "transmissiveStrength": 0.35,
+    "hasFit": false,
+    "fitCenter": [
+      0,
+      0,
+      0
+    ],
+    "fitRadius": 0
   },
   "lights": [
     {
+      "index": 0,
       "type": "point",
+      "isLine": false,
       "position": [
-        -0.9817764326585456,
-        1.5999999999999999,
-        -0.9772588108861818
+        -0.981776,
+        1.6,
+        -0.977259
+      ],
+      "end": [
+        -0.981776,
+        1.6,
+        -0.977259
       ],
       "color": "#C8D6FF",
+      "colorLinear": [
+        0.57758,
+        0.672443,
+        1
+      ],
       "intensity": 1.1,
       "radius": 1.5,
       "size": 0.05,
       "haze": 0.35,
-      "hazeRadius": 0.45
+      "hazeRadius": 0.45,
+      "hazeRadiusIsDefault": false,
+      "visible": true
     }
   ],
+  "params": [
+    {
+      "key": "seed",
+      "label": "시드(배치 바꾸기)",
+      "isBool": false,
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "defaultValue": 5
+    },
+    {
+      "key": "particles",
+      "label": "파편·비",
+      "isBool": false,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "defaultValue": 1
+    }
+  ],
+  "palette": {
+    "name": "RUINS_PALETTE",
+    "hidden": true,
+    "hasDerive": false,
+    "entries": []
+  },
+  "animated": [
+    "anim:9",
+    "anim:10",
+    "anim:11",
+    "anim:12",
+    "anim:13",
+    "anim:14",
+    "anim:15",
+    "anim:16",
+    "anim:17",
+    "anim:18",
+    "anim:19",
+    "anim:20",
+    "anim:21",
+    "anim:22",
+    "anim:23",
+    "anim:24",
+    "anim:25",
+    "anim:26",
+    "anim:27",
+    "anim:28",
+    "anim:29",
+    "anim:30",
+    "anim:31",
+    "anim:32",
+    "anim:33",
+    "anim:34",
+    "anim:35",
+    "anim:36",
+    "anim:37",
+    "anim:38",
+    "anim:39",
+    "anim:40",
+    "anim:41",
+    "anim:42",
+    "anim:43",
+    "anim:44",
+    "anim:45",
+    "anim:46",
+    "anim:47",
+    "anim:48",
+    "anim:49",
+    "anim:50",
+    "anim:51",
+    "anim:52",
+    "anim:53",
+    "anim:54",
+    "anim:55",
+    "anim:56",
+    "anim:57",
+    "anim:58",
+    "anim:59",
+    "anim:60",
+    "anim:61",
+    "anim:62",
+    "anim:63",
+    "anim:64",
+    "anim:65",
+    "anim:66",
+    "anim:67",
+    "anim:68",
+    "anim:69",
+    "anim:70",
+    "anim:71",
+    "anim:72",
+    "anim:73",
+    "anim:74",
+    "anim:75",
+    "anim:76",
+    "anim:77",
+    "anim:78",
+    "anim:79",
+    "anim:80",
+    "anim:81",
+    "anim:82",
+    "anim:83",
+    "anim:84",
+    "anim:85",
+    "anim:86",
+    "anim:87",
+    "anim:88",
+    "anim:89",
+    "anim:90",
+    "anim:91",
+    "anim:92",
+    "anim:93",
+    "anim:94",
+    "anim:95",
+    "anim:96",
+    "anim:97",
+    "anim:98",
+    "anim:99",
+    "anim:100",
+    "anim:101",
+    "anim:102",
+    "anim:103",
+    "anim:104",
+    "anim:105",
+    "anim:106",
+    "anim:107",
+    "anim:108",
+    "anim:109",
+    "anim:110",
+    "anim:111",
+    "anim:112",
+    "anim:113",
+    "anim:114",
+    "anim:115",
+    "anim:116",
+    "anim:117",
+    "anim:118",
+    "anim:119",
+    "anim:120",
+    "anim:121",
+    "anim:122",
+    "anim:123",
+    "anim:124",
+    "anim:125",
+    "anim:126",
+    "anim:127",
+    "anim:128",
+    "anim:129",
+    "anim:130",
+    "anim:131",
+    "anim:132",
+    "anim:133",
+    "anim:134",
+    "anim:135",
+    "anim:136",
+    "anim:137",
+    "anim:138",
+    "anim:139",
+    "anim:140",
+    "anim:141",
+    "anim:142",
+    "anim:143",
+    "anim:144",
+    "anim:145",
+    "anim:146",
+    "anim:147",
+    "anim:148",
+    "anim:149",
+    "anim:150",
+    "anim:151",
+    "anim:152",
+    "anim:153",
+    "anim:154",
+    "anim:155",
+    "anim:156",
+    "anim:157",
+    "anim:158",
+    "anim:159",
+    "anim:160",
+    "anim:161",
+    "anim:162",
+    "anim:163",
+    "anim:164",
+    "anim:165",
+    "anim:166",
+    "anim:167",
+    "anim:168",
+    "anim:169",
+    "anim:170",
+    "anim:171",
+    "anim:172",
+    "anim:173",
+    "anim:174",
+    "anim:175",
+    "anim:176",
+    "anim:177",
+    "anim:178",
+    "anim:179",
+    "anim:180",
+    "anim:181",
+    "anim:182"
+  ],
+  "nodeIndex": [
+    {
+      "name": "floor:floor",
+      "role": "floor",
+      "itemIndex": 0
+    },
+    {
+      "name": "item:1",
+      "role": "item",
+      "itemIndex": 1
+    },
+    {
+      "name": "item:2",
+      "role": "item",
+      "itemIndex": 2
+    },
+    {
+      "name": "item:3",
+      "role": "item",
+      "itemIndex": 3
+    },
+    {
+      "name": "item:4",
+      "role": "item",
+      "itemIndex": 4
+    },
+    {
+      "name": "item:5",
+      "role": "item",
+      "itemIndex": 5
+    },
+    {
+      "name": "item:6",
+      "role": "item",
+      "itemIndex": 6
+    },
+    {
+      "name": "item:7",
+      "role": "item",
+      "itemIndex": 7
+    },
+    {
+      "name": "item:8",
+      "role": "item",
+      "itemIndex": 8
+    },
+    {
+      "name": "anim:9",
+      "role": "anim",
+      "itemIndex": 9
+    },
+    {
+      "name": "anim:10",
+      "role": "anim",
+      "itemIndex": 10
+    },
+    {
+      "name": "anim:11",
+      "role": "anim",
+      "itemIndex": 11
+    },
+    {
+      "name": "anim:12",
+      "role": "anim",
+      "itemIndex": 12
+    },
+    {
+      "name": "anim:13",
+      "role": "anim",
+      "itemIndex": 13
+    },
+    {
+      "name": "anim:14",
+      "role": "anim",
+      "itemIndex": 14
+    },
+    {
+      "name": "anim:15",
+      "role": "anim",
+      "itemIndex": 15
+    },
+    {
+      "name": "anim:16",
+      "role": "anim",
+      "itemIndex": 16
+    },
+    {
+      "name": "anim:17",
+      "role": "anim",
+      "itemIndex": 17
+    },
+    {
+      "name": "anim:18",
+      "role": "anim",
+      "itemIndex": 18
+    },
+    {
+      "name": "anim:19",
+      "role": "anim",
+      "itemIndex": 19
+    },
+    {
+      "name": "anim:20",
+      "role": "anim",
+      "itemIndex": 20
+    },
+    {
+      "name": "anim:21",
+      "role": "anim",
+      "itemIndex": 21
+    },
+    {
+      "name": "anim:22",
+      "role": "anim",
+      "itemIndex": 22
+    },
+    {
+      "name": "anim:23",
+      "role": "anim",
+      "itemIndex": 23
+    },
+    {
+      "name": "anim:24",
+      "role": "anim",
+      "itemIndex": 24
+    },
+    {
+      "name": "anim:25",
+      "role": "anim",
+      "itemIndex": 25
+    },
+    {
+      "name": "anim:26",
+      "role": "anim",
+      "itemIndex": 26
+    },
+    {
+      "name": "anim:27",
+      "role": "anim",
+      "itemIndex": 27
+    },
+    {
+      "name": "anim:28",
+      "role": "anim",
+      "itemIndex": 28
+    },
+    {
+      "name": "anim:29",
+      "role": "anim",
+      "itemIndex": 29
+    },
+    {
+      "name": "anim:30",
+      "role": "anim",
+      "itemIndex": 30
+    },
+    {
+      "name": "anim:31",
+      "role": "anim",
+      "itemIndex": 31
+    },
+    {
+      "name": "anim:32",
+      "role": "anim",
+      "itemIndex": 32
+    },
+    {
+      "name": "anim:33",
+      "role": "anim",
+      "itemIndex": 33
+    },
+    {
+      "name": "anim:34",
+      "role": "anim",
+      "itemIndex": 34
+    },
+    {
+      "name": "anim:35",
+      "role": "anim",
+      "itemIndex": 35
+    },
+    {
+      "name": "anim:36",
+      "role": "anim",
+      "itemIndex": 36
+    },
+    {
+      "name": "anim:37",
+      "role": "anim",
+      "itemIndex": 37
+    },
+    {
+      "name": "anim:38",
+      "role": "anim",
+      "itemIndex": 38
+    },
+    {
+      "name": "anim:39",
+      "role": "anim",
+      "itemIndex": 39
+    },
+    {
+      "name": "anim:40",
+      "role": "anim",
+      "itemIndex": 40
+    },
+    {
+      "name": "anim:41",
+      "role": "anim",
+      "itemIndex": 41
+    },
+    {
+      "name": "anim:42",
+      "role": "anim",
+      "itemIndex": 42
+    },
+    {
+      "name": "anim:43",
+      "role": "anim",
+      "itemIndex": 43
+    },
+    {
+      "name": "anim:44",
+      "role": "anim",
+      "itemIndex": 44
+    },
+    {
+      "name": "anim:45",
+      "role": "anim",
+      "itemIndex": 45
+    },
+    {
+      "name": "anim:46",
+      "role": "anim",
+      "itemIndex": 46
+    },
+    {
+      "name": "anim:47",
+      "role": "anim",
+      "itemIndex": 47
+    },
+    {
+      "name": "anim:48",
+      "role": "anim",
+      "itemIndex": 48
+    },
+    {
+      "name": "anim:49",
+      "role": "anim",
+      "itemIndex": 49
+    },
+    {
+      "name": "anim:50",
+      "role": "anim",
+      "itemIndex": 50
+    },
+    {
+      "name": "anim:51",
+      "role": "anim",
+      "itemIndex": 51
+    },
+    {
+      "name": "anim:52",
+      "role": "anim",
+      "itemIndex": 52
+    },
+    {
+      "name": "anim:53",
+      "role": "anim",
+      "itemIndex": 53
+    },
+    {
+      "name": "anim:54",
+      "role": "anim",
+      "itemIndex": 54
+    },
+    {
+      "name": "anim:55",
+      "role": "anim",
+      "itemIndex": 55
+    },
+    {
+      "name": "anim:56",
+      "role": "anim",
+      "itemIndex": 56
+    },
+    {
+      "name": "anim:57",
+      "role": "anim",
+      "itemIndex": 57
+    },
+    {
+      "name": "anim:58",
+      "role": "anim",
+      "itemIndex": 58
+    },
+    {
+      "name": "anim:59",
+      "role": "anim",
+      "itemIndex": 59
+    },
+    {
+      "name": "anim:60",
+      "role": "anim",
+      "itemIndex": 60
+    },
+    {
+      "name": "anim:61",
+      "role": "anim",
+      "itemIndex": 61
+    },
+    {
+      "name": "anim:62",
+      "role": "anim",
+      "itemIndex": 62
+    },
+    {
+      "name": "anim:63",
+      "role": "anim",
+      "itemIndex": 63
+    },
+    {
+      "name": "anim:64",
+      "role": "anim",
+      "itemIndex": 64
+    },
+    {
+      "name": "anim:65",
+      "role": "anim",
+      "itemIndex": 65
+    },
+    {
+      "name": "anim:66",
+      "role": "anim",
+      "itemIndex": 66
+    },
+    {
+      "name": "anim:67",
+      "role": "anim",
+      "itemIndex": 67
+    },
+    {
+      "name": "anim:68",
+      "role": "anim",
+      "itemIndex": 68
+    },
+    {
+      "name": "anim:69",
+      "role": "anim",
+      "itemIndex": 69
+    },
+    {
+      "name": "anim:70",
+      "role": "anim",
+      "itemIndex": 70
+    },
+    {
+      "name": "anim:71",
+      "role": "anim",
+      "itemIndex": 71
+    },
+    {
+      "name": "anim:72",
+      "role": "anim",
+      "itemIndex": 72
+    },
+    {
+      "name": "anim:73",
+      "role": "anim",
+      "itemIndex": 73
+    },
+    {
+      "name": "anim:74",
+      "role": "anim",
+      "itemIndex": 74
+    },
+    {
+      "name": "anim:75",
+      "role": "anim",
+      "itemIndex": 75
+    },
+    {
+      "name": "anim:76",
+      "role": "anim",
+      "itemIndex": 76
+    },
+    {
+      "name": "anim:77",
+      "role": "anim",
+      "itemIndex": 77
+    },
+    {
+      "name": "anim:78",
+      "role": "anim",
+      "itemIndex": 78
+    },
+    {
+      "name": "anim:79",
+      "role": "anim",
+      "itemIndex": 79
+    },
+    {
+      "name": "anim:80",
+      "role": "anim",
+      "itemIndex": 80
+    },
+    {
+      "name": "anim:81",
+      "role": "anim",
+      "itemIndex": 81
+    },
+    {
+      "name": "anim:82",
+      "role": "anim",
+      "itemIndex": 82
+    },
+    {
+      "name": "anim:83",
+      "role": "anim",
+      "itemIndex": 83
+    },
+    {
+      "name": "anim:84",
+      "role": "anim",
+      "itemIndex": 84
+    },
+    {
+      "name": "anim:85",
+      "role": "anim",
+      "itemIndex": 85
+    },
+    {
+      "name": "anim:86",
+      "role": "anim",
+      "itemIndex": 86
+    },
+    {
+      "name": "anim:87",
+      "role": "anim",
+      "itemIndex": 87
+    },
+    {
+      "name": "anim:88",
+      "role": "anim",
+      "itemIndex": 88
+    },
+    {
+      "name": "anim:89",
+      "role": "anim",
+      "itemIndex": 89
+    },
+    {
+      "name": "anim:90",
+      "role": "anim",
+      "itemIndex": 90
+    },
+    {
+      "name": "anim:91",
+      "role": "anim",
+      "itemIndex": 91
+    },
+    {
+      "name": "anim:92",
+      "role": "anim",
+      "itemIndex": 92
+    },
+    {
+      "name": "anim:93",
+      "role": "anim",
+      "itemIndex": 93
+    },
+    {
+      "name": "anim:94",
+      "role": "anim",
+      "itemIndex": 94
+    },
+    {
+      "name": "anim:95",
+      "role": "anim",
+      "itemIndex": 95
+    },
+    {
+      "name": "anim:96",
+      "role": "anim",
+      "itemIndex": 96
+    },
+    {
+      "name": "anim:97",
+      "role": "anim",
+      "itemIndex": 97
+    },
+    {
+      "name": "anim:98",
+      "role": "anim",
+      "itemIndex": 98
+    },
+    {
+      "name": "anim:99",
+      "role": "anim",
+      "itemIndex": 99
+    },
+    {
+      "name": "anim:100",
+      "role": "anim",
+      "itemIndex": 100
+    },
+    {
+      "name": "anim:101",
+      "role": "anim",
+      "itemIndex": 101
+    },
+    {
+      "name": "anim:102",
+      "role": "anim",
+      "itemIndex": 102
+    },
+    {
+      "name": "anim:103",
+      "role": "anim",
+      "itemIndex": 103
+    },
+    {
+      "name": "anim:104",
+      "role": "anim",
+      "itemIndex": 104
+    },
+    {
+      "name": "anim:105",
+      "role": "anim",
+      "itemIndex": 105
+    },
+    {
+      "name": "anim:106",
+      "role": "anim",
+      "itemIndex": 106
+    },
+    {
+      "name": "anim:107",
+      "role": "anim",
+      "itemIndex": 107
+    },
+    {
+      "name": "anim:108",
+      "role": "anim",
+      "itemIndex": 108
+    },
+    {
+      "name": "anim:109",
+      "role": "anim",
+      "itemIndex": 109
+    },
+    {
+      "name": "anim:110",
+      "role": "anim",
+      "itemIndex": 110
+    },
+    {
+      "name": "anim:111",
+      "role": "anim",
+      "itemIndex": 111
+    },
+    {
+      "name": "anim:112",
+      "role": "anim",
+      "itemIndex": 112
+    },
+    {
+      "name": "anim:113",
+      "role": "anim",
+      "itemIndex": 113
+    },
+    {
+      "name": "anim:114",
+      "role": "anim",
+      "itemIndex": 114
+    },
+    {
+      "name": "anim:115",
+      "role": "anim",
+      "itemIndex": 115
+    },
+    {
+      "name": "anim:116",
+      "role": "anim",
+      "itemIndex": 116
+    },
+    {
+      "name": "anim:117",
+      "role": "anim",
+      "itemIndex": 117
+    },
+    {
+      "name": "anim:118",
+      "role": "anim",
+      "itemIndex": 118
+    },
+    {
+      "name": "anim:119",
+      "role": "anim",
+      "itemIndex": 119
+    },
+    {
+      "name": "anim:120",
+      "role": "anim",
+      "itemIndex": 120
+    },
+    {
+      "name": "anim:121",
+      "role": "anim",
+      "itemIndex": 121
+    },
+    {
+      "name": "anim:122",
+      "role": "anim",
+      "itemIndex": 122
+    },
+    {
+      "name": "anim:123",
+      "role": "anim",
+      "itemIndex": 123
+    },
+    {
+      "name": "anim:124",
+      "role": "anim",
+      "itemIndex": 124
+    },
+    {
+      "name": "anim:125",
+      "role": "anim",
+      "itemIndex": 125
+    },
+    {
+      "name": "anim:126",
+      "role": "anim",
+      "itemIndex": 126
+    },
+    {
+      "name": "anim:127",
+      "role": "anim",
+      "itemIndex": 127
+    },
+    {
+      "name": "anim:128",
+      "role": "anim",
+      "itemIndex": 128
+    },
+    {
+      "name": "anim:129",
+      "role": "anim",
+      "itemIndex": 129
+    },
+    {
+      "name": "anim:130",
+      "role": "anim",
+      "itemIndex": 130
+    },
+    {
+      "name": "anim:131",
+      "role": "anim",
+      "itemIndex": 131
+    },
+    {
+      "name": "anim:132",
+      "role": "anim",
+      "itemIndex": 132
+    },
+    {
+      "name": "anim:133",
+      "role": "anim",
+      "itemIndex": 133
+    },
+    {
+      "name": "anim:134",
+      "role": "anim",
+      "itemIndex": 134
+    },
+    {
+      "name": "anim:135",
+      "role": "anim",
+      "itemIndex": 135
+    },
+    {
+      "name": "anim:136",
+      "role": "anim",
+      "itemIndex": 136
+    },
+    {
+      "name": "anim:137",
+      "role": "anim",
+      "itemIndex": 137
+    },
+    {
+      "name": "anim:138",
+      "role": "anim",
+      "itemIndex": 138
+    },
+    {
+      "name": "anim:139",
+      "role": "anim",
+      "itemIndex": 139
+    },
+    {
+      "name": "anim:140",
+      "role": "anim",
+      "itemIndex": 140
+    },
+    {
+      "name": "anim:141",
+      "role": "anim",
+      "itemIndex": 141
+    },
+    {
+      "name": "anim:142",
+      "role": "anim",
+      "itemIndex": 142
+    },
+    {
+      "name": "anim:143",
+      "role": "anim",
+      "itemIndex": 143
+    },
+    {
+      "name": "anim:144",
+      "role": "anim",
+      "itemIndex": 144
+    },
+    {
+      "name": "anim:145",
+      "role": "anim",
+      "itemIndex": 145
+    },
+    {
+      "name": "anim:146",
+      "role": "anim",
+      "itemIndex": 146
+    },
+    {
+      "name": "anim:147",
+      "role": "anim",
+      "itemIndex": 147
+    },
+    {
+      "name": "anim:148",
+      "role": "anim",
+      "itemIndex": 148
+    },
+    {
+      "name": "anim:149",
+      "role": "anim",
+      "itemIndex": 149
+    },
+    {
+      "name": "anim:150",
+      "role": "anim",
+      "itemIndex": 150
+    },
+    {
+      "name": "anim:151",
+      "role": "anim",
+      "itemIndex": 151
+    },
+    {
+      "name": "anim:152",
+      "role": "anim",
+      "itemIndex": 152
+    },
+    {
+      "name": "anim:153",
+      "role": "anim",
+      "itemIndex": 153
+    },
+    {
+      "name": "anim:154",
+      "role": "anim",
+      "itemIndex": 154
+    },
+    {
+      "name": "anim:155",
+      "role": "anim",
+      "itemIndex": 155
+    },
+    {
+      "name": "anim:156",
+      "role": "anim",
+      "itemIndex": 156
+    },
+    {
+      "name": "anim:157",
+      "role": "anim",
+      "itemIndex": 157
+    },
+    {
+      "name": "anim:158",
+      "role": "anim",
+      "itemIndex": 158
+    },
+    {
+      "name": "anim:159",
+      "role": "anim",
+      "itemIndex": 159
+    },
+    {
+      "name": "anim:160",
+      "role": "anim",
+      "itemIndex": 160
+    },
+    {
+      "name": "anim:161",
+      "role": "anim",
+      "itemIndex": 161
+    },
+    {
+      "name": "anim:162",
+      "role": "anim",
+      "itemIndex": 162
+    },
+    {
+      "name": "anim:163",
+      "role": "anim",
+      "itemIndex": 163
+    },
+    {
+      "name": "anim:164",
+      "role": "anim",
+      "itemIndex": 164
+    },
+    {
+      "name": "anim:165",
+      "role": "anim",
+      "itemIndex": 165
+    },
+    {
+      "name": "anim:166",
+      "role": "anim",
+      "itemIndex": 166
+    },
+    {
+      "name": "anim:167",
+      "role": "anim",
+      "itemIndex": 167
+    },
+    {
+      "name": "anim:168",
+      "role": "anim",
+      "itemIndex": 168
+    },
+    {
+      "name": "anim:169",
+      "role": "anim",
+      "itemIndex": 169
+    },
+    {
+      "name": "anim:170",
+      "role": "anim",
+      "itemIndex": 170
+    },
+    {
+      "name": "anim:171",
+      "role": "anim",
+      "itemIndex": 171
+    },
+    {
+      "name": "anim:172",
+      "role": "anim",
+      "itemIndex": 172
+    },
+    {
+      "name": "anim:173",
+      "role": "anim",
+      "itemIndex": 173
+    },
+    {
+      "name": "anim:174",
+      "role": "anim",
+      "itemIndex": 174
+    },
+    {
+      "name": "anim:175",
+      "role": "anim",
+      "itemIndex": 175
+    },
+    {
+      "name": "anim:176",
+      "role": "anim",
+      "itemIndex": 176
+    },
+    {
+      "name": "anim:177",
+      "role": "anim",
+      "itemIndex": 177
+    },
+    {
+      "name": "anim:178",
+      "role": "anim",
+      "itemIndex": 178
+    },
+    {
+      "name": "anim:179",
+      "role": "anim",
+      "itemIndex": 179
+    },
+    {
+      "name": "anim:180",
+      "role": "anim",
+      "itemIndex": 180
+    },
+    {
+      "name": "anim:181",
+      "role": "anim",
+      "itemIndex": 181
+    },
+    {
+      "name": "anim:182",
+      "role": "anim",
+      "itemIndex": 182
+    },
+    {
+      "name": "item:183",
+      "role": "item",
+      "itemIndex": 183
+    },
+    {
+      "name": "item:184",
+      "role": "item",
+      "itemIndex": 184
+    },
+    {
+      "name": "item:185",
+      "role": "item",
+      "itemIndex": 185
+    }
+  ],
+  "animatedDetail": {
+    "moved": [
+      "anim:9",
+      "anim:10",
+      "anim:11",
+      "anim:12",
+      "anim:13",
+      "anim:14",
+      "anim:15",
+      "anim:16",
+      "anim:17",
+      "anim:18",
+      "anim:19",
+      "anim:20",
+      "anim:21",
+      "anim:22",
+      "anim:23",
+      "anim:24",
+      "anim:25",
+      "anim:26",
+      "anim:27",
+      "anim:28",
+      "anim:29",
+      "anim:30",
+      "anim:31",
+      "anim:32",
+      "anim:33",
+      "anim:34",
+      "anim:35",
+      "anim:36",
+      "anim:37",
+      "anim:38",
+      "anim:39",
+      "anim:40",
+      "anim:41",
+      "anim:42",
+      "anim:43",
+      "anim:44",
+      "anim:45",
+      "anim:46",
+      "anim:47",
+      "anim:48",
+      "anim:49",
+      "anim:50",
+      "anim:51",
+      "anim:52",
+      "anim:53",
+      "anim:54",
+      "anim:55",
+      "anim:56",
+      "anim:57",
+      "anim:58",
+      "anim:59",
+      "anim:60",
+      "anim:61",
+      "anim:62",
+      "anim:63",
+      "anim:64",
+      "anim:65",
+      "anim:66",
+      "anim:67",
+      "anim:68",
+      "anim:69",
+      "anim:70",
+      "anim:71",
+      "anim:72",
+      "anim:73",
+      "anim:74",
+      "anim:75",
+      "anim:76",
+      "anim:77",
+      "anim:78",
+      "anim:79",
+      "anim:80",
+      "anim:81",
+      "anim:82",
+      "anim:83",
+      "anim:84",
+      "anim:85",
+      "anim:86",
+      "anim:87",
+      "anim:88",
+      "anim:89",
+      "anim:90",
+      "anim:91",
+      "anim:92",
+      "anim:93",
+      "anim:94",
+      "anim:95",
+      "anim:96",
+      "anim:97",
+      "anim:98",
+      "anim:99",
+      "anim:100",
+      "anim:101",
+      "anim:102",
+      "anim:103",
+      "anim:104",
+      "anim:105",
+      "anim:106",
+      "anim:107",
+      "anim:108",
+      "anim:109",
+      "anim:110",
+      "anim:111",
+      "anim:112",
+      "anim:113",
+      "anim:114",
+      "anim:115",
+      "anim:116",
+      "anim:117",
+      "anim:118",
+      "anim:119",
+      "anim:120",
+      "anim:121",
+      "anim:122",
+      "anim:123",
+      "anim:124",
+      "anim:125",
+      "anim:126",
+      "anim:127",
+      "anim:128",
+      "anim:129",
+      "anim:130",
+      "anim:131",
+      "anim:132",
+      "anim:133",
+      "anim:134",
+      "anim:135",
+      "anim:136",
+      "anim:137",
+      "anim:138",
+      "anim:139",
+      "anim:140",
+      "anim:141",
+      "anim:142",
+      "anim:143",
+      "anim:144",
+      "anim:145",
+      "anim:146",
+      "anim:147",
+      "anim:148",
+      "anim:149",
+      "anim:150",
+      "anim:151",
+      "anim:152",
+      "anim:153",
+      "anim:154",
+      "anim:155",
+      "anim:156",
+      "anim:157",
+      "anim:158",
+      "anim:159",
+      "anim:160",
+      "anim:161",
+      "anim:162",
+      "anim:163",
+      "anim:164",
+      "anim:165",
+      "anim:166",
+      "anim:167",
+      "anim:168",
+      "anim:169",
+      "anim:170",
+      "anim:171",
+      "anim:172",
+      "anim:173",
+      "anim:174",
+      "anim:175",
+      "anim:176",
+      "anim:177",
+      "anim:178",
+      "anim:179",
+      "anim:180",
+      "anim:181",
+      "anim:182"
+    ],
+    "materials": [],
+    "lights": [],
+    "environment": false,
+    "shadow": false,
+    "spawnedItems": 0,
+    "removedItems": 0,
+    "frames": 240,
+    "dt": 0.033333,
+    "updateError": ""
+  },
+  "hooks": {
+    "update": true,
+    "onOpaque": true,
+    "onTransparent": true,
+    "onShadow": true
+  },
   "hasCustomOpaquePass": true,
   "hasCustomTransparentPass": true,
+  "customDraws": [
+    {
+      "hook": "onTransparent",
+      "pass": "transparent",
+      "order": 1,
+      "label": "ruins-particles",
+      "blend": "premultiplied",
+      "depthWrite": false,
+      "depthCompare": "less",
+      "doubleSided": true,
+      "cull": "none",
+      "instances": 4000,
+      "indexCount": 0,
+      "exported": "",
+      "skip": "procedural",
+      "vertexCount": 6
+    }
+  ],
+  "captureErrors": [],
+  "uncaptured": [],
+  "hiddenItems": 0,
+  "sidecar": {
+    "file": "ruinsS.data.bin",
+    "bytes": 192,
+    "entries": [
+      {
+        "name": "ruins-particles",
+        "kind": "uniform",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "ruins-particles",
+        "offset": 0,
+        "byteLength": 192
+      }
+    ],
+    "skipped": []
+  },
+  "adapter": {
+    "used": false,
+    "meta": {}
+  },
   "stats": {
-    "nodes": 185,
-    "vertices": 261714,
-    "triangles": 488370,
-    "skippedFloor": 1,
-    "glbBytes": 17691584
+    "nodes": 186,
+    "meshes": 186,
+    "materials": 13,
+    "vertices": 261718,
+    "uniqueVertices": 261718,
+    "triangles": 488372,
+    "roles": {
+      "floor": 1,
+      "item": 11,
+      "anim": 174
+    },
+    "glbBytes": 17615460,
+    "sidecarBytes": 192
   }
 }
