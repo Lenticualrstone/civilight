@@ -5,7 +5,6 @@ using UnityEngine.Scripting;
 using global::Civilight.Unity.Civilight.Core;
 using global::Civilight.Unity.Civilight.Shared.Boids;
 using global::Civilight.Unity.Civilight.Shared.Pick;
-using global::Civilight.Unity.Civilight.Shared.Water;
 
 namespace Civilight.Unity.Biomes.Coral
 {
@@ -86,12 +85,19 @@ namespace Civilight.Unity.Biomes.Coral
         public void Setup(BiomeContext ctx)
         {
             _ctx = ctx;
-            var dims = CoastDims.Load(ctx.BiomeId);   // CORAL_REEF_DIMS has the same slab / base / level fields
-            _base = (float)dims.@base;
-            _wl = _base + (float)dims.level;
-            _hw = (float)dims.HalfWidth;
-            _hd = (float)dims.HalfDepth;
-            _r = (float)dims.slab.radius;
+            // Layout from the sidecar water block (ReefW: dims = half width, half depth, corner radius; origin = centre x, block
+            // bottom y, centre z, water level y), else CORAL_REEF_DIMS (slab 2.3 x 2.3 r 0.24, base 0.012, level 2.3).
+            var wu = ctx.Data != null ? ctx.Data.Floats(WaterEntry) : null;
+            if (wu != null && wu.Length >= 28)
+            {
+                _hw = wu[0]; _hd = wu[1]; _r = wu[2];
+                _base = wu[5]; _wl = wu[7];
+            }
+            else
+            {
+                _hw = 1.15f; _hd = 1.15f; _r = 0.24f;
+                _base = 0.012f; _wl = 0.012f + 2.3f;
+            }
 
             _ground = CoralGround.FromSidecar(ctx.Data, _base);
             if (_ground == null) Debug.LogError("[Civilight] coral: sidecar 'coral-height' missing; fish and the tap pick have no reef floor.");
