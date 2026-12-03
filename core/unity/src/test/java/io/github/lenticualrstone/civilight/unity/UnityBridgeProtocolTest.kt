@@ -51,6 +51,44 @@ class UnityBridgeProtocolTest {
     }
 
     @Test
+    fun viewportRectIsNotClippedAndDropsOffscreenCards() {
+        // A card peeking 100 px past the left edge keeps its full width; Unity crops it.
+        val edge = UnityBridgeProtocol.toUnityViewportRect(-100f, 0f, 400f, 400f, 1000f, 1000f, "s", "coast")
+        assertNotNull(edge)
+        assertEquals(-0.1f, edge!!.x, 0.001f)
+        assertEquals(0.4f, edge.w, 0.001f)
+        assertNull(UnityBridgeProtocol.toUnityViewportRect(-500f, 0f, 400f, 400f, 1000f, 1000f, "s", "coast"))
+        assertNull(UnityBridgeProtocol.toUnityViewportRect(1000f, 0f, 400f, 400f, 1000f, 1000f, "s", "coast"))
+    }
+
+    @Test
+    fun setBackgroundCarriesBothSkiesAndBlend() {
+        val bg = UnityBridgeProtocol.backgroundBetween(BiomeCatalog.find("coast"), BiomeCatalog.find("lava"), 0.25f, 0xFF000000)
+        assertEquals("#06182C", bg.topHex)
+        assertEquals("#2C4762", bg.horizonHex)
+        assertEquals("#08131F", bg.groundHex)
+        assertEquals("#1A1530", bg.toTopHex)
+        val json = UnityBridgeProtocol.setBackground(bg)
+        assertTrue(json.contains("\"type\":\"setBackground\""))
+        assertTrue(json.contains("\"toHorizonHex\":\"#5A3432\""))
+        assertTrue(json.contains("\"t\":0.25"))
+        // Commands that do not use the backdrop fields leave them out.
+        assertTrue(!UnityBridgeProtocol.setHero("coast").contains("topHex"))
+        // A card without a biome falls back to the given colour for all three.
+        val none = UnityBridgeProtocol.backgroundBetween(null, null, 0f, 0xFF112233)
+        assertEquals("#112233", none.topHex)
+        assertEquals("#112233", none.toGroundHex)
+    }
+
+    @Test
+    fun catalogSkyColoursMatchPrototype() {
+        val cave = BiomeCatalog.find("cave")!!
+        assertEquals(0xFF08101CL, cave.skyTopHex)
+        assertEquals(0xFF1E2636L, cave.skyHorizonHex)
+        assertEquals(0xFF06080CL, cave.groundHex)
+    }
+
+    @Test
     fun unityCallbackEventsParseCorrectly() {
         val ready = UnityBridgeCallback.parseEvent("OnReady", """{"version":"0.10.0"}""")
         assertEquals(UnityEvent.Ready("0.10.0"), ready)

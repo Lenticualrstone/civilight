@@ -85,6 +85,7 @@ fun CivilightScreen(
     localSheets: LocalSheets = { null },
     topBar: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    contentBackground: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // DS-65: in `목록 + 상세` the pane hands its command bar to the frame's host and draws none itself.
@@ -108,7 +109,7 @@ fun CivilightScreen(
         DisposableEffect(paneHost, token) { onDispose { paneHost.withdraw(token) } }
     }
     val frame: @Composable () -> Unit = {
-        ScreenFrame(title, modifier, smallLine, back, lens, onLens, actions, commandBar, bottomExtraRow, commandTrailing, banner, topBar, bottomBar, paneHost, content)
+        ScreenFrame(title, modifier, smallLine, back, lens, onLens, actions, commandBar, bottomExtraRow, commandTrailing, banner, topBar, bottomBar, paneHost, contentBackground, content)
     }
     if (sheets != null) SheetHostLayout(sheets, localSheets = localSheets) { frame() } else frame()
 }
@@ -129,6 +130,7 @@ private fun ScreenFrame(
     topBar: (@Composable () -> Unit)?,
     bottomBar: (@Composable () -> Unit)?,
     paneHost: CommandBarHost?,
+    contentBackground: androidx.compose.ui.graphics.Color,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val wide = LocalWindowLayout.current.isInner
@@ -148,6 +150,7 @@ private fun ScreenFrame(
         topRoute !is io.github.lenticualrstone.civilight.navigation.ProjectHome
     GlassScaffold(
         modifier = modifier,
+        contentBackground = contentBackground,
         topBar = {
             if (topBar != null) {
                 topBar()

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.abs
 
 /**
  * Single full-screen transparent Unity URP viewport layer.
@@ -88,7 +91,8 @@ fun UnityHeroBlock(
 
     DisposableEffect(biomeId) {
         UnityRuntimeHost.showHero(biomeId)
-        onDispose { UnityRuntimeHost.clear() }
+        // Only the hero goes: a library grid composed meanwhile (navigation transition) keeps its slots.
+        onDispose { UnityRuntimeHost.clearHero(biomeId) }
     }
 
     Box(
@@ -120,49 +124,102 @@ fun UnityHeroBlock(
 }
 
 /**
- * Mode 2 (Grid): Live non-interactive multi-viewport slot for Library & Place card grids.
- * Reports its on-screen bounds to UnityRuntimeHost; falls back cleanly if AAR is absent.
+ * Mode 2 (Grid): Live non-interactive slot for Library & Place card grids.
+ *
+ * Reports the card's on-screen rect to [UnityRuntimeHost]. The rect is measured through the parents' layer
+ * transforms (so a card's graphicsLayer scale is already in it; Unity does not scale again) and is not clipped
+ * by the pager, so a card at the screen edge is cropped in Unity instead of squeezed. Only changes of at least
+ * half a pixel (or of [alpha]) are sent. Falls back to a 2D card when the AAR is absent.
  */
 @Composable
 fun UnityGridBlockSlot(
     slotId: String,
     biomeId: String,
-    scale: Float = 1f,
     alpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
     val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
     val rootView = LocalView.current
+    val lastCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val live = availability == UnityAvailability.LIVE
+
+    fun report(coords: LayoutCoordinates?) {
+        if (!live || coords == null || !coords.isAttached) return
+        val rootW = rootView.width.toFloat()
+        val rootH = rootView.height.toFloat()
+        val dto = UnityGridGeometry.slotFor(coords, rootW, rootH, slotId, biomeId, alpha)
+        if (dto == null) {
+            UnityRuntimeHost.removeGridSlot(slotId)
+        } else {
+            UnityRuntimeHost.upsertGridSlot(dto, tolerance = 0.5f / minOf(rootW, rootH).coerceAtLeast(1f))
+        }
+    }
 
     DisposableEffect(slotId) {
         onDispose { UnityRuntimeHost.removeGridSlot(slotId) }
     }
+    // alpha (and biome) changes do not move the layout, so onGloballyPositioned would not report them.
+    SideEffect { report(lastCoords[0]) }
 
     Box(
         modifier = modifier.onGloballyPositioned { coords ->
-            if (availability == UnityAvailability.LIVE) {
-                val rect = coords.boundsInRoot()
-                val dto = UnityBridgeProtocol.toUnityViewportRect(
-                    leftPx = rect.left,
-                    topPx = rect.top,
-                    widthPx = rect.width,
-                    heightPx = rect.height,
-                    rootWidthPx = rootView.width.toFloat(),
-                    rootHeightPx = rootView.height.toFloat(),
-                    slotId = slotId,
-                    biomeId = biomeId,
-                    scale = scale,
-                    alpha = alpha,
-                )
-                if (dto != null) UnityRuntimeHost.upsertGridSlot(dto)
-            }
+            lastCoords[0] = coords
+            report(coords)
         },
     ) {
         if (availability == UnityAvailability.FALLBACK) {
             BiomeFallbackCard(spec = spec, showHint = false, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+/** Card geometry for the grid bridge, kept apart from Compose state so it reads in one place. */
+internal object UnityGridGeometry {
+    fun slotFor(
+        coords: LayoutCoordinates,
+        rootWidthPx: Float,
+        rootHeightPx: Float,
+        slotId: String,
+        biomeId: String,
+        alpha: Float,
+    ): GridSlotDto? {
+        val w = coords.size.width.toFloat()
+        val h = coords.size.height.toFloat()
+        // localToRoot applies every ancestor's layer transform (scale, translation) but no clipping.
+        val a = coords.localToRoot(Offset.Zero)
+        val b = coords.localToRoot(Offset(w, h))
+        return UnityBridgeProtocol.toUnityViewportRect(
+            leftPx = minOf(a.x, b.x),
+            topPx = minOf(a.y, b.y),
+            widthPx = abs(b.x - a.x),
+            heightPx = abs(b.y - a.y),
+            rootWidthPx = rootWidthPx,
+            rootHeightPx = rootHeightPx,
+            slotId = slotId,
+            biomeId = biomeId,
+            alpha = alpha,
+        )
+    }
+}
+
+/** The 2D stand-in for a biome block (the prototype sky): previews, pickers and the no-AAR fallback. */
+@Composable
+fun BiomeStillCard(
+    biomeId: String?,
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
+) {
+    val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
+    BiomeFallbackCard(spec = spec, showHint = false, compact = !showLabel, modifier = modifier)
+}
+
+/** Vertical prototype sky (skyTop → skyHorizon → ground), the same stops Unity's backdrop uses. */
+fun biomeSkyBrush(spec: BiomeSpec?, fallbackArgb: Long = 0xFF0E1B2A): Brush {
+    val top = Color(spec?.skyTopHex ?: fallbackArgb)
+    val horizon = Color(spec?.skyHorizonHex ?: fallbackArgb)
+    val ground = Color(spec?.groundHex ?: fallbackArgb)
+    return Brush.verticalGradient(0f to top, 0.45f to horizon, 0.58f to horizon, 1f to ground)
 }
 
 /**
@@ -291,14 +348,7 @@ private fun BiomeFallbackCard(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val accent = Color(spec?.accentHex ?: 0xFF2E86AB)
-    val horizon = Color(spec?.horizonHex ?: 0xFF0E1B2A)
-
-    Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(listOf(horizon, accent.copy(alpha = 0.85f), horizon)),
-        ),
-    ) {
+    Box(modifier = modifier.background(biomeSkyBrush(spec))) {
         if (!compact) {
             Column(
                 modifier = Modifier

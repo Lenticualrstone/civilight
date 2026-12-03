@@ -37,7 +37,13 @@ object UnityRuntimeHost {
     private var unityPlayerInstance: Any? = null
     private var unityPlayerClass: Class<*>? = null
     private var unityPlayerView: View? = null
-    private val gridSlots = LinkedHashMap<String, GridSlotDto>()
+
+    /** Activity lifecycle as last reported by MainActivity, so a player created later can catch up. */
+    @Volatile private var activityResumed = false
+    @Volatile private var windowFocused = false
+
+    /** Desired 3D state; replayed to Unity when it reports `OnReady`. */
+    private val state = UnityStateController(::sendNow)
 
     fun isUnityAarLinked(): Boolean = runCatching {
         Class.forName(UNITY_PLAYER_CLASS)
@@ -47,6 +53,9 @@ object UnityRuntimeHost {
     /**
      * Attaches or returns the single Unity 6 `UnityPlayerForActivityOrService` View for embedding in Compose.
      * Falls back cleanly to legacy `UnityPlayer(Context)` or `FALLBACK` when AAR is absent.
+     *
+     * The player is created during composition, after `MainActivity.onResume` already ran, so it is resumed (and
+     * given window focus) here when the activity is in that state.
      */
     fun obtainPlayerView(activity: Activity): View? {
         if (unityPlayerInstance == null) {
@@ -55,12 +64,16 @@ object UnityRuntimeHost {
                 val implCls = runCatching { Class.forName(UNITY6_PLAYER_CLASS) }.getOrDefault(baseCls)
                 val ctor = implCls.getConstructor(Context::class.java)
                 val inst = ctor.newInstance(activity)
-                val view = (inst as? View) ?: (implCls.getMethod("getView").invoke(inst) as? View)
+                val view = (inst as? View)
+                    ?: (runCatching { implCls.getMethod("getView").invoke(inst) }.getOrNull() as? View)
+                    ?: (runCatching { implCls.getMethod("getFrameLayout").invoke(inst) }.getOrNull() as? View)
                 if (view != null) {
                     unityPlayerInstance = inst
                     unityPlayerClass = baseCls
                     unityPlayerView = view
                     _availability.value = UnityAvailability.LIVE
+                    if (activityResumed) resumePlayer()
+                    if (windowFocused) focusPlayer(true)
                 } else {
                     _availability.value = UnityAvailability.FALLBACK
                 }
@@ -72,23 +85,20 @@ object UnityRuntimeHost {
     }
 
     fun onResume() {
-        invokeNoArg("onResume")
-        invokeNoArg("resume")
-        sendCommand(UnityBridgeProtocol.setPaused(false))
+        activityResumed = true
+        resumePlayer()
+        state.setPaused(false)
     }
 
     fun onPause() {
-        sendCommand(UnityBridgeProtocol.setPaused(true))
-        invokeNoArg("onPause")
-        invokeNoArg("pause")
+        activityResumed = false
+        state.setPaused(true)
+        if (!invokeNoArg("pause")) invokeNoArg("onPause")
     }
 
     fun onWindowFocusChanged(hasFocus: Boolean) {
-        val inst = unityPlayerInstance ?: return
-        runCatching {
-            inst.javaClass.getMethod("windowFocusChanged", Boolean::class.javaPrimitiveType)
-                .invoke(inst, hasFocus)
-        }
+        windowFocused = hasFocus
+        focusPlayer(hasFocus)
     }
 
     fun onConfigurationChanged(newConfig: Configuration) {
@@ -104,50 +114,67 @@ object UnityRuntimeHost {
         unityPlayerInstance = null
         unityPlayerClass = null
         unityPlayerView = null
+        state.onPlayerGone()
+        state.clearAll()
         _availability.value = UnityAvailability.FALLBACK
         _mode.value = UnityRenderMode.IDLE
-        gridSlots.clear()
+    }
+
+    /** Called by [UnityBridgeCallback] when Unity's `CivilightHost` reports `OnReady`: replays the desired state. */
+    internal fun onUnityReady() {
+        state.onReady()
     }
 
     fun showHero(biomeId: String) {
-        gridSlots.clear()
-        _mode.value = UnityRenderMode.HERO
-        sendCommand(UnityBridgeProtocol.setHero(biomeId))
+        state.showHero(biomeId)
+        _mode.value = state.mode
     }
 
-    fun upsertGridSlot(slot: GridSlotDto) {
-        gridSlots[slot.slotId] = slot
-        _mode.value = UnityRenderMode.GRID
-        sendCommand(UnityBridgeProtocol.setGridSlots(gridSlots.values.toList()))
+    /** Removes the hero only; library grid slots and the backdrop are left alone. */
+    fun clearHero(biomeId: String? = null) {
+        state.clearHero(biomeId)
+        _mode.value = state.mode
+    }
+
+    /**
+     * Adds or moves a grid slot; nothing is sent when it is already there within [tolerance]
+     * (a viewport fraction, e.g. `0.5f / rootSizePx` for half a pixel).
+     */
+    fun upsertGridSlot(slot: GridSlotDto, tolerance: Float = 0f) {
+        state.upsertGridSlot(slot, tolerance)
+        _mode.value = state.mode
     }
 
     fun removeGridSlot(slotId: String) {
-        if (gridSlots.remove(slotId) != null) {
-            if (gridSlots.isEmpty()) {
-                _mode.value = UnityRenderMode.IDLE
-                sendCommand(UnityBridgeProtocol.clear())
-            } else {
-                sendCommand(UnityBridgeProtocol.setGridSlots(gridSlots.values.toList()))
-            }
-        }
+        state.removeGridSlot(slotId)
+        _mode.value = state.mode
+    }
+
+    /** The sky Unity draws behind the 3D cards (focused card → next card by `t`). */
+    fun setBackground(background: BackgroundDto) {
+        state.setBackground(background)
+    }
+
+    fun clearBackground() {
+        state.clearBackground()
     }
 
     fun sendPointerDrag(dxNorm: Float, dyNorm: Float) {
-        sendCommand(UnityBridgeProtocol.pointerDrag(dxNorm, dyNorm))
+        state.sendTransient(UnityBridgeProtocol.pointerDrag(dxNorm, dyNorm))
     }
 
     fun sendPointerPinch(scaleFactor: Float) {
-        sendCommand(UnityBridgeProtocol.pointerPinch(scaleFactor))
+        state.sendTransient(UnityBridgeProtocol.pointerPinch(scaleFactor))
     }
 
     fun sendPointerTap(normX: Float, normY: Float) {
-        sendCommand(UnityBridgeProtocol.pointerTap(normX, normY))
+        state.sendTransient(UnityBridgeProtocol.pointerTap(normX, normY))
     }
 
+    /** Everything off (hero, grid, backdrop): Unity stops rendering. */
     fun clear() {
-        gridSlots.clear()
-        _mode.value = UnityRenderMode.IDLE
-        sendCommand(UnityBridgeProtocol.clear())
+        state.clearAll()
+        _mode.value = state.mode
     }
 
     fun snapshotFile(context: Context, biomeId: String): File {
@@ -159,12 +186,17 @@ object UnityRuntimeHost {
     fun requestSnapshotIfMissing(context: Context, biomeId: String, size: Int = 256): File {
         val file = snapshotFile(context, biomeId)
         if (!file.exists() && _availability.value == UnityAvailability.LIVE) {
-            sendCommand(UnityBridgeProtocol.requestSnapshot(biomeId, file.absolutePath, size))
+            state.requestSnapshot(biomeId, file.absolutePath, size)
         }
         return file
     }
 
+    /** Raw send for callers that manage their own state; prefer the typed functions above. */
     fun sendCommand(payloadJson: String) {
+        state.sendTransient(payloadJson)
+    }
+
+    private fun sendNow(payloadJson: String) {
         val cls = unityPlayerClass ?: return
         runCatching {
             val m = cls.getMethod("UnitySendMessage", String::class.java, String::class.java, String::class.java)
@@ -172,8 +204,21 @@ object UnityRuntimeHost {
         }
     }
 
-    private fun invokeNoArg(methodName: String) {
+    private fun resumePlayer() {
+        // Unity 6 UnityPlayerForActivityOrService exposes resume(); older players had onResume().
+        if (!invokeNoArg("resume")) invokeNoArg("onResume")
+    }
+
+    private fun focusPlayer(hasFocus: Boolean) {
         val inst = unityPlayerInstance ?: return
-        runCatching { inst.javaClass.getMethod(methodName).invoke(inst) }
+        runCatching {
+            inst.javaClass.getMethod("windowFocusChanged", Boolean::class.javaPrimitiveType)
+                .invoke(inst, hasFocus)
+        }
+    }
+
+    private fun invokeNoArg(methodName: String): Boolean {
+        val inst = unityPlayerInstance ?: return false
+        return runCatching { inst.javaClass.getMethod(methodName).invoke(inst) }.isSuccess
     }
 }

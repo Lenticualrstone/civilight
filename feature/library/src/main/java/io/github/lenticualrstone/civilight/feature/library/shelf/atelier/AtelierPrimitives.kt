@@ -469,6 +469,8 @@ internal fun AtelierStageFrame(
     items: List<ShelfCardItem>,
     activeIndex: Int,
     showDock: Boolean = true,
+    // 0.10.1: Unity draws the sky behind the window (live 3D cards); no opaque fill or glow over it.
+    unityBackdrop: Boolean = false,
     content: @Composable BoxScope.(tilt: DeviceTilt) -> Unit,
 ) {
     val colors = CivilightTheme.colors
@@ -484,7 +486,13 @@ internal fun AtelierStageFrame(
             glassMode == io.github.lenticualrstone.civilight.designsystem.glass.GlassMode.BLUR_COSTLY
         )
 
-    Box(Modifier.fillMaxSize().clipToBounds().background(colors.bg).then(inertModifier)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .then(if (unityBackdrop) Modifier else Modifier.background(colors.bg))
+            .then(inertModifier),
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -494,8 +502,8 @@ internal fun AtelierStageFrame(
                     else Modifier,
                 ),
         ) {
-            // Soft atmospheric ambient light behind every Atelier scene.
-            Canvas(Modifier.fillMaxSize()) {
+            // Soft atmospheric ambient light behind every Atelier scene (not over Unity's own sky).
+            if (!unityBackdrop) Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width * (0.5f + tilt.x * 0.08f)
                 val cy = size.height * (0.42f + tilt.y * 0.06f)
                 val radius = size.minDimension * 0.72f

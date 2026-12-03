@@ -210,17 +210,12 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
                                 }
                                 Box(Modifier.matchParentSize().holoSurface(foilOn, sweepTrigger = sweepCount[0], consumeDrag = false)) {
                                     tile.biomeId?.let { biomeId ->
+                                        // The prototype sky of the biome (skyTop → skyHorizon → ground).
                                         val spec = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
-                                        val accent = androidx.compose.ui.graphics.Color(spec?.accentHex ?: 0xFF2E86AB)
-                                        val horizon = androidx.compose.ui.graphics.Color(spec?.horizonHex ?: 0xFF0E1B2A)
                                         Box(
                                             Modifier
                                                 .matchParentSize()
-                                                .background(
-                                                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                                                        listOf(horizon, accent.copy(alpha = 0.88f), horizon),
-                                                    ),
-                                                ),
+                                                .background(io.github.lenticualrstone.civilight.unity.biomeSkyBrush(spec)),
                                         )
                                     }
                                     tile.preset?.let { PresetArt(it) }

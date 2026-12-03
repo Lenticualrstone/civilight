@@ -260,9 +260,15 @@ internal fun LibraryScreen(services: LibraryServices) {
     // 0.9.3: unfolded, the rail's own `메뉴 열기` opens the drawer.
     val workspaceDrawer = io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceDrawer.current
         ?.takeUnless { io.github.lenticualrstone.civilight.ui.window.LocalWorkspaceRailShown.current }
+    // 0.10.1: while Unity is live and the 3D cards are on screen, Unity draws the sky behind the window's
+    // transparent body (the SurfaceView is under the window, nothing in Compose can paint beneath it).
+    val unityAvailability by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.availability.collectAsState()
+    val shelf3d = unityAvailability == io.github.lenticualrstone.civilight.unity.UnityAvailability.LIVE &&
+        view.rendered?.let(ShelfViewRenderers::of) != null && ShelfViews.drawsView(view, ui)
     CenterColumn {
         CivilightScreen(
             title = ShelfCopy.TITLE,
+            contentBackground = if (shelf3d) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color.Unspecified,
             smallLine = ShelfCopy.SMALL,
             back = workspaceDrawer?.let { d -> IconAction(io.github.lenticualrstone.civilight.ui.window.WorkspaceNav.MENU_OPEN, d::open, IconId.Menu) },
             modifier = if (picking) Modifier.clearAndSetSemantics { } else Modifier,

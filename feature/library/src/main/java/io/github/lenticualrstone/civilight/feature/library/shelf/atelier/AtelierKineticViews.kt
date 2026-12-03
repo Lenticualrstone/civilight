@@ -45,6 +45,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -175,24 +178,31 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
     val motion = CivilightTheme.motion
     val baseBg = CivilightTheme.colors.bg
 
-    // (0.10.0) Smooth ambient background color crossfade as the user swipes between blocks.
-    val ambientColor: androidx.compose.ui.graphics.Color = run {
-        if (items.isEmpty()) baseBg
-        else {
-            fun pageTint(idx: Int): androidx.compose.ui.graphics.Color {
-                val safe = idx.coerceIn(0, items.lastIndex)
-                val biomeId = (items[safe] as? ShelfCardItem.Project)?.card?.biomeId
-                val spec = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
-                return if (spec != null) {
-                    androidx.compose.ui.graphics.lerp(baseBg, androidx.compose.ui.graphics.Color(spec.accentHex), 0.28f)
-                } else {
-                    baseBg
-                }
-            }
+    // (0.10.1) The sky behind the cards follows the prototype's backdrop of the focused card, crossfading to the
+    // next card's as the user swipes. While Unity is live it draws that sky itself (the SurfaceView is under the
+    // window, so this screen stays transparent and only sends setBackground); otherwise Compose paints it.
+    val unityAvailability by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.availability.collectAsState()
+    val unityBackdrop = !input.preview && unityAvailability == io.github.lenticualrstone.civilight.unity.UnityAvailability.LIVE
+    fun pageSpec(idx: Int): io.github.lenticualrstone.civilight.unity.BiomeSpec? {
+        if (items.isEmpty()) return null
+        val biomeId = (items[idx.coerceIn(0, items.lastIndex)] as? ShelfCardItem.Project)?.card?.biomeId
+        return io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
+    }
+    val baseArgb = baseBg.toArgb().toLong() and 0xFFFFFFFFL
+    val skyFrom by remember(items, pagerState) {
+        derivedStateOf {
             val cur = pagerState.currentPage
             val off = pagerState.currentPageOffsetFraction
-            val next = if (off >= 0f) (cur + 1).coerceAtMost(items.lastIndex) else (cur - 1).coerceAtLeast(0)
-            androidx.compose.ui.graphics.lerp(pageTint(cur), pageTint(next), abs(off).coerceIn(0f, 1f))
+            val next = if (off >= 0f) (cur + 1).coerceAtMost(items.lastIndex.coerceAtLeast(0)) else (cur - 1).coerceAtLeast(0)
+            Triple(cur, next, abs(off).coerceIn(0f, 1f))
+        }
+    }
+    if (unityBackdrop) {
+        val (cur, next, t) = skyFrom
+        val bg = io.github.lenticualrstone.civilight.unity.UnityBridgeProtocol.backgroundBetween(pageSpec(cur), pageSpec(next), t, baseArgb)
+        androidx.compose.runtime.SideEffect { io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.setBackground(bg) }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.clearBackground() }
         }
     }
 
@@ -205,13 +215,25 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(ambientColor, baseBg),
-                ),
+            .then(
+                if (unityBackdrop) {
+                    Modifier
+                } else {
+                    Modifier.drawBehind {
+                        val (cur, next, t) = skyFrom
+                        fun sky(spec: io.github.lenticualrstone.civilight.unity.BiomeSpec?, pick: (io.github.lenticualrstone.civilight.unity.BiomeSpec) -> Long): Color =
+                            if (spec == null) baseBg else Color(pick(spec))
+                        val a = pageSpec(cur)
+                        val b = pageSpec(next)
+                        val top = androidx.compose.ui.graphics.lerp(sky(a) { it.skyTopHex }, sky(b) { it.skyTopHex }, t)
+                        val hor = androidx.compose.ui.graphics.lerp(sky(a) { it.skyHorizonHex }, sky(b) { it.skyHorizonHex }, t)
+                        val gnd = androidx.compose.ui.graphics.lerp(sky(a) { it.groundHex }, sky(b) { it.groundHex }, t)
+                        drawRect(Brush.verticalGradient(0f to top, 0.45f to hor, 0.58f to hor, 1f to gnd))
+                    }
+                },
             ),
     ) {
-        AtelierStageFrame(input, items, pagerState.currentPage) { tilt ->
+        AtelierStageFrame(input, items, pagerState.currentPage, unityBackdrop = unityBackdrop) { tilt ->
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
@@ -259,13 +281,20 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
                                     }
                                 },
                         ) {
-                            io.github.lenticualrstone.civilight.unity.UnityGridBlockSlot(
-                                slotId = "shelf_${item.key}",
-                                biomeId = projectBiomeId,
-                                scale = cardScale,
-                                alpha = cardAlpha,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (input.preview) {
+                                // The view picker's thumbnail: never a live slot (it would register a second
+                                // `shelf_<key>` and show Unity through the picker).
+                                io.github.lenticualrstone.civilight.unity.BiomeStillCard(projectBiomeId, Modifier.fillMaxSize())
+                            } else {
+                                // The rect sent to Unity is measured after this card's graphicsLayer, so it already
+                                // carries cardScale; Unity does not scale again. Alpha only hides a far card.
+                                io.github.lenticualrstone.civilight.unity.UnityGridBlockSlot(
+                                    slotId = "shelf_${item.key}",
+                                    biomeId = projectBiomeId,
+                                    alpha = cardAlpha,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     } else {
                         AtelierCoverCard(

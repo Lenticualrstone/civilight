@@ -277,6 +277,9 @@ fun CivilightRoot(
             val rise = rememberSplashRise(composeSplashDone, motion)
             Box(Modifier.fillMaxSize().background(CivilightTheme.colors.bg)) {
                 io.github.lenticualrstone.civilight.unity.UnityViewportOverlay(activity = activity)
+                // 0.10.1: screens that show 3D leave their body transparent so the Unity SurfaceView (under the
+                // window) shows through. While locked, the blurred content must not reveal a sharp 3D layer.
+                if (lockMode != null) Box(Modifier.fillMaxSize().background(CivilightTheme.colors.bg))
                 if (showContent) {
                     Box(
                         Modifier

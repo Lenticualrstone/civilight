@@ -3,9 +3,14 @@ package io.github.lenticualrstone.civilight.unity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 
 /**
- * Normalized viewport rectangle (0..1) in Unity viewport coordinates (origin = bottom-left).
+ * A card's on-screen rectangle in Unity viewport coordinates (fractions of the root view, origin bottom-left).
+ *
+ * The rect already includes the card's Compose scale (it is measured after the card's graphicsLayer), so Unity
+ * does not scale the block again. It is not clipped: a card peeking at the screen edge may extend past 0..1,
+ * and Unity crops it with an off-centre projection. [alpha] below 0.02 hides the slot (no per-slot fading).
  */
 @Serializable
 data class GridSlotDto(
@@ -15,9 +20,34 @@ data class GridSlotDto(
     val y: Float,
     val w: Float,
     val h: Float,
-    val scale: Float = 1f,
     val alpha: Float = 1f,
-)
+) {
+    /** Same slot, same biome and every edge within [tolerance] (viewport fraction) and alpha within 0.01. */
+    fun sameAs(other: GridSlotDto?, tolerance: Float): Boolean {
+        if (other == null || other.slotId != slotId || other.biomeId != biomeId) return false
+        return abs(other.x - x) <= tolerance && abs(other.y - y) <= tolerance &&
+            abs(other.w - w) <= tolerance && abs(other.h - h) <= tolerance &&
+            abs(other.alpha - alpha) <= 0.01f
+    }
+}
+
+/**
+ * The backdrop Unity draws behind every 3D camera: the focused card's sky crossfading to the next card's by [t].
+ * Colours are `#RRGGBB` (sRGB), as in the prototype's scene.json.
+ */
+@Serializable
+data class BackgroundDto(
+    val topHex: String,
+    val horizonHex: String,
+    val groundHex: String,
+    val toTopHex: String,
+    val toHorizonHex: String,
+    val toGroundHex: String,
+    val t: Float,
+) {
+    fun sameAs(other: BackgroundDto?): Boolean =
+        other != null && other.copy(t = t) == this && abs(other.t - t) <= 0.004f
+}
 
 /**
  * Wire payload matching `Civilight.Unity.Core.BridgeCommand` in C#.
@@ -34,6 +64,13 @@ data class BridgeCommandDto(
     val y: Float = 0f,
     val value: Float = 0f,
     val slots: List<GridSlotDto>? = null,
+    val topHex: String? = null,
+    val horizonHex: String? = null,
+    val groundHex: String? = null,
+    val toTopHex: String? = null,
+    val toHorizonHex: String? = null,
+    val toGroundHex: String? = null,
+    val t: Float? = null,
 )
 
 enum class UnityRenderMode {
@@ -62,6 +99,44 @@ object UnityBridgeProtocol {
     fun setHero(biomeId: String): String =
         json.encodeToString(BridgeCommandDto(type = "setHero", biomeId = biomeId))
 
+    fun clearHero(): String =
+        json.encodeToString(BridgeCommandDto(type = "clearHero"))
+
+    fun setBackground(bg: BackgroundDto): String =
+        json.encodeToString(
+            BridgeCommandDto(
+                type = "setBackground",
+                topHex = bg.topHex,
+                horizonHex = bg.horizonHex,
+                groundHex = bg.groundHex,
+                toTopHex = bg.toTopHex,
+                toHorizonHex = bg.toHorizonHex,
+                toGroundHex = bg.toGroundHex,
+                t = bg.t.coerceIn(0f, 1f),
+            ),
+        )
+
+    fun clearBackground(): String =
+        json.encodeToString(BridgeCommandDto(type = "clearBackground"))
+
+    /** `0xAARRGGBB` → `#RRGGBB`. */
+    fun hexOf(argb: Long): String = "#%06X".format(argb and 0xFFFFFF)
+
+    /** Backdrop between two biomes' prototype skies; an unknown biome uses [fallbackArgb] for all three. */
+    fun backgroundBetween(from: BiomeSpec?, to: BiomeSpec?, t: Float, fallbackArgb: Long): BackgroundDto {
+        val a = from ?: to
+        val b = to ?: from
+        return BackgroundDto(
+            topHex = hexOf(a?.skyTopHex ?: fallbackArgb),
+            horizonHex = hexOf(a?.skyHorizonHex ?: fallbackArgb),
+            groundHex = hexOf(a?.groundHex ?: fallbackArgb),
+            toTopHex = hexOf(b?.skyTopHex ?: fallbackArgb),
+            toHorizonHex = hexOf(b?.skyHorizonHex ?: fallbackArgb),
+            toGroundHex = hexOf(b?.groundHex ?: fallbackArgb),
+            t = t.coerceIn(0f, 1f),
+        )
+    }
+
     fun setGridSlots(slots: List<GridSlotDto>): String =
         json.encodeToString(BridgeCommandDto(type = "setGridSlots", slots = slots))
 
@@ -86,7 +161,8 @@ object UnityBridgeProtocol {
         json.encodeToString(BridgeCommandDto(type = "clear"))
 
     /**
-     * Converts Android top-left screen pixels into Unity bottom-left normalized viewport rect (0..1).
+     * Converts an Android top-left pixel rect (relative to the root view) into a Unity bottom-left viewport rect.
+     * Not clipped to 0..1 (Unity crops); null when it is degenerate or entirely off screen.
      */
     fun toUnityViewportRect(
         leftPx: Float,
@@ -97,16 +173,15 @@ object UnityBridgeProtocol {
         rootHeightPx: Float,
         slotId: String,
         biomeId: String,
-        scale: Float = 1f,
         alpha: Float = 1f,
     ): GridSlotDto? {
         if (rootWidthPx <= 1f || rootHeightPx <= 1f || widthPx <= 1f || heightPx <= 1f) return null
-        val x = (leftPx / rootWidthPx).coerceIn(0f, 1f)
-        val w = (widthPx / rootWidthPx).coerceIn(0f, 1f - x)
-        val bottomFromTop = topPx + heightPx
-        val y = (1f - (bottomFromTop / rootHeightPx)).coerceIn(0f, 1f)
-        val h = (heightPx / rootHeightPx).coerceIn(0f, 1f - y)
+        val x = leftPx / rootWidthPx
+        val w = widthPx / rootWidthPx
+        val y = 1f - (topPx + heightPx) / rootHeightPx
+        val h = heightPx / rootHeightPx
         if (w <= 0.005f || h <= 0.005f) return null
+        if (x + w <= 0f || x >= 1f || y + h <= 0f || y >= 1f) return null
         return GridSlotDto(
             slotId = slotId,
             biomeId = biomeId,
@@ -114,7 +189,6 @@ object UnityBridgeProtocol {
             y = y,
             w = w,
             h = h,
-            scale = scale.coerceIn(0.2f, 1.2f),
             alpha = alpha.coerceIn(0f, 1f),
         )
     }

@@ -336,10 +336,13 @@ fun GlassScaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     overlay: @Composable BoxScope.(PaddingValues) -> Unit = {},
+    // 0.10.1: the content's own background; `bg` unless set. `Color.Transparent` lets a 3D layer drawn behind
+    // the window (the Unity SurfaceView) show through the body.
+    contentBackground: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val source = rememberGlassSource()
-    val bg = CivilightTheme.colors.bg
+    val bg = if (contentBackground != androidx.compose.ui.graphics.Color.Unspecified) contentBackground else CivilightTheme.colors.bg
     val glassMode = io.github.lenticualrstone.civilight.designsystem.theme.LocalGlassMode.current
     val recordBackdrop = glassMode == io.github.lenticualrstone.civilight.designsystem.glass.GlassMode.BLUR ||
         glassMode == io.github.lenticualrstone.civilight.designsystem.glass.GlassMode.BLUR_COSTLY
