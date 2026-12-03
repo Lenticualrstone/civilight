@@ -14,7 +14,7 @@ namespace Civilight.Unity.Core
     public sealed class BridgeCommand
     {
         // "setHero" | "clearHero" | "setGridSlots" | "setBackground" | "clearBackground"
-        // | "requestSnapshot" | "pointer" | "deviceTilt" | "setPaused" | "clear"
+        // | "requestSnapshot" | "pointer" | "deviceTilt" | "setPaused" | "clear" | "setTune"
         public string type;
         public string biomeId;
         public string outputPath;
@@ -41,6 +41,11 @@ namespace Civilight.Unity.Core
         public string toHorizonHex;
         public string toGroundHex;
         public float t;
+        // setTune: "hero" or a grid slot id.
+        public string target;
+        // The optional "tune" object of setHero / setTune / requestSnapshot (docs/spec/biome-tune.md). JsonUtility cannot
+        // read it (free param keys, null colours), so CivilightDirector fills this from the raw text. Never null.
+        [NonSerialized] public BiomeTune Tune = BiomeTune.Empty;
     }
 
     [Serializable]
@@ -56,6 +61,8 @@ namespace Civilight.Unity.Core
         public float w;
         public float h;
         public float alpha = 1f;     // < 0.02 disables the slot camera (no per-slot fading)
+        // The slot's optional "tune" object, filled by CivilightDirector from the raw text. null = no tune.
+        [NonSerialized] public BiomeTune Tune;
     }
 
     /// <summary>
@@ -95,6 +102,7 @@ namespace Civilight.Unity.Core
         private bool _hasHeroYaw;
         private float _heroYaw;
         private string _activeHeroBiome;
+        private BiomeTune _heroTune = BiomeTune.Empty;
         private int _heroGen;
 
         // Grid
@@ -102,6 +110,7 @@ namespace Civilight.Unity.Core
         {
             public string SlotId;
             public string BiomeId;
+            public BiomeTune Tune = BiomeTune.Empty;
             public int StageIndex;
             public GameObject StageRoot;
             public Camera Camera;
@@ -115,7 +124,10 @@ namespace Civilight.Unity.Core
         private Dictionary<string, GridSlotDto> _latestWanted = new Dictionary<string, GridSlotDto>();
         private bool _gridBusy;
         private int _gridGen;
-        private string _envBiome;
+        // What drives sun, fog, ambient and the env backdrop: biome id + tune signature, its environment and its tune.
+        private string _envKey;
+        private EnvMeta _envMeta;
+        private BiomeTune _envTune = BiomeTune.Empty;
 
         // Backdrop
         private Camera _backdropCamera;
@@ -160,11 +172,15 @@ namespace Civilight.Unity.Core
         {
             var cmd = JsonUtility.FromJson<BridgeCommand>(json);
             if (cmd == null || string.IsNullOrEmpty(cmd.type)) return;
+            AttachTunes(cmd, json);
 
             switch (cmd.type)
             {
                 case "setHero":
-                    if (!string.IsNullOrEmpty(cmd.biomeId)) _ = ShowHeroAsync(cmd.biomeId);
+                    if (!string.IsNullOrEmpty(cmd.biomeId)) _ = ShowHeroAsync(cmd.biomeId, cmd.Tune);
+                    break;
+                case "setTune":
+                    SetTune(cmd.target, cmd.Tune);
                     break;
                 case "clearHero":
                     DestroyHero();
@@ -181,7 +197,7 @@ namespace Civilight.Unity.Core
                     RefreshRendering();
                     break;
                 case "requestSnapshot":
-                    _ = RenderSnapshotAsync(cmd.biomeId, cmd.outputPath, Mathf.Clamp(cmd.size, 64, 512));
+                    _ = RenderSnapshotAsync(cmd.biomeId, cmd.outputPath, Mathf.Clamp(cmd.size, 64, 512), cmd.Tune);
                     break;
                 case "pointer":
                     HandlePointer(cmd);
@@ -198,23 +214,91 @@ namespace Civilight.Unity.Core
             }
         }
 
+        // ───────────────────────────── Tune ─────────────────────────────
+
+        /// <summary>
+        /// Reads the "tune" objects (docs/spec/biome-tune.md) that JsonUtility skipped: the command's own (setHero,
+        /// setTune, requestSnapshot) and one per grid slot, matched by array position. A command or slot without "tune"
+        /// (or with "tune": null) has no tune, i.e. the prototype look.
+        /// </summary>
+        private static void AttachTunes(BridgeCommand cmd, string json)
+        {
+            cmd.Tune = BiomeTune.Empty;
+            if (string.IsNullOrEmpty(json) || json.IndexOf("\"tune\"", StringComparison.Ordinal) < 0) return;
+            var root = CivJson.Parse(json) as Dictionary<string, object>;
+            if (root == null) return;
+            if (root.TryGetValue("tune", out var own)) cmd.Tune = BiomeTune.From(own);
+            if (cmd.slots == null || !root.TryGetValue("slots", out var sv) || !(sv is List<object> list)) return;
+            for (int i = 0; i < cmd.slots.Length && i < list.Count; i++)
+            {
+                if (cmd.slots[i] == null) continue;
+                if (list[i] is Dictionary<string, object> so && so.TryGetValue("tune", out var st))
+                    cmd.slots[i].Tune = BiomeTune.From(st);
+            }
+        }
+
+        /// <summary>setTune: live, no reload. target "hero", or a grid slot id (also one that is still loading).</summary>
+        private void SetTune(string target, BiomeTune tune)
+        {
+            tune ??= BiomeTune.Empty;
+            if (string.IsNullOrEmpty(target)) return;
+            if (target == "hero")
+            {
+                if (HeroActive) ApplyHeroTune(tune);
+                return;
+            }
+            // A slot that is wanted but not created yet takes the tune when its load ends (ApplyGridSlotsAsync).
+            if (_latestWanted.TryGetValue(target, out var wanted) && wanted != null) wanted.Tune = tune;
+            if (_gridSlots.TryGetValue(target, out var slot)) ApplySlotTune(slot, tune);
+        }
+
+        private void ApplyHeroTune(BiomeTune tune)
+        {
+            tune ??= BiomeTune.Empty;
+            if (BiomeTune.Same(tune, _heroTune)) return;
+            _heroTune = tune;
+            // null while the hero is still loading: ShowHeroAsync applies _heroTune when the load ends
+            var runtime = _heroStage != null ? _heroStage.GetComponentInChildren<BiomeRuntime>(true) : null;
+            if (runtime != null) runtime.SetTune(tune);
+            _envKey = EnvKey(_activeHeroBiome, tune);
+            _envTune = tune;
+            if (!_backdropExplicit) SetBackdropFromEnv(_envMeta, _envTune);
+        }
+
+        private void ApplySlotTune(GridSlotRuntime slot, BiomeTune tune)
+        {
+            tune ??= BiomeTune.Empty;
+            if (slot == null || BiomeTune.Same(tune, slot.Tune)) return;
+            slot.Tune = tune;
+            var runtime = slot.StageRoot != null ? slot.StageRoot.GetComponentInChildren<BiomeRuntime>(true) : null;
+            if (runtime != null) runtime.SetTune(tune);
+            UpdateFocusedEnvironment();
+        }
+
+        private static string EnvKey(string biomeId, BiomeTune tune) => biomeId + "|" + (tune ?? BiomeTune.Empty).Signature;
+
         // ───────────────────────────── Hero ─────────────────────────────
 
-        private async Task ShowHeroAsync(string biomeId)
+        private async Task ShowHeroAsync(string biomeId, BiomeTune tune)
         {
+            tune ??= BiomeTune.Empty;
             ClearGridSlots();
             if (_activeHeroBiome == biomeId && _heroStage != null)
             {
+                ApplyHeroTune(tune);
                 RefreshRendering();
                 return;
             }
             DestroyHero();
             int gen = ++_heroGen;
+            _heroTune = tune;
 
             var meta = loader.LoadMetadata(biomeId);
             ApplyEnvironment(meta);
-            _envBiome = biomeId;
-            if (!_backdropExplicit) SetBackdropFromEnv(meta.environment);
+            _envKey = EnvKey(biomeId, tune);
+            _envMeta = meta.environment;
+            _envTune = tune;
+            if (!_backdropExplicit) SetBackdropFromEnv(_envMeta, _envTune);
 
             var stage = new GameObject("HeroStage");
             _heroStage = stage;
@@ -227,12 +311,18 @@ namespace Civilight.Unity.Core
             _heroRouter.Reset(tapOnly, tapType);
             RefreshRendering();
 
-            var instance = await loader.InstantiateBiomeAsync(biomeId, stage.transform, 0, lowDetail: false);
+            var instance = await loader.InstantiateBiomeAsync(biomeId, stage.transform, 0, lowDetail: false, tune: tune);
             if (gen != _heroGen || stage == null)
             {
                 if (stage != null) Destroy(stage);
                 else if (instance != null) Destroy(instance);
                 return;
+            }
+            // a setTune / setHero that came while the block was loading
+            if (instance != null && !BiomeTune.Same(_heroTune, tune))
+            {
+                var runtime = instance.GetComponent<BiomeRuntime>();
+                if (runtime != null) runtime.SetTune(_heroTune);
             }
             AndroidBridge.Instance?.SendToAndroid("OnHeroLoaded", $"{{\"biomeId\":\"{biomeId}\"}}");
         }
@@ -250,6 +340,7 @@ namespace Civilight.Unity.Core
             if (_heroStage != null) Destroy(_heroStage);
             _heroStage = null;
             _activeHeroBiome = null;
+            _heroTune = BiomeTune.Empty;
         }
 
         // ───────────────────────────── Grid ─────────────────────────────
@@ -302,7 +393,10 @@ namespace Civilight.Unity.Core
             foreach (var kv in WantedOf(slots))
             {
                 if (_gridSlots.TryGetValue(kv.Key, out var slot) && slot.BiomeId == kv.Value.biomeId)
+                {
                     ApplySlotViewport(slot, kv.Value);
+                    ApplySlotTune(slot, kv.Value.Tune);
+                }
             }
             RefreshRendering();
         }
@@ -324,7 +418,11 @@ namespace Civilight.Unity.Core
             }
 
             foreach (var kv in wanted)
-                if (_gridSlots.TryGetValue(kv.Key, out var slot)) ApplySlotViewport(slot, kv.Value);
+            {
+                if (!_gridSlots.TryGetValue(kv.Key, out var slot)) continue;
+                ApplySlotViewport(slot, kv.Value);
+                ApplySlotTune(slot, kv.Value.Tune);
+            }
             UpdateFocusedEnvironment();
             RefreshRendering();
 
@@ -350,6 +448,7 @@ namespace Civilight.Unity.Core
                 }
                 _gridSlots[kv.Key] = created;
                 ApplySlotViewport(created, latest);
+                ApplySlotTune(created, latest.Tune);   // the tune may have changed while the block was loading
                 UpdateFocusedEnvironment();
                 RefreshRendering();
             }
@@ -389,6 +488,7 @@ namespace Civilight.Unity.Core
             {
                 SlotId = dto.slotId,
                 BiomeId = dto.biomeId,
+                Tune = dto.Tune ?? BiomeTune.Empty,
                 StageIndex = index,
                 StageRoot = stage,
                 Camera = cam,
@@ -400,7 +500,7 @@ namespace Civilight.Unity.Core
             // Grid cards are non-interactive and static (the web's library cards only tilt with the pointer).
             orbit.Configure(CameraConfigOf(meta.camera), stage.transform.position, CivilightOrbitCamera.CameraMode.Static);
 
-            await loader.InstantiateBiomeAsync(dto.biomeId, stage.transform, 0, lowDetail: true);
+            await loader.InstantiateBiomeAsync(dto.biomeId, stage.transform, 0, lowDetail: true, tune: slot.Tune);
             if (stage == null)
             {
                 _usedStageIndices.Remove(index);
@@ -460,11 +560,15 @@ namespace Civilight.Unity.Core
                 float a = Mathf.Max(0f, Mathf.Min(1f, d.x + d.w) - Mathf.Max(0f, d.x)) * Mathf.Max(0f, Mathf.Min(1f, d.y + d.h) - Mathf.Max(0f, d.y));
                 if (a > bestArea) { bestArea = a; best = slot; }
             }
-            if (best == null || best.BiomeId == _envBiome) return;
-            _envBiome = best.BiomeId;
+            if (best == null) return;
+            string key = EnvKey(best.BiomeId, best.Tune);
+            if (key == _envKey) return;
+            _envKey = key;
             var meta = loader.LoadMetadata(best.BiomeId);
             ApplyEnvironment(meta);
-            if (!_backdropExplicit) SetBackdropFromEnv(meta.environment);
+            _envMeta = meta.environment;
+            _envTune = best.Tune ?? BiomeTune.Empty;
+            if (!_backdropExplicit) SetBackdropFromEnv(_envMeta, _envTune);
         }
 
         private void ClearGridSlots()
@@ -544,10 +648,12 @@ namespace Civilight.Unity.Core
             RefreshRendering();
         }
 
-        private void SetBackdropFromEnv(EnvMeta env)
+        /// <summary>The scene's own sky; the tune's sky colour (if any) replaces the top.</summary>
+        private void SetBackdropFromEnv(EnvMeta env, BiomeTune tune)
         {
             if (env == null) return;
             var top = Hex(env.skyTop, _bgTop);
+            if (tune != null && tune.SkyHex != null) top = Hex(tune.SkyHex, top);
             var hor = Hex(env.skyHorizon, _bgHorizon);
             var gnd = Hex(env.ground, _bgGround);
             SetBackdropColors(top, hor, gnd, top, hor, gnd, 0f);
@@ -629,13 +735,18 @@ namespace Civilight.Unity.Core
             DestroyHero();
             ClearGridSlots();
             _backdropExplicit = false;
-            _envBiome = null;
+            _envKey = null;
             RefreshRendering();
         }
 
         // ───────────────────────────── Snapshot ─────────────────────────────
 
-        private async Task RenderSnapshotAsync(string biomeId, string outputPath, int size)
+        /// <summary>
+        /// The app names the file (docs/spec/biome-tune.md: &lt;biomeId&gt;-&lt;tune hash&gt;.png); Unity only writes to
+        /// <paramref name="outputPath"/>. <paramref name="tune"/> is the optional "tune" of the request, so a tuned
+        /// thumbnail shows the tuned block.
+        /// </summary>
+        private async Task RenderSnapshotAsync(string biomeId, string outputPath, int size, BiomeTune tune)
         {
             if (string.IsNullOrEmpty(outputPath) || string.IsNullOrEmpty(biomeId)) return;
 
@@ -652,7 +763,7 @@ namespace Civilight.Unity.Core
             cam.enabled = false;
 
             var meta = loader.LoadMetadata(biomeId);
-            await loader.InstantiateBiomeAsync(biomeId, stage.transform, 0, lowDetail: false);
+            await loader.InstantiateBiomeAsync(biomeId, stage.transform, 0, lowDetail: false, tune: tune);
             if (stage == null) return;
 
             var c = meta.camera;

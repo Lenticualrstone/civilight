@@ -39,13 +39,15 @@ namespace Civilight.Unity.Biomes.River
     /// </summary>
     [Preserve]
     [CivilightBiome("river")]
-    public sealed class RiverBiome : ICivilightBiome
+    public sealed class RiverBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "river";
 
         private BiomeContext _ctx;
         private RiverWaterSurface _water;
         private float _absorption = float.NaN, _caustics = float.NaN, _flow = float.NaN, _ripples = float.NaN, _foam = float.NaN, _refraction = float.NaN;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
+        private bool _bridgeOn = true, _grassOn = true;
 
         [Preserve]
         public RiverBiome() { }
@@ -75,11 +77,20 @@ namespace Civilight.Unity.Biomes.River
 
         public void Tick(float t, float dt)
         {
+            if (_ctx != null) ApplyToggles();
             if (_water == null) return;
             if (ReadParams())
                 _water.SetScalars(_absorption, _refraction, _caustics, _flow, _ripples, _foam);
             _water.Flush();
         }
+
+        /// <summary>Tune water = the deep colour (RiverU.deep rgb).</summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[3], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
 
         public bool OnPointer(in CivPointer e) => false;
 
@@ -106,10 +117,17 @@ namespace Civilight.Unity.Biomes.River
         /// <summary>bridge: false drops wood / frame / stones (items 8, 9, 10); grass: false drops item 11 (river.js:593-596 add order).</summary>
         private void ApplyToggles()
         {
-            if (_ctx.Param("bridge", 1f) < 0.5f)
-                foreach (var key in new[] { "8", "9", "10" }) SetActive(key, false);
-            if (_ctx.Param("grass", 1f) < 0.5f)
-                SetActive("11", false);
+            bool bridge = _ctx.Param("bridge", 1f) >= 0.5f, grass = _ctx.Param("grass", 1f) >= 0.5f;
+            if (bridge != _bridgeOn)
+            {
+                _bridgeOn = bridge;
+                foreach (var key in new[] { "8", "9", "10" }) SetActive(key, bridge);
+            }
+            if (grass != _grassOn)
+            {
+                _grassOn = grass;
+                SetActive("11", grass);
+            }
         }
 
         private void SetActive(string key, bool on)

@@ -88,7 +88,10 @@ namespace Civilight.Unity.Biomes.Mountains
 
         public void Tick(float t, float dt)
         {
-            // createMountains' update is empty; the drift is _CivTime inside the shader.
+            // createMountains' update is empty; the drift is _CivTime inside the shader. Only the live viewer param mist.
+            if (_ctx == null) return;
+            float mist = Mathf.Max(0f, _ctx.Param("mist", _dims.w));
+            if (mist != _dims.w) SetMist(mist);
         }
 
         public bool OnPointer(in CivPointer e)

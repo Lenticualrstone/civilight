@@ -21,7 +21,7 @@ namespace Civilight.Unity.Biomes.Aquarium
     /// </summary>
     [Preserve]
     [CivilightBiome("aquarium")]
-    public sealed class AquariumBiome : ICivilightBiome
+    public sealed class AquariumBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "aquarium";
 
@@ -33,6 +33,7 @@ namespace Civilight.Unity.Biomes.Aquarium
         private AquariumFishSim _sim;
         private FishRenderer _fish;
         private int _fishCount = -1;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
         private float _caustics = float.NaN, _shafts = float.NaN, _absorption = float.NaN, _refraction = float.NaN, _waves = float.NaN, _sway = float.NaN;
 
         [Preserve]
@@ -80,6 +81,13 @@ namespace Civilight.Unity.Biomes.Aquarium
         }
 
         public bool OnPointer(in CivPointer e) => false;
+
+        /// <summary>Tune water = the deep colour (_AWDeep rgb: the colour kept after 1 unit of water).</summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[2], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
 
         public void Dispose()
         {

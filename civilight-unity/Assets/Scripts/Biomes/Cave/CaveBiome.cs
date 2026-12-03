@@ -27,7 +27,7 @@ namespace Civilight.Unity.Biomes.Cave
     /// </summary>
     [Preserve]
     [CivilightBiome("cave")]
-    public sealed class CaveBiome : ICivilightBiome
+    public sealed class CaveBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "cave";
 
@@ -60,6 +60,7 @@ namespace Civilight.Unity.Biomes.Cave
 
         private float[] _p = new float[13];
         private bool _pInit;
+        private readonly CivTuneRgb _poolBody = new CivTuneRgb();
 
         [Preserve]
         public CaveBiome() { }
@@ -253,6 +254,16 @@ namespace Civilight.Unity.Biomes.Cave
                 _crystal.ApplyChimeTo(m);
                 _u.ApplyChimeStrength(m);
             }
+        }
+
+        /// <summary>
+        /// Tune water = the pool's colour kept after 1 unit of water (CvU water rgb; the absorption scale in w is the
+        /// viewer param). The block is shared by the cave materials, as on the web.
+        /// </summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_u == null) return;
+            if (_poolBody.Apply(ref _u.Water, tune != null ? tune.Water : null)) ApplyUniforms();
         }
 
         // ───────────────────────────── per frame ─────────────────────────────

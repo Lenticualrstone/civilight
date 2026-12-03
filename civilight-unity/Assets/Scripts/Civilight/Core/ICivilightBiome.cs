@@ -83,12 +83,40 @@ namespace Civilight.Unity.Civilight.Core
         public CivilightLights Lights;
         /// <summary>scene.json params defaults (booleans 0/1), overridable by the host.</summary>
         public Dictionary<string, float> Params = new Dictionary<string, float>();
+        /// <summary>The tune of this instance (never null; <see cref="BiomeTune.Empty"/> = the prototype look).</summary>
+        public BiomeTune Tune { get; private set; } = BiomeTune.Empty;
         public int Layer;
         public bool LowDetail;
         /// <summary>Creates Civilight/Standard materials (custom stand-ins, spawned items).</summary>
         public CivilightMaterialBinder Binder;
 
         private Dictionary<string, Transform> _byKey;
+        private Dictionary<string, float> _baseParams;
+
+        /// <summary>
+        /// Sets the tune and rebuilds <see cref="Params"/> = the scene.json defaults (as they were at the first call) with
+        /// the tune's params on top. Only keys the scene declares are taken; values are clamped to the declared range.
+        /// Biomes read Params every Tick, so this is all a live param change needs.
+        /// </summary>
+        public void SetTune(BiomeTune tune)
+        {
+            Tune = tune ?? BiomeTune.Empty;
+            if (Params == null) Params = new Dictionary<string, float>();
+            if (_baseParams == null) _baseParams = new Dictionary<string, float>(Params);
+            foreach (var kv in _baseParams) Params[kv.Key] = kv.Value;
+            foreach (var kv in Tune.Params)
+            {
+                if (!_baseParams.ContainsKey(kv.Key)) continue;
+                float v = kv.Value;
+                var decl = Meta != null && Meta.@params != null ? Array.Find(Meta.@params, p => p != null && p.key == kv.Key) : null;
+                if (decl != null)
+                {
+                    if (decl.isBool) v = v >= 0.5f ? 1f : 0f;
+                    else if (decl.max > decl.min) v = Mathf.Clamp(v, decl.min, decl.max);
+                }
+                Params[kv.Key] = v;
+            }
+        }
 
         public float Param(string key, float fallback = 0f) => Params != null && Params.TryGetValue(key, out var v) ? v : fallback;
 
@@ -218,6 +246,29 @@ namespace Civilight.Unity.Civilight.Core
                     Biome = null;
                 }
             }
+            if (ctx != null && !ctx.Tune.IsEmpty) ApplyTuneToBiome(ctx.Tune);
+        }
+
+        /// <summary>
+        /// Live tune change (docs/spec/biome-tune.md), no reload: params into the context (the biome reads them in its
+        /// next Tick), light and sky into the frame (applied at upload), the rest to the biome (ICivTunable: water colour).
+        /// null or <see cref="BiomeTune.Empty"/> restores the prototype look.
+        /// </summary>
+        public void SetTune(BiomeTune tune)
+        {
+            tune = tune ?? BiomeTune.Empty;
+            var ctx = Context;
+            if (ctx == null) return;
+            ctx.SetTune(tune);
+            if (ctx.Frame != null) ctx.Frame.SetTune(tune);
+            ApplyTuneToBiome(tune);
+        }
+
+        private void ApplyTuneToBiome(BiomeTune tune)
+        {
+            if (!(Biome is ICivTunable tunable)) return;
+            try { tunable.ApplyTune(tune); }
+            catch (Exception ex) { Debug.LogError($"[Civilight] {BiomeId} ApplyTune failed: {ex}"); }
         }
 
         /// <summary>Re-collect the transmissive nodes (call after a biome spawns or removes items).</summary>

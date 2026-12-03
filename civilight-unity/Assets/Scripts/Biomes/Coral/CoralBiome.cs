@@ -26,7 +26,7 @@ namespace Civilight.Unity.Biomes.Coral
     /// </summary>
     [Preserve]
     [CivilightBiome("coral")]
-    public sealed class CoralBiome : ICivilightBiome
+    public sealed class CoralBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "coral";
 
@@ -66,6 +66,9 @@ namespace Civilight.Unity.Biomes.Coral
         private readonly Vector4[] _water = new Vector4[7];
         private float _tick;
         private float _lastSway = float.NaN, _lastCaustics = float.NaN, _lastShafts = float.NaN, _lastAbsorb = float.NaN, _lastDarken = float.NaN;
+        // tune: water colour (linear), null = the scene's own; and the fish counts the life was built with
+        private Vector3? _tuneWater;
+        private int _fishKey = -1;
 
         // eagle ray (coral-reef.js :1658, :1784-1790)
         private float _rayA;
@@ -222,6 +225,7 @@ namespace Civilight.Unity.Biomes.Coral
             Func<float> rng = _sim.Rand;
             float b = _base;
             float fishScale = ctx.Param("fish", 1f);
+            _fishKey = FishKey(fishScale);
 
             // coral-reef.js:1623-1634 (spawn order = rng stream order)
             _sim.SpawnCoral(JsRound(32f * fishScale), School(0, 0, "#58C8EA", "#E8F8FF", 1.15f, 0.1f, 0.12f, 0.3f), () => new Vector3(0.2f, b + 1.15f, 0.2f));
@@ -248,6 +252,46 @@ namespace Civilight.Unity.Biomes.Coral
             _bubbles = new CoralBubbles(ctx, rng, _wl, Surge);
         }
 
+        /// <summary>The two school sizes that the viewer param fish scales (the only thing it changes).</summary>
+        private static int FishKey(float fishScale) => JsRound(32f * fishScale) * 1000 + JsRound(22f * fishScale);
+
+        /// <summary>
+        /// Live change of the viewer param fish: the web builds the life once at creation, so a new value rebuilds it (sim,
+        /// fish draw, bubbles) with the scene seed, like a re-created scene. The ray keeps its place on its loop.
+        /// </summary>
+        private void RebuildLifeIfFishChanged()
+        {
+            if (_sim == null || FishKey(_ctx.Param("fish", 1f)) == _fishKey) return;
+            float rayA = _rayA;
+            _fish?.Dispose();
+            _fish = null;
+            _bubbles?.Dispose();
+            _bubbles = null;
+            _sim = null;
+            SetupLife(_ctx);
+            _rayA = rayA;
+        }
+
+        /// <summary>
+        /// Tune water. The reef water has three colours: deep (kept after 1 unit, the absorption tint) and the in-scatter
+        /// pair (under the surface, at the floor), which is what the cube mostly shows. The tune replaces deep, and gives
+        /// the scatter pair its hue at their own brightness (luminance kept), so the picked colour is what the water reads as.
+        /// </summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            _tuneWater = tune != null ? tune.Water : null;
+            ApplyParams(true);
+        }
+
+        private static float Luma(Vector4 c) => 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
+
+        /// <summary><paramref name="slot"/>'s rgb with the hue of <paramref name="tint"/> and its own luminance (w kept).</summary>
+        private static Vector4 Retint(Vector4 slot, Vector3 tint)
+        {
+            float k = Mathf.Min(8f, Luma(slot) / Mathf.Max(1e-3f, Luma(tint)));
+            return new Vector4(tint.x * k, tint.y * k, tint.z * k, slot.w);
+        }
+
         private static FishSpec School(int group, int species, string a, string b, float hgt, float size, float vMin, float vMax) => new FishSpec
         {
             Kind = FishKind.School, Group = group, Species = species, CA = CivColor.Linear(a), CB = CivColor.Linear(b),
@@ -269,6 +313,7 @@ namespace Civilight.Unity.Biomes.Coral
             if (_waterMat != null) _waterMat.SetMatrix(WaterE2WId, e2w);
             if (_rayMat != null) _rayMat.SetMatrix(RayE2WId, e2w);
             ApplyParams(false);
+            RebuildLifeIfFishChanged();
 
             if (_sim != null)
             {
@@ -336,6 +381,13 @@ namespace Civilight.Unity.Biomes.Coral
                 w[4].x = caustics;
                 w[4].y = shafts;
                 w[4].w = darken;
+                if (_tuneWater.HasValue)
+                {
+                    Vector3 c = _tuneWater.Value;
+                    w[2] = new Vector4(c.x, c.y, c.z, w[2].w);
+                    w[3] = Retint(w[3], c);
+                    w[5] = Retint(w[5], c);
+                }
                 if (_waterMat != null)
                     for (int k = 0; k < 7; k++) _waterMat.SetVector(WaterIds[k], w[k]);
             }

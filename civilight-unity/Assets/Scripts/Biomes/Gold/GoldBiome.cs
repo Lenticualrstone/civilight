@@ -22,42 +22,71 @@ namespace Civilight.Unity.Biomes.Gold
     {
         public string Id => "gold";
 
+        private BiomeContext _ctx;
         private DesertSandSurface _sand;
         private CivSandWind _wind;
+        private float _ripples = float.NaN, _sparkle = float.NaN, _sub = float.NaN, _haze = -1f;
+        private bool _rocksOn = true;
 
         [Preserve]
         public GoldBiome() { }
 
         public void Setup(BiomeContext ctx)
         {
+            _ctx = ctx;
             _sand = DesertSandSurface.Create(ctx, "desert-gold", DesertSandSurface.GoldFallback(ctx));
-            if (_sand != null)
-            {
-                float ripples = ctx.Param("ripples", float.NaN);
-                float sparkle = ctx.Param("sparkle", float.NaN);
-                float sub = ctx.Param("subsurface", float.NaN);
-                if (!float.IsNaN(ripples)) _sand.U[1].w = 0.085f * ripples;          // u[7] = 0.085 * ripples
-                if (!float.IsNaN(sparkle)) _sand.U[2].w = Mathf.Max(0f, sparkle);    // u[11] = sparkle
-                if (!float.IsNaN(sub)) _sand.U[3].w = sub;                           // u[15] = subsurface
-                _sand.Apply();
-            }
+            ApplySandParams(true);
 
             // haze = opts.haze: wind strength (0 hides the layer)
-            float haze = ctx.Param("haze", -1f);
-            _wind = CivSandWind.FromSidecar(ctx, "desert-gold-wind", 0, haze);
+            _haze = ctx.Param("haze", -1f);
+            _wind = CivSandWind.FromSidecar(ctx, "desert-gold-wind", 0, _haze);
 
-            // rocks: false removes the sandstone outcrops (items 3..6, add order after floor, proxy, skirt)
-            if (ctx.Param("rocks", 1f) < 0.5f)
+            ApplyRocks();
+        }
+
+        /// <summary>ripples, sparkle, subsurface into the sand uniform (written only when one changed).</summary>
+        private void ApplySandParams(bool force)
+        {
+            if (_sand == null) return;
+            float ripples = _ctx.Param("ripples", float.NaN);
+            float sparkle = _ctx.Param("sparkle", float.NaN);
+            float sub = _ctx.Param("subsurface", float.NaN);
+            if (!force && Same(ripples, _ripples) && Same(sparkle, _sparkle) && Same(sub, _sub)) return;
+            _ripples = ripples; _sparkle = sparkle; _sub = sub;
+            if (!float.IsNaN(ripples)) _sand.U[1].w = 0.085f * ripples;          // u[7] = 0.085 * ripples
+            if (!float.IsNaN(sparkle)) _sand.U[2].w = Mathf.Max(0f, sparkle);    // u[11] = sparkle
+            if (!float.IsNaN(sub)) _sand.U[3].w = sub;                           // u[15] = subsurface
+            _sand.Apply();
+        }
+
+        private static bool Same(float a, float b) => (float.IsNaN(a) && float.IsNaN(b)) || a == b;
+
+        /// <summary>rocks: false removes the sandstone outcrops (items 3..6, add order after floor, proxy, skirt).</summary>
+        private void ApplyRocks()
+        {
+            bool on = _ctx.Param("rocks", 1f) >= 0.5f;
+            if (on == _rocksOn) return;
+            _rocksOn = on;
+            foreach (var key in new[] { "3", "4", "5", "6" })
             {
-                foreach (var key in new[] { "3", "4", "5", "6" })
-                {
-                    var t = ctx.Find(key);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
+                var t = _ctx.Find(key);
+                if (t != null) t.gameObject.SetActive(on);
             }
         }
 
-        public void Tick(float t, float dt) { }
+        /// <summary>The web update is empty; this only follows live viewer params (ripples, sparkle, subsurface, haze, rocks).</summary>
+        public void Tick(float t, float dt)
+        {
+            if (_ctx == null) return;
+            ApplySandParams(false);
+            float haze = _ctx.Param("haze", -1f);
+            if (haze != _haze)
+            {
+                _haze = haze;
+                if (haze >= 0f) _wind?.SetStrength(haze);
+            }
+            ApplyRocks();
+        }
 
         public bool OnPointer(in CivPointer e) { return false; }
 
@@ -67,6 +96,7 @@ namespace Civilight.Unity.Biomes.Gold
             _wind = null;
             _sand?.Dispose();
             _sand = null;
+            _ctx = null;
         }
     }
 }

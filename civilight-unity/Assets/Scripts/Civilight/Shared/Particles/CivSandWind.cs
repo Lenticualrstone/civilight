@@ -225,9 +225,22 @@ namespace Civilight.Unity.Civilight.Shared.Particles
             ApplyStrength();
         }
 
+        private float _speedScale = 1f;
+
+        /// <summary>
+        /// Live speed multiplier on top of the speed this wind was built with (black desert: opts.drift, whose default
+        /// 1 is what the sidecar holds). 1 = as built.
+        /// </summary>
+        public void SetSpeedScale(float k)
+        {
+            if (_disposed) return;
+            _speedScale = Mathf.Max(0f, float.IsNaN(k) ? 1f : k);
+            ApplyStrength();
+        }
+
         private void ApplyStrength()
         {
-            _layer.SetVector("_SwWind", _wind.x, _wind.y, _strength, _wind.w);
+            _layer.SetVector("_SwWind", _wind.x, _wind.y, _strength, _wind.w * _speedScale);
             _layer.enabled = _strength > 0f;
         }
 

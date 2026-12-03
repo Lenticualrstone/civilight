@@ -14,16 +14,20 @@ namespace Civilight.Unity.Biomes.Coast
     ///   - press on the water = poke(-0.022, sigma 0.045, splash 0.6); drag = wake (amp -0.0055 × speed factor,
     ///     sigma 0.03, splash 0.08, one poke per 0.022, at most 24) — coast.js:739-763;
     ///   - viewer params: absorption, refraction, caustics, swell (live through the water uniform), pier (hides the
-    ///     pier items). seed changes the terrain and needs a re-extraction.
+    ///     pier items). seed changes the terrain and needs a re-extraction. All of them are re-read every Tick.
+    ///   - tune (ICivTunable): water = the deep colour (WaterU.deep rgb).
     /// </summary>
     [Preserve]
     [CivilightBiome("coast")]
-    public sealed class CoastBiome : ICivilightBiome
+    public sealed class CoastBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "coast";
 
         private BiomeContext _ctx;
         private CoastWaterSurface _water;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
+        private float _absorption = float.NaN, _refraction = float.NaN, _caustics = float.NaN, _swell = float.NaN;
+        private bool _pierOn = true;
 
         [Preserve]
         public CoastBiome() { }
@@ -56,20 +60,52 @@ namespace Civilight.Unity.Biomes.Coast
             else
                 Debug.LogError("[Civilight] coast: neither the coast-sim sidecar nor the terrain mesh is available; no sea.");
 
-            // pier: false removes the planks (item 10) and posts (item 11) (coast.js:597-601, add order)
-            if (ctx.Param("pier", 1f) < 0.5f)
-            {
-                foreach (var key in new[] { "10", "11" })
-                {
-                    var t = ctx.Find(key);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
-            }
+            _absorption = s.Absorption; _refraction = s.Refraction; _caustics = s.Caustics; _swell = s.Swell;
+            ApplyPier();
         }
 
         public void Tick(float t, float dt)
         {
+            if (_ctx == null) return;
+            ApplyLiveWaterParams();
+            ApplyPier();
             _water?.Tick(t, dt);
+        }
+
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[3], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
+        /// <summary>The viewer's water sliders (absorption, refraction, caustics, swell) write into the water uniform.</summary>
+        private void ApplyLiveWaterParams()
+        {
+            if (_water == null) return;
+            float a = _ctx.Param("absorption", _absorption), r = _ctx.Param("refraction", _refraction);
+            float c = _ctx.Param("caustics", _caustics), s = _ctx.Param("swell", _swell);
+            if (Same(a, _absorption) && Same(r, _refraction) && Same(c, _caustics) && Same(s, _swell)) return;
+            _absorption = a; _refraction = r; _caustics = c; _swell = s;
+            if (!float.IsNaN(a)) _water.Uniform[3].w = a;
+            if (!float.IsNaN(r)) _water.Uniform[4].w = r;
+            if (!float.IsNaN(c)) _water.Uniform[5].w = c;
+            if (!float.IsNaN(s)) _water.Uniform[6].z = s;
+            _water.ApplyUniform();
+        }
+
+        private static bool Same(float a, float b) => (float.IsNaN(a) && float.IsNaN(b)) || a == b;
+
+        /// <summary>pier: false removes the planks (item 10) and posts (item 11) (coast.js:597-601, add order).</summary>
+        private void ApplyPier()
+        {
+            bool on = _ctx.Param("pier", 1f) >= 0.5f;
+            if (on == _pierOn) return;
+            _pierOn = on;
+            foreach (var key in new[] { "10", "11" })
+            {
+                var t = _ctx.Find(key);
+                if (t != null) t.gameObject.SetActive(on);
+            }
         }
 
         public bool OnPointer(in CivPointer e)

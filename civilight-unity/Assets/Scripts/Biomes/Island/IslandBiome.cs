@@ -23,7 +23,7 @@ namespace Civilight.Unity.Biomes.Island
     /// </summary>
     [Preserve]
     [CivilightBiome("island")]
-    public sealed class IslandBiome : ICivilightBiome
+    public sealed class IslandBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "island";
 
@@ -47,6 +47,8 @@ namespace Civilight.Unity.Biomes.Island
         private readonly Palm[] _palms = new Palm[PalmCount];
         private float _sway = 1f;
         private bool _palmsOn = true;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
+        private float _absorption = float.NaN, _refraction = float.NaN, _caustics = float.NaN, _swell = float.NaN;
 
         [Preserve]
         public IslandBiome() { }
@@ -81,6 +83,7 @@ namespace Civilight.Unity.Biomes.Island
             else
                 Debug.LogError("[Civilight] island: neither the island-sim sidecar nor the terrain mesh is available; no sea.");
 
+            _absorption = s.Absorption; _refraction = s.Refraction; _caustics = s.Caustics; _swell = s.Swell;
             _sway = ctx.Param("sway", 1f);
             _palmsOn = ctx.Param("palms", 1f) >= 0.5f;
             for (int i = 0; i < PalmCount; i++)
@@ -105,8 +108,49 @@ namespace Civilight.Unity.Biomes.Island
             }
         }
 
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[3], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
+        /// <summary>The viewer params, re-read every Tick: the four water sliders, sway, palms.</summary>
+        private void ReadLiveParams()
+        {
+            if (_water != null)
+            {
+                float a = _ctx.Param("absorption", _absorption), r = _ctx.Param("refraction", _refraction);
+                float c = _ctx.Param("caustics", _caustics), s = _ctx.Param("swell", _swell);
+                if (!(Same(a, _absorption) && Same(r, _refraction) && Same(c, _caustics) && Same(s, _swell)))
+                {
+                    _absorption = a; _refraction = r; _caustics = c; _swell = s;
+                    if (!float.IsNaN(a)) _water.Uniform[3].w = a;
+                    if (!float.IsNaN(r)) _water.Uniform[4].w = r;
+                    if (!float.IsNaN(c)) _water.Uniform[5].w = c;
+                    if (!float.IsNaN(s)) _water.Uniform[6].z = s;
+                    _water.ApplyUniform();
+                }
+            }
+            _sway = _ctx.Param("sway", 1f);
+            bool palms = _ctx.Param("palms", 1f) >= 0.5f;
+            if (palms == _palmsOn) return;
+            _palmsOn = palms;
+            // opts.palms === false: the web adds no palm items
+            for (int i = 0; i < PalmCount; i++)
+            {
+                var pm = _palms[i];
+                if (pm == null) continue;
+                for (int k = 0; k < pm.Parts.Length; k++)
+                    if (pm.Parts[k] != null) pm.Parts[k].gameObject.SetActive(palms);
+            }
+        }
+
+        private static bool Same(float a, float b) => (float.IsNaN(a) && float.IsNaN(b)) || a == b;
+
         public void Tick(float t, float dt)
         {
+            if (_ctx == null) return;
+            ReadLiveParams();
             _water?.Tick(t, dt);
             if (!_palmsOn) return;
             for (int i = 0; i < PalmCount; i++)

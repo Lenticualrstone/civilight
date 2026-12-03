@@ -26,7 +26,7 @@ namespace Civilight.Unity.Biomes.Basalt
     /// </summary>
     [Preserve]
     [CivilightBiome("basalt")]
-    public sealed class BasaltBiome : ICivilightBiome
+    public sealed class BasaltBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "basalt";
 
@@ -38,9 +38,18 @@ namespace Civilight.Unity.Biomes.Basalt
         private readonly List<KeyValuePair<float, CivilightNode>> _sort = new List<KeyValuePair<float, CivilightNode>>();
         private bool _hooked;
         private float _absorption = float.NaN, _refraction = float.NaN, _caustics = float.NaN, _swell = float.NaN;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
 
         [Preserve]
         public BasaltBiome() { }
+
+        /// <summary>Tune water = the deep colour (WaterU.deep rgb).</summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[3], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
 
         public void Setup(BiomeContext ctx)
         {

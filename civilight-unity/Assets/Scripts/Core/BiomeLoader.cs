@@ -119,7 +119,11 @@ namespace Civilight.Unity.Core
         /// <summary>The full scene.json v2 (never null; defaults when missing).</summary>
         public SceneMetaV2 LoadSceneMetaV2(string biomeId) => SceneMetaV2.Parse(ReadSceneJson(biomeId), biomeId);
 
-        public async Task<GameObject> InstantiateBiomeAsync(string biomeId, Transform parent, int layer, bool lowDetail)
+        /// <summary>
+        /// <paramref name="tune"/> (docs/spec/biome-tune.md; null = none) is in place before the biome's Setup runs, so
+        /// params that a biome only reads there are right from the first frame. Later changes: BiomeRuntime.SetTune.
+        /// </summary>
+        public async Task<GameObject> InstantiateBiomeAsync(string biomeId, Transform parent, int layer, bool lowDetail, BiomeTune tune = null)
         {
             var root = new GameObject($"Biome_{biomeId}");
             root.transform.SetParent(parent, false);
@@ -196,6 +200,8 @@ namespace Civilight.Unity.Core
                 foreach (var p in meta.@params)
                     if (p != null && !string.IsNullOrEmpty(p.key)) ctx.Params[p.key] = p.defaultValue;
             ctx.Index();
+            ctx.SetTune(tune);
+            frame.SetTune(ctx.Tune);
 
             var runtime = root.AddComponent<BiomeRuntime>();
             runtime.Init(ctx, CivilightBiomeRegistry.Create(biomeId));

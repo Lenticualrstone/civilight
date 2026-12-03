@@ -104,9 +104,13 @@ namespace Civilight.Unity.Civilight.Core
             return lights;
         }
 
-        /// <summary>Packs the visible lights (engine order) into the four 8-element arrays. Returns (count, anyHaze).</summary>
-        public Vector2 Pack(Vector4[] pr, Vector4[] en, Vector4[] col, Vector4[] hz)
+        /// <summary>
+        /// Packs the visible lights (engine order) into the four 8-element arrays. Returns (count, anyHaze).
+        /// <paramref name="filter"/>: a linear colour multiplied into every light colour (the tune's light; null = none).
+        /// </summary>
+        public Vector2 Pack(Vector4[] pr, Vector4[] en, Vector4[] col, Vector4[] hz, Vector3? filter = null)
         {
+            Vector3 k = filter ?? Vector3.one;
             for (int i = 0; i < MaxLights; i++) { pr[i] = Vector4.zero; en[i] = Vector4.zero; col[i] = Vector4.zero; hz[i] = Vector4.zero; }
             int n = 0;
             bool anyHaze = false;
@@ -116,7 +120,7 @@ namespace Civilight.Unity.Civilight.Core
                 var e = l.IsLine ? l.End : l.Position;
                 pr[n] = new Vector4(l.Position.x, l.Position.y, l.Position.z, l.Radius);
                 en[n] = new Vector4(e.x, e.y, e.z, l.IsLine ? 1f : 0f);
-                col[n] = new Vector4(l.Color.x * l.Intensity, l.Color.y * l.Intensity, l.Color.z * l.Intensity, l.Size);
+                col[n] = new Vector4(l.Color.x * k.x * l.Intensity, l.Color.y * k.y * l.Intensity, l.Color.z * k.z * l.Intensity, l.Size);
                 hz[n] = new Vector4(l.Haze, l.HazeReach, 0f, 0f);
                 if (l.Haze > 0f) anyHaze = true;
                 n++;

@@ -34,7 +34,10 @@ namespace Civilight.Unity.Biomes.Glacier
         private readonly float[] _ice;
         private readonly GlacierNoise _noise;
         private readonly GlacierRng _rng;
-        private readonly double _driftK;
+        private double _driftK;
+
+        /// <summary>Viewer param drift (live): scales the drift speed, the wobble and the spin.</summary>
+        public void SetDrift(double k) { _driftK = k; }
         private readonly Transform _staticSlush;
         private readonly Vector3 _slushScale;
 

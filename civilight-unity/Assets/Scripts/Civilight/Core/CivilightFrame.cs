@@ -129,6 +129,21 @@ namespace Civilight.Unity.Civilight.Core
         public CivilightLights Lights = new CivilightLights();
         public SceneMetaV2 Meta;
 
+        /// <summary>
+        /// Tune (docs/spec/biome-tune.md), applied at upload so <see cref="Environment"/> and <see cref="Lights"/> keep
+        /// the scene's own values (clearing restores them exactly, and biome scripts that change lights in Tick are not
+        /// fought). Light: a linear colour filter on the sun colour (intensity kept in w) and on every local light;
+        /// null = unchanged. Sky: replaces the sky top (linear); null = the scene's own.
+        /// </summary>
+        public Vector3? TuneLight;
+        public Vector3? TuneSky;
+
+        public void SetTune(BiomeTune tune)
+        {
+            TuneLight = tune != null ? tune.Light : null;
+            TuneSky = tune != null ? tune.Sky : null;
+        }
+
         public Transform Root => transform;
         public Matrix4x4 WorldToEngine => EngineSpace.WorldToEngine(transform);
         public Matrix4x4 EngineToWorld => EngineSpace.EngineToWorld(transform);
@@ -214,8 +229,9 @@ namespace Civilight.Unity.Civilight.Core
             var sun = env.SunDirNormalized;
             Shader.SetGlobalVector(SunDirId, new Vector4(sun.x, sun.y, sun.z, 0f));
             var si = env.SunIntensity;
-            Shader.SetGlobalVector(SunColorId, new Vector4(env.SunColor.x * si, env.SunColor.y * si, env.SunColor.z * si, si));
-            Shader.SetGlobalVector(SkyTopId, V4(env.SkyTop));
+            var sunCol = TuneLight.HasValue ? Vector3.Scale(env.SunColor, TuneLight.Value) : env.SunColor;
+            Shader.SetGlobalVector(SunColorId, new Vector4(sunCol.x * si, sunCol.y * si, sunCol.z * si, si));
+            Shader.SetGlobalVector(SkyTopId, V4(TuneSky ?? env.SkyTop));
             Shader.SetGlobalVector(SkyHorizonId, V4(env.SkyHorizon));
             Shader.SetGlobalVector(GroundId, V4(env.Ground));
             Shader.SetGlobalVector(AmbientId, new Vector4(env.AmbientColor.x, env.AmbientColor.y, env.AmbientColor.z, env.EnvIntensity));
@@ -225,7 +241,7 @@ namespace Civilight.Unity.Civilight.Core
             Shader.SetGlobalVector(FogId, new Vector4(fc.x, fc.y, fc.z, env.Fog));
             float near = cam != null ? cam.nearClipPlane : 0.05f, far = cam != null ? cam.farClipPlane : 200f;
             Shader.SetGlobalVector(MiscId, new Vector4(near, far, Shadow.Bias, Shadow.TransmissiveStrength));
-            var info = (Lights ?? new CivilightLights()).Pack(Pr, En, Col, Hz);
+            var info = (Lights ?? new CivilightLights()).Pack(Pr, En, Col, Hz, TuneLight);
             AnyHaze = info.y > 0.5f;
             Shader.SetGlobalVector(LightInfoId, new Vector4(info.x, info.y, 0f, 0f));
             Shader.SetGlobalVectorArray(LightPRId, Pr);

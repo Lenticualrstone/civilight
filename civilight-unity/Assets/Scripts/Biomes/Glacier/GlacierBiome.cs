@@ -27,7 +27,7 @@ namespace Civilight.Unity.Biomes.Glacier
     /// </summary>
     [Preserve]
     [CivilightBiome("glacier")]
-    public sealed class GlacierBiome : ICivilightBiome
+    public sealed class GlacierBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "glacier";
 
@@ -38,6 +38,13 @@ namespace Civilight.Unity.Biomes.Glacier
         private GlacierDrift _drift;
         private float[] _slushBase;
         private double _slushK = 1.0;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
+        // the water scalars the sea was built with when no viewer param overrides them (sidecar block or web defaults)
+        private float _absorption0, _refraction0, _caustics0, _swell0;
+        private float _absorption = float.NaN, _refraction = float.NaN, _caustics = float.NaN, _swell = float.NaN;
+        private readonly List<KeyValuePair<Material, float>> _iceMats = new List<KeyValuePair<Material, float>>();
+        private float _iceRatio = 1f;
+        private static readonly int AttenId = Shader.PropertyToID("_AttenDist");
         private double _acc;
         private double _lastT = double.NaN;
         private readonly Dictionary<int, DragState> _drags = new Dictionary<int, DragState>();
@@ -63,11 +70,9 @@ namespace Civilight.Unity.Biomes.Glacier
                 Dims = dims,
                 NvSlope = true,
                 Pointer = CoastPointerSettings.Glacier,
-                Absorption = Changed(ctx, "absorption"),
-                Refraction = Changed(ctx, "refraction"),
-                Caustics = Changed(ctx, "caustics"),
-                Swell = Changed(ctx, "swell"),
             };
+            // The viewer params are applied after Create (ApplyLiveWaterParams), so the built values stay known and a
+            // param that goes back to its default restores them.
             ApplyPalette(ctx, s);
 
             var data = ctx.Data;
@@ -90,6 +95,9 @@ namespace Civilight.Unity.Biomes.Glacier
                 _water = CoastWaterSurface.Create(ctx, s, bed, wet, inside, bedS);
             }
             if (_water == null) return;
+            _absorption0 = _water.Uniform[3].w; _refraction0 = _water.Uniform[4].w;
+            _caustics0 = _water.Uniform[5].w; _swell0 = _water.Uniform[6].z;
+            ApplyLiveWaterParams();
 
             _slushBase = data != null ? data.Floats("glacier-slush") : null;
             _slushK = ctx.Param("slush", 1f);
@@ -99,12 +107,41 @@ namespace Civilight.Unity.Biomes.Glacier
             if (table == null) Debug.LogWarning("[Civilight] glacier: no glacier-floes sidecar; the floes stay where the glb put them.");
             _drift = new GlacierDrift(dims, data != null ? data.Floats("glacier-ice") : null, table, ctx, driftK, seed + 41u);
 
-            ScaleIceDepth(ctx);
+            CollectIce(ctx);
+            ApplyIceDepth();
+        }
+
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[3], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
+        /// <summary>absorption, refraction, caustics, swell: the viewer value when it differs from the default, else the built value.</summary>
+        private void ApplyLiveWaterParams()
+        {
+            float a = Changed(_ctx, "absorption"), r = Changed(_ctx, "refraction"), c = Changed(_ctx, "caustics"), s = Changed(_ctx, "swell");
+            if (float.IsNaN(a)) a = _absorption0;
+            if (float.IsNaN(r)) r = _refraction0;
+            if (float.IsNaN(c)) c = _caustics0;
+            if (float.IsNaN(s)) s = _swell0;
+            if (a == _absorption && r == _refraction && c == _caustics && s == _swell) return;
+            _absorption = a; _refraction = r; _caustics = c; _swell = s;
+            _water.Uniform[3].w = a;
+            _water.Uniform[4].w = r;
+            _water.Uniform[5].w = c;
+            _water.Uniform[6].z = s;
+            _water.ApplyUniform();
         }
 
         public void Tick(float t, float dt)
         {
-            if (_water == null || _drift == null) return;
+            if (_water == null || _drift == null || _ctx == null) return;
+            // live viewer params
+            ApplyLiveWaterParams();
+            ApplyIceDepth();
+            _slushK = _ctx.Param("slush", 1f);
+            _drift.SetDrift(_ctx.Param("drift", 1f));
             if (t == _lastT) return;
             _lastT = t;
             double d = Math.Min((double)dt, 0.1);
@@ -168,6 +205,7 @@ namespace Civilight.Unity.Biomes.Glacier
             _water = null;
             _drift = null;
             _slushBase = null;
+            _iceMats.Clear();
             _ctx = null;
         }
 
@@ -192,25 +230,39 @@ namespace Civilight.Unity.Biomes.Glacier
             return float.IsNaN(def) || Math.Abs(v - def) > 1e-5f ? v : float.NaN;
         }
 
-        /// <summary>iceDepth: createGlacier's ice attenuationDistance (default 0.13; ridges x0.7, bergs x1.4) scales with the param.</summary>
-        private static void ScaleIceDepth(BiomeContext ctx)
+        /// <summary>Every transmissive ice material with the attenuation distance the glb gave it.</summary>
+        private void CollectIce(BiomeContext ctx)
         {
-            if (ctx.Meta == null) return;
-            float v = Changed(ctx, "iceDepth");
-            if (float.IsNaN(v)) return;
-            float def = ctx.Meta.Param("iceDepth", 0.13f);
-            if (def <= 0f) return;
-            float ratio = v / def;
+            _iceMats.Clear();
+            _iceRatio = 1f;
             var seen = new HashSet<Material>();
-            int attenId = Shader.PropertyToID("_AttenDist");
             foreach (var n in ctx.Root.GetComponentsInChildren<CivilightNode>(true))
             {
                 if (n == null || !n.Transmissive) continue;
                 if (n.MainMaterial != null && seen.Add(n.MainMaterial))
-                    n.MainMaterial.SetFloat(attenId, n.MainMaterial.GetFloat(attenId) * ratio);
+                    _iceMats.Add(new KeyValuePair<Material, float>(n.MainMaterial, n.MainMaterial.GetFloat(AttenId)));
                 if (n.BackMaterial != null && seen.Add(n.BackMaterial))
-                    n.BackMaterial.SetFloat(attenId, n.BackMaterial.GetFloat(attenId) * ratio);
+                    _iceMats.Add(new KeyValuePair<Material, float>(n.BackMaterial, n.BackMaterial.GetFloat(AttenId)));
             }
+        }
+
+        /// <summary>
+        /// iceDepth: createGlacier's ice attenuationDistance (default 0.13; ridges x0.7, bergs x1.4) scales with the param.
+        /// Always from the glb's own distance, so the default puts it back exactly.
+        /// </summary>
+        private void ApplyIceDepth()
+        {
+            float ratio = 1f;
+            if (_ctx.Meta != null)
+            {
+                float v = Changed(_ctx, "iceDepth");
+                float def = _ctx.Meta.Param("iceDepth", 0.13f);
+                if (!float.IsNaN(v) && def > 0f) ratio = v / def;
+            }
+            if (ratio == _iceRatio) return;
+            _iceRatio = ratio;
+            foreach (var kv in _iceMats)
+                if (kv.Key != null) kv.Key.SetFloat(AttenId, kv.Value * ratio);
         }
 
         /// <summary>Uniform colours when the sidecar uniform is missing: scene.json palette (water, shallow, foam).</summary>

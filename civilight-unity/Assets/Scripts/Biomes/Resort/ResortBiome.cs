@@ -19,7 +19,7 @@ namespace Civilight.Unity.Biomes.Resort
     /// </summary>
     [Preserve]
     [CivilightBiome("resort")]
-    public sealed class ResortBiome : ICivilightBiome
+    public sealed class ResortBiome : ICivilightBiome, ICivTunable
     {
         public string Id => "resort";
 
@@ -39,6 +39,8 @@ namespace Civilight.Unity.Biomes.Resort
         private readonly Palm[] _palms = new Palm[PalmCount];
         private float _sway = 1f;
         private float _lastT = float.NaN;
+        private readonly CivTuneRgb _body = new CivTuneRgb();
+        private float _absorption = float.NaN, _refraction = float.NaN, _caustics = float.NaN, _swell = float.NaN;
 
         [Preserve]
         public ResortBiome() { }
@@ -63,15 +65,42 @@ namespace Civilight.Unity.Biomes.Resort
                 _palms[i] = p;
             }
 
-            _water = ResortWater.Create(ctx,
-                ctx.Param("absorption", float.NaN),
-                ctx.Param("refraction", float.NaN),
-                ctx.Param("caustics", float.NaN),
-                ctx.Param("swell", float.NaN));
+            _absorption = ctx.Param("absorption", float.NaN);
+            _refraction = ctx.Param("refraction", float.NaN);
+            _caustics = ctx.Param("caustics", float.NaN);
+            _swell = ctx.Param("swell", float.NaN);
+            _water = ResortWater.Create(ctx, _absorption, _refraction, _caustics, _swell);
         }
+
+        /// <summary>Tune water = the sea's deep colour (ResortU.deep rgb). The pool keeps its own colour (ResortU.poolC).</summary>
+        public void ApplyTune(BiomeTune tune)
+        {
+            if (_water == null) return;
+            if (_body.Apply(ref _water.Uniform[4], tune != null ? tune.Water : null)) _water.ApplyUniform();
+        }
+
+        /// <summary>The viewer params, re-read every Tick: the four water sliders (same slots as ResortWater.Create) and sway.</summary>
+        private void ReadLiveParams()
+        {
+            _sway = _ctx.Param("sway", 1f);
+            if (_water == null) return;
+            float a = _ctx.Param("absorption", _absorption), r = _ctx.Param("refraction", _refraction);
+            float c = _ctx.Param("caustics", _caustics), s = _ctx.Param("swell", _swell);
+            if (Same(a, _absorption) && Same(r, _refraction) && Same(c, _caustics) && Same(s, _swell)) return;
+            _absorption = a; _refraction = r; _caustics = c; _swell = s;
+            if (!float.IsNaN(a)) _water.Uniform[4].w = a;   // deep.w
+            if (!float.IsNaN(r)) _water.Uniform[5].w = r;   // shallow.w
+            if (!float.IsNaN(c)) _water.Uniform[8].w = c;   // foamC.w
+            if (!float.IsNaN(s)) _water.Uniform[7].z = s;   // swell.z
+            _water.ApplyUniform();
+        }
+
+        private static bool Same(float a, float b) => (float.IsNaN(a) && float.IsNaN(b)) || a == b;
 
         public void Tick(float t, float dt)
         {
+            if (_ctx == null) return;
+            ReadLiveParams();
             _water?.UpdateRootMatrix();
             if (t == _lastT) return;   // update(t) guard, resort.js:753
             _lastT = t;
