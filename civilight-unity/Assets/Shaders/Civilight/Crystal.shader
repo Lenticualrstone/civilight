@@ -33,6 +33,7 @@ Shader "Civilight/Crystal"
         _RipC2 ("Ring tint 2", Vector) = (1, 1, 1, 0)
         _RipC3 ("Ring tint 3", Vector) = (1, 1, 1, 0)
         _UvFlipY ("TEXCOORD_0.y was flipped by the importer (1 = along = 1 - uv.y)", Float) = 1
+        _CivCutOn ("Follow the wall cutaway (1) or never cut (0)", Float) = 0
     }
 
     SubShader
@@ -58,6 +59,7 @@ Shader "Civilight/Crystal"
 
             float4 CrDepthFrag(CrVaryings v) : SV_Target
             {
+                CrCutClip(v);
                 return float4(0.0, 0.0, 0.0, 0.0);
             }
             ENDHLSL
@@ -81,6 +83,7 @@ Shader "Civilight/Crystal"
 
             float CrDepthOnlyFrag(CrVaryings v) : SV_Target
             {
+                CrCutClip(v);
                 return v.positionCS.z;
             }
             ENDHLSL
@@ -306,6 +309,7 @@ Shader "Civilight/Crystal"
 
             float4 CrShadeFrag(CrVaryings v) : SV_Target
             {
+                CrCutClip(v);
             #if defined(_CRYSTAL_FOREST)
                 return CrForest(v, v.positionCS.xy);
             #else

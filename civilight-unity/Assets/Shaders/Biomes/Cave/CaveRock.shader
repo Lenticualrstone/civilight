@@ -43,6 +43,7 @@ Shader "Civilight/Cave/Rock"
             #include "Assets/Shaders/Civilight/Core/Lights.hlsl"
             #include "Assets/Shaders/Civilight/Core/Fog.hlsl"
             #include "Assets/Shaders/Civilight/Core/Shadow.hlsl"
+            #include "Assets/Shaders/Civilight/Core/Cutaway.hlsl"
 
             struct RockAttributes
             {
@@ -88,6 +89,7 @@ Shader "Civilight/Cave/Rock"
                 float t = _CivTime;
                 float2 fc = v.positionCS.xy;
                 float3 wp = CivToEnginePos(v.positionWS);
+                CivCutClip(wp, fc);   // Unity-only wall cutaway (CaveBiome sets it per camera)
                 float3 NsU = normalize(v.normalWS);
                 float3 Ns = normalize(CivToEngineDir(NsU));
                 float3 Vd = normalize(CivCameraPosEngine() - wp);
@@ -204,16 +206,27 @@ Shader "Civilight/Cave/Rock"
             #pragma target 3.5
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Shaders/Civilight/Core/Frame.hlsl"
+            #include "Assets/Shaders/Civilight/Core/Cutaway.hlsl"
 
-            float4 DepthVert(float3 positionOS : POSITION) : SV_POSITION
+            struct DepthVaryings
             {
-                return TransformObjectToHClip(positionOS);
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+            };
+
+            DepthVaryings DepthVert(float3 positionOS : POSITION)
+            {
+                DepthVaryings o;
+                o.positionWS = TransformObjectToWorld(positionOS);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                return o;
             }
 
-            float DepthFrag(float4 positionCS : SV_POSITION) : SV_Target
+            float DepthFrag(DepthVaryings v) : SV_Target
             {
-                return positionCS.z;
+                CivCutClip(CivToEnginePos(v.positionWS), v.positionCS.xy);   // same cut as the colour pass
+                return v.positionCS.z;
             }
             ENDHLSL
         }

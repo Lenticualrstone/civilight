@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Scripting;
 using global::Civilight.Unity.Civilight.Core;
 using global::Civilight.Unity.Civilight.Shared.Crystal;
@@ -76,6 +77,7 @@ namespace Civilight.Unity.Biomes.Cave
 
             SetupRock(ctx);
             SetupCrystals(ctx);
+            SetupCutaway();
             _u.SetKeyColors(_crystal != null ? _crystal.CrystalColor : (Vector3)_u.Cols[0], _crystal != null ? _crystal.AccentColor : (Vector3)_u.Cols[1]);
             _poolMat = BindNode(ctx, "pool", "Pool", QueuePool);
             _beamMat = BindNode(ctx, "beam", "Beam", QueueBeam);
@@ -298,7 +300,7 @@ namespace Civilight.Unity.Biomes.Cave
             var ray = CivRay.FromPointer(e, _ctx.Root);
             var d = _data;
             bool got = CivPickShapes.CrystalCave(ray, d.Picks, d.Base, 1.15f, 2.3f,
-                d.HasField ? (Func<float, float, float, float>)d.FieldAt : null,
+                d.HasField ? (Func<float, float, float, float>)((x, y, z) => CutAmount(x, y + d.Base, z) > 0.5f ? 1f : d.FieldAt(x, y, z)) : null,
                 d.PoolLevels, d.PoolDn,
                 d.HasFloor ? (Func<float, float, float>)d.FloorAt : (x, z) => float.NegativeInfinity,
                 out var hit);
@@ -348,10 +350,63 @@ namespace Civilight.Unity.Biomes.Cave
             return c <= 0.0031308f ? c * 12.92f : 1.055f * Mathf.Pow(c, 1f / 2.4f) - 0.055f;
         }
 
+        // ───────────────────────────── wall cutaway (Unity only) ─────────────────────────────
+        // The −x and −z walls (≈0.31 thick inside the 1.15 half cube) hide the room when the camera orbits behind them.
+        // Per camera, the wall rock and wall crystals on the camera's side dissolve (Core/Cutaway.hlsl); the floor below
+        // CutY0 and every far wall stay, shadows keep the full wall. Off while the camera looks in through the open sides.
+
+        private static readonly int CutAId = Shader.PropertyToID("_CivCutA");
+        private static readonly int CutBId = Shader.PropertyToID("_CivCutB");
+        private const float CutD0 = 0.70f, CutD1 = 0.85f;      // along the camera direction from the room centre
+        private const float CutY0 = 0.40f, CutY1 = 0.55f;      // above the cube bottom: keep the floor and a low lip
+        private bool _cutHooked;
+        private Vector2 _cutDir;
+        private float _cutK;
+
+        private void SetupCutaway()
+        {
+            if (_crystal != null)
+            {
+                _crystal.ShadeMaterial?.SetFloat("_CivCutOn", 1f);
+                _crystal.DepthMaterial?.SetFloat("_CivCutOn", 1f);
+            }
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraCut;
+            _cutHooked = true;
+        }
+
+        private void OnBeginCameraCut(ScriptableRenderContext rc, Camera cam)
+        {
+            if (cam == null || _ctx == null || _data == null) return;
+            var frame = _ctx.Frame;
+            if (frame != null && CivilightFrame.For(cam) != frame) return;   // another biome's camera: leave its globals alone
+            Vector3 eye = EngineSpace.WorldToEngine(_ctx.Root).MultiplyPoint3x4(cam.transform.position);
+            var dir = new Vector2(eye.x, eye.z);
+            float len = dir.magnitude;
+            dir = len > 1e-4f ? dir / len : Vector2.zero;
+            // 0 while the camera is on the open +x / +z sides (the web view), 1 once it is well behind a wall
+            float k = Mathf.Clamp01((Mathf.Max(-dir.x, -dir.y) - 0.15f) * 4f);
+            _cutDir = dir;
+            _cutK = k;
+            Shader.SetGlobalVector(CutAId, new Vector4(dir.x, dir.y, k, 0f));
+            Shader.SetGlobalVector(CutBId, new Vector4(CutD0, CutD1, _data.Base + CutY0, _data.Base + CutY1));
+        }
+
+        /// <summary>C# twin of CivCutAmount (engine space): taps pass through wall rock that is cut away.</summary>
+        private float CutAmount(float x, float y, float z)
+        {
+            if (_cutK <= 0f) return 0f;
+            float d = x * _cutDir.x + z * _cutDir.y;
+            return _cutK * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CutD0, CutD1, d))
+                         * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_data.Base + CutY0, _data.Base + CutY1, y));
+        }
+
         // ───────────────────────────── dispose ─────────────────────────────
 
         public void Dispose()
         {
+            if (_cutHooked) RenderPipelineManager.beginCameraRendering -= OnBeginCameraCut;
+            _cutHooked = false;
+            Shader.SetGlobalVector(CutAId, Vector4.zero);
             _crystal?.Dispose();
             _crystal = null;
             if (_drops != null) UnityEngine.Object.Destroy(_drops.gameObject);

@@ -11,6 +11,8 @@
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Assets/Shaders/Civilight/Crystal/CrystalCommon.hlsl"
+#include "Assets/Shaders/Civilight/Core/Frame.hlsl"
+#include "Assets/Shaders/Civilight/Core/Cutaway.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
     float4 _Key0;       // cave key colours (linear): main, accent, quartz mix (forest ignores them)
@@ -19,6 +21,7 @@ CBUFFER_START(UnityPerMaterial)
     float4 _CrP;        // x glow, y pulse amplitude, z sparkle, w refraction (cave wat2.w; forest 1)
     CIV_CRYSTAL_CHIME_PROPERTIES
     float  _UvFlipY;    // 1: the importer flipped TEXCOORD_0.y (glTFast: v -> 1 - v), so along = 1 - uv.y
+    float  _CivCutOn;   // 1: this set follows the wall cutaway (cave crystals on the walls); 0: never cut
 CBUFFER_END
 
 struct CrAttributes
@@ -51,3 +54,9 @@ CrVaryings CrVert(CrAttributes i)
 }
 
 #endif
+
+// Wall cutaway for crystals that sit in the cave walls (only when the set opted in with _CivCutOn).
+void CrCutClip(CrVaryings v)
+{
+    if (_CivCutOn > 0.5) CivCutClip(CivToEnginePos(v.positionWS), v.positionCS.xy);
+}
