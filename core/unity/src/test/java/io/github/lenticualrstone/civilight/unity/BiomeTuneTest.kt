@@ -57,11 +57,11 @@ class BiomeTuneTest {
 
     @Test
     fun fitKeepsOnlyWhatTheBiomeOffers() {
-        val tune = BiomeTune(params = mapOf("swell" to 0.01, "relief" to 2.0), water = "#102030", sky = "#000000")
+        val tune = BiomeTune(params = mapOf("swell" to 0.01, "mist" to 2.0), water = "#102030", sky = "#000000")
         assertEquals(BiomeTune(params = mapOf("swell" to 0.01), water = "#102030", sky = "#000000"), BiomeTunes.fit(tune, coast))
         val mountains = BiomeTunes.fit(tune, manifest.getValue("mountains"))
         assertNull(mountains.water)
-        assertEquals(mapOf("relief" to 2.0), mountains.params)
+        assertEquals(mapOf("mist" to 2.0), mountains.params)
         assertTrue(BiomeTunes.fit(tune, null).isEmpty)
     }
 
@@ -84,6 +84,19 @@ class BiomeTuneTest {
         assertFalse(UnityBridgeProtocol.setGridSlots(listOf(slot("a"))).contains("tune"))
         assertTrue(UnityBridgeProtocol.setGridSlots(listOf(slot("a", tune))).contains("\"sky\":\"#112233\""))
         assertTrue(UnityBridgeProtocol.requestSnapshot("coast", "/x/coast-1.png", 256, tune).contains("\"tune\":{"))
+    }
+
+    @Test
+    fun aTunedSkyIsTheBackdropTopColour() {
+        val coastSpec = BiomeCatalog.find("coast")
+        val caveSpec = BiomeCatalog.find("cave")
+        val plain = UnityBridgeProtocol.backgroundBetween(coastSpec, caveSpec, 0.5f, 0xFF000000)
+        val tuned = UnityBridgeProtocol.backgroundBetween(coastSpec, caveSpec, 0.5f, 0xFF000000, fromSky = "#aa0000", toSky = null)
+        assertEquals(plain.copy(topHex = "#AA0000"), tuned)
+        // One side without a biome borrows the other side's colours, tuned sky included.
+        val alone = UnityBridgeProtocol.backgroundBetween(null, caveSpec, 0f, 0xFF000000, fromSky = null, toSky = "#00BB00")
+        assertEquals("#00BB00", alone.topHex)
+        assertEquals("#00BB00", alone.toTopHex)
     }
 
     @Test

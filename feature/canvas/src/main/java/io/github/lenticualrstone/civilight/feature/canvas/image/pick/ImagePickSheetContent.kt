@@ -47,7 +47,9 @@ import io.github.lenticualrstone.civilight.designsystem.component.SheetHeader
 import io.github.lenticualrstone.civilight.designsystem.component.SheetScrollBody
 import io.github.lenticualrstone.civilight.designsystem.component.SwitchRow
 import io.github.lenticualrstone.civilight.designsystem.icon.IconId
+import io.github.lenticualrstone.civilight.designsystem.theme.CivilightMotion
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
+import kotlinx.coroutines.delay
 import io.github.lenticualrstone.civilight.designsystem.theme.ContentSwap
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldRevealValue
@@ -288,7 +290,21 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
         )
     }
     // `고급` takes the holo row's place on the `3D 블록` tab, for a selected block the manifest lists.
-    FoldRevealValue(tuneSpec.takeIf { view.tabKinds.getOrNull(tab) == PickTab.BIOME_3D }) { spec ->
+    // Open, its list shares the sheet's height with the tile grid (weighted, also while it folds shut), so the
+    // buttons below are always measured first and never pushed out on the cover display.
+    var tuneHeld by remember { mutableStateOf(false) }
+    LaunchedEffect(tuneOpen) {
+        if (tuneOpen) {
+            tuneHeld = true
+        } else {
+            delay(CivilightMotion.foldCloseMs.toLong())
+            tuneHeld = false
+        }
+    }
+    FoldRevealValue(
+        tuneSpec.takeIf { view.tabKinds.getOrNull(tab) == PickTab.BIOME_3D },
+        modifier = if (tuneOpen || tuneHeld) Modifier.weight(1f, fill = false) else Modifier,
+    ) { spec ->
         BiomeTuneSection(
             spec = spec,
             tune = tune,

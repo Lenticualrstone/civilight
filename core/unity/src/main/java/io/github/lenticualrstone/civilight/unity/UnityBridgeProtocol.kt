@@ -169,15 +169,28 @@ object UnityBridgeProtocol {
     /** `0xAARRGGBB` → `#RRGGBB`. */
     fun hexOf(argb: Long): String = "#%06X".format(argb and 0xFFFFFF)
 
-    /** Backdrop between two biomes' prototype skies; an unknown biome uses [fallbackArgb] for all three. */
-    fun backgroundBetween(from: BiomeSpec?, to: BiomeSpec?, t: Float, fallbackArgb: Long): BackgroundDto {
+    /**
+     * Backdrop between two biomes' prototype skies; an unknown biome uses [fallbackArgb] for all three. A picked
+     * image's tuned sky ([fromSky] / [toSky], `#RRGGBB`) replaces its top colour: Unity leaves the backdrop to the app
+     * (`docs/spec/biome-tune.md`).
+     */
+    fun backgroundBetween(
+        from: BiomeSpec?,
+        to: BiomeSpec?,
+        t: Float,
+        fallbackArgb: Long,
+        fromSky: String? = null,
+        toSky: String? = null,
+    ): BackgroundDto {
         val a = from ?: to
         val b = to ?: from
+        val aSky = (if (from != null) fromSky else toSky)?.uppercase()
+        val bSky = (if (to != null) toSky else fromSky)?.uppercase()
         return BackgroundDto(
-            topHex = hexOf(a?.skyTopHex ?: fallbackArgb),
+            topHex = aSky ?: hexOf(a?.skyTopHex ?: fallbackArgb),
             horizonHex = hexOf(a?.skyHorizonHex ?: fallbackArgb),
             groundHex = hexOf(a?.groundHex ?: fallbackArgb),
-            toTopHex = hexOf(b?.skyTopHex ?: fallbackArgb),
+            toTopHex = bSky ?: hexOf(b?.skyTopHex ?: fallbackArgb),
             toHorizonHex = hexOf(b?.skyHorizonHex ?: fallbackArgb),
             toGroundHex = hexOf(b?.groundHex ?: fallbackArgb),
             t = t.coerceIn(0f, 1f),

@@ -192,6 +192,12 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
         val biomeId = (items[idx.coerceIn(0, items.lastIndex)] as? ShelfCardItem.Project)?.card?.biomeId
         return io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
     }
+    /** (0.10.1) The tuned sky of the page's cover (`고급` 하늘 색), which replaces the backdrop's top colour. */
+    fun pageSky(idx: Int): String? {
+        if (items.isEmpty()) return null
+        val card = (items[idx.coerceIn(0, items.lastIndex)] as? ShelfCardItem.Project)?.card
+        return card?.biomeTune?.sky?.takeIf { card.biomeId != null }
+    }
     val baseArgb = baseBg.toArgb().toLong() and 0xFFFFFFFFL
     val skyFrom by remember(items, pagerState) {
         derivedStateOf {
@@ -203,7 +209,7 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
     }
     if (unityLive) {
         val (cur, next, t) = skyFrom
-        val bg = io.github.lenticualrstone.civilight.unity.UnityBridgeProtocol.backgroundBetween(pageSpec(cur), pageSpec(next), t, baseArgb)
+        val bg = io.github.lenticualrstone.civilight.unity.UnityBridgeProtocol.backgroundBetween(pageSpec(cur), pageSpec(next), t, baseArgb, pageSky(cur), pageSky(next))
         androidx.compose.runtime.SideEffect { io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.setBackground(bg) }
         androidx.compose.runtime.DisposableEffect(Unit) {
             onDispose { io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.clearBackground() }
@@ -229,7 +235,10 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
                             if (spec == null) baseBg else Color(pick(spec))
                         val a = pageSpec(cur)
                         val b = pageSpec(next)
-                        val top = androidx.compose.ui.graphics.lerp(sky(a) { it.skyTopHex }, sky(b) { it.skyTopHex }, t)
+                        fun top(idx: Int, spec: io.github.lenticualrstone.civilight.unity.BiomeSpec?): Color =
+                            pageSky(idx)?.takeIf { spec != null }?.let { io.github.lenticualrstone.civilight.designsystem.component.HsvHex.color(it) }
+                                ?: sky(spec) { it.skyTopHex }
+                        val top = androidx.compose.ui.graphics.lerp(top(cur, a), top(next, b), t)
                         val hor = androidx.compose.ui.graphics.lerp(sky(a) { it.skyHorizonHex }, sky(b) { it.skyHorizonHex }, t)
                         val gnd = androidx.compose.ui.graphics.lerp(sky(a) { it.groundHex }, sky(b) { it.groundHex }, t)
                         drawRect(Brush.verticalGradient(0f to top, 0.45f to hor, 0.58f to hor, 1f to gnd))

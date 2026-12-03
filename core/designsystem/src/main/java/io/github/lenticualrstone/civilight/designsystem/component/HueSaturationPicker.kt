@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -90,6 +92,8 @@ fun HueSaturationPicker(
     val value = hsv[2]
     val hues = Brush.horizontalGradient((0..6).map { HsvHex.color(HsvHex.hex((it * 60f).coerceAtMost(359.9f), 1f, value)) })
     val shape = RoundedCornerShape(4.dp)
+    // The gesture blocks restart only when the brightness changes, so they must call the latest [onPick].
+    val pick by rememberUpdatedState(onPick)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -97,12 +101,12 @@ fun HueSaturationPicker(
             .clip(shape)
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .pointerInput(value) {
-                detectTapGestures { p -> onPick(HsvHex.fromPoint(p.x, p.y, size.width.toFloat(), size.height.toFloat(), value)) }
+                detectTapGestures { p -> pick(HsvHex.fromPoint(p.x, p.y, size.width.toFloat(), size.height.toFloat(), value)) }
             }
             .pointerInput(value) {
                 detectDragGestures { change, _ ->
                     val p = change.position
-                    onPick(HsvHex.fromPoint(p.x, p.y, size.width.toFloat(), size.height.toFloat(), value))
+                    pick(HsvHex.fromPoint(p.x, p.y, size.width.toFloat(), size.height.toFloat(), value))
                 }
             },
     ) {
