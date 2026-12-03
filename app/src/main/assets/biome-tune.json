@@ -1,0 +1,892 @@
+{
+ "version": 1,
+ "biomes": {
+  "coast": {
+   "label": "해안",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "absorption",
+     "label": "물 흡수(탁도)",
+     "isBool": false,
+     "min": 0,
+     "max": 2.85,
+     "step": 0.01,
+     "defaultValue": 0.95
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.1
+    },
+    {
+     "key": "swell",
+     "label": "너울 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.014,
+     "step": 0.0001,
+     "defaultValue": 0.0035
+    },
+    {
+     "key": "pier",
+     "label": "나무 부두",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "island": {
+   "label": "섬",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "absorption",
+     "label": "물 흡수(탁도)",
+     "isBool": false,
+     "min": 0,
+     "max": 2.85,
+     "step": 0.01,
+     "defaultValue": 0.95
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.15
+    },
+    {
+     "key": "swell",
+     "label": "너울 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.012,
+     "step": 0.0001,
+     "defaultValue": 0.003
+    },
+    {
+     "key": "sway",
+     "label": "야자수 흔들림",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "palms",
+     "label": "야자수",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "glacier": {
+   "label": "빙하",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "drift",
+     "label": "유빙 흐름",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수(탁도)",
+     "isBool": false,
+     "min": 0,
+     "max": 15,
+     "step": 0.01,
+     "defaultValue": 5
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 0.45
+    },
+    {
+     "key": "swell",
+     "label": "너울 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.0064,
+     "step": 0.0001,
+     "defaultValue": 0.0016
+    },
+    {
+     "key": "iceDepth",
+     "label": "얼음 푸른 정도(작을수록 진함)",
+     "isBool": false,
+     "min": 0.03,
+     "max": 0.5,
+     "step": 0.01,
+     "defaultValue": 0.13
+    },
+    {
+     "key": "slush",
+     "label": "살얼음",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "basalt": {
+   "label": "주상절리 절벽",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "glass",
+     "label": "유리 기둥 비율",
+     "isBool": false,
+     "min": 0,
+     "max": 0.4,
+     "step": 0.01,
+     "defaultValue": 0.08
+    },
+    {
+     "key": "surf",
+     "label": "파도 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "spray",
+     "label": "물보라",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수(탁도)",
+     "isBool": false,
+     "min": 0,
+     "max": 3.3,
+     "step": 0.01,
+     "defaultValue": 1.1
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 0.7
+    },
+    {
+     "key": "swell",
+     "label": "너울 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.022,
+     "step": 0.0001,
+     "defaultValue": 0.0055
+    }
+   ]
+  },
+  "mountains": {
+   "label": "산맥",
+   "water": false,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "relief",
+     "label": "산 높이",
+     "isBool": false,
+     "min": 0.3,
+     "max": 1.5,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "snowLine",
+     "label": "눈 높이(낮을수록 눈 많음)",
+     "isBool": false,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "defaultValue": 0.46
+    },
+    {
+     "key": "trees",
+     "label": "침엽수 수",
+     "isBool": false,
+     "min": 0,
+     "max": 120,
+     "step": 1,
+     "defaultValue": 24
+    },
+    {
+     "key": "stones",
+     "label": "돌 수",
+     "isBool": false,
+     "min": 0,
+     "max": 500,
+     "step": 5,
+     "defaultValue": 150
+    },
+    {
+     "key": "mist",
+     "label": "골짜기 안개",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "river": {
+   "label": "강",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "flow",
+     "label": "물살 빠르기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "ripples",
+     "label": "잔물결",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "foam",
+     "label": "거품",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.01,
+     "defaultValue": 0.9
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.1
+    },
+    {
+     "key": "bridge",
+     "label": "다리",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    },
+    {
+     "key": "grass",
+     "label": "풀",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "resort": {
+   "label": "휴양지",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "absorption",
+     "label": "물 흡수(탁도)",
+     "isBool": false,
+     "min": 0,
+     "max": 5.7,
+     "step": 0.01,
+     "defaultValue": 1.9
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.1
+    },
+    {
+     "key": "swell",
+     "label": "너울 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.01,
+     "step": 0.0001,
+     "defaultValue": 0.0025
+    },
+    {
+     "key": "sway",
+     "label": "야자수 흔들림",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "gold": {
+   "label": "황금사막",
+   "water": false,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "wind",
+     "label": "바람 방향",
+     "isBool": false,
+     "min": -3.14,
+     "max": 3.14,
+     "step": 0.01,
+     "defaultValue": -0.35
+    },
+    {
+     "key": "haze",
+     "label": "날리는 모래",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "sparkle",
+     "label": "모래 반짝임",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "subsurface",
+     "label": "모래 속 빛",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "ripples",
+     "label": "바람 물결무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "rocks",
+     "label": "사암 바위",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "black": {
+   "label": "검은사막",
+   "water": false,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "relief",
+     "label": "사구 높이",
+     "isBool": false,
+     "min": 0.3,
+     "max": 1.1,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "glint",
+     "label": "반짝임",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "sheen",
+     "label": "보랏빛 광택",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "haze",
+     "label": "날리는 모래",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "drift",
+     "label": "모래 속도",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "rocks",
+     "label": "용암석 조각 수",
+     "isBool": false,
+     "min": 0,
+     "max": 400,
+     "step": 5,
+     "defaultValue": 110
+    },
+    {
+     "key": "outcrops",
+     "label": "주상절리 기둥",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "snowfield": {
+   "label": "빙원",
+   "water": false,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "blizzard",
+     "label": "눈보라",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "drift",
+     "label": "땅 날림눈",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "speed",
+     "label": "바람 속도",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "haze",
+     "label": "화이트아웃",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "iceDepth",
+     "label": "얼음 푸른 정도",
+     "isBool": false,
+     "min": 0.03,
+     "max": 0.6,
+     "step": 0.01,
+     "defaultValue": 0.2
+    },
+    {
+     "key": "ice",
+     "label": "얼음 능선·덩어리",
+     "isBool": true,
+     "min": 0,
+     "max": 1,
+     "step": 1,
+     "defaultValue": 1
+    }
+   ]
+  },
+  "aquarium": {
+   "label": "아쿠아리움",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "fish",
+     "label": "물고기 수",
+     "isBool": false,
+     "min": 0,
+     "max": 32,
+     "step": 1,
+     "defaultValue": 22
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.2
+    },
+    {
+     "key": "shafts",
+     "label": "빛줄기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "sway",
+     "label": "수초 흔들림",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수",
+     "isBool": false,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "defaultValue": 0.18
+    },
+    {
+     "key": "waves",
+     "label": "수면 물결",
+     "isBool": false,
+     "min": 0,
+     "max": 0.01,
+     "step": 0.0001,
+     "defaultValue": 0.0022
+    }
+   ]
+  },
+  "coral": {
+   "label": "산호초 지대",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "density",
+     "label": "산호 밀도",
+     "isBool": false,
+     "min": 0.2,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "fish",
+     "label": "물고기 양",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.3
+    },
+    {
+     "key": "shafts",
+     "label": "빛줄기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1.15
+    },
+    {
+     "key": "sway",
+     "label": "흔들림",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수",
+     "isBool": false,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "defaultValue": 0.2
+    },
+    {
+     "key": "depthDarken",
+     "label": "깊이 어두움",
+     "isBool": false,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "defaultValue": 0.32
+    }
+   ]
+  },
+  "cave": {
+   "label": "크리스탈 동굴",
+   "water": true,
+   "light": true,
+   "sky": true,
+   "params": [
+    {
+     "key": "glow",
+     "label": "수정 발광",
+     "isBool": false,
+     "min": 0,
+     "max": 4,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "light",
+     "label": "빛 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "beam",
+     "label": "천창 빛줄기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "haze",
+     "label": "빛 번짐",
+     "isBool": false,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "defaultValue": 0.2
+    },
+    {
+     "key": "motes",
+     "label": "떠다니는 먼지",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "sparkle",
+     "label": "반짝임",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "pulse",
+     "label": "숨쉬기 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 0.3,
+     "step": 0.01,
+     "defaultValue": 0.06
+    },
+    {
+     "key": "chime",
+     "label": "울림 빛 세기",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "absorption",
+     "label": "물 흡수",
+     "isBool": false,
+     "min": 0,
+     "max": 4,
+     "step": 0.05,
+     "defaultValue": 1.6
+    },
+    {
+     "key": "caustics",
+     "label": "물빛 무늬",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "ripple",
+     "label": "수면 잔물결",
+     "isBool": false,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "mirror",
+     "label": "물 반사",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    },
+    {
+     "key": "refraction",
+     "label": "굴절",
+     "isBool": false,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "defaultValue": 1
+    }
+   ]
+  }
+ }
+}
