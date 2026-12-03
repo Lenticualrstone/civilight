@@ -98,8 +98,8 @@ float3 CivSwellAt(float2 p, float t, float4 swell)
     float2 dir = normalize(swell.xy);
     float2 side = float2(-dir.y, dir.x);
     float2 dirs[3] = { dir, normalize(dir + side * 0.35), normalize(dir - side * 0.5) };
-    const float ks[3] = { 11.0, 19.0, 31.0 };
-    const float am[3] = { 1.0, 0.45, 0.2 };
+    float ks[3] = { 11.0, 19.0, 31.0 };
+    float am[3] = { 1.0, 0.45, 0.2 };
     float h = 0.0;
     float2 gr = float2(0.0, 0.0);
     [unroll] for (int i = 0; i < 3; i++)
