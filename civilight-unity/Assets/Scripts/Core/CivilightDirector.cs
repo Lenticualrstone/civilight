@@ -6,6 +6,7 @@ using Civilight.Unity.Bridge;
 using Civilight.Unity.Civilight.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Civilight.Unity.Core
 {
@@ -372,6 +373,7 @@ namespace Civilight.Unity.Core
             var camGo = new GameObject($"GridCam_{dto.slotId}");
             camGo.transform.SetParent(stage.transform, false);
             var cam = camGo.AddComponent<Camera>();
+            DisableUrpPost(cam);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(_bgHorizon.r, _bgHorizon.g, _bgHorizon.b, 1f);
             cam.nearClipPlane = GridNear;
@@ -517,6 +519,7 @@ namespace Civilight.Unity.Core
             camGo.transform.position = new Vector3(0f, -5000f, 0f);
             camGo.transform.rotation = Quaternion.LookRotation(Vector3.down);
             _backdropCamera = camGo.AddComponent<Camera>();
+            DisableUrpPost(_backdropCamera);
             _backdropCamera.clearFlags = CameraClearFlags.SolidColor;
             _backdropCamera.backgroundColor = Color.black;
             _backdropCamera.nearClipPlane = 0.1f;
@@ -642,6 +645,7 @@ namespace Civilight.Unity.Core
             var camGo = new GameObject("SnapshotCamera");
             camGo.transform.SetParent(stage.transform, false);
             var cam = camGo.AddComponent<Camera>();
+            DisableUrpPost(cam);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
             cam.fieldOfView = 30f;
@@ -770,7 +774,7 @@ namespace Civilight.Unity.Core
             go.transform.SetParent(transform, false);
             mainSunLight = go.AddComponent<Light>();
             mainSunLight.type = LightType.Directional;
-            mainSunLight.shadows = LightShadows.Soft;
+            mainSunLight.shadows = LightShadows.None; // Civilight shadow feature replaces URP shadows
             mainSunLight.intensity = 2.6f;
             go.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
         }
@@ -780,6 +784,7 @@ namespace Civilight.Unity.Core
             var go = new GameObject("HeroCamera");
             go.transform.SetParent(transform, false);
             _heroCamera = go.AddComponent<Camera>();
+            DisableUrpPost(_heroCamera);
             _heroCamera.clearFlags = CameraClearFlags.SolidColor;
             _heroCamera.backgroundColor = Color.black;
             _heroCamera.fieldOfView = 30f;
@@ -807,11 +812,18 @@ namespace Civilight.Unity.Core
             if (!string.IsNullOrEmpty(env.sunColor) && ColorUtility.TryParseHtmlString(env.sunColor, out var sunCol))
                 mainSunLight.color = sunCol;
             mainSunLight.intensity = env.sunIntensity > 0 ? env.sunIntensity : 2.6f;
-            RenderSettings.fog = env.fog > 0.001f;
+            RenderSettings.fog = false; // fog is computed in Civilight shaders (Core/Fog.hlsl)
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = env.fog;
             if (!string.IsNullOrEmpty(env.fogColor) && ColorUtility.TryParseHtmlString(env.fogColor, out var fogCol))
                 RenderSettings.fogColor = fogCol;
+        }
+
+        /// <summary>Civilight's own post feature does bloom + neutral tone mapping; URP camera post must stay off.</summary>
+        private static void DisableUrpPost(Camera cam)
+        {
+            var data = cam.GetUniversalAdditionalCameraData();
+            if (data != null) data.renderPostProcessing = false;
         }
 
         private static Color Hex(string hex) => Hex(hex, Color.black);
