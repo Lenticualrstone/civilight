@@ -379,102 +379,102 @@
     ]
   },
   "animated": [
-    "anim:7",
-    "anim:8",
-    "anim:9",
-    "anim:10",
-    "anim:11",
-    "anim:12",
-    "anim:13",
-    "anim:14",
-    "anim:15",
-    "anim:16",
-    "anim:17",
-    "anim:18",
-    "anim:19",
-    "anim:20",
-    "anim:21",
-    "anim:22",
-    "anim:23",
-    "anim:24",
-    "anim:25",
-    "anim:26",
-    "anim:27",
-    "anim:28",
-    "anim:29",
-    "anim:30",
-    "anim:31",
-    "anim:32",
-    "anim:33",
-    "anim:34",
-    "anim:35",
-    "anim:36",
-    "anim:37",
-    "anim:38",
-    "anim:39",
-    "anim:40",
-    "anim:41",
-    "anim:42",
-    "anim:43",
-    "anim:44",
-    "anim:45",
-    "anim:46",
-    "anim:47",
-    "anim:48",
-    "anim:49",
-    "anim:50",
-    "anim:51",
-    "anim:52",
-    "anim:53",
-    "anim:54",
-    "anim:55",
-    "anim:56",
-    "anim:57",
-    "anim:58",
-    "anim:59",
-    "anim:60",
-    "anim:61",
-    "anim:62",
-    "anim:63",
-    "anim:64",
-    "anim:65",
-    "anim:66",
-    "anim:67",
-    "anim:68",
-    "anim:69",
-    "anim:70",
-    "anim:71",
-    "anim:72",
-    "anim:73",
-    "anim:74",
-    "anim:75",
-    "anim:76",
-    "anim:77",
-    "anim:78",
-    "anim:79",
-    "anim:80",
-    "anim:81",
-    "anim:82",
-    "anim:83",
-    "anim:84",
-    "anim:85",
-    "anim:86",
-    "anim:87",
-    "anim:88",
-    "anim:89",
-    "anim:90",
-    "anim:91",
-    "anim:92",
-    "anim:93",
-    "anim:94",
-    "anim:95",
-    "anim:96",
-    "anim:97",
-    "anim:98",
-    "anim:99",
-    "anim:100",
-    "anim:101",
-    "anim:102"
+    "anim:floe:0:0",
+    "anim:floe:0:1",
+    "anim:floe:0:2",
+    "anim:floe:1:0",
+    "anim:floe:1:1",
+    "anim:floe:2:0",
+    "anim:floe:2:1",
+    "anim:floe:3:0",
+    "anim:floe:3:1",
+    "anim:floe:4:0",
+    "anim:floe:4:1",
+    "anim:floe:5:0",
+    "anim:floe:5:1",
+    "anim:floe:5:2",
+    "anim:floe:6:0",
+    "anim:floe:6:1",
+    "anim:floe:6:2",
+    "anim:floe:7:0",
+    "anim:floe:7:1",
+    "anim:floe:8:0",
+    "anim:floe:8:1",
+    "anim:floe:9:0",
+    "anim:floe:9:1",
+    "anim:floe:10:0",
+    "anim:floe:10:1",
+    "anim:floe:10:2",
+    "anim:floe:11:0",
+    "anim:floe:11:1",
+    "anim:floe:12:0",
+    "anim:floe:12:1",
+    "anim:floe:13:0",
+    "anim:floe:13:1",
+    "anim:floe:13:2",
+    "anim:floe:14:0",
+    "anim:floe:15:0",
+    "anim:floe:15:1",
+    "anim:floe:16:0",
+    "anim:floe:16:1",
+    "anim:floe:17:0",
+    "anim:floe:17:1",
+    "anim:floe:18:0",
+    "anim:floe:18:1",
+    "anim:floe:19:0",
+    "anim:floe:19:1",
+    "anim:floe:20:0",
+    "anim:floe:20:1",
+    "anim:floe:20:2",
+    "anim:floe:21:0",
+    "anim:floe:21:1",
+    "anim:floe:21:2",
+    "anim:floe:22:0",
+    "anim:floe:22:1",
+    "anim:floe:23:0",
+    "anim:floe:24:0",
+    "anim:floe:24:1",
+    "anim:floe:24:2",
+    "anim:floe:25:0",
+    "anim:floe:25:1",
+    "anim:floe:26:0",
+    "anim:floe:26:1",
+    "anim:floe:27:0",
+    "anim:floe:27:1",
+    "anim:floe:28:0",
+    "anim:floe:28:1",
+    "anim:floe:29:0",
+    "anim:floe:30:0",
+    "anim:floe:31:0",
+    "anim:floe:32:0",
+    "anim:floe:33:0",
+    "anim:floe:34:0",
+    "anim:floe:35:0",
+    "anim:floe:36:0",
+    "anim:floe:37:0",
+    "anim:floe:38:0",
+    "anim:floe:39:0",
+    "anim:floe:40:0",
+    "anim:floe:41:0",
+    "anim:floe:42:0",
+    "anim:floe:43:0",
+    "anim:floe:44:0",
+    "anim:floe:45:0",
+    "anim:floe:46:0",
+    "anim:floe:47:0",
+    "anim:floe:48:0",
+    "anim:floe:49:0",
+    "anim:floe:50:0",
+    "anim:floe:51:0",
+    "anim:floe:52:0",
+    "anim:floe:53:0",
+    "anim:floe:54:0",
+    "anim:floe:55:0",
+    "anim:floe:56:0",
+    "anim:floe:57:0",
+    "anim:floe:58:0",
+    "anim:floe:59:0",
+    "anim:slush"
   ],
   "nodeIndex": [
     {
@@ -513,584 +513,584 @@
       "itemIndex": 6
     },
     {
-      "name": "anim:7",
+      "name": "anim:floe:0:0",
       "role": "anim",
       "itemIndex": 7
     },
     {
-      "name": "anim:8",
+      "name": "anim:floe:0:1",
       "role": "anim",
       "itemIndex": 8
     },
     {
-      "name": "anim:9",
+      "name": "anim:floe:0:2",
       "role": "anim",
       "itemIndex": 9
     },
     {
-      "name": "anim:10",
+      "name": "anim:floe:1:0",
       "role": "anim",
       "itemIndex": 10
     },
     {
-      "name": "anim:11",
+      "name": "anim:floe:1:1",
       "role": "anim",
       "itemIndex": 11
     },
     {
-      "name": "anim:12",
+      "name": "anim:floe:2:0",
       "role": "anim",
       "itemIndex": 12
     },
     {
-      "name": "anim:13",
+      "name": "anim:floe:2:1",
       "role": "anim",
       "itemIndex": 13
     },
     {
-      "name": "anim:14",
+      "name": "anim:floe:3:0",
       "role": "anim",
       "itemIndex": 14
     },
     {
-      "name": "anim:15",
+      "name": "anim:floe:3:1",
       "role": "anim",
       "itemIndex": 15
     },
     {
-      "name": "anim:16",
+      "name": "anim:floe:4:0",
       "role": "anim",
       "itemIndex": 16
     },
     {
-      "name": "anim:17",
+      "name": "anim:floe:4:1",
       "role": "anim",
       "itemIndex": 17
     },
     {
-      "name": "anim:18",
+      "name": "anim:floe:5:0",
       "role": "anim",
       "itemIndex": 18
     },
     {
-      "name": "anim:19",
+      "name": "anim:floe:5:1",
       "role": "anim",
       "itemIndex": 19
     },
     {
-      "name": "anim:20",
+      "name": "anim:floe:5:2",
       "role": "anim",
       "itemIndex": 20
     },
     {
-      "name": "anim:21",
+      "name": "anim:floe:6:0",
       "role": "anim",
       "itemIndex": 21
     },
     {
-      "name": "anim:22",
+      "name": "anim:floe:6:1",
       "role": "anim",
       "itemIndex": 22
     },
     {
-      "name": "anim:23",
+      "name": "anim:floe:6:2",
       "role": "anim",
       "itemIndex": 23
     },
     {
-      "name": "anim:24",
+      "name": "anim:floe:7:0",
       "role": "anim",
       "itemIndex": 24
     },
     {
-      "name": "anim:25",
+      "name": "anim:floe:7:1",
       "role": "anim",
       "itemIndex": 25
     },
     {
-      "name": "anim:26",
+      "name": "anim:floe:8:0",
       "role": "anim",
       "itemIndex": 26
     },
     {
-      "name": "anim:27",
+      "name": "anim:floe:8:1",
       "role": "anim",
       "itemIndex": 27
     },
     {
-      "name": "anim:28",
+      "name": "anim:floe:9:0",
       "role": "anim",
       "itemIndex": 28
     },
     {
-      "name": "anim:29",
+      "name": "anim:floe:9:1",
       "role": "anim",
       "itemIndex": 29
     },
     {
-      "name": "anim:30",
+      "name": "anim:floe:10:0",
       "role": "anim",
       "itemIndex": 30
     },
     {
-      "name": "anim:31",
+      "name": "anim:floe:10:1",
       "role": "anim",
       "itemIndex": 31
     },
     {
-      "name": "anim:32",
+      "name": "anim:floe:10:2",
       "role": "anim",
       "itemIndex": 32
     },
     {
-      "name": "anim:33",
+      "name": "anim:floe:11:0",
       "role": "anim",
       "itemIndex": 33
     },
     {
-      "name": "anim:34",
+      "name": "anim:floe:11:1",
       "role": "anim",
       "itemIndex": 34
     },
     {
-      "name": "anim:35",
+      "name": "anim:floe:12:0",
       "role": "anim",
       "itemIndex": 35
     },
     {
-      "name": "anim:36",
+      "name": "anim:floe:12:1",
       "role": "anim",
       "itemIndex": 36
     },
     {
-      "name": "anim:37",
+      "name": "anim:floe:13:0",
       "role": "anim",
       "itemIndex": 37
     },
     {
-      "name": "anim:38",
+      "name": "anim:floe:13:1",
       "role": "anim",
       "itemIndex": 38
     },
     {
-      "name": "anim:39",
+      "name": "anim:floe:13:2",
       "role": "anim",
       "itemIndex": 39
     },
     {
-      "name": "anim:40",
+      "name": "anim:floe:14:0",
       "role": "anim",
       "itemIndex": 40
     },
     {
-      "name": "anim:41",
+      "name": "anim:floe:15:0",
       "role": "anim",
       "itemIndex": 41
     },
     {
-      "name": "anim:42",
+      "name": "anim:floe:15:1",
       "role": "anim",
       "itemIndex": 42
     },
     {
-      "name": "anim:43",
+      "name": "anim:floe:16:0",
       "role": "anim",
       "itemIndex": 43
     },
     {
-      "name": "anim:44",
+      "name": "anim:floe:16:1",
       "role": "anim",
       "itemIndex": 44
     },
     {
-      "name": "anim:45",
+      "name": "anim:floe:17:0",
       "role": "anim",
       "itemIndex": 45
     },
     {
-      "name": "anim:46",
+      "name": "anim:floe:17:1",
       "role": "anim",
       "itemIndex": 46
     },
     {
-      "name": "anim:47",
+      "name": "anim:floe:18:0",
       "role": "anim",
       "itemIndex": 47
     },
     {
-      "name": "anim:48",
+      "name": "anim:floe:18:1",
       "role": "anim",
       "itemIndex": 48
     },
     {
-      "name": "anim:49",
+      "name": "anim:floe:19:0",
       "role": "anim",
       "itemIndex": 49
     },
     {
-      "name": "anim:50",
+      "name": "anim:floe:19:1",
       "role": "anim",
       "itemIndex": 50
     },
     {
-      "name": "anim:51",
+      "name": "anim:floe:20:0",
       "role": "anim",
       "itemIndex": 51
     },
     {
-      "name": "anim:52",
+      "name": "anim:floe:20:1",
       "role": "anim",
       "itemIndex": 52
     },
     {
-      "name": "anim:53",
+      "name": "anim:floe:20:2",
       "role": "anim",
       "itemIndex": 53
     },
     {
-      "name": "anim:54",
+      "name": "anim:floe:21:0",
       "role": "anim",
       "itemIndex": 54
     },
     {
-      "name": "anim:55",
+      "name": "anim:floe:21:1",
       "role": "anim",
       "itemIndex": 55
     },
     {
-      "name": "anim:56",
+      "name": "anim:floe:21:2",
       "role": "anim",
       "itemIndex": 56
     },
     {
-      "name": "anim:57",
+      "name": "anim:floe:22:0",
       "role": "anim",
       "itemIndex": 57
     },
     {
-      "name": "anim:58",
+      "name": "anim:floe:22:1",
       "role": "anim",
       "itemIndex": 58
     },
     {
-      "name": "anim:59",
+      "name": "anim:floe:23:0",
       "role": "anim",
       "itemIndex": 59
     },
     {
-      "name": "anim:60",
+      "name": "anim:floe:24:0",
       "role": "anim",
       "itemIndex": 60
     },
     {
-      "name": "anim:61",
+      "name": "anim:floe:24:1",
       "role": "anim",
       "itemIndex": 61
     },
     {
-      "name": "anim:62",
+      "name": "anim:floe:24:2",
       "role": "anim",
       "itemIndex": 62
     },
     {
-      "name": "anim:63",
+      "name": "anim:floe:25:0",
       "role": "anim",
       "itemIndex": 63
     },
     {
-      "name": "anim:64",
+      "name": "anim:floe:25:1",
       "role": "anim",
       "itemIndex": 64
     },
     {
-      "name": "anim:65",
+      "name": "anim:floe:26:0",
       "role": "anim",
       "itemIndex": 65
     },
     {
-      "name": "anim:66",
+      "name": "anim:floe:26:1",
       "role": "anim",
       "itemIndex": 66
     },
     {
-      "name": "anim:67",
+      "name": "anim:floe:27:0",
       "role": "anim",
       "itemIndex": 67
     },
     {
-      "name": "anim:68",
+      "name": "anim:floe:27:1",
       "role": "anim",
       "itemIndex": 68
     },
     {
-      "name": "anim:69",
+      "name": "anim:floe:28:0",
       "role": "anim",
       "itemIndex": 69
     },
     {
-      "name": "anim:70",
+      "name": "anim:floe:28:1",
       "role": "anim",
       "itemIndex": 70
     },
     {
-      "name": "anim:71",
+      "name": "anim:floe:29:0",
       "role": "anim",
       "itemIndex": 71
     },
     {
-      "name": "anim:72",
+      "name": "anim:floe:30:0",
       "role": "anim",
       "itemIndex": 72
     },
     {
-      "name": "anim:73",
+      "name": "anim:floe:31:0",
       "role": "anim",
       "itemIndex": 73
     },
     {
-      "name": "anim:74",
+      "name": "anim:floe:32:0",
       "role": "anim",
       "itemIndex": 74
     },
     {
-      "name": "anim:75",
+      "name": "anim:floe:33:0",
       "role": "anim",
       "itemIndex": 75
     },
     {
-      "name": "anim:76",
+      "name": "anim:floe:34:0",
       "role": "anim",
       "itemIndex": 76
     },
     {
-      "name": "anim:77",
+      "name": "anim:floe:35:0",
       "role": "anim",
       "itemIndex": 77
     },
     {
-      "name": "anim:78",
+      "name": "anim:floe:36:0",
       "role": "anim",
       "itemIndex": 78
     },
     {
-      "name": "anim:79",
+      "name": "anim:floe:37:0",
       "role": "anim",
       "itemIndex": 79
     },
     {
-      "name": "anim:80",
+      "name": "anim:floe:38:0",
       "role": "anim",
       "itemIndex": 80
     },
     {
-      "name": "anim:81",
+      "name": "anim:floe:39:0",
       "role": "anim",
       "itemIndex": 81
     },
     {
-      "name": "anim:82",
+      "name": "anim:floe:40:0",
       "role": "anim",
       "itemIndex": 82
     },
     {
-      "name": "anim:83",
+      "name": "anim:floe:41:0",
       "role": "anim",
       "itemIndex": 83
     },
     {
-      "name": "anim:84",
+      "name": "anim:floe:42:0",
       "role": "anim",
       "itemIndex": 84
     },
     {
-      "name": "anim:85",
+      "name": "anim:floe:43:0",
       "role": "anim",
       "itemIndex": 85
     },
     {
-      "name": "anim:86",
+      "name": "anim:floe:44:0",
       "role": "anim",
       "itemIndex": 86
     },
     {
-      "name": "anim:87",
+      "name": "anim:floe:45:0",
       "role": "anim",
       "itemIndex": 87
     },
     {
-      "name": "anim:88",
+      "name": "anim:floe:46:0",
       "role": "anim",
       "itemIndex": 88
     },
     {
-      "name": "anim:89",
+      "name": "anim:floe:47:0",
       "role": "anim",
       "itemIndex": 89
     },
     {
-      "name": "anim:90",
+      "name": "anim:floe:48:0",
       "role": "anim",
       "itemIndex": 90
     },
     {
-      "name": "anim:91",
+      "name": "anim:floe:49:0",
       "role": "anim",
       "itemIndex": 91
     },
     {
-      "name": "anim:92",
+      "name": "anim:floe:50:0",
       "role": "anim",
       "itemIndex": 92
     },
     {
-      "name": "anim:93",
+      "name": "anim:floe:51:0",
       "role": "anim",
       "itemIndex": 93
     },
     {
-      "name": "anim:94",
+      "name": "anim:floe:52:0",
       "role": "anim",
       "itemIndex": 94
     },
     {
-      "name": "anim:95",
+      "name": "anim:floe:53:0",
       "role": "anim",
       "itemIndex": 95
     },
     {
-      "name": "anim:96",
+      "name": "anim:floe:54:0",
       "role": "anim",
       "itemIndex": 96
     },
     {
-      "name": "anim:97",
+      "name": "anim:floe:55:0",
       "role": "anim",
       "itemIndex": 97
     },
     {
-      "name": "anim:98",
+      "name": "anim:floe:56:0",
       "role": "anim",
       "itemIndex": 98
     },
     {
-      "name": "anim:99",
+      "name": "anim:floe:57:0",
       "role": "anim",
       "itemIndex": 99
     },
     {
-      "name": "anim:100",
+      "name": "anim:floe:58:0",
       "role": "anim",
       "itemIndex": 100
     },
     {
-      "name": "anim:101",
+      "name": "anim:floe:59:0",
       "role": "anim",
       "itemIndex": 101
     },
     {
-      "name": "anim:102",
+      "name": "anim:slush",
       "role": "anim",
       "itemIndex": 102
     }
   ],
   "animatedDetail": {
     "moved": [
-      "anim:7",
-      "anim:8",
-      "anim:9",
-      "anim:10",
-      "anim:11",
-      "anim:12",
-      "anim:13",
-      "anim:14",
-      "anim:15",
-      "anim:16",
-      "anim:17",
-      "anim:18",
-      "anim:19",
-      "anim:20",
-      "anim:21",
-      "anim:22",
-      "anim:23",
-      "anim:24",
-      "anim:25",
-      "anim:26",
-      "anim:27",
-      "anim:28",
-      "anim:29",
-      "anim:30",
-      "anim:31",
-      "anim:32",
-      "anim:33",
-      "anim:34",
-      "anim:35",
-      "anim:36",
-      "anim:37",
-      "anim:38",
-      "anim:39",
-      "anim:40",
-      "anim:41",
-      "anim:42",
-      "anim:43",
-      "anim:44",
-      "anim:45",
-      "anim:46",
-      "anim:47",
-      "anim:48",
-      "anim:49",
-      "anim:50",
-      "anim:51",
-      "anim:52",
-      "anim:53",
-      "anim:54",
-      "anim:55",
-      "anim:56",
-      "anim:57",
-      "anim:58",
-      "anim:59",
-      "anim:60",
-      "anim:61",
-      "anim:62",
-      "anim:63",
-      "anim:64",
-      "anim:65",
-      "anim:66",
-      "anim:67",
-      "anim:68",
-      "anim:69",
-      "anim:70",
-      "anim:71",
-      "anim:72",
-      "anim:73",
-      "anim:74",
-      "anim:75",
-      "anim:76",
-      "anim:77",
-      "anim:78",
-      "anim:79",
-      "anim:80",
-      "anim:81",
-      "anim:82",
-      "anim:83",
-      "anim:84",
-      "anim:85",
-      "anim:86",
-      "anim:87",
-      "anim:88",
-      "anim:89",
-      "anim:90",
-      "anim:91",
-      "anim:92",
-      "anim:93",
-      "anim:94",
-      "anim:95",
-      "anim:96",
-      "anim:97",
-      "anim:98",
-      "anim:99",
-      "anim:100",
-      "anim:101",
-      "anim:102"
+      "anim:floe:0:0",
+      "anim:floe:0:1",
+      "anim:floe:0:2",
+      "anim:floe:1:0",
+      "anim:floe:1:1",
+      "anim:floe:2:0",
+      "anim:floe:2:1",
+      "anim:floe:3:0",
+      "anim:floe:3:1",
+      "anim:floe:4:0",
+      "anim:floe:4:1",
+      "anim:floe:5:0",
+      "anim:floe:5:1",
+      "anim:floe:5:2",
+      "anim:floe:6:0",
+      "anim:floe:6:1",
+      "anim:floe:6:2",
+      "anim:floe:7:0",
+      "anim:floe:7:1",
+      "anim:floe:8:0",
+      "anim:floe:8:1",
+      "anim:floe:9:0",
+      "anim:floe:9:1",
+      "anim:floe:10:0",
+      "anim:floe:10:1",
+      "anim:floe:10:2",
+      "anim:floe:11:0",
+      "anim:floe:11:1",
+      "anim:floe:12:0",
+      "anim:floe:12:1",
+      "anim:floe:13:0",
+      "anim:floe:13:1",
+      "anim:floe:13:2",
+      "anim:floe:14:0",
+      "anim:floe:15:0",
+      "anim:floe:15:1",
+      "anim:floe:16:0",
+      "anim:floe:16:1",
+      "anim:floe:17:0",
+      "anim:floe:17:1",
+      "anim:floe:18:0",
+      "anim:floe:18:1",
+      "anim:floe:19:0",
+      "anim:floe:19:1",
+      "anim:floe:20:0",
+      "anim:floe:20:1",
+      "anim:floe:20:2",
+      "anim:floe:21:0",
+      "anim:floe:21:1",
+      "anim:floe:21:2",
+      "anim:floe:22:0",
+      "anim:floe:22:1",
+      "anim:floe:23:0",
+      "anim:floe:24:0",
+      "anim:floe:24:1",
+      "anim:floe:24:2",
+      "anim:floe:25:0",
+      "anim:floe:25:1",
+      "anim:floe:26:0",
+      "anim:floe:26:1",
+      "anim:floe:27:0",
+      "anim:floe:27:1",
+      "anim:floe:28:0",
+      "anim:floe:28:1",
+      "anim:floe:29:0",
+      "anim:floe:30:0",
+      "anim:floe:31:0",
+      "anim:floe:32:0",
+      "anim:floe:33:0",
+      "anim:floe:34:0",
+      "anim:floe:35:0",
+      "anim:floe:36:0",
+      "anim:floe:37:0",
+      "anim:floe:38:0",
+      "anim:floe:39:0",
+      "anim:floe:40:0",
+      "anim:floe:41:0",
+      "anim:floe:42:0",
+      "anim:floe:43:0",
+      "anim:floe:44:0",
+      "anim:floe:45:0",
+      "anim:floe:46:0",
+      "anim:floe:47:0",
+      "anim:floe:48:0",
+      "anim:floe:49:0",
+      "anim:floe:50:0",
+      "anim:floe:51:0",
+      "anim:floe:52:0",
+      "anim:floe:53:0",
+      "anim:floe:54:0",
+      "anim:floe:55:0",
+      "anim:floe:56:0",
+      "anim:floe:57:0",
+      "anim:floe:58:0",
+      "anim:floe:59:0",
+      "anim:slush"
     ],
     "materials": [],
     "lights": [],
@@ -1132,7 +1132,7 @@
   "hiddenItems": 0,
   "sidecar": {
     "file": "glacier.data.bin",
-    "bytes": 128,
+    "bytes": 290272,
     "entries": [
       {
         "name": "glacier-water",
@@ -1147,13 +1147,85 @@
         "label": "glacier-water",
         "offset": 0,
         "byteLength": 128
+      },
+      {
+        "name": "glacier-sim",
+        "kind": "texture",
+        "elementType": "float32",
+        "format": "rgba32float",
+        "width": 112,
+        "height": 112,
+        "depth": 1,
+        "bytesPerPixel": 16,
+        "stride": 0,
+        "label": "glacier-sim",
+        "offset": 128,
+        "byteLength": 200704
+      },
+      {
+        "name": "glacier-slush",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 112,
+        "height": 112,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "glacier-slush",
+        "offset": 200832,
+        "byteLength": 50176
+      },
+      {
+        "name": "glacier-ice",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 96,
+        "height": 96,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "glacier-ice",
+        "offset": 251008,
+        "byteLength": 36864
+      },
+      {
+        "name": "glacier-floes",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 10,
+        "height": 60,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 40,
+        "label": "glacier-floes",
+        "offset": 287872,
+        "byteLength": 2400
       }
     ],
     "skipped": []
   },
   "adapter": {
-    "used": false,
-    "meta": {}
+    "used": true,
+    "meta": {
+      "floeStride": 10,
+      "floeKinds": [
+        "floe",
+        "berg",
+        "pancake",
+        "brash"
+      ],
+      "bodies": 60,
+      "counts": {
+        "floe": 26,
+        "berg": 3,
+        "pancake": 22,
+        "brash": 9
+      },
+      "iceGrid": 96
+    }
   },
   "stats": {
     "nodes": 104,
@@ -1168,7 +1240,7 @@
       "anim": 96,
       "custom": 1
     },
-    "glbBytes": 28323556,
-    "sidecarBytes": 128
+    "glbBytes": 28324844,
+    "sidecarBytes": 290272
   }
 }
