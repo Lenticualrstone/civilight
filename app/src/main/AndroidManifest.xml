@@ -22,7 +22,8 @@
         android:label="Civilight"
         android:supportsRtl="true"
         android:theme="@style/Theme.Civilight"
-        tools:remove="android:extractNativeLibs">
+        tools:remove="android:extractNativeLibs"
+        tools:replace="android:theme">
 
         <!-- (0.10.0) Remove Unity's default launcher activity so MainActivity remains the single entry point. -->
         <activity
