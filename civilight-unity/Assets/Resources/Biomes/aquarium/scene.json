@@ -449,7 +449,7 @@
   "hiddenItems": 0,
   "sidecar": {
     "file": "aquarium.data.bin",
-    "bytes": 1664,
+    "bytes": 266112,
     "entries": [
       {
         "name": "aquarium-water",
@@ -478,13 +478,59 @@
         "label": "aquarium-life",
         "offset": 96,
         "byteLength": 1568
+      },
+      {
+        "name": "aquarium-sand",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 257,
+        "height": 257,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "aquarium-sand",
+        "offset": 1664,
+        "byteLength": 264196
+      },
+      {
+        "name": "aquarium-rocks",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 4,
+        "height": 9,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 16,
+        "label": "aquarium-rocks",
+        "offset": 265872,
+        "byteLength": 144
+      },
+      {
+        "name": "aquarium-stalks",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 2,
+        "height": 11,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 8,
+        "label": "aquarium-stalks",
+        "offset": 266016,
+        "byteLength": 88
       }
     ],
     "skipped": []
   },
   "adapter": {
-    "used": false,
-    "meta": {}
+    "used": true,
+    "meta": {
+      "sandGrid": 257,
+      "rockStride": 4,
+      "stalkStride": 2
+    }
   },
   "stats": {
     "nodes": 16,
@@ -499,6 +545,6 @@
       "custom": 3
     },
     "glbBytes": 4012192,
-    "sidecarBytes": 1664
+    "sidecarBytes": 266112
   }
 }
