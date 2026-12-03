@@ -28,10 +28,7 @@ namespace Civilight.Unity.Editor
         /// <summary>Resource name (under Resources/CivilightMaterials) → shader name. Read by BiomeLoader / CivilightDirector.</summary>
         public static readonly KeyValuePair<string, string>[] Materials =
         {
-            new KeyValuePair<string, string>("BlockOpaque", "Civilight/BlockOpaque"),
-            new KeyValuePair<string, string>("CrystalGlass", "Civilight/CrystalGlass"),
-            new KeyValuePair<string, string>("StylizedWater", "Civilight/StylizedWater"),
-            new KeyValuePair<string, string>("ShadowCatcher", "Civilight/ShadowCatcher"),
+            new KeyValuePair<string, string>("Standard", "Civilight/Standard"),
             new KeyValuePair<string, string>("Backdrop", "Civilight/Backdrop"),
         };
 
@@ -163,10 +160,10 @@ namespace Civilight.Unity.Editor
                     mat.shader = shader;
                     EditorUtility.SetDirty(mat);
                 }
-                // Keep the GPU-instancing variant compiled for the shaders that declare it.
-                if (kv.Key != "Backdrop" && !mat.enableInstancing)
+                // Civilight/Standard declares no instancing variant: keep instancing off (no extra variants).
+                if (mat.enableInstancing)
                 {
-                    mat.enableInstancing = true;
+                    mat.enableInstancing = false;
                     EditorUtility.SetDirty(mat);
                 }
             }

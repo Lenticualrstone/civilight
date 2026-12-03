@@ -222,7 +222,7 @@ namespace Civilight.Unity.Core
             if (_hasHeroYaw) camCfg.Yaw = _heroYaw;
             _heroOrbit.Configure(camCfg, Vector3.zero, CivilightOrbitCamera.CameraMode.Orbit);
             _heroBiome = null;
-            TapFlagsOf(biomeId, out bool tapOnly, out string tapType);
+            TapFlagsOf(meta, out bool tapOnly, out string tapType);
             _heroRouter.Reset(tapOnly, tapType);
             RefreshRendering();
 
@@ -741,29 +741,11 @@ namespace Civilight.Unity.Core
             return _heroBiome != null && _heroBiome.OnPointer(e);
         }
 
-        /// <summary>
-        /// Tap-only biomes (viewer.html `tap: true`) and their synthesised event type (`tapType`).
-        /// scene.json v2 carries both; BiomeSceneMeta does not read them yet, so the three flagged biomes are listed here.
-        /// TODO(R1 wiring): read meta.tap / meta.tapType from SceneMetaV2 and delete this table.
-        /// </summary>
-        private static void TapFlagsOf(string biomeId, out bool tapOnly, out string tapType)
+        /// <summary>Tap-only biomes (viewer.html `tap: true`: cave, cforest, mesa) and their synthesised event type (scene.json tap / tapType).</summary>
+        private static void TapFlagsOf(BiomeSceneMeta meta, out bool tapOnly, out string tapType)
         {
-            switch (biomeId)
-            {
-                case "cave":
-                case "cforest":
-                    tapOnly = true;
-                    tapType = "pointerdown";
-                    break;
-                case "mesa":
-                    tapOnly = true;
-                    tapType = "tap";
-                    break;
-                default:
-                    tapOnly = false;
-                    tapType = "";
-                    break;
-            }
+            tapOnly = meta != null && meta.tap;
+            tapType = tapOnly ? (string.IsNullOrEmpty(meta.tapType) ? "pointerdown" : meta.tapType) : "";
         }
 
         /// <summary>scene.json camera block → engine-space preset (viewer defaults fill what the file leaves out).</summary>

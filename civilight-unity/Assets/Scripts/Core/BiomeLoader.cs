@@ -1,13 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Civilight.Unity.Civilight.Core;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.Rendering;
 
 namespace Civilight.Unity.Core
 {
+    /// <summary>
+    /// Legacy view of scene.json kept for CivilightDirector / CivilightOrbitCamera (camera + backdrop colours).
+    /// The full v2 schema is <see cref="SceneMetaV2"/> (<see cref="BiomeLoader.LoadSceneMetaV2"/>).
+    /// </summary>
     [Serializable]
     public sealed class BiomeSceneMeta
     {
@@ -16,6 +22,10 @@ namespace Civilight.Unity.Core
         public string category;
         public bool cube;
         public string hint;
+        /// <summary>viewer.html tap-only biome (cave, cforest, mesa).</summary>
+        public bool tap;
+        /// <summary>"" | "pointerdown" | "tap": the event a tap-only biome receives.</summary>
+        public string tapType = "";
         public CameraMeta camera;
         public EnvMeta environment;
     }
@@ -65,9 +75,13 @@ namespace Civilight.Unity.Core
     }
 
     /// <summary>
-    /// Loads an extracted biome (.glb from StreamingAssets + scene.json from Resources), builds Civilight
-    /// materials for it through <see cref="CivilightMaterialGenerator"/> (no glTFast shaders, no Shader.Find),
-    /// and puts a shadow catcher plane under the block.
+    /// Loads an extracted biome (StreamingAssets/Biomes/&lt;id&gt;/&lt;id&gt;.glb [+ &lt;id&gt;.data.bin], Resources/Biomes/&lt;id&gt;/scene.json):
+    /// glTFast with <see cref="CivilightMaterialGenerator"/> (no glTFast shaders, no Shader.Find), every renderer bound to
+    /// Civilight/Standard by <see cref="CivilightMaterialBinder"/>, the scene environment/lights/shadow settings in a
+    /// <see cref="CivilightFrame"/> on the biome root, and a <see cref="BiomeRuntime"/> running the registered
+    /// <see cref="ICivilightBiome"/> (if any).
+    /// Node rules (SCHEMA.md): extras.visible=false -> SetActive(false); role custom with standIn=hide -> SetActive(false)
+    /// (the biome script draws it); standIn=show -> drawn with Civilight/Standard as a stand-in.
     /// </summary>
     public sealed class BiomeLoader : MonoBehaviour
     {
@@ -80,20 +94,30 @@ namespace Civilight.Unity.Core
             _materials ??= CivilightMaterialSet.Load();
         }
 
-        public BiomeSceneMeta LoadMetadata(string biomeId)
+        private static string ReadSceneJson(string biomeId)
         {
             var metaAsset = Resources.Load<TextAsset>($"Biomes/{biomeId}/scene");
+            return metaAsset != null ? metaAsset.text : null;
+        }
+
+        public BiomeSceneMeta LoadMetadata(string biomeId)
+        {
+            var json = ReadSceneJson(biomeId);
             BiomeSceneMeta meta = null;
-            if (metaAsset != null)
+            if (json != null)
             {
-                try { meta = JsonUtility.FromJson<BiomeSceneMeta>(metaAsset.text); }
+                try { meta = JsonUtility.FromJson<BiomeSceneMeta>(json); }
                 catch (Exception ex) { Debug.LogWarning($"[Civilight] scene.json for {biomeId} unreadable: {ex.Message}"); }
             }
             meta ??= new BiomeSceneMeta { id = biomeId, label = biomeId };
             meta.camera ??= new CameraMeta();
             meta.environment ??= new EnvMeta();
+            meta.tapType ??= "";
             return meta;
         }
+
+        /// <summary>The full scene.json v2 (never null; defaults when missing).</summary>
+        public SceneMetaV2 LoadSceneMetaV2(string biomeId) => SceneMetaV2.Parse(ReadSceneJson(biomeId), biomeId);
 
         public async Task<GameObject> InstantiateBiomeAsync(string biomeId, Transform parent, int layer, bool lowDetail)
         {
@@ -101,15 +125,21 @@ namespace Civilight.Unity.Core
             root.transform.SetParent(parent, false);
             root.layer = layer;
 
+            var meta = LoadSceneMetaV2(biomeId);
+            var binder = new CivilightMaterialBinder(Materials.Standard);
+            var frame = root.AddComponent<CivilightFrame>();
+            frame.Init(meta, CivilightLights.FromMeta(meta));
+
             var loaded = false;
             CivilightMaterialGenerator generator = null;
-            var bytes = await ReadGlbAsync(biomeId);
+            GlbDoc doc = null;
+            var bytes = await ReadStreamingAsync(Path.Combine("Biomes", biomeId, $"{biomeId}.glb"), warnIfMissing: true);
             if (root == null) return null; // destroyed while reading
 
             if (bytes != null && bytes.Length > 20)
             {
-                var table = GlbMaterialTable.Parse(bytes);
-                generator = new CivilightMaterialGenerator(Materials, table, lowDetail);
+                doc = CivilightMaterialBinder.ParseGlb(bytes);
+                generator = new CivilightMaterialGenerator(binder, doc);
                 var import = new GLTFast.GltfImport(null, null, generator, null);
                 try
                 {
@@ -135,19 +165,118 @@ namespace Civilight.Unity.Core
                 BuildFallbackBlock(root.transform, biomeId);
             }
 
-            ApplyRendererFlags(root, generator);
-            AttachShadowCatcher(root.transform, layer);
+            BindNodes(root.transform, doc ?? new GlbDoc(), generator, binder);
+
+            BiomeData data = null;
+            var entries = meta.sidecar?.entries;
+            if (entries != null && entries.Length > 0)
+            {
+                var file = string.IsNullOrEmpty(meta.sidecar.file) ? $"{biomeId}.data.bin" : meta.sidecar.file;
+                var blob = await ReadStreamingAsync(Path.Combine("Biomes", biomeId, file), warnIfMissing: true);
+                if (root == null) return null;
+                data = new BiomeData(blob, entries);
+            }
+            data ??= new BiomeData(null, null);
+
             SetLayerRecursively(root, layer);
+
+            var ctx = new BiomeContext
+            {
+                BiomeId = biomeId,
+                Root = root.transform,
+                Meta = meta,
+                Data = data,
+                Frame = frame,
+                Lights = frame.Lights,
+                Layer = layer,
+                LowDetail = lowDetail,
+                Binder = binder,
+            };
+            if (meta.@params != null)
+                foreach (var p in meta.@params)
+                    if (p != null && !string.IsNullOrEmpty(p.key)) ctx.Params[p.key] = p.defaultValue;
+            ctx.Index();
+
+            var runtime = root.AddComponent<BiomeRuntime>();
+            runtime.Init(ctx, CivilightBiomeRegistry.Create(biomeId));
             return root;
         }
 
-        private static async Task<byte[]> ReadGlbAsync(string biomeId)
+        /// <summary>
+        /// Gives every glTF node with a renderer its <see cref="CivilightNode"/> and Civilight/Standard material(s),
+        /// then applies the visibility rules. Generator placeholder materials are destroyed afterwards.
+        /// </summary>
+        private static void BindNodes(Transform root, GlbDoc doc, CivilightMaterialGenerator generator, CivilightMaterialBinder binder)
         {
-            var path = Path.Combine(Application.streamingAssetsPath, "Biomes", biomeId, $"{biomeId}.glb");
+            var byName = new Dictionary<string, GlbNodeJson>(StringComparer.Ordinal);
+            foreach (var n in doc.nodes)
+                if (n != null && !string.IsNullOrEmpty(n.name) && !byName.ContainsKey(n.name)) byName[n.name] = n;
+
+            var cache = new Dictionary<string, Material>(StringComparer.Ordinal);
+            var hide = new List<GameObject>();
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                GlbNodeJson json = null;
+                Transform nodeT = r.transform;
+                for (var t = r.transform; t != null && t != root; t = t.parent)
+                {
+                    if (byName.TryGetValue(t.name, out json)) { nodeT = t; break; }
+                }
+                var x = json?.extras ?? new GlbNodeExtras { role = "item", key = r.gameObject.name };
+
+                var node = nodeT.GetComponent<CivilightNode>();
+                if (node == null) node = nodeT.gameObject.AddComponent<CivilightNode>();
+                node.Role = string.IsNullOrEmpty(x.role) ? "item" : x.role;
+                node.Key = string.IsNullOrEmpty(x.key) ? nodeT.name : x.key;
+                node.ItemIndex = x.itemIndex;
+                node.StandIn = x.standIn ?? "";
+                node.Pass = x.pass ?? "";
+                node.Blend = x.blend ?? "";
+                node.DrawOrder = x.drawOrder;
+                node.KindGuess = x.kindGuess ?? "";
+                node.Instanced = x.instanced;
+                node.InstanceData = x.instanceData ?? "";
+                node.AnimKind = x.animKind ?? "";
+                node.Renderer = r;
+
+                int matIndex = generator != null ? generator.IndexOf(r.sharedMaterial) : -1;
+                node.MaterialIndex = matIndex;
+                var desc = generator != null ? generator.DescOf(matIndex) : new CivMaterialDesc { Name = "fallback" };
+                node.Transmissive = desc.Transmissive && node.Role != "custom";
+                node.CastShadow = desc.CastShadow;
+
+                var mf = r.GetComponent<MeshFilter>();
+                bool hasColor = mf != null && mf.sharedMesh != null && mf.sharedMesh.HasVertexAttribute(VertexAttribute.Color);
+                binder.BindRenderer(r, node, desc, hasColor, cache);
+
+                if (!x.visible) hide.Add(nodeT.gameObject);
+                else if (node.Role == "custom" && x.standIn != "show") hide.Add(nodeT.gameObject);
+            }
+
+            if (generator != null)
+            {
+                var used = new HashSet<Material>();
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    foreach (var m in r.sharedMaterials) if (m != null) used.Add(m);
+                foreach (var m in generator.Generated)
+                    if (m != null && !used.Contains(m)) Destroy(m);
+            }
+
+            foreach (var go in hide) go.SetActive(false);
+        }
+
+        private static async Task<byte[]> ReadStreamingAsync(string relativePath, bool warnIfMissing)
+        {
+            var path = Path.Combine(Application.streamingAssetsPath, relativePath);
             if (!path.Contains("://"))
             {
                 // Editor / desktop: plain file.
-                if (!File.Exists(path)) { Debug.LogWarning($"[Civilight] {path} missing"); return null; }
+                if (!File.Exists(path))
+                {
+                    if (warnIfMissing) Debug.LogWarning($"[Civilight] {path} missing");
+                    return null;
+                }
                 try { return File.ReadAllBytes(path); }
                 catch (Exception ex) { Debug.LogWarning($"[Civilight] {path} unreadable: {ex.Message}"); return null; }
             }
@@ -159,52 +288,11 @@ namespace Civilight.Unity.Core
                 while (!op.isDone) await Task.Yield();
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    Debug.LogWarning($"[Civilight] {path}: {req.error}");
+                    if (warnIfMissing) Debug.LogWarning($"[Civilight] {path}: {req.error}");
                     return null;
                 }
                 return req.downloadHandler.data;
             }
-        }
-
-        private void ApplyRendererFlags(GameObject root, CivilightMaterialGenerator generator)
-        {
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                bool cast = true, receive = true;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] == null || generator?.InfoOf(mats[i]) == null)
-                    {
-                        // Not one of ours (fallback cube, or a material glTFast made itself): use the opaque template.
-                        if (Materials.Opaque != null) mats[i] = new Material(Materials.Opaque);
-                        continue;
-                    }
-                    var info = generator.InfoOf(mats[i]);
-                    cast &= info.CastShadow && !info.Water && !info.IsGlass;
-                    receive &= info.ReceiveShadow;
-                }
-                r.sharedMaterials = mats;
-                r.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                r.receiveShadows = receive;
-            }
-        }
-
-        private void AttachShadowCatcher(Transform parent, int layer)
-        {
-            if (Materials.ShadowCatcher == null) return;
-            var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            plane.name = "ShadowCatcher";
-            plane.transform.SetParent(parent, false);
-            plane.transform.localPosition = new Vector3(0f, -0.02f, 0f);
-            plane.transform.localScale = new Vector3(0.55f, 1f, 0.55f);
-            plane.layer = layer;
-            var col = plane.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-            var mr = plane.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = new Material(Materials.ShadowCatcher);
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = true;
         }
 
         private static void BuildFallbackBlock(Transform parent, string biomeId)
@@ -214,6 +302,8 @@ namespace Civilight.Unity.Core
             cube.transform.SetParent(parent, false);
             cube.transform.localScale = new Vector3(2.2f, 0.52f, 2.2f);
             cube.transform.localPosition = new Vector3(0f, 0.26f, 0f);
+            var col = cube.GetComponent<Collider>();
+            if (col != null) Destroy(col);
         }
 
         private static void SetLayerRecursively(GameObject go, int layer)
