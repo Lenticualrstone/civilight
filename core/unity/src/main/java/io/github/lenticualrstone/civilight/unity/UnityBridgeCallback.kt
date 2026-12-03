@@ -22,6 +22,7 @@ object UnityBridgeCallback {
         val parsed = parseEvent(eventName, payloadJson) ?: return
         // Replay the desired 3D state straight away (Unity's thread); commands sent before this were only kept.
         if (parsed is UnityEvent.Ready) UnityRuntimeHost.onUnityReady()
+        else if (parsed is UnityEvent.Error) UnityRuntimeHost.onUnityError(parsed.message)
         _events.tryEmit(parsed)
     }
 

@@ -75,7 +75,11 @@ fun UnityViewportOverlay(
     val playerView = remember(activity) { UnityRuntimeHost.obtainPlayerView(activity) }
     if (availability == UnityAvailability.LIVE && playerView != null) {
         AndroidView(
-            factory = { playerView },
+            factory = {
+                (playerView.parent as? android.view.ViewGroup)?.removeView(playerView)
+                playerView.post { UnityRuntimeHost.onViewAttached() }
+                playerView
+            },
             modifier = modifier.fillMaxSize(),
         )
     }
@@ -155,7 +159,8 @@ fun UnityHeroBlock(
     ) {
         // Until Unity reports ready (boot, or a player that never starts) the 2D card stands in.
         if (availability == UnityAvailability.FALLBACK || !unityReady) {
-            BiomeFallbackCard(spec = spec, showHint = true, modifier = Modifier.fillMaxSize())
+            val diagnostic by UnityRuntimeHost.diagnostic.collectAsState()
+            BiomeFallbackCard(spec = spec, showHint = true, statusNote = diagnostic, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -210,7 +215,8 @@ fun UnityGridBlockSlot(
     ) {
         // Until Unity reports ready (boot, or a player that never starts) the 2D card stands in.
         if (availability == UnityAvailability.FALLBACK || !unityReady) {
-            BiomeFallbackCard(spec = spec, showHint = false, modifier = Modifier.fillMaxSize())
+            val diagnostic by UnityRuntimeHost.diagnostic.collectAsState()
+            BiomeFallbackCard(spec = spec, showHint = false, statusNote = diagnostic, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -391,6 +397,7 @@ private fun BiomeFallbackCard(
     spec: BiomeSpec?,
     showHint: Boolean,
     compact: Boolean = false,
+    statusNote: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.background(biomeSkyBrush(spec))) {
@@ -412,6 +419,15 @@ private fun BiomeFallbackCard(
                         text = spec.hint,
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!statusNote.isNullOrBlank()) {
+                    Text(
+                        text = statusNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

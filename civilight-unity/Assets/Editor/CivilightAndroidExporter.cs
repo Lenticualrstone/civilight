@@ -31,6 +31,7 @@ namespace Civilight.Unity.Editor
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
+            PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "io.github.lenticualrstone.civilight.unity");
             PlayerSettings.stripEngineCode = true;
 

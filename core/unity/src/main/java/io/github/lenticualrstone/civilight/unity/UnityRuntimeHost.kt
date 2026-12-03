@@ -42,6 +42,11 @@ object UnityRuntimeHost {
     /** Unity's `CivilightHost` reported `OnReady`: commands reach it and it draws what is asked. */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
+    private val _diagnostic = MutableStateFlow<String?>(null)
+
+    /** Short boot/fallback diagnostic note shown on fallback cards when Unity is not ready. */
+    val diagnostic: StateFlow<String?> = _diagnostic.asStateFlow()
+
     private val _showing3d = MutableStateFlow(false)
 
     /** Something 3D (hero, grid or backdrop) is wanted right now. */
@@ -88,21 +93,28 @@ object UnityRuntimeHost {
                 val implCls = runCatching { Class.forName(UNITY6_PLAYER_CLASS) }.getOrDefault(baseCls)
                 val ctor = implCls.getConstructor(Context::class.java)
                 val inst = ctor.newInstance(activity)
-                val view = (inst as? View)
+                val view = (runCatching { implCls.getMethod("getFrameLayout").invoke(inst) }.getOrNull() as? View)
+                    ?: (inst as? View)
                     ?: (runCatching { implCls.getMethod("getView").invoke(inst) }.getOrNull() as? View)
-                    ?: (runCatching { implCls.getMethod("getFrameLayout").invoke(inst) }.getOrNull() as? View)
                 if (view != null) {
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
                     unityPlayerInstance = inst
                     unityPlayerClass = baseCls
                     unityPlayerView = view
                     _availability.value = UnityAvailability.LIVE
+                    _diagnostic.value = "LIVE (waiting OnReady)"
+                    android.util.Log.i("CivilightUnity", "Unity player created: ${implCls.simpleName}, view=${view.javaClass.name}")
                     if (activityResumed) resumePlayer()
                     if (windowFocused) focusPlayer(true)
                 } else {
                     _availability.value = UnityAvailability.FALLBACK
+                    _diagnostic.value = "FALLBACK (no player view)"
+                    android.util.Log.e("CivilightUnity", "Unity player created but no View found on ${implCls.name}")
                 }
-            }.onFailure {
+            }.onFailure { err ->
                 _availability.value = UnityAvailability.FALLBACK
+                _diagnostic.value = "FALLBACK (${err.javaClass.simpleName}: ${err.message ?: "init failed"})"
+                android.util.Log.e("CivilightUnity", "Unity player init failed", err)
             }
         }
         return unityPlayerView
@@ -146,10 +158,23 @@ object UnityRuntimeHost {
         _mode.value = UnityRenderMode.IDLE
     }
 
+    fun onViewAttached() {
+        if (unityPlayerInstance == null) return
+        if (activityResumed) resumePlayer()
+        if (windowFocused) focusPlayer(true)
+    }
+
     /** Called by [UnityBridgeCallback] when Unity's `CivilightHost` reports `OnReady`: replays the desired state. */
     internal fun onUnityReady() {
+        _diagnostic.value = null
+        android.util.Log.i("CivilightUnity", "Unity OnReady received")
         state.onReady()
         _ready.value = true
+    }
+
+    internal fun onUnityError(message: String) {
+        _diagnostic.value = "ERROR ($message)"
+        android.util.Log.e("CivilightUnity", "Unity error: $message")
     }
 
     /** [tune] = the stored `고급` options of the image shown; a later call with another tune applies it live. */
