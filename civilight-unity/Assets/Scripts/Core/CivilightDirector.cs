@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Civilight.Unity.Bridge;
-using Civilight.Unity.Interaction;
+using Civilight.Unity.Civilight.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,16 +13,24 @@ namespace Civilight.Unity.Core
     public sealed class BridgeCommand
     {
         // "setHero" | "clearHero" | "setGridSlots" | "setBackground" | "clearBackground"
-        // | "requestSnapshot" | "pointer" | "setPaused" | "clear"
+        // | "requestSnapshot" | "pointer" | "deviceTilt" | "setPaused" | "clear"
         public string type;
         public string biomeId;
         public string outputPath;
         public int size = 256;
         public bool paused;
-        public string pointerKind;   // "drag" | "pinch" | "tap"
+        // "pointer": pointerKind "down" | "move" | "up" | "cancel", one message per raw Android pointer event.
+        //   x, y = pixels relative to the hero box (top-left origin, y down); boxW, boxH = hero box size in px;
+        //   density = px per dp (the web's CSS px); tMs = Android event uptime in ms; pointerId = Android pointer id.
+        // "deviceTilt": x = gamma, y = beta in degrees (DeviceOrientationEvent semantics).
+        public string pointerKind;
+        public int pointerId;
         public float x;
         public float y;
-        public float value;
+        public float boxW;
+        public float boxH;
+        public float density = 1f;
+        public long tMs;
         public GridSlotDto[] slots;
         // setBackground: sky of the focused card (top/horizon/ground) crossfading to the next card's by t (0..1).
         public string topHex;
@@ -78,8 +86,13 @@ namespace Civilight.Unity.Core
 
         // Hero
         private Camera _heroCamera;
-        private BlockOrbitController _heroOrbit;
+        private CivilightOrbitCamera _heroOrbit;
+        private CivilightPointerRouter _heroRouter;
+        private ICivPointerTarget _heroBiome;
         private GameObject _heroStage;
+        // The viewer keeps the yaw across biome switches (viewer.html: `yaw`), so the hero does too.
+        private bool _hasHeroYaw;
+        private float _heroYaw;
         private string _activeHeroBiome;
         private int _heroGen;
 
@@ -91,7 +104,7 @@ namespace Civilight.Unity.Core
             public int StageIndex;
             public GameObject StageRoot;
             public Camera Camera;
-            public BlockOrbitController Orbit;
+            public CivilightOrbitCamera Orbit;
             public GridSlotDto Last;
         }
 
@@ -172,6 +185,9 @@ namespace Civilight.Unity.Core
                 case "pointer":
                     HandlePointer(cmd);
                     break;
+                case "deviceTilt":
+                    if (_heroOrbit != null && HeroActive) _heroOrbit.OnDeviceOrientation(cmd.x, cmd.y);
+                    break;
                 case "setPaused":
                     SetPaused(cmd.paused);
                     break;
@@ -202,7 +218,12 @@ namespace Civilight.Unity.Core
             var stage = new GameObject("HeroStage");
             _heroStage = stage;
             _activeHeroBiome = biomeId;
-            _heroOrbit.Configure(new Vector3(0f, meta.camera.FocusY, 0f), meta.camera, enableInteraction: true);
+            var camCfg = CameraConfigOf(meta.camera);
+            if (_hasHeroYaw) camCfg.Yaw = _heroYaw;
+            _heroOrbit.Configure(camCfg, Vector3.zero, CivilightOrbitCamera.CameraMode.Orbit);
+            _heroBiome = null;
+            TapFlagsOf(biomeId, out bool tapOnly, out string tapType);
+            _heroRouter.Reset(tapOnly, tapType);
             RefreshRendering();
 
             var instance = await loader.InstantiateBiomeAsync(biomeId, stage.transform, 0, lowDetail: false);
@@ -217,7 +238,14 @@ namespace Civilight.Unity.Core
 
         private void DestroyHero()
         {
+            if (_heroStage != null && _heroOrbit != null)
+            {
+                _hasHeroYaw = true;
+                _heroYaw = _heroOrbit.Yaw;
+            }
             _heroGen++;
+            _heroBiome = null;
+            _heroRouter?.Reset(false, null);
             if (_heroStage != null) Destroy(_heroStage);
             _heroStage = null;
             _activeHeroBiome = null;
@@ -351,7 +379,7 @@ namespace Civilight.Unity.Core
             cam.depth = 0;
             cam.enabled = false;
 
-            var orbit = camGo.AddComponent<BlockOrbitController>();
+            var orbit = camGo.AddComponent<CivilightOrbitCamera>();
             orbit.targetCamera = cam;
             orbit.driveFov = false;
 
@@ -367,7 +395,8 @@ namespace Civilight.Unity.Core
             };
 
             var meta = loader.LoadMetadata(dto.biomeId);
-            orbit.Configure(stage.transform.position + new Vector3(0f, meta.camera.FocusY, 0f), meta.camera, enableInteraction: false);
+            // Grid cards are non-interactive and static (the web's library cards only tilt with the pointer).
+            orbit.Configure(CameraConfigOf(meta.camera), stage.transform.position, CivilightOrbitCamera.CameraMode.Static);
 
             await loader.InstantiateBiomeAsync(dto.biomeId, stage.transform, 0, lowDetail: true);
             if (stage == null)
@@ -401,7 +430,7 @@ namespace Civilight.Unity.Core
             cam.rect = vis;
             float sw = Mathf.Max(1, Screen.width), sh = Mathf.Max(1, Screen.height);
             float fullAspect = Mathf.Max(0.05f, (full.width * sw) / Mathf.Max(1e-4f, full.height * sh));
-            float fov = BlockOrbitController.FovYFor(slot.Orbit.baseFov, fullAspect);
+            float fov = CivilightOrbitCamera.FovYFor(slot.Orbit.BaseFov, fullAspect);
             cam.fieldOfView = fov;
             var p = Matrix4x4.Perspective(fov, fullAspect, cam.nearClipPlane, cam.farClipPlane);
             float fx0 = (vis.xMin - full.xMin) / full.width, fx1 = (vis.xMax - full.xMin) / full.width;
@@ -668,15 +697,86 @@ namespace Civilight.Unity.Core
 
         // ───────────────────────────── Input ─────────────────────────────
 
+        /// <summary>
+        /// Raw pointer stream from Android. The router offers each press to the biome first and orbits only with what the
+        /// biome did not take (viewer.html). A Down is answered with OnPointerResult {pointerId, consumed}.
+        /// Down/Move need a live hero; Up/Cancel are always processed so a paused or replaced hero never keeps a stale finger.
+        /// </summary>
         private void HandlePointer(BridgeCommand cmd)
         {
-            if (_heroOrbit == null || !_heroCamera.enabled) return;
+            if (_heroRouter == null || !HeroActive) return;
+            var px = new Vector2(cmd.x, cmd.y);
+            var box = new Vector2(cmd.boxW, cmd.boxH);
+            float density = cmd.density > 0f ? cmd.density : 1f;
+            double t = cmd.tMs * 0.001;
             switch (cmd.pointerKind)
             {
-                case "drag": _heroOrbit.OnDrag(cmd.x, cmd.y); break;
-                case "pinch": _heroOrbit.OnPinch(cmd.value); break;
-                case "tap": _heroOrbit.OnTap(cmd.x, cmd.y); break;
+                case "down":
+                    if (!_heroCamera.enabled) return;
+                    bool consumed = _heroRouter.Down(cmd.pointerId, px, box, density, t);
+                    AndroidBridge.Instance?.SendToAndroid("OnPointerResult",
+                        "{\"pointerId\":" + cmd.pointerId + ",\"consumed\":" + (consumed ? "true" : "false") + "}");
+                    break;
+                case "move":
+                    if (_heroCamera.enabled) _heroRouter.Move(cmd.pointerId, px, box, density, t);
+                    break;
+                case "up":
+                    _heroRouter.Up(cmd.pointerId, px, box, density, t);
+                    break;
+                case "cancel":
+                    _heroRouter.Cancel(cmd.pointerId, px, box, density, t);
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Offers a pointer event to the active hero biome.
+        /// WIRING (R1): the biome host component (BiomeRuntime) on the biome root, a child of HeroStage, must implement
+        /// ICivPointerTarget (CivPointer.cs) and forward to ICivilightBiome.OnPointer. This is the only place that looks it up.
+        /// </summary>
+        private bool OfferToHeroBiome(CivPointer e)
+        {
+            if (_heroStage == null) return false;
+            if (_heroBiome == null) _heroBiome = _heroStage.GetComponentInChildren<ICivPointerTarget>();
+            return _heroBiome != null && _heroBiome.OnPointer(e);
+        }
+
+        /// <summary>
+        /// Tap-only biomes (viewer.html `tap: true`) and their synthesised event type (`tapType`).
+        /// scene.json v2 carries both; BiomeSceneMeta does not read them yet, so the three flagged biomes are listed here.
+        /// TODO(R1 wiring): read meta.tap / meta.tapType from SceneMetaV2 and delete this table.
+        /// </summary>
+        private static void TapFlagsOf(string biomeId, out bool tapOnly, out string tapType)
+        {
+            switch (biomeId)
+            {
+                case "cave":
+                case "cforest":
+                    tapOnly = true;
+                    tapType = "pointerdown";
+                    break;
+                case "mesa":
+                    tapOnly = true;
+                    tapType = "tap";
+                    break;
+                default:
+                    tapOnly = false;
+                    tapType = "";
+                    break;
+            }
+        }
+
+        /// <summary>scene.json camera block → engine-space preset (viewer defaults fill what the file leaves out).</summary>
+        private static CivilightCameraConfig CameraConfigOf(CameraMeta m)
+        {
+            m ??= new CameraMeta();
+            float dist = m.distance > 0.1f ? m.distance : 7.2f;
+            var c = CivilightCameraConfig.Viewer(m.FocusY, m.pitch, dist, m.yaw, m.fov > 1f ? m.fov : 30f);
+            if (m.minDistance > 0f) c.MinDistance = m.minDistance;
+            if (m.maxDistance > 0f) c.MaxDistance = m.maxDistance;
+            if (m.minPitch >= 0f) c.MinPitch = m.minPitch;
+            if (m.maxPitch > 0f) c.MaxPitch = m.maxPitch;
+            return c;
         }
 
         // ───────────────────────────── Setup ─────────────────────────────
@@ -707,8 +807,9 @@ namespace Civilight.Unity.Core
             _heroCamera.rect = new Rect(0f, 0f, 1f, 1f);
             _heroCamera.enabled = false;
 
-            _heroOrbit = go.AddComponent<BlockOrbitController>();
+            _heroOrbit = go.AddComponent<CivilightOrbitCamera>();
             _heroOrbit.targetCamera = _heroCamera;
+            _heroRouter = new CivilightPointerRouter(_heroCamera, _heroOrbit, OfferToHeroBiome);
         }
 
         private void ApplyEnvironment(BiomeSceneMeta meta)

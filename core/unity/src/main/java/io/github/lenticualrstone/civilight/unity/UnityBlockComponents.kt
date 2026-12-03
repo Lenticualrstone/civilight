@@ -2,12 +2,11 @@ package io.github.lenticualrstone.civilight.unity
 
 import android.app.Activity
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -96,27 +98,55 @@ fun UnityHeroBlock(
         onDispose { UnityRuntimeHost.clearHero(biomeId) }
     }
 
+    // Device tilt is registered only while a hero is shown (and only if the hero uses it, see UnityDeviceTilt).
+    val context = LocalContext.current
+    DisposableEffect(biomeId) {
+        val tilt = if (UnityDeviceTilt.FORWARD_IN_HERO) {
+            DeviceTiltForwarder(context) { gamma, beta -> UnityRuntimeHost.sendDeviceTilt(gamma, beta) }.also { it.start() }
+        } else {
+            null
+        }
+        onDispose { tilt?.stop() }
+    }
+
     Box(
-        modifier = modifier
-            .pointerInput(biomeId) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val w = size.width.coerceAtLeast(1).toFloat()
-                    val h = size.height.coerceAtLeast(1).toFloat()
-                    if (pan.x != 0f || pan.y != 0f) {
-                        UnityRuntimeHost.sendPointerDrag(pan.x / w, pan.y / h)
-                    }
-                    if (zoom != 1f) {
-                        UnityRuntimeHost.sendPointerPinch(zoom)
+        modifier = modifier.pointerInput(biomeId) {
+            // Raw pointers go to Unity untouched (every finger, with its id); the biome gets the press first and the camera
+            // orbits / pinches with what the biome leaves, exactly like the web viewer. The box consumes what it streams
+            // (the web's touch-action: none), so a pager or scroll parent does not also move.
+            val streamer = HeroPointerStreamer { UnityRuntimeHost.sendPointer(it) }
+            try {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        streamer.setBox(size.width.toFloat(), size.height.toFloat(), density)
+                        for (change in event.changes) {
+                            val id = change.id.value.toInt()
+                            val x = change.position.x
+                            val y = change.position.y
+                            val t = change.uptimeMillis
+                            when {
+                                change.changedToDownIgnoreConsumed() -> {
+                                    streamer.down(id, x, y, t)
+                                    change.consume()
+                                }
+                                change.changedToUpIgnoreConsumed() -> {
+                                    streamer.up(id, x, y, t)
+                                    change.consume()
+                                }
+                                change.pressed && change.positionChangedIgnoreConsumed() -> {
+                                    streamer.move(id, x, y, t)
+                                    change.consume()
+                                }
+                            }
+                        }
                     }
                 }
+            } finally {
+                // The hero left, or the gesture was taken from us: release every finger on the Unity side.
+                streamer.cancelAll(SystemClock.uptimeMillis())
             }
-            .pointerInput(biomeId) {
-                detectTapGestures { offset ->
-                    val w = size.width.coerceAtLeast(1).toFloat()
-                    val h = size.height.coerceAtLeast(1).toFloat()
-                    UnityRuntimeHost.sendPointerTap(offset.x / w, offset.y / h)
-                }
-            },
+        },
     ) {
         // Until Unity reports ready (boot, or a player that never starts) the 2D card stands in.
         if (availability == UnityAvailability.FALLBACK || !unityReady) {

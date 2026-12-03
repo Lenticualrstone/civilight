@@ -98,6 +98,34 @@ class UnityBridgeProtocolTest {
 
         val err = UnityBridgeCallback.parseEvent("OnError", """{"message":"gpu lost"}""")
         assertEquals(UnityEvent.Error("gpu lost"), err)
+
+        val hit = UnityBridgeCallback.parseEvent("OnPointerResult", """{"pointerId":4,"consumed":true}""")
+        assertEquals(UnityEvent.PointerResult(4, true), hit)
+    }
+
+    @Test
+    fun pointerCommandCarriesIdPixelsBoxAndTime() {
+        val json = UnityBridgeProtocol.pointer(PointerPhase.MOVE, 7, 12.5f, 30f, 1248f, 1972f, 3f, 123456L)
+        assertTrue(json.contains("\"type\":\"pointer\""))
+        assertTrue(json.contains("\"pointerKind\":\"move\""))
+        assertTrue(json.contains("\"pointerId\":7"))
+        assertTrue(json.contains("\"x\":12.5"))
+        assertTrue(json.contains("\"boxW\":1248.0"))
+        assertTrue(json.contains("\"boxH\":1972.0"))
+        assertTrue(json.contains("\"density\":3.0"))
+        assertTrue(json.contains("\"tMs\":123456"))
+        assertEquals(listOf("down", "move", "up", "cancel"), PointerPhase.entries.map { it.wire })
+    }
+
+    @Test
+    fun deviceTiltCommandAndSensorMapping() {
+        val json = UnityBridgeProtocol.deviceTilt(4.5f, -2f)
+        assertTrue(json.contains("\"type\":\"deviceTilt\""))
+        assertTrue(json.contains("\"x\":4.5"))
+        // Upright phone: Android pitch = -90 deg -> beta +90; roll maps straight to gamma.
+        val (gamma, beta) = UnityDeviceTilt.toGammaBeta(-(Math.PI / 2).toFloat(), (Math.PI / 6).toFloat())
+        assertEquals(30f, gamma, 0.01f)
+        assertEquals(90f, beta, 0.01f)
     }
 
     @Test

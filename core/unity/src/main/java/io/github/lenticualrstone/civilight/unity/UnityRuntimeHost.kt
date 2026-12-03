@@ -174,16 +174,13 @@ object UnityRuntimeHost {
         publish()
     }
 
-    fun sendPointerDrag(dxNorm: Float, dyNorm: Float) {
-        state.sendTransient(UnityBridgeProtocol.pointerDrag(dxNorm, dyNorm))
+    /** One already-encoded pointer event ([UnityBridgeProtocol.pointer]); never queued. */
+    fun sendPointer(payload: String) {
+        state.sendTransient(payload)
     }
 
-    fun sendPointerPinch(scaleFactor: Float) {
-        state.sendTransient(UnityBridgeProtocol.pointerPinch(scaleFactor))
-    }
-
-    fun sendPointerTap(normX: Float, normY: Float) {
-        state.sendTransient(UnityBridgeProtocol.pointerTap(normX, normY))
+    fun sendDeviceTilt(gammaDeg: Float, betaDeg: Float) {
+        state.sendTransient(UnityBridgeProtocol.deviceTilt(gammaDeg, betaDeg))
     }
 
     /** Everything off (hero, grid, backdrop): Unity stops rendering. */

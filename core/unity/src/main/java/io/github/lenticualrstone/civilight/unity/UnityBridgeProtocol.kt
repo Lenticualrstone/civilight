@@ -59,10 +59,6 @@ data class BridgeCommandDto(
     val outputPath: String? = null,
     val size: Int = 256,
     val paused: Boolean = false,
-    val pointerKind: String? = null,
-    val x: Float = 0f,
-    val y: Float = 0f,
-    val value: Float = 0f,
     val slots: List<GridSlotDto>? = null,
     val topHex: String? = null,
     val horizonHex: String? = null,
@@ -71,6 +67,40 @@ data class BridgeCommandDto(
     val toHorizonHex: String? = null,
     val toGroundHex: String? = null,
     val t: Float? = null,
+)
+
+/** Phase of one raw pointer event streamed to Unity ([PointerCommandDto.pointerKind] wire value). */
+enum class PointerPhase(val wire: String) {
+    DOWN("down"),
+    MOVE("move"),
+    UP("up"),
+    CANCEL("cancel"),
+}
+
+/**
+ * One raw pointer event for the hero (`type = "pointer"`), read in C# by `Civilight.Unity.Core.BridgeCommand`.
+ * [x]/[y] are pixels relative to the hero box (top-left origin, y down), [boxW]/[boxH] the box size in px,
+ * [density] px per dp (the web's CSS px), [tMs] the Android event uptime, [pointerId] the Android pointer id.
+ */
+@Serializable
+data class PointerCommandDto(
+    val type: String = "pointer",
+    val pointerKind: String,
+    val pointerId: Int,
+    val x: Float,
+    val y: Float,
+    val boxW: Float,
+    val boxH: Float,
+    val density: Float,
+    val tMs: Long,
+)
+
+/** Device orientation (`type = "deviceTilt"`): [x] = gamma, [y] = beta in degrees, DeviceOrientationEvent semantics. */
+@Serializable
+data class DeviceTiltCommandDto(
+    val type: String = "deviceTilt",
+    val x: Float,
+    val y: Float,
 )
 
 enum class UnityRenderMode {
@@ -83,6 +113,8 @@ sealed interface UnityEvent {
     data class Ready(val version: String) : UnityEvent
     data class HeroLoaded(val biomeId: String) : UnityEvent
     data class SnapshotSaved(val biomeId: String, val path: String) : UnityEvent
+    /** Unity's answer to a pointer `down`: true = the biome took the pointer (the camera does not orbit with it). */
+    data class PointerResult(val pointerId: Int, val consumed: Boolean) : UnityEvent
     data class Error(val message: String) : UnityEvent
 }
 
@@ -145,14 +177,30 @@ object UnityBridgeProtocol {
             BridgeCommandDto(type = "requestSnapshot", biomeId = biomeId, outputPath = outputPath, size = size),
         )
 
-    fun pointerDrag(dxNorm: Float, dyNorm: Float): String =
-        json.encodeToString(BridgeCommandDto(type = "pointer", pointerKind = "drag", x = dxNorm, y = dyNorm))
+    fun pointer(
+        phase: PointerPhase,
+        pointerId: Int,
+        x: Float,
+        y: Float,
+        boxW: Float,
+        boxH: Float,
+        density: Float,
+        uptimeMs: Long,
+    ): String = json.encodeToString(
+        PointerCommandDto(
+            pointerKind = phase.wire,
+            pointerId = pointerId,
+            x = x,
+            y = y,
+            boxW = boxW,
+            boxH = boxH,
+            density = density,
+            tMs = uptimeMs,
+        ),
+    )
 
-    fun pointerPinch(scaleFactor: Float): String =
-        json.encodeToString(BridgeCommandDto(type = "pointer", pointerKind = "pinch", value = scaleFactor))
-
-    fun pointerTap(normX: Float, normY: Float): String =
-        json.encodeToString(BridgeCommandDto(type = "pointer", pointerKind = "tap", x = normX, y = normY))
+    fun deviceTilt(gammaDeg: Float, betaDeg: Float): String =
+        json.encodeToString(DeviceTiltCommandDto(x = gammaDeg, y = betaDeg))
 
     fun setPaused(paused: Boolean): String =
         json.encodeToString(BridgeCommandDto(type = "setPaused", paused = paused))

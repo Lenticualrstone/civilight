@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -31,6 +33,10 @@ object UnityBridgeCallback {
             "OnSnapshotSaved" -> UnityEvent.SnapshotSaved(
                 biomeId = obj?.get("biomeId")?.jsonPrimitive?.content ?: "",
                 path = obj?.get("path")?.jsonPrimitive?.content ?: "",
+            )
+            "OnPointerResult" -> UnityEvent.PointerResult(
+                pointerId = obj?.get("pointerId")?.jsonPrimitive?.intOrNull ?: 0,
+                consumed = obj?.get("consumed")?.jsonPrimitive?.booleanOrNull ?: false,
             )
             "OnError" -> UnityEvent.Error(obj?.get("message")?.jsonPrimitive?.content ?: payloadJson)
             else -> null

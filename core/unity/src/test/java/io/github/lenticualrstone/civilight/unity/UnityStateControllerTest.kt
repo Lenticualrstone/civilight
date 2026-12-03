@@ -90,7 +90,7 @@ class UnityStateControllerTest {
 
     @Test
     fun pointerInputIsNeverQueued() {
-        c.sendTransient(UnityBridgeProtocol.pointerTap(0.5f, 0.5f))
+        c.sendTransient(UnityBridgeProtocol.pointer(PointerPhase.DOWN, 3, 10f, 20f, 800f, 1200f, 2.5f, 1000L))
         c.onReady()
         assertTrue(types().none { it == "pointer" })
     }
