@@ -27,16 +27,16 @@ versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Li
 - **데이터 모델 확장 (`:core:model`)**:
   - `Project` 및 `Place`에 optional `biome3d: Biome3dConfig? = null` 추가 (`minReaderVersion = "1.0"` 유지, 미지정 시 기존 파일과 바이트 호환)
 
-## Unity AAR 결합 안내 (클라우드 빌드)
+## Unity 6 URP 런타임 탑재 완료
 
-- 로컬 맥에 Unity Editor를 설치하지 않고 `tools/ci/unity-export-aar.yml`을 `.github/workflows/unity-export-aar.yml`로 활성화하면 GitHub Actions에서 `unityLibrary-release.aar`를 빌드할 수 있습니다.
-- GitHub 저장소 Secrets에 `UNITY_LICENSE` (Unity Personal 무료 `.ulf`), `UNITY_EMAIL`, `UNITY_PASSWORD`를 등록한 뒤 워크플로를 실행해 생성된 `unityLibrary-release.aar`를 `core/unity/libs/`에 넣으면 즉시 라이브 URP 3D가 활성화됩니다.
+- GitHub Actions(Unity 6 Docker `6000.0.32f1`)에서 빌드한 **`unityLibrary-release.aar`** (`libunity.so` + `libil2cpp.so` + URP 마스터 셰이더 4종 + 32종 풍경 `.glb` / `scene.json`)가 이 APK에 직접 포함되어 있습니다.
+- `UnityRuntimeHost`가 Unity 6 `UnityPlayerForActivityOrService` + `getView()`로 라이브 구동되며, `UnityPlayerGameActivity`는 제거되어 `MainActivity` 단일 진입점을 유지합니다.
 
 ## 확인
 
-- 32종 풍경 추출기 검증: 32/32 완료 (실패 0)
+- 32종 풍경 추출 및 APK 탑재 확인: `GLB_COUNT=32`, `libunity.so` · `libil2cpp.so` (`arm64-v8a`) 포함
 - 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test`, `:feature:library:testDebugUnitTest` (229개) 통과
 - 릴리스 빌드: `:app:assembleRelease` + `lintVitalRelease` 성공, 서명 인증서 = 릴리스 키 일치 (`CN=Civilight, O=Civilight`, SHA-256 `9fa77f5fad67016b17b555f50b0ed7c9ff94e2b9bec6e0491e9cdca726a74535`)
-- APK 크기: 23 MB
-- APK SHA-256: `cbd09deebb1c7334a0e74265f7eb94cb925179b714a8bfbcdfb1efbae39c84e2`
+- APK 크기: 440 MB (32종 무압축 `.glb` 397 MB 포함 — 후속 버전에서 온디맨드/압축으로 경량화 예정)
+- APK SHA-256: `7b632ea65d316e1139fa76511f0456822b1a8a0a4a5baba50f0ba449b5101ab8`
 - 에뮬레이터 실행 없음

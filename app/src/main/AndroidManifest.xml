@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -20,7 +21,13 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Civilight"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Civilight">
+        android:theme="@style/Theme.Civilight"
+        tools:remove="android:extractNativeLibs">
+
+        <!-- (0.10.0) Remove Unity's default launcher activity so MainActivity remains the single entry point. -->
+        <activity
+            android:name="com.unity3d.player.UnityPlayerGameActivity"
+            tools:node="remove" />
 
         <!-- (0.8.1) Pre-download ML Kit Subject Segmentation module via Google Play Services for 1-tap character cutout -->
         <meta-data

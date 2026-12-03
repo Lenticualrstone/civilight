@@ -21,7 +21,7 @@ android {
         }
     }
     androidResources {
-        noCompress += listOf("onnx", "db", "bin", "txt", "model", "json")
+        noCompress += listOf("onnx", "db", "bin", "txt", "model", "json", "glb", "unity3d", "ress", "resource", "obb", "bundle")
         // The old sherpa-asr / sherpa-tts model folders still sit in src/main/assets; keep them out of the APK.
         // (Voice and analysis models were removed on 2026-11-30; read-aloud uses the device TTS.)
         ignoreAssetsPattern = "!sherpa-asr:!sherpa-tts:!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
@@ -45,6 +45,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (signingFile.exists()) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
     buildFeatures { compose = true }

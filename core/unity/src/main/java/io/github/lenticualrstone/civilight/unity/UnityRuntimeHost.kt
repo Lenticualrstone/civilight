@@ -26,6 +26,7 @@ enum class UnityAvailability {
  */
 object UnityRuntimeHost {
     private const val UNITY_PLAYER_CLASS = "com.unity3d.player.UnityPlayer"
+    private const val UNITY6_PLAYER_CLASS = "com.unity3d.player.UnityPlayerForActivityOrService"
 
     private val _availability = MutableStateFlow(UnityAvailability.FALLBACK)
     val availability: StateFlow<UnityAvailability> = _availability.asStateFlow()
@@ -35,6 +36,7 @@ object UnityRuntimeHost {
 
     private var unityPlayerInstance: Any? = null
     private var unityPlayerClass: Class<*>? = null
+    private var unityPlayerView: View? = null
     private val gridSlots = LinkedHashMap<String, GridSlotDto>()
 
     fun isUnityAarLinked(): Boolean = runCatching {
@@ -43,31 +45,41 @@ object UnityRuntimeHost {
     }.getOrDefault(false)
 
     /**
-     * Attaches or returns the single `UnityPlayer` View for embedding in Compose.
-     * Returns null when running in fallback mode (no AAR linked or GPU init failure).
+     * Attaches or returns the single Unity 6 `UnityPlayerForActivityOrService` View for embedding in Compose.
+     * Falls back cleanly to legacy `UnityPlayer(Context)` or `FALLBACK` when AAR is absent.
      */
     fun obtainPlayerView(activity: Activity): View? {
         if (unityPlayerInstance == null) {
             runCatching {
-                val cls = Class.forName(UNITY_PLAYER_CLASS)
-                val ctor = cls.getConstructor(Context::class.java)
-                unityPlayerInstance = ctor.newInstance(activity)
-                unityPlayerClass = cls
-                _availability.value = UnityAvailability.LIVE
+                val baseCls = Class.forName(UNITY_PLAYER_CLASS)
+                val implCls = runCatching { Class.forName(UNITY6_PLAYER_CLASS) }.getOrDefault(baseCls)
+                val ctor = implCls.getConstructor(Context::class.java)
+                val inst = ctor.newInstance(activity)
+                val view = (inst as? View) ?: (implCls.getMethod("getView").invoke(inst) as? View)
+                if (view != null) {
+                    unityPlayerInstance = inst
+                    unityPlayerClass = baseCls
+                    unityPlayerView = view
+                    _availability.value = UnityAvailability.LIVE
+                } else {
+                    _availability.value = UnityAvailability.FALLBACK
+                }
             }.onFailure {
                 _availability.value = UnityAvailability.FALLBACK
             }
         }
-        return unityPlayerInstance as? View
+        return unityPlayerView
     }
 
     fun onResume() {
+        invokeNoArg("onResume")
         invokeNoArg("resume")
         sendCommand(UnityBridgeProtocol.setPaused(false))
     }
 
     fun onPause() {
         sendCommand(UnityBridgeProtocol.setPaused(true))
+        invokeNoArg("onPause")
         invokeNoArg("pause")
     }
 
@@ -91,6 +103,7 @@ object UnityRuntimeHost {
         invokeNoArg("destroy")
         unityPlayerInstance = null
         unityPlayerClass = null
+        unityPlayerView = null
         _availability.value = UnityAvailability.FALLBACK
         _mode.value = UnityRenderMode.IDLE
         gridSlots.clear()
