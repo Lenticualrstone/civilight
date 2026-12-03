@@ -8,7 +8,7 @@ Shader "Civilight/BlockOpaque"
         _UseVertexColor ("Use Vertex Color", Float) = 1
         _Roughness ("Roughness", Range(0.04, 1.0)) = 0.5
         _Metallic ("Metallic", Range(0.0, 1.0)) = 0.0
-        [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
+        _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
         _EmissionStrength ("Emission Strength", Float) = 1.0
         _GrainStrength ("Micro Surface Grain", Range(0.0, 0.25)) = 0.04
         _ReceiveShadows ("Receive Shadows", Float) = 1

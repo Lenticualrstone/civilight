@@ -182,7 +182,11 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
     // next card's as the user swipes. While Unity is live it draws that sky itself (the SurfaceView is under the
     // window, so this screen stays transparent and only sends setBackground); otherwise Compose paints it.
     val unityAvailability by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.availability.collectAsState()
-    val unityBackdrop = !input.preview && unityAvailability == io.github.lenticualrstone.civilight.unity.UnityAvailability.LIVE
+    val unityReady by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.ready.collectAsState()
+    // Asked for as soon as the player exists (kept and replayed on ready); the screen turns transparent only once
+    // Unity is ready to draw it.
+    val unityLive = !input.preview && unityAvailability == io.github.lenticualrstone.civilight.unity.UnityAvailability.LIVE
+    val unityBackdrop = unityLive && unityReady
     fun pageSpec(idx: Int): io.github.lenticualrstone.civilight.unity.BiomeSpec? {
         if (items.isEmpty()) return null
         val biomeId = (items[idx.coerceIn(0, items.lastIndex)] as? ShelfCardItem.Project)?.card?.biomeId
@@ -197,7 +201,7 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
             Triple(cur, next, abs(off).coerceIn(0f, 1f))
         }
     }
-    if (unityBackdrop) {
+    if (unityLive) {
         val (cur, next, t) = skyFrom
         val bg = io.github.lenticualrstone.civilight.unity.UnityBridgeProtocol.backgroundBetween(pageSpec(cur), pageSpec(next), t, baseArgb)
         androidx.compose.runtime.SideEffect { io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.setBackground(bg) }

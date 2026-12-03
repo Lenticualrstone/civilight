@@ -66,7 +66,8 @@ namespace Civilight.Unity.Interaction
         public void OnDrag(float dxNorm, float dyNorm)
         {
             if (!interactive) return;
-            _yawVel = dxNorm * 4.5f;
+            // Prototype OrbitCamera: yaw -= dx (engine terms; ApplyCameraTransform mirrors into Unity space).
+            _yawVel = -dxNorm * 4.5f;
             _pitchVel = dyNorm * 3.2f;
         }
 

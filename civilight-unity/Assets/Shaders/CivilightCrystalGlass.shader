@@ -11,7 +11,7 @@ Shader "Civilight/CrystalGlass"
         _Transmission ("Transmission", Range(0.0, 1.0)) = 0.85
         _IOR ("Index Of Refraction", Range(1.0, 2.5)) = 1.5
         _Roughness ("Roughness", Range(0.0, 1.0)) = 0.08
-        [HDR] _EmissionColor ("Inner Glow Color", Color) = (0.25, 0.85, 0.95, 1)
+        _EmissionColor ("Inner Glow Color", Color) = (0.25, 0.85, 0.95, 1)
         _EmissionStrength ("Glow Strength", Range(0.0, 4.0)) = 0.6
         _FresnelPower ("Fresnel Power", Range(1.0, 8.0)) = 3.2
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -114,8 +114,8 @@ Shader "Civilight/CrystalGlass"
                 float2 refractUV = saturate(screenUV - normalVS.xy * (0.06 * (_IOR - 1.0h)));
                 half3 behind = SampleSceneColor(refractUV);
 
-                half3 lit = tint * (0.35h + 0.65h * saturate(dot(N, L))) * mainLight.color + SampleSH(N) * tint * 0.4h;
-                half3 body = lerp(lit, behind * tint, _Transmission);
+                half3 litCol = tint * (0.35h + 0.65h * saturate(dot(N, L))) * mainLight.color + SampleSH(N) * tint * 0.4h;
+                half3 body = lerp(litCol, behind * tint, _Transmission);
                 half3 col = body
                           + _EmissionColor.rgb * _EmissionStrength * (0.35h + 0.65h * fresnel)
                           + mainLight.color * spec

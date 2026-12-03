@@ -21,6 +21,10 @@ class UnityStateController(private val send: (String) -> Unit) {
 
     val isReady: Boolean get() = synchronized(lock) { ready }
 
+    /** Hero, grid slots or a backdrop is wanted (Unity is, or will be once ready, drawing something). */
+    val hasContent: Boolean
+        get() = synchronized(lock) { hero != null || grid.isNotEmpty() || background != null }
+
     val mode: UnityRenderMode
         get() = synchronized(lock) {
             when {

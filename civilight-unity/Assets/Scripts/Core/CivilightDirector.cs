@@ -662,7 +662,8 @@ namespace Civilight.Unity.Core
             Destroy(rt);
             Destroy(stage);
 
-            AndroidBridge.Instance?.SendToAndroid("OnSnapshotSaved", $"{{\"biomeId\":\"{biomeId}\",\"path\":\"{outputPath.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"}}");
+            string escapedPath = outputPath.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            AndroidBridge.Instance?.SendToAndroid("OnSnapshotSaved", "{\"biomeId\":\"" + biomeId + "\",\"path\":\"" + escapedPath + "\"}");
         }
 
         // ───────────────────────────── Input ─────────────────────────────

@@ -279,7 +279,13 @@ fun CivilightRoot(
                 io.github.lenticualrstone.civilight.unity.UnityViewportOverlay(activity = activity)
                 // 0.10.1: screens that show 3D leave their body transparent so the Unity SurfaceView (under the
                 // window) shows through. While locked, the blurred content must not reveal a sharp 3D layer.
-                if (lockMode != null) Box(Modifier.fillMaxSize().background(CivilightTheme.colors.bg))
+                // Also covered whenever Unity is not ready or has nothing to draw, so a stale or black surface never
+                // shows through a screen that does not paint its own full background.
+                val unityReady by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.ready.collectAsState()
+                val unityShowing by io.github.lenticualrstone.civilight.unity.UnityRuntimeHost.showing3d.collectAsState()
+                if (lockMode != null || !(unityReady && unityShowing)) {
+                    Box(Modifier.fillMaxSize().background(CivilightTheme.colors.bg))
+                }
                 if (showContent) {
                     Box(
                         Modifier

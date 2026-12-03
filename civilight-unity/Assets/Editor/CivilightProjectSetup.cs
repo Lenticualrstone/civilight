@@ -66,6 +66,9 @@ namespace Civilight.Unity.Editor
                 if (rendererData.postProcessData == null)
                     Debug.LogWarning($"[Civilight] Default PostProcessData not found at {DefaultPostProcessDataPath}; post-processing stays off.");
                 AssetDatabase.CreateAsset(rendererData, RendererDataPath);
+                // As URP's own CreateRendererAsset does: fill the shader/texture resource references.
+                try { ResourceReloader.TryReloadAllNullIn(rendererData, UniversalRenderPipelineAsset.packagePath); }
+                catch (Exception ex) { Debug.LogWarning($"[Civilight] Renderer resource reload failed: {ex.Message}"); }
             }
             else if (rendererData.postProcessData == null)
             {
@@ -200,6 +203,12 @@ namespace Civilight.Unity.Editor
                     arr.InsertArrayElementAtIndex(idx);
                     arr.GetArrayElementAtIndex(idx).objectReferenceValue = shader;
                 }
+                // The bootstrap scene is empty, so automatic fog stripping would drop every fog variant and make
+                // RenderSettings.fog a no-op at runtime: keep them explicitly (custom stripping, all modes kept).
+                SetInt(so, "m_FogStripping", 1);
+                SetBool(so, "m_FogKeepLinear", true);
+                SetBool(so, "m_FogKeepExp", true);
+                SetBool(so, "m_FogKeepExp2", true);
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             catch (Exception ex)
@@ -219,6 +228,19 @@ namespace Civilight.Unity.Editor
                 return;
             }
             p.boolValue = value;
+        }
+
+        private static void SetInt(SerializedObject so, string property, int value)
+        {
+            var p = so.FindProperty(property);
+            if (p == null || p.propertyType != SerializedPropertyType.Integer)
+            {
+                // Enum-backed settings serialise as Enum in some versions.
+                if (p != null && p.propertyType == SerializedPropertyType.Enum) { p.enumValueIndex = value; return; }
+                Debug.LogWarning($"[Civilight] {so.targetObject.GetType().Name}.{property} not found as an int; left unchanged.");
+                return;
+            }
+            p.intValue = value;
         }
 
         private static void EnsureFolder(string assetPath)

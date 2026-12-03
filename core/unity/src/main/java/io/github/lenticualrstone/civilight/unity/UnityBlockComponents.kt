@@ -87,6 +87,7 @@ fun UnityHeroBlock(
     modifier: Modifier = Modifier,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
+    val unityReady by UnityRuntimeHost.ready.collectAsState()
     val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
 
     DisposableEffect(biomeId) {
@@ -117,7 +118,8 @@ fun UnityHeroBlock(
                 }
             },
     ) {
-        if (availability == UnityAvailability.FALLBACK) {
+        // Until Unity reports ready (boot, or a player that never starts) the 2D card stands in.
+        if (availability == UnityAvailability.FALLBACK || !unityReady) {
             BiomeFallbackCard(spec = spec, showHint = true, modifier = Modifier.fillMaxSize())
         }
     }
@@ -139,6 +141,7 @@ fun UnityGridBlockSlot(
     modifier: Modifier = Modifier,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
+    val unityReady by UnityRuntimeHost.ready.collectAsState()
     val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
     val rootView = LocalView.current
     val lastCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -168,7 +171,8 @@ fun UnityGridBlockSlot(
             report(coords)
         },
     ) {
-        if (availability == UnityAvailability.FALLBACK) {
+        // Until Unity reports ready (boot, or a player that never starts) the 2D card stands in.
+        if (availability == UnityAvailability.FALLBACK || !unityReady) {
             BiomeFallbackCard(spec = spec, showHint = false, modifier = Modifier.fillMaxSize())
         }
     }

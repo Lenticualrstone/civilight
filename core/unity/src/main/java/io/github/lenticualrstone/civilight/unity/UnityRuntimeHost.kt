@@ -34,6 +34,16 @@ object UnityRuntimeHost {
     private val _mode = MutableStateFlow(UnityRenderMode.IDLE)
     val mode: StateFlow<UnityRenderMode> = _mode.asStateFlow()
 
+    private val _ready = MutableStateFlow(false)
+
+    /** Unity's `CivilightHost` reported `OnReady`: commands reach it and it draws what is asked. */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
+    private val _showing3d = MutableStateFlow(false)
+
+    /** Something 3D (hero, grid or backdrop) is wanted right now. */
+    val showing3d: StateFlow<Boolean> = _showing3d.asStateFlow()
+
     private var unityPlayerInstance: Any? = null
     private var unityPlayerClass: Class<*>? = null
     private var unityPlayerView: View? = null
@@ -116,6 +126,8 @@ object UnityRuntimeHost {
         unityPlayerView = null
         state.onPlayerGone()
         state.clearAll()
+        _ready.value = false
+        _showing3d.value = false
         _availability.value = UnityAvailability.FALLBACK
         _mode.value = UnityRenderMode.IDLE
     }
@@ -123,17 +135,18 @@ object UnityRuntimeHost {
     /** Called by [UnityBridgeCallback] when Unity's `CivilightHost` reports `OnReady`: replays the desired state. */
     internal fun onUnityReady() {
         state.onReady()
+        _ready.value = true
     }
 
     fun showHero(biomeId: String) {
         state.showHero(biomeId)
-        _mode.value = state.mode
+        publish()
     }
 
     /** Removes the hero only; library grid slots and the backdrop are left alone. */
     fun clearHero(biomeId: String? = null) {
         state.clearHero(biomeId)
-        _mode.value = state.mode
+        publish()
     }
 
     /**
@@ -142,21 +155,23 @@ object UnityRuntimeHost {
      */
     fun upsertGridSlot(slot: GridSlotDto, tolerance: Float = 0f) {
         state.upsertGridSlot(slot, tolerance)
-        _mode.value = state.mode
+        publish()
     }
 
     fun removeGridSlot(slotId: String) {
         state.removeGridSlot(slotId)
-        _mode.value = state.mode
+        publish()
     }
 
     /** The sky Unity draws behind the 3D cards (focused card → next card by `t`). */
     fun setBackground(background: BackgroundDto) {
         state.setBackground(background)
+        publish()
     }
 
     fun clearBackground() {
         state.clearBackground()
+        publish()
     }
 
     fun sendPointerDrag(dxNorm: Float, dyNorm: Float) {
@@ -174,7 +189,7 @@ object UnityRuntimeHost {
     /** Everything off (hero, grid, backdrop): Unity stops rendering. */
     fun clear() {
         state.clearAll()
-        _mode.value = state.mode
+        publish()
     }
 
     fun snapshotFile(context: Context, biomeId: String): File {
@@ -194,6 +209,11 @@ object UnityRuntimeHost {
     /** Raw send for callers that manage their own state; prefer the typed functions above. */
     fun sendCommand(payloadJson: String) {
         state.sendTransient(payloadJson)
+    }
+
+    private fun publish() {
+        _mode.value = state.mode
+        _showing3d.value = state.hasContent
     }
 
     private fun sendNow(payloadJson: String) {
