@@ -282,7 +282,11 @@ namespace Civilight.Unity.Civilight.Core
                 if (n == null || n.MainMaterial == null) continue;
                 _sort.Add(new KeyValuePair<float, CivilightNode>((n.transform.position - eye).sqrMagnitude, n));
             }
-            _sort.Sort((a, b) => b.Key.CompareTo(a.Key));   // far first
+            _sort.Sort((a, b) =>
+            {
+                int c = b.Key.CompareTo(a.Key);                 // far first
+                return c != 0 ? c : a.Value.ItemIndex.CompareTo(b.Value.ItemIndex);   // ties: scene order, like the engine
+            });
             for (int i = 0; i < _sort.Count; i++)
                 _sort[i].Value.MainMaterial.renderQueue = CivilightMaterialBinder.QueueTransmissive + Mathf.Min(i, 99);
         }
