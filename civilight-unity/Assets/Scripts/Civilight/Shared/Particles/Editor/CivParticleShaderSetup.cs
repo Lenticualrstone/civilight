@@ -15,7 +15,7 @@ namespace Civilight.Unity.Civilight.Shared.Particles
     public static class CivParticleShaderSetup
     {
         private const string Dir = "Assets/Resources/CivilightMaterials/Particles";
-        private static readonly string[] Names = { "SandWind", "CanopyParticles", "RuinsParticles", "Generic" };
+        private const string Prefix = "Civilight/Particles/";
 
         [InitializeOnLoadMethod]
         private static void OnLoad()
@@ -33,12 +33,16 @@ namespace Civilight.Unity.Civilight.Shared.Particles
         public static void Ensure(bool log)
         {
             bool changed = false;
-            foreach (var n in Names)
+            // Every shader named Civilight/Particles/<Name> (biome agents add their own ladders there): one template each.
+            foreach (var info in ShaderUtil.GetAllShaderInfo())
             {
+                if (info.name == null || !info.name.StartsWith(Prefix)) continue;
+                var n = info.name.Substring(Prefix.Length);
+                if (n.Length == 0 || n.Contains("/")) continue;
                 var path = Dir + "/" + n + ".mat";
                 if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) continue;
-                var sh = Shader.Find("Civilight/Particles/" + n);
-                if (sh == null) { if (log) Debug.LogWarning("[Civilight] Shader Civilight/Particles/" + n + " not found."); continue; }
+                var sh = Shader.Find(info.name);
+                if (sh == null) continue;
                 EnsureFolders();
                 var mat = new Material(sh) { name = n };
                 AssetDatabase.CreateAsset(mat, path);

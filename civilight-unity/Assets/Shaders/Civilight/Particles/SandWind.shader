@@ -10,7 +10,7 @@ Shader "Civilight/Particles/SandWind"
         _SwDims ("half width, half depth, corner radius, slab bottom y", Vector) = (1, 1, 0.2, 0)
         _SwWind ("dir x, dir z, strength, speed", Vector) = (1, 0, 1, 1)
         _SwCol ("grain colour (linear), glint share", Vector) = (1, 1, 1, 0)
-        _SwHm ("heightmap origin x, z, cell size, n", Vector) = (0, 0, 1, 129)
+        _SwGrid ("heightmap origin x, z, cell size, n", Vector) = (0, 0, 1, 129)
         _SwMisc ("lift scale, shade floor, sheet strength, glint strength", Vector) = (1, 0.3, 1, 0)
         _SwHM ("Heightmap (RG32F)", 2D) = "black" {}
         _SwPT ("Particle table (RGBA32F)", 2D) = "black" {}
@@ -39,10 +39,10 @@ Shader "Civilight/Particles/SandWind"
             float4 _SwDims;
             float4 _SwWind;
             float4 _SwCol;
-            float4 _SwHm;
+            float4 _SwGrid;
             float4 _SwMisc;
-            TEXTURE2D(_SwHM);
-            TEXTURE2D(_SwPT);
+            TEXTURE2D_FLOAT(_SwHM);
+            TEXTURE2D_FLOAT(_SwPT);
 
             #define PT_W 256
 
@@ -66,8 +66,8 @@ Shader "Civilight/Particles/SandWind"
             // (world y of the sand, crest mask), bilinear by hand (HM[k] with k = j * n + i is texel (i, j))
             float2 swGround(float2 p)
             {
-                int n = (int)_SwHm.w;
-                float2 g = clamp((p - _SwHm.xy) / _SwHm.z, float2(0.0, 0.0), float2((float)(n - 1) - 0.001, (float)(n - 1) - 0.001));
+                int n = (int)_SwGrid.w;
+                float2 g = clamp((p - _SwGrid.xy) / _SwGrid.z, float2(0.0, 0.0), float2((float)(n - 1) - 0.001, (float)(n - 1) - 0.001));
                 int2 i = (int2)floor(g);
                 float2 f = g - floor(g);
                 float2 a = lerp(swHM(i), swHM(i + int2(1, 0)), f.x);

@@ -26,6 +26,26 @@ namespace Civilight.Unity.Civilight.Shared.Particles
             public Vector4[] Streams = new Vector4[0];
 
             public int Total => Leaves + Pollen + Fragments + Mist + Rain;
+
+            /// <summary>
+            /// From the extractor sidecar entry "ruins-particles" (48 floats = the web's PUd: box 0, cnt 4, wind 8, misc 12,
+            /// streams 16..47). One block per variant (ruinsO / ruinsF / ruinsS have their own sidecar). Null if shorter than 48.
+            /// </summary>
+            public static Params FromUniformBlock(float[] f)
+            {
+                if (f == null || f.Length < 48) return null;
+                var p = new Params
+                {
+                    Box = new Vector4(f[0], f[1], f[2], f[3]),
+                    Leaves = Mathf.RoundToInt(f[4]), Pollen = Mathf.RoundToInt(f[5]), Fragments = Mathf.RoundToInt(f[6]), Mist = Mathf.RoundToInt(f[7]),
+                    WindDir = new Vector2(f[8], f[9]), WaterY = f[11],
+                    Rain = Mathf.RoundToInt(f[12]),
+                };
+                int ns = Mathf.Clamp(Mathf.RoundToInt(f[13]), 0, 8);
+                p.Streams = new Vector4[ns];
+                for (int i = 0; i < ns; i++) p.Streams[i] = new Vector4(f[16 + i * 4], f[17 + i * 4], f[18 + i * 4], f[19 + i * 4]);
+                return p;
+            }
         }
 
         private readonly CivParticleLayer _layer;

@@ -44,6 +44,38 @@ namespace Civilight.Unity.Civilight.Shared.Particles
             public Vector4[] Shafts = new Vector4[0];
 
             public int Total => Leaves + Motes + Mist + ShaftQuads + Drips + Spray + GustLeaves;
+
+            /// <summary>
+            /// From the extractor sidecar entry "forest-particles" / "rainforest-particles" (<c>ctx.Data.Floats</c>, 144 floats = the
+            /// web's PUd: box 0, cnt 4, cnt2 8, wind 12, sun 16, spray 20, splash 24, leafA 28, leafB 32, leafC 36, mistY 40,
+            /// shaftC 44, crowns 48..111, shafts 112..143). The snapshot is the state at extraction (no gust, no splash).
+            /// Returns null if shorter than 144.
+            /// </summary>
+            public static Params FromUniformBlock(float[] f)
+            {
+                if (f == null || f.Length < 144) return null;
+                var p = new Params
+                {
+                    Box = new Vector4(f[0], f[1], f[2], f[3]),
+                    Leaves = Mathf.RoundToInt(f[4]), Motes = Mathf.RoundToInt(f[5]), Mist = Mathf.RoundToInt(f[6]), ShaftQuads = Mathf.RoundToInt(f[7]),
+                    Drips = Mathf.RoundToInt(f[8]), Spray = Mathf.RoundToInt(f[9]), GustLeaves = Mathf.RoundToInt(f[10]),
+                    WindDir = new Vector2(f[12], f[13]),
+                    SunDir = new Vector3(f[16], f[17], f[18]), ShaftIntensity = f[19],
+                    SprayPos = new Vector3(f[20], f[21], f[22]), SprayStrength = f[23],
+                    LeafA = new Vector3(f[28], f[29], f[30]), MistStrength = f[31],
+                    LeafB = new Vector3(f[32], f[33], f[34]), MoteStrength = f[35],
+                    LeafC = new Vector3(f[36], f[37], f[38]), AccentShare = f[39],
+                    MistY = new Vector3(f[40], f[41], f[42]),
+                    ShaftColor = new Vector3(f[44], f[45], f[46]),
+                };
+                int nc = Mathf.Clamp(Mathf.RoundToInt(f[11]), 0, 16);
+                p.Crowns = new Vector4[nc];
+                for (int i = 0; i < nc; i++) p.Crowns[i] = new Vector4(f[48 + i * 4], f[49 + i * 4], f[50 + i * 4], f[51 + i * 4]);
+                int ns = Mathf.Clamp(p.ShaftQuads / 3, 0, 8);
+                p.Shafts = new Vector4[ns];
+                for (int i = 0; i < ns; i++) p.Shafts[i] = new Vector4(f[112 + i * 4], f[113 + i * 4], f[114 + i * 4], f[115 + i * 4]);
+                return p;
+            }
         }
 
         private readonly CivParticleLayer _layer;

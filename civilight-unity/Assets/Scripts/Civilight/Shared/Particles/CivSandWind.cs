@@ -160,7 +160,7 @@ namespace Civilight.Unity.Civilight.Shared.Particles
             _layer.SetVector("_SwDims", hw, hd, cfg.R, cfg.Base);
             _layer.SetVector("_SwWind", _wind);
             _layer.SetVector("_SwCol", cfg.Color.x, cfg.Color.y, cfg.Color.z, cfg.GlintShare);
-            _layer.SetVector("_SwHm", ox, oz, cell, NH);
+            _layer.SetVector("_SwGrid", ox, oz, cell, NH);
             _layer.SetVector("_SwMisc", cfg.Lift, cfg.ShadeFloor, cfg.Sheets, cfg.Glint);
             _layer.SetTexture("_SwHM", hmTex);
             _layer.SetTexture("_SwPT", ptTex);
@@ -169,6 +169,53 @@ namespace Civilight.Unity.Civilight.Shared.Particles
         }
 
         private float _strength;
+
+        /// <summary>
+        /// The usual entry point: builds the wind from the extractor sidecar of the biome (the web's own GPU data, nothing to
+        /// re-derive). <paramref name="label"/> = the createSandWind label: "desert-gold-wind", "desert-black-wind" or
+        /// "snowfield-drift". It reads three entries of <c>ctx.Data</c>: &lt;label&gt; (uniform, the 20-float WindU: dims, wind,
+        /// colour + glint share, heightmap grid, misc), &lt;label&gt;-hm (storage, 129 x 129 RG32F) and &lt;label&gt;-pt (storage, RGBA32F table).
+        /// <paramref name="strength"/> &gt;= 0 overrides WindU.wind.z (opts.haze / opts.drift); the default keeps the snapshot value.
+        /// Returns null (warning logged) when an entry is missing.
+        /// </summary>
+        public static CivSandWind FromSidecar(BiomeContext ctx, string label, int order = 0, float strength = -1f)
+        {
+            if (ctx == null || ctx.Data == null) { Debug.LogWarning("[Civilight] CivSandWind.FromSidecar: no sidecar data for " + label); return null; }
+            var u = ctx.Data.Floats(label);
+            var hm = ctx.Data.Floats(label + "-hm");
+            var pt = ctx.Data.Floats(label + "-pt");
+            if (u == null || u.Length < 20 || hm == null || hm.Length < NH * NH * 2 || pt == null || pt.Length < 4)
+            {
+                Debug.LogWarning("[Civilight] CivSandWind.FromSidecar: sidecar entries '" + label + "', '-hm', '-pt' missing or too short.");
+                return null;
+            }
+            return new CivSandWind(ctx.Root, ctx.Layer, label, u, hm, pt, order, strength);
+        }
+
+        /// <summary>Raw form: <paramref name="wu"/> = WindU (20 floats), <paramref name="hm"/> = HM (129*129*2), <paramref name="pt"/> = PT (4 per particle).</summary>
+        public CivSandWind(Transform root, int layer, string label, float[] wu, float[] hm, float[] pt, int order = 0, float strength = -1f)
+        {
+            int count = pt.Length / 4;
+            int ptH = Mathf.Max(1, (count + PtWidth - 1) / PtWidth);
+            var table = new float[PtWidth * ptH * 4];
+            System.Array.Copy(pt, table, count * 4);
+            var hmFull = new float[NH * NH * 2];
+            System.Array.Copy(hm, hmFull, hmFull.Length);
+            var mat = CivParticleShaders.CreateMaterial(CivParticleShaders.SandWind);
+            _layer = CivParticleLayer.Create(root, layer, label, mat, count, order);
+            _layer.BoundsSize = Mathf.Max(16f, 4f * Mathf.Max(wu[0], wu[1]) + 4f);
+            var hmTex = _layer.Own(CivParticleShaders.CreateFloatTexture(label + "-hm", NH, NH, 2, hmFull));
+            var ptTex = _layer.Own(CivParticleShaders.CreateFloatTexture(label + "-pt", PtWidth, ptH, 4, table));
+            _wind = new Vector4(wu[4], wu[5], strength >= 0f ? strength : wu[6], wu[7]);
+            _layer.SetVector("_SwDims", wu[0], wu[1], wu[2], wu[3]);
+            _layer.SetVector("_SwCol", wu[8], wu[9], wu[10], wu[11]);
+            _layer.SetVector("_SwGrid", wu[12], wu[13], wu[14], wu[15]);
+            _layer.SetVector("_SwMisc", wu[16], wu[17], wu[18], wu[19]);
+            _layer.SetTexture("_SwHM", hmTex);
+            _layer.SetTexture("_SwPT", ptTex);
+            _strength = Mathf.Max(0f, _wind.z);
+            ApplyStrength();
+        }
 
         /// <summary>setStrength (desert-gold.js:757): the haze amount; 0 stops drawing.</summary>
         public void SetStrength(float v)
