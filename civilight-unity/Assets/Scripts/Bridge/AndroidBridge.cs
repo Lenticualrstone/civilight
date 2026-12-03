@@ -27,7 +27,7 @@ namespace Civilight.Unity.Bridge
 
         private void Start()
         {
-            SendToAndroid("OnReady", "{\"engine\":\"unity-urp\",\"version\":\"0.10.0\"}");
+            SendToAndroid("OnReady", "{\"engine\":\"unity-urp\",\"version\":\"0.10.1\"}");
         }
 
         /// <summary>Invoked from Kotlin via UnityPlayer.UnitySendMessage("CivilightHost", "DispatchCommand", json).</summary>

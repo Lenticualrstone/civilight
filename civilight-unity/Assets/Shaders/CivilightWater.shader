@@ -8,14 +8,14 @@ Shader "Civilight/StylizedWater"
         _CausticsStrength ("Caustics Strength", Range(0.0, 2.0)) = 0.8
         _WaveAmp ("Wave Amplitude", Range(0.0, 0.08)) = 0.012
         _WaveSpeed ("Wave Speed", Range(0.0, 4.0)) = 1.2
-        _RippleOrigin ("Ripple Origin (XYZ, T0)", Vector) = (0, 0, 0, -10)
-        _RippleStrength ("Ripple Strength", Range(0.0, 2.0)) = 0.0
     }
 
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" }
-        Blend SrcAlpha OneMinusSrcAlpha
+        // Like the web engine's water pipelines: no blending. What is under the surface comes from the camera
+        // opaque texture (refracted a little by the swell), mixed with the water colour by depth absorption.
+        Blend Off
         ZWrite Off
         Cull Off
 
@@ -27,17 +27,20 @@ Shader "Civilight/StylizedWater"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #pragma multi_compile_fog
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
-                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -47,6 +50,8 @@ Shader "Civilight/StylizedWater"
                 float3 normalWS   : TEXCOORD1;
                 float4 screenPos  : TEXCOORD2;
                 float  fogFactor  : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -56,13 +61,19 @@ Shader "Civilight/StylizedWater"
                 half   _CausticsStrength;
                 half   _WaveAmp;
                 half   _WaveSpeed;
-                float4 _RippleOrigin;
-                half   _RippleStrength;
             CBUFFER_END
+
+            // Set globally by BlockOrbitController.OnTap (Shader.SetGlobalVector / SetGlobalFloat), so they are
+            // deliberately not material properties.
+            float4 _RippleOrigin;
+            float  _RippleStrength;
 
             Varyings vert(Attributes IN)
             {
-                Varyings OUT;
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 float3 ws = TransformObjectToWorld(IN.positionOS.xyz);
                 float t = _Time.y * _WaveSpeed;
 
@@ -84,6 +95,7 @@ Shader "Civilight/StylizedWater"
 
             half4 frag(Varyings IN) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(IN);
                 float2 screenUV = IN.screenPos.xy / IN.screenPos.w;
                 float rawSceneDepth = SampleSceneDepth(screenUV);
                 float sceneEyeDepth = LinearEyeDepth(rawSceneDepth, _ZBufferParams);
@@ -107,9 +119,12 @@ Shader "Civilight/StylizedWater"
                 half3 H = normalize(mainLight.direction + V);
                 half spec = pow(saturate(dot(N, H)), 96.0) * 1.4;
 
-                half3 col = waterCol + caustics * mainLight.color * 0.45 + mainLight.color * (spec + fresnel * 0.35);
+                float2 refractUV = saturate(screenUV + N.xz * 0.012);
+                half3 behind = SampleSceneColor(refractUV);
+                half cover = saturate(alpha + fresnel * 0.25);
+                half3 col = lerp(behind, waterCol, cover) + caustics * mainLight.color * 0.45 + mainLight.color * (spec + fresnel * 0.35);
                 col = MixFog(col, IN.fogFactor);
-                return half4(col, saturate(alpha + fresnel * 0.25));
+                return half4(col, 1.0h);
             }
             ENDHLSL
         }

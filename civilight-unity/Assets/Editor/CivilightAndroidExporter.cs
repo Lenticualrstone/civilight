@@ -23,6 +23,9 @@ namespace Civilight.Unity.Editor
 
             Directory.CreateDirectory(outDir);
 
+            // URP asset + quality levels, Linear / Vulkan+GLES3 / preserved alpha, Civilight materials in Resources.
+            CivilightProjectSetup.EnsureAll();
+
             // Enforce arm64-v8a IL2CPP + URP mobile settings matching civilight-android (minSdk 29)
             EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);

@@ -1,0 +1,233 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Civilight.Unity.Editor
+{
+    /// <summary>
+    /// Creates, idempotently and without the Unity editor UI, everything the code-only repository cannot commit
+    /// as YAML: the URP pipeline asset + renderer, the graphics / quality / player settings it needs, and one
+    /// material per Civilight shader under Resources (so the shaders and their variants ship, and BiomeLoader can
+    /// load them with Resources.Load instead of Shader.Find).
+    ///
+    /// Runs from the menu and at the start of <see cref="CivilightAndroidExporter.ExportAndroidLibrary"/>.
+    /// </summary>
+    public static class CivilightProjectSetup
+    {
+        public const string SettingsDir = "Assets/Settings";
+        public const string PipelineAssetPath = SettingsDir + "/CivilightURP.asset";
+        public const string RendererDataPath = SettingsDir + "/CivilightURP_Renderer.asset";
+        public const string MaterialsDir = "Assets/Resources/CivilightMaterials";
+        private const string DefaultPostProcessDataPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
+
+        /// <summary>Resource name (under Resources/CivilightMaterials) → shader name. Read by BiomeLoader / CivilightDirector.</summary>
+        public static readonly KeyValuePair<string, string>[] Materials =
+        {
+            new KeyValuePair<string, string>("BlockOpaque", "Civilight/BlockOpaque"),
+            new KeyValuePair<string, string>("CrystalGlass", "Civilight/CrystalGlass"),
+            new KeyValuePair<string, string>("StylizedWater", "Civilight/StylizedWater"),
+            new KeyValuePair<string, string>("ShadowCatcher", "Civilight/ShadowCatcher"),
+            new KeyValuePair<string, string>("Backdrop", "Civilight/Backdrop"),
+        };
+
+        [MenuItem("Civilight/Set Up Project (URP, materials, player settings)")]
+        public static void RunFromMenu() => EnsureAll();
+
+        public static void EnsureAll()
+        {
+            EnsureFolder(SettingsDir);
+            EnsureFolder(MaterialsDir);
+
+            var pipeline = EnsurePipelineAsset();
+            AssignPipeline(pipeline);
+            EnsurePlayerSettings();
+            var shaders = EnsureMaterials();
+            EnsureAlwaysIncluded(shaders);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[Civilight] Project setup done (URP asset, quality levels, player settings, materials).");
+        }
+
+        // ───────────────────────────── URP asset ─────────────────────────────
+
+        private static UniversalRenderPipelineAsset EnsurePipelineAsset()
+        {
+            var rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererDataPath);
+            if (rendererData == null)
+            {
+                rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                rendererData.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(DefaultPostProcessDataPath);
+                if (rendererData.postProcessData == null)
+                    Debug.LogWarning($"[Civilight] Default PostProcessData not found at {DefaultPostProcessDataPath}; post-processing stays off.");
+                AssetDatabase.CreateAsset(rendererData, RendererDataPath);
+            }
+            else if (rendererData.postProcessData == null)
+            {
+                rendererData.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(DefaultPostProcessDataPath);
+                EditorUtility.SetDirty(rendererData);
+            }
+
+            var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
+            if (asset == null)
+            {
+                asset = UniversalRenderPipelineAsset.Create(rendererData);
+                AssetDatabase.CreateAsset(asset, PipelineAssetPath);
+            }
+
+            // Public setters.
+            asset.supportsHDR = true;
+            asset.msaaSampleCount = 4;
+            asset.supportsCameraDepthTexture = true;
+            asset.supportsCameraOpaqueTexture = true;
+            asset.shadowDistance = 40f;
+            asset.mainLightShadowmapResolution = 2048;
+
+            // Internal setters / no setter: serialized field names from URP 17 (UniversalRenderPipelineAsset.cs).
+            // Each one is guarded, so a renamed field logs a warning instead of failing the export.
+            var so = new SerializedObject(asset);
+            SetBool(so, "m_MainLightShadowsSupported", true);
+            SetBool(so, "m_SoftShadowsSupported", true);
+            SetBool(so, "m_AllowPostProcessAlphaOutput", true);
+            SetBool(so, "m_SupportsHDR", true);
+            SetBool(so, "m_RequireDepthTexture", true);
+            SetBool(so, "m_RequireOpaqueTexture", true);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var rso = new SerializedObject(rendererData);
+            // Keep the default Forward path; make sure the renderer keeps transparent shadow receiving on.
+            SetBool(rso, "m_ShadowTransparentReceive", true);
+            rso.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorUtility.SetDirty(asset);
+            EditorUtility.SetDirty(rendererData);
+            return asset;
+        }
+
+        private static void AssignPipeline(UniversalRenderPipelineAsset asset)
+        {
+            GraphicsSettings.defaultRenderPipeline = asset;
+
+            int current = QualitySettings.GetQualityLevel();
+            int levels = QualitySettings.names.Length;
+            for (int i = 0; i < levels; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = asset;
+            }
+            if (levels > 0) QualitySettings.SetQualityLevel(Mathf.Clamp(current, 0, levels - 1), false);
+        }
+
+        // ───────────────────────────── Player settings ─────────────────────────────
+
+        private static void EnsurePlayerSettings()
+        {
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.preserveFramebufferAlpha = true;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+        }
+
+        // ───────────────────────────── Materials ─────────────────────────────
+
+        private static List<Shader> EnsureMaterials()
+        {
+            var shaders = new List<Shader>();
+            foreach (var kv in Materials)
+            {
+                var shader = Shader.Find(kv.Value);
+                if (shader == null)
+                {
+                    Debug.LogError($"[Civilight] Shader '{kv.Value}' not found (compile error?). Material {kv.Key} not created.");
+                    continue;
+                }
+                shaders.Add(shader);
+
+                var path = $"{MaterialsDir}/{kv.Key}.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null)
+                {
+                    mat = new Material(shader) { name = kv.Key };
+                    AssetDatabase.CreateAsset(mat, path);
+                }
+                else if (mat.shader != shader)
+                {
+                    mat.shader = shader;
+                    EditorUtility.SetDirty(mat);
+                }
+                // Keep the GPU-instancing variant compiled for the shaders that declare it.
+                if (kv.Key != "Backdrop" && !mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                    EditorUtility.SetDirty(mat);
+                }
+            }
+            return shaders;
+        }
+
+        /// <summary>Second safety net: the Civilight shaders in Graphics Settings › Always Included Shaders.</summary>
+        private static void EnsureAlwaysIncluded(List<Shader> shaders)
+        {
+            try
+            {
+                var gs = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>("ProjectSettings/GraphicsSettings.asset");
+                if (gs == null)
+                {
+                    Debug.LogWarning("[Civilight] ProjectSettings/GraphicsSettings.asset not loadable; skipped Always Included Shaders.");
+                    return;
+                }
+                var so = new SerializedObject(gs);
+                var arr = so.FindProperty("m_AlwaysIncludedShaders");
+                if (arr == null || !arr.isArray)
+                {
+                    Debug.LogWarning("[Civilight] m_AlwaysIncludedShaders not found; skipped Always Included Shaders.");
+                    return;
+                }
+                foreach (var shader in shaders)
+                {
+                    bool present = false;
+                    for (int i = 0; i < arr.arraySize; i++)
+                    {
+                        if (arr.GetArrayElementAtIndex(i).objectReferenceValue == shader) { present = true; break; }
+                    }
+                    if (present) continue;
+                    int idx = arr.arraySize;
+                    arr.InsertArrayElementAtIndex(idx);
+                    arr.GetArrayElementAtIndex(idx).objectReferenceValue = shader;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Civilight] Always Included Shaders update failed: {ex.Message}");
+            }
+        }
+
+        // ───────────────────────────── Helpers ─────────────────────────────
+
+        private static void SetBool(SerializedObject so, string property, bool value)
+        {
+            var p = so.FindProperty(property);
+            if (p == null || p.propertyType != SerializedPropertyType.Boolean)
+            {
+                Debug.LogWarning($"[Civilight] {so.targetObject.GetType().Name}.{property} not found as a bool; left unchanged.");
+                return;
+            }
+            p.boolValue = value;
+        }
+
+        private static void EnsureFolder(string assetPath)
+        {
+            if (AssetDatabase.IsValidFolder(assetPath)) return;
+            var parent = Path.GetDirectoryName(assetPath)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(parent) && !AssetDatabase.IsValidFolder(parent)) EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(assetPath));
+        }
+    }
+}
+#endif
