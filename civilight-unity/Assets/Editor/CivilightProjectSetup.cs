@@ -191,6 +191,17 @@ namespace Civilight.Unity.Editor
                     Debug.LogWarning("[Civilight] m_AlwaysIncludedShaders not found; skipped Always Included Shaders.");
                     return;
                 }
+                // URP Lit (and other big URP shaders) must never be Always Included: every variant is then
+                // compiled into the player (9.4M variants for Lit) and the build fails. Drop any that got in.
+                for (int i = arr.arraySize - 1; i >= 0; i--)
+                {
+                    var s = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
+                    if (s == null || shaders.Contains(s)) continue;
+                    if (!s.name.StartsWith("Universal Render Pipeline/") && !s.name.StartsWith("Shader Graphs/")) continue;
+                    Debug.Log($"[Civilight] Removing '{s.name}' from Always Included Shaders.");
+                    arr.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                    arr.DeleteArrayElementAtIndex(i);
+                }
                 foreach (var shader in shaders)
                 {
                     bool present = false;
