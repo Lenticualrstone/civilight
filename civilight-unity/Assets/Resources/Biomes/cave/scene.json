@@ -876,7 +876,7 @@
   "hiddenItems": 0,
   "sidecar": {
     "file": "cave.data.bin",
-    "bytes": 1072,
+    "bytes": 26811312,
     "entries": [
       {
         "name": "crystal-cave",
@@ -891,13 +891,129 @@
         "label": "crystal-cave",
         "offset": 0,
         "byteLength": 1072
+      },
+      {
+        "name": "cave-rock-v",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 205421,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 60,
+        "label": "cave-rock-v",
+        "offset": 1072,
+        "byteLength": 12325260
+      },
+      {
+        "name": "cave-rock-i",
+        "kind": "data",
+        "elementType": "uint32",
+        "format": "",
+        "width": 1202874,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cave-rock-i",
+        "offset": 12326336,
+        "byteLength": 4811496
+      },
+      {
+        "name": "cave-field",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 133,
+        "height": 133,
+        "depth": 133,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cave-field",
+        "offset": 17137840,
+        "byteLength": 9410548
+      },
+      {
+        "name": "cave-floor",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 256,
+        "height": 256,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cave-floor",
+        "offset": 26548400,
+        "byteLength": 262144
+      },
+      {
+        "name": "cave-pools",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 4,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 20,
+        "label": "cave-pools",
+        "offset": 26810544,
+        "byteLength": 80
+      },
+      {
+        "name": "cave-picks",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 18,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 36,
+        "label": "cave-picks",
+        "offset": 26810624,
+        "byteLength": 648
+      },
+      {
+        "name": "cave-grid",
+        "kind": "data",
+        "elementType": "float32",
+        "format": "",
+        "width": 0,
+        "height": 0,
+        "depth": 0,
+        "bytesPerPixel": 0,
+        "stride": 0,
+        "label": "cave-grid",
+        "offset": 26811280,
+        "byteLength": 32
       }
     ],
     "skipped": []
   },
   "adapter": {
-    "used": false,
-    "meta": {}
+    "used": true,
+    "meta": {
+      "seed": 11,
+      "base": 0.012,
+      "rockVertices": 205421,
+      "rockIndices": 1202874,
+      "rockStride": 15,
+      "fieldNX": 133,
+      "fieldH": 0.01796875,
+      "fieldOrigin": [
+        -1.1859374999999999,
+        -0.0359375,
+        -1.1859374999999999
+      ],
+      "floorN": 256,
+      "pools": 4,
+      "picks": 18,
+      "drips": 6,
+      "segs": 16
+    }
   },
   "stats": {
     "nodes": 5,
@@ -911,6 +1027,6 @@
       "custom": 4
     },
     "glbBytes": 14675308,
-    "sidecarBytes": 1072
+    "sidecarBytes": 26811312
   }
 }
