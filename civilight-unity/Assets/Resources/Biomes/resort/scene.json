@@ -407,14 +407,14 @@
     ]
   },
   "animated": [
-    "anim:16",
-    "anim:17",
-    "anim:19",
-    "anim:20",
-    "anim:22",
-    "anim:23",
-    "anim:25",
-    "anim:26"
+    "anim:palm:0:crown",
+    "anim:palm:0:hub",
+    "anim:palm:1:crown",
+    "anim:palm:1:hub",
+    "anim:palm:2:crown",
+    "anim:palm:2:hub",
+    "anim:palm:3:crown",
+    "anim:palm:3:hub"
   ],
   "nodeIndex": [
     {
@@ -498,12 +498,12 @@
       "itemIndex": 15
     },
     {
-      "name": "anim:16",
+      "name": "anim:palm:0:crown",
       "role": "anim",
       "itemIndex": 16
     },
     {
-      "name": "anim:17",
+      "name": "anim:palm:0:hub",
       "role": "anim",
       "itemIndex": 17
     },
@@ -513,12 +513,12 @@
       "itemIndex": 18
     },
     {
-      "name": "anim:19",
+      "name": "anim:palm:1:crown",
       "role": "anim",
       "itemIndex": 19
     },
     {
-      "name": "anim:20",
+      "name": "anim:palm:1:hub",
       "role": "anim",
       "itemIndex": 20
     },
@@ -528,12 +528,12 @@
       "itemIndex": 21
     },
     {
-      "name": "anim:22",
+      "name": "anim:palm:2:crown",
       "role": "anim",
       "itemIndex": 22
     },
     {
-      "name": "anim:23",
+      "name": "anim:palm:2:hub",
       "role": "anim",
       "itemIndex": 23
     },
@@ -543,26 +543,26 @@
       "itemIndex": 24
     },
     {
-      "name": "anim:25",
+      "name": "anim:palm:3:crown",
       "role": "anim",
       "itemIndex": 25
     },
     {
-      "name": "anim:26",
+      "name": "anim:palm:3:hub",
       "role": "anim",
       "itemIndex": 26
     }
   ],
   "animatedDetail": {
     "moved": [
-      "anim:16",
-      "anim:17",
-      "anim:19",
-      "anim:20",
-      "anim:22",
-      "anim:23",
-      "anim:25",
-      "anim:26"
+      "anim:palm:0:crown",
+      "anim:palm:0:hub",
+      "anim:palm:1:crown",
+      "anim:palm:1:hub",
+      "anim:palm:2:crown",
+      "anim:palm:2:hub",
+      "anim:palm:3:crown",
+      "anim:palm:3:hub"
     ],
     "materials": [],
     "lights": [],
@@ -624,8 +624,14 @@
     "skipped": []
   },
   "adapter": {
-    "used": false,
-    "meta": {}
+    "used": true,
+    "meta": {
+      "palmParts": [
+        "crown",
+        "hub"
+      ],
+      "palmCount": 4
+    }
   },
   "stats": {
     "nodes": 28,
@@ -640,7 +646,7 @@
       "anim": 8,
       "custom": 1
     },
-    "glbBytes": 5270236,
+    "glbBytes": 5270380,
     "sidecarBytes": 144
   }
 }
