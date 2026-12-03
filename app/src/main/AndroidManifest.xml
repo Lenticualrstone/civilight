@@ -25,14 +25,6 @@
         tools:remove="android:extractNativeLibs"
         tools:replace="android:theme">
 
-        <!-- (0.10.0) Remove Unity's default launcher activity so MainActivity remains the single entry point. -->
-        <activity
-            android:name="com.unity3d.player.UnityPlayerGameActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.unity3d.player.UnityPlayerActivity"
-            tools:node="remove" />
-
         <!-- (0.8.1) Pre-download ML Kit Subject Segmentation module via Google Play Services for 1-tap character cutout -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

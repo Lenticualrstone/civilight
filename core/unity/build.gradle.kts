@@ -16,8 +16,6 @@ android {
 }
 
 dependencies {
-    // Automatically links unityLibrary-release.aar when dropped into core/unity/libs/
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
     api(project(":core:model"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

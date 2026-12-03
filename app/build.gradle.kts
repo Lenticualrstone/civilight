@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.lenticualrstone.civilight"
         minSdk = 29
         targetSdk = 37
-        versionCode = 36
-        versionName = "0.10.3"
+        versionCode = 37
+        versionName = "0.11.0"
         ndk {
             // (0.8.4) 64-bit ARM only: drops unused 32-bit armeabi-v7a (~22 MiB saved).
             abiFilters += listOf("arm64-v8a")

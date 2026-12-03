@@ -10,8 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Static JNI callback target invoked by `Civilight.Unity.Bridge.AndroidBridge.SendToAndroid`.
- * Kept via `consumer-rules.pro`.
+ * Events from the 3D page (`CivBridge.post` in `assets/scene3d/host.js`), on the WebView's bridge thread.
  */
 object UnityBridgeCallback {
     private val _events = MutableSharedFlow<UnityEvent>(extraBufferCapacity = 32)
@@ -22,7 +21,7 @@ object UnityBridgeCallback {
         val parsed = parseEvent(eventName, payloadJson) ?: return
         // Replay the desired 3D state straight away (Unity's thread); commands sent before this were only kept.
         if (parsed is UnityEvent.Ready) UnityRuntimeHost.onUnityReady()
-        else if (parsed is UnityEvent.Error) UnityRuntimeHost.onUnityError(parsed.message)
+        else if (parsed is UnityEvent.Error) UnityRuntimeHost.onUnityError(parsed.message, parsed.fatal)
         _events.tryEmit(parsed)
     }
 
@@ -39,7 +38,10 @@ object UnityBridgeCallback {
                 pointerId = obj?.get("pointerId")?.jsonPrimitive?.intOrNull ?: 0,
                 consumed = obj?.get("consumed")?.jsonPrimitive?.booleanOrNull ?: false,
             )
-            "OnError" -> UnityEvent.Error(obj?.get("message")?.jsonPrimitive?.content ?: payloadJson)
+            "OnError" -> UnityEvent.Error(
+                message = obj?.get("message")?.jsonPrimitive?.content ?: payloadJson,
+                fatal = obj?.get("fatal")?.jsonPrimitive?.booleanOrNull ?: false,
+            )
             else -> null
         }
     }

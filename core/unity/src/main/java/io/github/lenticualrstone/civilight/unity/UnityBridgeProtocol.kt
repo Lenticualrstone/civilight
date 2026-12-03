@@ -122,7 +122,8 @@ sealed interface UnityEvent {
     data class SnapshotSaved(val biomeId: String, val path: String) : UnityEvent
     /** Unity's answer to a pointer `down`: true = the biome took the pointer (the camera does not orbit with it). */
     data class PointerResult(val pointerId: Int, val consumed: Boolean) : UnityEvent
-    data class Error(val message: String) : UnityEvent
+    /** [fatal]: no WebGPU or the GPU stopped; the app goes back to the 2D cards. */
+    data class Error(val message: String, val fatal: Boolean = false) : UnityEvent
 }
 
 object UnityBridgeProtocol {
