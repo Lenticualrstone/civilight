@@ -626,7 +626,7 @@ namespace Civilight.Unity.Core
             var target = stage.transform.position + new Vector3(0f, c.FocusY, 0f);
             float cp = Mathf.Cos(c.pitch);
             float sp = Mathf.Sin(c.pitch);
-            cam.transform.position = target + new Vector3(c.distance * cp * Mathf.Sin(c.yaw), c.distance * sp, c.distance * cp * Mathf.Cos(c.yaw));
+            cam.transform.position = target + new Vector3(c.distance * cp * -Mathf.Sin(c.yaw), c.distance * sp, c.distance * cp * Mathf.Cos(c.yaw));
             cam.transform.LookAt(target);
             cam.fieldOfView = c.fov > 1f ? c.fov : 30f;
 
@@ -716,7 +716,8 @@ namespace Civilight.Unity.Core
             var env = meta.environment;
             if (env.sunDir != null && env.sunDir.Length == 3)
             {
-                var dir = new Vector3(env.sunDir[0], env.sunDir[1], env.sunDir[2]);
+                // Engine space → Unity space: glTFast mirrors X, so the sun direction is mirrored the same way.
+                var dir = new Vector3(-env.sunDir[0], env.sunDir[1], env.sunDir[2]);
                 if (dir.sqrMagnitude > 1e-6f) mainSunLight.transform.rotation = Quaternion.LookRotation(-dir.normalized);
             }
             if (!string.IsNullOrEmpty(env.sunColor) && ColorUtility.TryParseHtmlString(env.sunColor, out var sunCol))

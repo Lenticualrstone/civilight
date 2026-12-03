@@ -121,7 +121,9 @@ namespace Civilight.Unity.Interaction
             float cp = Mathf.Cos(pitch);
             float sp = Mathf.Sin(pitch);
             float cy = Mathf.Cos(yaw);
-            float sy = Mathf.Sin(yaw);
+            // yaw is in the prototype's (right-handed) terms; glTFast mirrors X on import, so the Unity eye is
+            // the engine eye with x negated, i.e. sin(-yaw).
+            float sy = -Mathf.Sin(yaw);
             var offset = new Vector3(distance * cp * sy, distance * sp, distance * cp * cy);
             targetCamera.transform.position = focusTarget + offset;
             targetCamera.transform.LookAt(focusTarget);
