@@ -14,6 +14,18 @@
 <body>
 <canvas id="gl"></canvas>
 <div id="hero" hidden></div>
+<script>
+  // a failure before host.js says OnReady (a module that does not load, a syntax error) must not leave the app
+  // waiting forever: report it as fatal so the 2D cards return
+  (function () {
+    function fail(msg) {
+      if (window.civ) return;   // after ready, host.js reports its own errors
+      try { window.CivBridge && CivBridge.post('OnError', JSON.stringify({ message: '3D 시작 실패: ' + msg, fatal: true })); } catch (e) { }
+    }
+    window.addEventListener('error', function (e) { fail(e.message || (e.target && e.target.src) || 'error'); }, true);
+    window.addEventListener('unhandledrejection', function (e) { fail(String(e.reason && e.reason.message || e.reason)); });
+  })();
+</script>
 <script type="module" src="host.js"></script>
 </body>
 </html>

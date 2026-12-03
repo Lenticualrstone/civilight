@@ -47,7 +47,8 @@ const BIOMES = [
 const BY_ID = new Map(BIOMES.map((b) => [b.id, b]));
 const NO_PALETTE = new Set(['ruinsO', 'ruinsF', 'ruinsS', 'lab', 'cyber']);   // viewer.html: no colour sheet
 const DEFAULT_YAW = 0.62;
-const REBUILD_DELAY_MS = 450;   // a slider moving a scene option rebuilds the scene once it rests
+const REBUILD_DELAY_MS = 450;
+const MAX_SLOTS = 6;   // a slider moving a scene option rebuilds the scene once it rests
 
 // ───────────── bridge ─────────────
 function post(event, payload = {}) {
@@ -240,6 +241,8 @@ async function createMissingSlots() {
       // cleared, removed or switched biome while it was building
       if (gen !== gridGen && slots.get(s.dto.slotId) !== s) { freeScene(inst); continue; }
       if (slots.get(s.dto.slotId) !== s || s.dto.biomeId !== b.id) { freeScene(inst); continue; }
+      // Unity drew at most 6 cards; the engine stops at 32 viewports. Past the cap a card keeps its 2D look.
+      if ([...slots.values()].filter((x) => x.vp).length >= MAX_SLOTS) { freeScene(inst); s.failed = true; continue; }
       s.inst = inst;
       if (rebuildKey(s.tune) !== inst.built) scheduleRebuild(s); else applyLive(inst, s.tune);
       attachSlotViewport(s);
@@ -421,5 +424,10 @@ function dispatch(json) {
 }
 
 window.addEventListener('resize', () => { engine.invalidateAll(); updateFocus(); });
-window.civ = { dispatch };
+// state() is read-only, for checking on a computer (chrome://inspect) and in tests
+const state = () => ({
+  slots: [...slots.values()].map((s) => ({ id: s.dto.slotId, biome: s.dto.biomeId, built: !!s.inst, failed: !!s.failed })),
+  hero: hero ? { id: hero.id, built: !!hero.inst } : null, viewports: engine.viewports.length, stopped: !!engine._stop,
+});
+window.civ = { dispatch, state };
 post('OnReady', { version: 'webview-0.11.0' });
