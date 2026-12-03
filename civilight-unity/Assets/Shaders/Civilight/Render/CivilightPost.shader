@@ -20,7 +20,7 @@ Shader "Hidden/Civilight/Post"
 
         TEXTURE2D(_CivSrc);
         TEXTURE2D(_CivBloom);
-        SAMPLER(sampler_LinearClamp);
+        // sampler_LinearClamp comes from URP Core.hlsl (GlobalSamplers.hlsl) in Unity 6; redeclaring it fails.
 
         float4 _CivTexel;      // xy texel size of _CivSrc, w upsample radius
         float4 _CivBloomPrm;   // threshold, knee
