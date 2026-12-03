@@ -30,20 +30,12 @@ jobs:
             _proto3d/design/3d-prototype \
             civilight-unity/Assets/StreamingAssets/Biomes
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: civilight-unity/Library
-          key: unity-library-${{ hashFiles('civilight-unity/Packages/manifest.json', 'civilight-unity/ProjectSettings/ProjectVersion.txt') }}
-          restore-keys: unity-library-
-
       - name: Export Unity Android Library (GameCI)
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          CIVILIGHT_UNITY_EXPORT_DIR: ${{ github.workspace }}/unity-export
         with:
           unityVersion: 6000.0.32f1
           projectPath: civilight-unity
@@ -51,24 +43,22 @@ jobs:
           versioning: None
           buildMethod: Civilight.Unity.Editor.CivilightAndroidExporter.ExportAndroidLibrary
 
-      - name: Setup Java 17 for Unity 6 Gradle
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      
-      - name: Setup Gradle 8.7 for Unity 6 export
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Assemble unityLibrary-release.aar
-        working-directory: civilight-unity/build/android-library
+      - name: Assemble unityLibrary-release.aar inside Unity Docker
         run: |
-          sudo chown -R $(id -u):$(id -g) .
-          sed -i "s|/opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/NDK|${ANDROID_NDK_LATEST_HOME}|g" unityLibrary/build.gradle
-          sed -i "/include ':launcher'/d" settings.gradle
-          gradle :unityLibrary:assembleRelease --no-daemon
+          docker run --rm \
+            -v "${{ github.workspace }}/civilight-unity/build/android-library:/project" \
+            -w /project \
+            unityci/editor:ubuntu-6000.0.32f1-android-3 \
+            bash -c '
+              set -e
+              sed -i "/include \x27:launcher\x27/d" settings.gradle
+              export JAVA_HOME=/opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK
+              export ANDROID_HOME=/opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/SDK
+              export ANDROID_SDK_ROOT="$ANDROID_HOME"
+              export PATH="$JAVA_HOME/bin:$PATH"
+              GRADLE_JAR=$(find /opt/unity/Editor/Data/PlaybackEngines/AndroidPlayer/Tools/gradle/lib -name "gradle-launcher-*.jar" | head -n 1)
+              java -Xmx4g -classpath "$GRADLE_JAR" org.gradle.launcher.GradleMain :unityLibrary:assembleRelease --no-daemon
+            '
 
       - name: Upload unityLibrary-release.aar artifact
         uses: actions/upload-artifact@v4
