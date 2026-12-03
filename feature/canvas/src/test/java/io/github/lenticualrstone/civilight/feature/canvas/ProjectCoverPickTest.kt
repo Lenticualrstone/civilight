@@ -179,6 +179,22 @@ class ProjectCoverPickTest {
     }
 
     @Test
+    fun `a 3D block keeps its 고급 tune on the image row, and only there`() {
+        val tune = io.github.lenticualrstone.civilight.model.project.BiomeTune(params = mapOf("glass" to 0.4), sky = "#112233")
+        val tuned = ImageEdits.placeBiome3d(g, cover, "basalt", CanvasFx.ctx(), tune)
+        assertEquals(tune, ImageEdits.use(tuned, cover)!!.tune)
+        assertEquals("basalt", ImageEdits.use(tuned, cover)!!.biomeId)
+        // The same block again with another tune changes the row; an empty tune is stored as no field.
+        val retuned = ImageEdits.placeBiome3d(tuned, cover, "basalt", CanvasFx.ctx(), tune.copy(sky = null))
+        assertEquals(tune.copy(sky = null), ImageEdits.use(retuned, cover)!!.tune)
+        val plain = ImageEdits.placeBiome3d(tuned, cover, "basalt", CanvasFx.ctx(), io.github.lenticualrstone.civilight.model.project.BiomeTune())
+        assertNull(ImageEdits.use(plain, cover)!!.tune)
+        // Another write of the same image keeps it; another image drops it.
+        assertEquals(tune, ImageEdits.use(ImageEdits.setHolo(tuned, cover, true, CanvasFx.ctx()), cover)!!.tune)
+        assertNull(ImageEdits.use(ImageEdits.placePreset(tuned, cover, "nebula", holo = false, CanvasFx.ctx()), cover)!!.tune)
+    }
+
+    @Test
     fun `CV-10 고르기 on P1 hands its crops and holo to the crop editor and writes nothing`() {
         assertEquals(PickAction.FromGallery("P1"), ImagePickModel.action("gallery:P1"))
         val pick = ImagePickModel.galleryPick(p1) as GalleryPick.Original

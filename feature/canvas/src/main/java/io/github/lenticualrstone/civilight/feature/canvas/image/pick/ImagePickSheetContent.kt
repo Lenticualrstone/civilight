@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +50,14 @@ import io.github.lenticualrstone.civilight.designsystem.icon.IconId
 import io.github.lenticualrstone.civilight.designsystem.theme.CivilightTheme
 import io.github.lenticualrstone.civilight.designsystem.theme.ContentSwap
 import io.github.lenticualrstone.civilight.designsystem.theme.FoldReveal
+import io.github.lenticualrstone.civilight.designsystem.theme.FoldRevealValue
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
+import io.github.lenticualrstone.civilight.unity.BiomeCatalog
+import io.github.lenticualrstone.civilight.unity.BiomeTuneManifest
+import io.github.lenticualrstone.civilight.unity.BiomeTunes
+import io.github.lenticualrstone.civilight.unity.UnityBridgeProtocol
+import io.github.lenticualrstone.civilight.unity.UnityRuntimeHost
+import io.github.lenticualrstone.civilight.unity.UnityTargets
 import io.github.lenticualrstone.civilight.feature.canvas.common.CanvasWrites
 import io.github.lenticualrstone.civilight.feature.canvas.common.canvasEditContext
 import io.github.lenticualrstone.civilight.feature.canvas.image.ImageEdits
@@ -108,6 +118,31 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
     val bounds = remember { mutableStateMapOf<String, Rect>() }
     val thumbs = remember { mutableStateMapOf<String, ImageBitmap>() }
     val context = LocalContext.current
+
+    // `고급` (docs/spec/biome-tune.md): the options of the selected 3D block. Edits stay in the sheet, by tile, until
+    // `고르기` writes them with the choice; a tile starts from the stored tune only when it is the slot's current image.
+    val tuneManifest = remember { BiomeTuneManifest.load(context) }
+    var tuneOpen by rememberSaveable { mutableStateOf(false) }
+    var tuneEdits by rememberSaveable(stateSaver = TuneEditsSaver) { mutableStateOf(emptyMap<String, BiomeTune>()) }
+    val selectedBiomeId = selected?.takeIf { it.startsWith(ImageEdits.BIOME3D_PREFIX) }?.removePrefix(ImageEdits.BIOME3D_PREFIX)
+    val tuneSpec = selectedBiomeId?.let(tuneManifest::get)
+    fun tuneOf(source: String?): BiomeTune {
+        val biomeId = source?.takeIf { it.startsWith(ImageEdits.BIOME3D_PREFIX) }?.removePrefix(ImageEdits.BIOME3D_PREFIX)
+        val raw = source?.let { tuneEdits[it] } ?: view.current?.takeIf { it.source == source }?.tune ?: BiomeTune()
+        return BiomeTunes.fit(raw, biomeId?.let(tuneManifest::get))
+    }
+    val tune = tuneOf(selected)
+    // Live look while the sliders move: only the library shelf draws a picked block live (the cover's card), and
+    // only while the selected tile is the block that card shows now.
+    val liveTarget = if (ImagePickModel.isCover(owner)) UnityTargets.shelf(owner.key) else null
+    if (liveTarget != null) {
+        val live = tuneSpec != null && selected == view.current?.source && tuneEdits.containsKey(selected)
+        LaunchedEffect(liveTarget, live, tune) {
+            if (live) UnityRuntimeHost.setTune(liveTarget, tune) else UnityRuntimeHost.endTune(liveTarget)
+        }
+        // Closed without `고르기`: the card goes back to its stored tune.
+        DisposableEffect(liveTarget) { onDispose { UnityRuntimeHost.endTune(liveTarget) } }
+    }
 
     fun sayReadOnly() = deps.toasts.show(ImageCopy.READ_ONLY, actionLabel = null)
 
@@ -252,6 +287,18 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+    // `고급` takes the holo row's place on the `3D 블록` tab, for a selected block the manifest lists.
+    FoldRevealValue(tuneSpec.takeIf { view.tabKinds.getOrNull(tab) == PickTab.BIOME_3D }) { spec ->
+        BiomeTuneSection(
+            spec = spec,
+            tune = tune,
+            open = tuneOpen,
+            onToggle = { tuneOpen = !tuneOpen },
+            onChange = { next -> selected?.let { source -> tuneEdits = tuneEdits + (source to next) } },
+            skyDefaultHex = BiomeCatalog.find(selectedBiomeId)?.let { UnityBridgeProtocol.hexOf(it.skyTopHex) },
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
     SheetActions {
         CivilightButton(
             ImageCopy.BTN_PHOTO,
@@ -274,7 +321,7 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
                     is PickAction.PlacePreset -> if (readOnly) sayReadOnly() else vm.placePreset(owner, action.presetId, holo) { r ->
                         if (r == EditResult.READ_ONLY) sayReadOnly() else closeSheet()
                     }
-                    is PickAction.PlaceBiome3d -> if (readOnly) sayReadOnly() else vm.placeBiome3d(owner, action.biomeId) { r ->
+                    is PickAction.PlaceBiome3d -> if (readOnly) sayReadOnly() else vm.placeBiome3d(owner, action.biomeId, tuneOf(selected).orNull()) { r ->
                         if (r == EditResult.READ_ONLY) sayReadOnly() else closeSheet()
                     }
                     is PickAction.Crop -> if (readOnly) sayReadOnly() else toCrop(action.blobHash, bounds[action.blobHash], thumbs[action.blobHash])

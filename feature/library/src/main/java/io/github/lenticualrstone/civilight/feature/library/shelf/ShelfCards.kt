@@ -23,6 +23,8 @@ data class ProjectCardUi(
     val hiddenOpen: Boolean,
     /** (0.10.0) Optional 32-biome Unity URP landscape block key; null = standard 2D cover. */
     val biomeId: String? = null,
+    /** (0.10.1) The cover's `고급` options, when the cover row is this 3D block (`docs/spec/biome-tune.md`). */
+    val biomeTune: io.github.lenticualrstone.civilight.model.project.BiomeTune? = null,
 )
 
 /** One card of the card view's project row (LIB-04). */
@@ -101,6 +103,10 @@ object ShelfCards {
 
     fun card(row: ProjectRowUi, doc: ProjectDoc?, hiddenOpen: Boolean, fileExists: (String) -> Boolean = { true }): ProjectCardUi {
         val cover = cover(doc, row.title, fileExists)
-        return ProjectCardUi(row, chip(row.writing, cover.holo), cover, hiddenOpen, biomeId = doc?.project?.biome3d?.biomeKey)
+        val biomeId = doc?.project?.biome3d?.biomeKey
+        // The tune lives on the picked image (the cover row), and counts only while that row is this block.
+        val tune = if (doc == null || biomeId == null) null else io.github.lenticualrstone.civilight.domain.library.newproject.CoverSummary.use(doc)
+            ?.takeIf { it.biomeId == biomeId }?.tune
+        return ProjectCardUi(row, chip(row.writing, cover.holo), cover, hiddenOpen, biomeId = biomeId, biomeTune = tune)
     }
 }

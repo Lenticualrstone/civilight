@@ -122,6 +122,25 @@ class ProjectCoverTest {
     }
 
     @Test
+    fun `a 3D block's 고급 tune survives the civilight file, and an untuned row is written as before`() {
+        val tune = io.github.lenticualrstone.civilight.model.project.BiomeTune(
+            params = mapOf("swell" to 0.0003, "pier" to 0.0), water = "#1A4F6B", sky = "#112233",
+        )
+        val tuned = cover(glass, ImageUse.BIOME3D_PREFIX + "coast").copy(tune = tune)
+        val once = Fixtures.open(Fixtures.export(withCover(glass, tuned))).doc
+        assertEquals(tune, CoverSummary.use(once)!!.tune)
+        assertEquals("coast", CoverSummary.use(once)!!.biomeId)
+        val twice = Fixtures.open(Fixtures.export(once)).doc
+        assertEquals(CoverSummary.use(once), CoverSummary.use(twice))
+
+        val json = io.github.lenticualrstone.civilight.model.json.CivilightJson
+        val plain = cover(glass, ImageUse.BIOME3D_PREFIX + "coast")
+        assertFalse(json.encode(ImageUse.serializer(), plain).contains("tune"))
+        assertNull(CoverSummary.use(Fixtures.open(Fixtures.export(withCover(glass, plain))).doc)!!.tune)
+        assertTrue(json.encode(ImageUse.serializer(), tuned).contains("\"tune\":{\"params\":{\"swell\":3.0E-4,\"pier\":0.0},\"water\":\"#1A4F6B\",\"sky\":\"#112233\"}"))
+    }
+
+    @Test
     fun `CV-29 a row with an unknown slot is kept and written back unchanged`() {
         val odd = ImageUse(
             key = Fixtures.keys(91)(), ownerKind = ImageOwnerKind.PROJECT.open(), ownerKey = glass.key,

@@ -12,6 +12,7 @@ import io.github.lenticualrstone.civilight.model.asset.ImageUse
 import io.github.lenticualrstone.civilight.model.asset.Ratio
 import io.github.lenticualrstone.civilight.model.doc.ProjectDoc
 import io.github.lenticualrstone.civilight.model.open
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import io.github.lenticualrstone.civilight.model.serialName
 
 /** The place an image goes: an owner's slot (unique per owner kind, owner and slot). */
@@ -37,11 +38,14 @@ object ImageEdits {
     fun placePreset(doc: ProjectDoc, owner: ImageOwner, presetId: String, holo: Boolean, ctx: EditContext): ProjectDoc =
         syncBiome3d(put(doc, owner, ImageUse.PRESET_PREFIX + presetId, emptyMap(), holo, ctx), owner, null, ctx)
 
-    /** (0.10.0) Sets [owner]'s slot to a 32-biome Unity URP 3D landscape block (`biome3d:<id>`). */
-    fun placeBiome3d(doc: ProjectDoc, owner: ImageOwner, biomeId: String, ctx: EditContext): ProjectDoc =
-        syncBiome3d(put(doc, owner, BIOME3D_PREFIX + biomeId, emptyMap(), false, ctx), owner, biomeId, ctx)
+    /**
+     * (0.10.0) Sets [owner]'s slot to a 32-biome Unity URP 3D landscape block (`biome3d:<id>`) with its `고급`
+     * options [tune] (0.10.1, `docs/spec/biome-tune.md`); an empty tune is stored as no field.
+     */
+    fun placeBiome3d(doc: ProjectDoc, owner: ImageOwner, biomeId: String, ctx: EditContext, tune: BiomeTune? = null): ProjectDoc =
+        syncBiome3d(put(doc, owner, BIOME3D_PREFIX + biomeId, emptyMap(), false, ctx, tune), owner, biomeId, ctx)
 
-    const val BIOME3D_PREFIX = "biome3d:"
+    const val BIOME3D_PREFIX = ImageUse.BIOME3D_PREFIX
 
     /**
      * Sets [owner]'s slot to the original [hash] with [crops]. Re-cropping the same original keeps the
@@ -104,10 +108,19 @@ object ImageEdits {
     /** The holo flag of the slot's image; always false where holo is not allowed (T-CNV-34). */
     fun setHolo(doc: ProjectDoc, owner: ImageOwner, holo: Boolean, ctx: EditContext): ProjectDoc {
         val old = use(doc, owner) ?: return doc
-        return put(doc, owner, old.source, old.crops, holo, ctx)
+        return put(doc, owner, old.source, old.crops, holo, ctx, old.tune)
     }
 
-    private fun put(doc: ProjectDoc, owner: ImageOwner, source: String, crops: Map<String, Crop>, holo: Boolean, ctx: EditContext): ProjectDoc {
+    /** [tune] belongs to a 3D block source only; every other source is written without one. */
+    private fun put(
+        doc: ProjectDoc,
+        owner: ImageOwner,
+        source: String,
+        crops: Map<String, Crop>,
+        holo: Boolean,
+        ctx: EditContext,
+        tune: BiomeTune? = null,
+    ): ProjectDoc {
         val old = use(doc, owner)
         val use = ImageUse(
             key = old?.key ?: ctx.newKey(),
@@ -120,6 +133,7 @@ object ImageEdits {
             updatedAt = ctx.now,
             updatedBy = ctx.device,
             ext = old?.ext,
+            tune = tune?.orNull()?.takeIf { source.startsWith(BIOME3D_PREFIX) },
         )
         val others = doc.assets.imageUses.filterNot(owner::matches)
         val at = doc.assets.imageUses.indexOfFirst(owner::matches)

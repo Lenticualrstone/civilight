@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import kotlin.math.abs
 
 /**
@@ -87,16 +88,20 @@ fun UnityViewportOverlay(
 fun UnityHeroBlock(
     biomeId: String,
     modifier: Modifier = Modifier,
+    /** The stored `고급` options of the image shown (`docs/spec/biome-tune.md`). */
+    tune: BiomeTune? = null,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
     val unityReady by UnityRuntimeHost.ready.collectAsState()
     val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
 
     DisposableEffect(biomeId) {
-        UnityRuntimeHost.showHero(biomeId)
+        UnityRuntimeHost.showHero(biomeId, tune)
         // Only the hero goes: a library grid composed meanwhile (navigation transition) keeps its slots.
         onDispose { UnityRuntimeHost.clearHero(biomeId) }
     }
+    // A tune saved while the hero is up is applied live (same scene, no reload).
+    LaunchedEffect(biomeId, tune) { UnityRuntimeHost.showHero(biomeId, tune) }
 
     // Device tilt is registered only while a hero is shown (and only if the hero uses it, see UnityDeviceTilt).
     val context = LocalContext.current
@@ -169,6 +174,8 @@ fun UnityGridBlockSlot(
     biomeId: String,
     alpha: Float = 1f,
     modifier: Modifier = Modifier,
+    /** The stored `고급` options of the image shown (`docs/spec/biome-tune.md`). */
+    tune: BiomeTune? = null,
 ) {
     val availability by UnityRuntimeHost.availability.collectAsState()
     val unityReady by UnityRuntimeHost.ready.collectAsState()
@@ -181,7 +188,7 @@ fun UnityGridBlockSlot(
         if (!live || coords == null || !coords.isAttached) return
         val rootW = rootView.width.toFloat()
         val rootH = rootView.height.toFloat()
-        val dto = UnityGridGeometry.slotFor(coords, rootW, rootH, slotId, biomeId, alpha)
+        val dto = UnityGridGeometry.slotFor(coords, rootW, rootH, slotId, biomeId, alpha, tune)
         if (dto == null) {
             UnityRuntimeHost.removeGridSlot(slotId)
         } else {
@@ -192,7 +199,7 @@ fun UnityGridBlockSlot(
     DisposableEffect(slotId) {
         onDispose { UnityRuntimeHost.removeGridSlot(slotId) }
     }
-    // alpha (and biome) changes do not move the layout, so onGloballyPositioned would not report them.
+    // alpha (and biome or tune) changes do not move the layout, so onGloballyPositioned would not report them.
     SideEffect { report(lastCoords[0]) }
 
     Box(
@@ -217,6 +224,7 @@ internal object UnityGridGeometry {
         slotId: String,
         biomeId: String,
         alpha: Float,
+        tune: BiomeTune? = null,
     ): GridSlotDto? {
         val w = coords.size.width.toFloat()
         val h = coords.size.height.toFloat()
@@ -233,6 +241,7 @@ internal object UnityGridGeometry {
             slotId = slotId,
             biomeId = biomeId,
             alpha = alpha,
+            tune = tune,
         )
     }
 }
@@ -264,13 +273,15 @@ fun UnityListBlockThumbnail(
     biomeId: String,
     size: Dp = 44.dp,
     modifier: Modifier = Modifier,
+    /** The stored `고급` options of the image shown; a tuned image has its own snapshot file. */
+    tune: BiomeTune? = null,
 ) {
     val context = LocalContext.current
     val spec = remember(biomeId) { BiomeCatalog.find(biomeId) }
-    var bitmap by remember(biomeId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var bitmap by remember(biomeId, tune) { mutableStateOf<android.graphics.Bitmap?>(null) }
 
-    LaunchedEffect(biomeId) {
-        val file = UnityRuntimeHost.requestSnapshotIfMissing(context, biomeId)
+    LaunchedEffect(biomeId, tune) {
+        val file = UnityRuntimeHost.requestSnapshotIfMissing(context, biomeId, tune = tune)
         if (file.exists()) {
             bitmap = BitmapFactory.decodeFile(file.absolutePath)
         }

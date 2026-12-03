@@ -1,5 +1,6 @@
 package io.github.lenticualrstone.civilight.unity
 
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,10 +22,12 @@ data class GridSlotDto(
     val w: Float,
     val h: Float,
     val alpha: Float = 1f,
+    /** The picked image's `고급` options (`docs/spec/biome-tune.md`); left out when nothing is changed. */
+    val tune: BiomeTune? = null,
 ) {
-    /** Same slot, same biome and every edge within [tolerance] (viewport fraction) and alpha within 0.01. */
+    /** Same slot, same biome, same tune and every edge within [tolerance] (viewport fraction) and alpha within 0.01. */
     fun sameAs(other: GridSlotDto?, tolerance: Float): Boolean {
-        if (other == null || other.slotId != slotId || other.biomeId != biomeId) return false
+        if (other == null || other.slotId != slotId || other.biomeId != biomeId || other.tune != tune) return false
         return abs(other.x - x) <= tolerance && abs(other.y - y) <= tolerance &&
             abs(other.w - w) <= tolerance && abs(other.h - h) <= tolerance &&
             abs(other.alpha - alpha) <= 0.01f
@@ -67,6 +70,10 @@ data class BridgeCommandDto(
     val toHorizonHex: String? = null,
     val toGroundHex: String? = null,
     val t: Float? = null,
+    /** `setTune`: `"hero"` or a grid slot id. */
+    val target: String? = null,
+    /** `setHero`, `setTune`, `requestSnapshot`: the tune value of `docs/spec/biome-tune.md`. */
+    val tune: BiomeTune? = null,
 )
 
 /** Phase of one raw pointer event streamed to Unity ([PointerCommandDto.pointerKind] wire value). */
@@ -128,8 +135,16 @@ object UnityBridgeProtocol {
         explicitNulls = false
     }
 
-    fun setHero(biomeId: String): String =
-        json.encodeToString(BridgeCommandDto(type = "setHero", biomeId = biomeId))
+    /** [tune] is left out when it changes nothing. */
+    fun setHero(biomeId: String, tune: BiomeTune? = null): String =
+        json.encodeToString(BridgeCommandDto(type = "setHero", biomeId = biomeId, tune = tune?.orNull()))
+
+    /**
+     * Applies [tune] to what [target] (`"hero"` or a grid slot id) shows, live and without reloading the scene.
+     * The tune is always written, so an empty one (`{"params":{}}`) puts the prototype look back.
+     */
+    fun setTune(target: String, tune: BiomeTune?): String =
+        json.encodeToString(BridgeCommandDto(type = "setTune", target = target, tune = tune ?: BiomeTune()))
 
     fun clearHero(): String =
         json.encodeToString(BridgeCommandDto(type = "clearHero"))
@@ -172,9 +187,9 @@ object UnityBridgeProtocol {
     fun setGridSlots(slots: List<GridSlotDto>): String =
         json.encodeToString(BridgeCommandDto(type = "setGridSlots", slots = slots))
 
-    fun requestSnapshot(biomeId: String, outputPath: String, size: Int = 256): String =
+    fun requestSnapshot(biomeId: String, outputPath: String, size: Int = 256, tune: BiomeTune? = null): String =
         json.encodeToString(
-            BridgeCommandDto(type = "requestSnapshot", biomeId = biomeId, outputPath = outputPath, size = size),
+            BridgeCommandDto(type = "requestSnapshot", biomeId = biomeId, outputPath = outputPath, size = size, tune = tune?.orNull()),
         )
 
     fun pointer(
@@ -222,6 +237,7 @@ object UnityBridgeProtocol {
         slotId: String,
         biomeId: String,
         alpha: Float = 1f,
+        tune: BiomeTune? = null,
     ): GridSlotDto? {
         if (rootWidthPx <= 1f || rootHeightPx <= 1f || widthPx <= 1f || heightPx <= 1f) return null
         val x = leftPx / rootWidthPx
@@ -238,6 +254,7 @@ object UnityBridgeProtocol {
             w = w,
             h = h,
             alpha = alpha.coerceIn(0f, 1f),
+            tune = tune?.orNull(),
         )
     }
 }

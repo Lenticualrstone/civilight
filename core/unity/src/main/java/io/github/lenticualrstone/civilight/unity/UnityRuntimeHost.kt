@@ -3,7 +3,10 @@ package io.github.lenticualrstone.civilight.unity
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.view.View
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +57,17 @@ object UnityRuntimeHost {
 
     /** Desired 3D state; replayed to Unity when it reports `OnReady`. */
     private val state = UnityStateController(::sendNow)
+
+    /** About 30 sends a second while a slider is dragged. */
+    private const val TUNE_INTERVAL_MS = 33L
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val tuneThrottle = TuneThrottle(
+        intervalMs = TUNE_INTERVAL_MS,
+        now = { android.os.SystemClock.uptimeMillis() },
+        schedule = { delayMs, run -> mainHandler.postDelayed(run, delayMs) },
+        sink = { target, tune -> state.previewTune(target, tune) },
+    )
 
     fun isUnityAarLinked(): Boolean = runCatching {
         Class.forName(UNITY_PLAYER_CLASS)
@@ -138,9 +152,25 @@ object UnityRuntimeHost {
         _ready.value = true
     }
 
-    fun showHero(biomeId: String) {
-        state.showHero(biomeId)
+    /** [tune] = the stored `고급` options of the image shown; a later call with another tune applies it live. */
+    fun showHero(biomeId: String, tune: BiomeTune? = null) {
+        state.showHero(biomeId, tune)
         publish()
+    }
+
+    /**
+     * Live tune while the `고급` sliders move (`{"type":"setTune",…}`): [target] is [UnityTargets.HERO] or a grid slot
+     * id. At most one send per [TUNE_INTERVAL_MS] and target, the last value always goes out. The live tune stays over
+     * the target's stored one until [endTune].
+     */
+    fun setTune(target: String, tune: BiomeTune?) {
+        tuneThrottle.offer(target, tune ?: BiomeTune())
+    }
+
+    /** The sliders are done (sheet closed): [target] shows its stored tune again. */
+    fun endTune(target: String) {
+        tuneThrottle.drop(target)
+        state.endPreview(target)
     }
 
     /** Removes the hero only; library grid slots and the backdrop are left alone. */
@@ -189,16 +219,17 @@ object UnityRuntimeHost {
         publish()
     }
 
-    fun snapshotFile(context: Context, biomeId: String): File {
+    /** `<biomeId>.png`, or `<biomeId>-<tune hash>.png` so a tuned image never shows the untuned thumbnail. */
+    fun snapshotFile(context: Context, biomeId: String, tune: BiomeTune? = null): File {
         val dir = File(context.cacheDir, "unity-biome-snapshots")
         if (!dir.exists()) dir.mkdirs()
-        return File(dir, "$biomeId.png")
+        return File(dir, BiomeTunes.snapshotName(biomeId, tune))
     }
 
-    fun requestSnapshotIfMissing(context: Context, biomeId: String, size: Int = 256): File {
-        val file = snapshotFile(context, biomeId)
+    fun requestSnapshotIfMissing(context: Context, biomeId: String, size: Int = 256, tune: BiomeTune? = null): File {
+        val file = snapshotFile(context, biomeId, tune)
         if (!file.exists() && _availability.value == UnityAvailability.LIVE) {
-            state.requestSnapshot(biomeId, file.absolutePath, size)
+            state.requestSnapshot(biomeId, file.absolutePath, size, tune)
         }
         return file
     }

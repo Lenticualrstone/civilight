@@ -72,6 +72,16 @@ object ImageCopy {
     const val BTN_PHOTO = "사진"
     const val BTN_FILE = "파일"
     const val BTN_PICK = "고르기"
+
+    // `고급` of the `3D 블록` tab (`docs/spec/biome-tune.md`); option labels come from the manifest.
+    const val TUNE = "고급"
+    const val TUNE_RESET = "기본값"
+    const val TUNE_WATER = "물 색"
+    const val TUNE_LIGHT = "빛 색"
+    const val TUNE_SKY = "하늘 색"
+    const val TUNE_BRIGHTNESS = "밝기"
+    /** A colour left as the scene's own. */
+    const val TUNE_DEFAULT = "기본"
     const val BTN_CLOSE = "닫기"
 
     // Cover mode of the picker (U-08 LIB-84 … LIB-87, 60 §7.2; `[PROPOSED]` rows there).

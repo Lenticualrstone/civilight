@@ -7,6 +7,7 @@ import io.github.lenticualrstone.civilight.model.HasExt
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.OpenEnum
 import io.github.lenticualrstone.civilight.model.Timestamp
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import io.github.lenticualrstone.civilight.model.serialName
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -52,8 +53,13 @@ data class ImageUse(
     @EncodeDefault override val updatedAt: Timestamp = 0L,
     @EncodeDefault override val updatedBy: String = "",
     override val ext: JsonObject? = null,
+    /** (0.10.1) `고급` options of a `biome3d:<id>` source; left out of the JSON when nothing is changed. */
+    val tune: BiomeTune? = null,
 ) : Entity {
     val isPreset: Boolean get() = source.startsWith(PRESET_PREFIX)
+
+    /** The biome id of a 3D block source (`biome3d:<id>`), or null. */
+    val biomeId: String? get() = if (source.startsWith(BIOME3D_PREFIX)) source.removePrefix(BIOME3D_PREFIX) else null
 
     /** The preset id, or null for a blob. */
     val presetId: String? get() = if (isPreset) source.removePrefix(PRESET_PREFIX) else null
@@ -67,6 +73,9 @@ data class ImageUse(
 
     companion object {
         const val PRESET_PREFIX = "preset:"
+
+        /** (0.10.0) Source prefix of a 3D landscape block. */
+        const val BIOME3D_PREFIX = "biome3d:"
     }
 }
 

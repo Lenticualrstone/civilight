@@ -293,10 +293,11 @@ internal fun HorizontalSwipeView(input: ShelfViewInput) {
                                 // The rect sent to Unity is measured after this card's graphicsLayer, so it already
                                 // carries cardScale; Unity does not scale again. Alpha only hides a far card.
                                 io.github.lenticualrstone.civilight.unity.UnityGridBlockSlot(
-                                    slotId = "shelf_${item.key}",
+                                    slotId = io.github.lenticualrstone.civilight.unity.UnityTargets.shelf(item.key),
                                     biomeId = projectBiomeId,
                                     alpha = cardAlpha,
                                     modifier = Modifier.fillMaxSize(),
+                                    tune = (item as? ShelfCardItem.Project)?.card?.biomeTune,
                                 )
                             }
                         }

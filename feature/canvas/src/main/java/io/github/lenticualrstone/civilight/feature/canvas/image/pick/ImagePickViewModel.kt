@@ -11,6 +11,7 @@ import io.github.lenticualrstone.civilight.feature.canvas.image.ImageOwner
 import io.github.lenticualrstone.civilight.model.Key
 import io.github.lenticualrstone.civilight.model.asset.BlobSource
 import io.github.lenticualrstone.civilight.model.asset.ImageUse
+import io.github.lenticualrstone.civilight.model.project.BiomeTune
 import io.github.lenticualrstone.civilight.store.blob.BlobStore
 import io.github.lenticualrstone.civilight.store.blob.import
 import io.github.lenticualrstone.civilight.ui.project.EditResult
@@ -42,8 +43,9 @@ class ImagePickViewModel(
     fun placePreset(owner: ImageOwner, presetId: String, holo: Boolean, then: (EditResult) -> Unit) =
         act(ImageCopy.BTN_PICK, then = then) { doc, ctx -> ImageEdits.placePreset(doc, owner, presetId, holo, ctx) }
 
-    fun placeBiome3d(owner: ImageOwner, biomeId: String, then: (EditResult) -> Unit) =
-        act(ImageCopy.BTN_PICK, then = then) { doc, ctx -> ImageEdits.placeBiome3d(doc, owner, biomeId, ctx) }
+    /** [tune] = the `고급` options chosen in the sheet; written with the choice as one undo step. */
+    fun placeBiome3d(owner: ImageOwner, biomeId: String, tune: BiomeTune?, then: (EditResult) -> Unit) =
+        act(ImageCopy.BTN_PICK, then = then) { doc, ctx -> ImageEdits.placeBiome3d(doc, owner, biomeId, ctx, tune) }
 
     /**
      * `빼기` (U-08 LIB-87): the slot's row goes, as one undo step named `빼기`; the original stays for the blob sweep.
