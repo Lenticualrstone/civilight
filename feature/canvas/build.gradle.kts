@@ -17,6 +17,7 @@ android {
 
 dependencies {
     implementation(project(":core:ui"))
+    implementation(project(":core:unity"))
     implementation(project(":domain:story"))
     implementation(project(":domain:script"))
     implementation(project(":domain:cast"))

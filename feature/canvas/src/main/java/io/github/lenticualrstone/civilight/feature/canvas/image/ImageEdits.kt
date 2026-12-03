@@ -35,7 +35,13 @@ object ImageEdits {
 
     /** Sets [owner]'s slot to the preset [presetId] (stored by name, never as a file, T-CNV-36). */
     fun placePreset(doc: ProjectDoc, owner: ImageOwner, presetId: String, holo: Boolean, ctx: EditContext): ProjectDoc =
-        put(doc, owner, ImageUse.PRESET_PREFIX + presetId, emptyMap(), holo, ctx)
+        syncBiome3d(put(doc, owner, ImageUse.PRESET_PREFIX + presetId, emptyMap(), holo, ctx), owner, null, ctx)
+
+    /** (0.10.0) Sets [owner]'s slot to a 32-biome Unity URP 3D landscape block (`biome3d:<id>`). */
+    fun placeBiome3d(doc: ProjectDoc, owner: ImageOwner, biomeId: String, ctx: EditContext): ProjectDoc =
+        syncBiome3d(put(doc, owner, BIOME3D_PREFIX + biomeId, emptyMap(), false, ctx), owner, biomeId, ctx)
+
+    const val BIOME3D_PREFIX = "biome3d:"
 
     /**
      * Sets [owner]'s slot to the original [hash] with [crops]. Re-cropping the same original keeps the
@@ -44,7 +50,7 @@ object ImageEdits {
     fun placeBlob(doc: ProjectDoc, owner: ImageOwner, hash: String, crops: Map<Ratio, Crop>, holo: Boolean, ctx: EditContext): ProjectDoc {
         val old = use(doc, owner)
         val kept = if (old?.blobHash == hash) old.crops else emptyMap()
-        return put(doc, owner, hash, kept + crops.mapKeys { it.key.serialName }, holo, ctx)
+        return syncBiome3d(put(doc, owner, hash, kept + crops.mapKeys { it.key.serialName }, holo, ctx), owner, null, ctx)
     }
 
     /**
@@ -52,10 +58,32 @@ object ImageEdits {
      * sweep finds nothing referencing it (U-08 LIB-87 `빼기`; 00 §5.3). One undo step; [ctx] is unused but
      * kept so every slot write has the same shape. No row: [doc] unchanged.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun clear(doc: ProjectDoc, owner: ImageOwner, ctx: EditContext): ProjectDoc {
-        if (doc.assets.imageUses.none(owner::matches)) return doc
-        return doc.copy(assets = doc.assets.copy(imageUses = doc.assets.imageUses.filterNot(owner::matches)))
+        val cleared = if (doc.assets.imageUses.none(owner::matches)) doc
+        else doc.copy(assets = doc.assets.copy(imageUses = doc.assets.imageUses.filterNot(owner::matches)))
+        return syncBiome3d(cleared, owner, null, ctx)
+    }
+
+    private fun syncBiome3d(doc: ProjectDoc, owner: ImageOwner, biomeId: String?, ctx: EditContext): ProjectDoc {
+        val cfg = biomeId?.let { io.github.lenticualrstone.civilight.model.project.Biome3dConfig(biomeKey = it) }
+        return when (owner.kind) {
+            ImageOwnerKind.PROJECT -> {
+                if (doc.project.biome3d?.biomeKey == biomeId) doc
+                else doc.copy(project = doc.project.copy(biome3d = cfg, updatedAt = ctx.now, updatedBy = ctx.device))
+            }
+            ImageOwnerKind.PLACE -> {
+                val places = doc.world.places
+                val idx = places.indexOfFirst { it.key == owner.key }
+                if (idx < 0 || places[idx].biome3d?.biomeKey == biomeId) doc
+                else {
+                    val updated = places.toMutableList().apply {
+                        this[idx] = this[idx].copy(biome3d = cfg, updatedAt = ctx.now, updatedBy = ctx.device)
+                    }
+                    doc.copy(world = doc.world.copy(places = updated))
+                }
+            }
+            else -> doc
+        }
     }
 
     /**

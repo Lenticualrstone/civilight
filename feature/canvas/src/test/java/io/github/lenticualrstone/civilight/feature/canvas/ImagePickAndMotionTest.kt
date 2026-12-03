@@ -31,8 +31,8 @@ class ImagePickAndMotionTest {
         val v = ImagePickModel.build(CanvasFx.s0(), cover, holoDefaultForNewImages = false)
         assertEquals("표지 이미지", v.title)
         assertEquals("잿빛 새벽의 등불 · 카드 3:4 · 목록 1:1", v.subtitle)
-        // U-08 LIB-84: the cover slot adds `갤러리` first (the example has no project gallery items).
-        assertEquals(listOf("갤러리 0", "기본 이미지 8", "내 이미지 0"), v.tabs)
+        // U-08 LIB-84: the cover slot adds `갤러리` first, and 0.10.0 adds `3D 블록` for non-character slots.
+        assertEquals(listOf("갤러리 0", "기본 이미지 8", "내 이미지 0", "3D 블록 32"), v.tabs)
         assertEquals(8, v.presets.size)
         assertTrue(v.holoVisible)
         // The example's cover is the preset 잿빛 새벽: selected on the presets tab.
@@ -46,13 +46,14 @@ class ImagePickAndMotionTest {
         var doc = ImageEdits.addBlob(CanvasFx.s0(), blob)
         doc = ImageEdits.placeBlob(doc, header, hash, emptyMap(), holo = true, ctx = CanvasFx.ctx())
         val v = ImagePickModel.build(doc, header, holoDefaultForNewImages = true)
-        assertEquals(listOf("기본 이미지 8", "내 이미지 1"), v.tabs)
+        assertEquals(listOf("기본 이미지 8", "내 이미지 1", "3D 블록 32"), v.tabs)
         assertEquals("3024 × 4032", v.mine.single().name)
         assertEquals(ImagePickModel.TAB_MINE, v.initialTab)
         assertFalse(v.holoVisible)
         assertFalse(v.initialHolo)
         assertEquals(PickAction.Crop(hash), ImagePickModel.action(hash))
         assertEquals(PickAction.PlacePreset("nebula"), ImagePickModel.action("preset:nebula"))
+        assertEquals(PickAction.PlaceBiome3d("coast"), ImagePickModel.action("biome3d:coast"))
         assertNull(ImagePickModel.action(null))
         // An original whose file was collected from this device is not offered.
         assertEquals(emptyList<Any>(), ImagePickModel.build(doc, header, true, fileExists = { false }).mine)

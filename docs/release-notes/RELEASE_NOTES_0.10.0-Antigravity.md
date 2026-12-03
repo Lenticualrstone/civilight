@@ -24,6 +24,9 @@ versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Li
   - 양옆 스와이프 시 인접 블록의 대표 분위기에 맞춰 **주변 배경 색상이 부드럽게 크로스페이드(lerp)**
   - 옆으로 밀려나는 블록이 **작아지고 흐려지며(`scale 1.0 → 0.78`, `alpha 1.0 → 0.52`), 가운데로 올수록 커지고 또렷해지는** 연출 (Unity `CivilightDirector`의 `GridSlotDto` 스케일/알파와 1:1 동기화)
   - 프로젝트 설정 › 기본 정보에 **`3D 풍경 블록`** 행 및 32종 카테고리 필터 피커 시트(`BiomePickerContent`) 연결 (실행 취소 지원, 기존 표지와 작품별 혼용 가능)
+- **공용 표지/이미지 선택기 `3D 블록` 탭 (`feature/canvas`)**:
+  - 작품 표지, 장소, 국가, 세력, 용어, 페이지 등 인물 초상을 제외한 모든 이미지 선택 시트(`ImagePickSheetContent`)에 **`3D 블록 32`** 탭 추가 (인물 초상은 기존 2탭 유지)
+  - 선택 시 `ImageUse.source = "biome3d:<id>"`로 저장되며, 작품(`Project`)·장소(`Place`)의 `biome3d` 설정과 자동 동기화 (실행 취소 지원, 2D 이미지/표지 빼기 시 자동 해제)
 - **데이터 모델 확장 (`:core:model`)**:
   - `Project` 및 `Place`에 optional `biome3d: Biome3dConfig? = null` 추가 (`minReaderVersion = "1.0"` 유지, 미지정 시 기존 파일과 바이트 호환)
 
@@ -35,8 +38,8 @@ versionCode 33. 기준: `v0.9.3-claude` (`a417079`) 위. 방향: **Unity as a Li
 ## 확인
 
 - 32종 풍경 추출 및 APK 탑재 확인: `GLB_COUNT=32`, `libunity.so` · `libil2cpp.so` (`arm64-v8a`) 포함
-- 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test`, `:feature:library:testDebugUnitTest` (229개) 통과
+- 단위 테스트: `:core:unity:testDebugUnitTest`, `:core:model:test`, `:feature:library:testDebugUnitTest` (229개), `:feature:canvas:testDebugUnitTest` (245개) 통과
 - 릴리스 빌드: `:app:assembleRelease` + `lintVitalRelease` 성공, 서명 인증서 = 릴리스 키 일치 (`CN=Civilight, O=Civilight`, SHA-256 `9fa77f5fad67016b17b555f50b0ed7c9ff94e2b9bec6e0491e9cdca726a74535`)
 - APK 크기: 440 MB (32종 무압축 `.glb` 397 MB 포함 — 후속 버전에서 온디맨드/압축으로 경량화 예정)
-- APK SHA-256: `7b632ea65d316e1139fa76511f0456822b1a8a0a4a5baba50f0ba449b5101ab8`
+- APK SHA-256: `c7547e6ef0bc5b102cefe2cf3fa649123f99c7d33a243e7fd7b0bfc509406ed0`
 - 에뮬레이터 실행 없음

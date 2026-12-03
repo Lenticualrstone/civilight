@@ -42,6 +42,9 @@ class ImagePickViewModel(
     fun placePreset(owner: ImageOwner, presetId: String, holo: Boolean, then: (EditResult) -> Unit) =
         act(ImageCopy.BTN_PICK, then = then) { doc, ctx -> ImageEdits.placePreset(doc, owner, presetId, holo, ctx) }
 
+    fun placeBiome3d(owner: ImageOwner, biomeId: String, then: (EditResult) -> Unit) =
+        act(ImageCopy.BTN_PICK, then = then) { doc, ctx -> ImageEdits.placeBiome3d(doc, owner, biomeId, ctx) }
+
     /**
      * `빼기` (U-08 LIB-87): the slot's row goes, as one undo step named `빼기`; the original stays for the blob sweep.
      * [then] also gets the removed row and its index, so the toast's `되돌리기` can put exactly that row back.

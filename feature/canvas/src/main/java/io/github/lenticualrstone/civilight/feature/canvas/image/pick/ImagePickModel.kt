@@ -36,15 +36,20 @@ data class PickTile(
     val blob: Blob?,
     val item: GalleryItem? = null,
     val chip: String? = null,
+    /** (0.10.0) Non-null for 32-biome Unity URP 3D landscape block tiles (`biome3d:<id>`). */
+    val biomeId: String? = null,
 )
 
-/** The picker's tabs. Other slots have `기본 이미지 · 내 이미지`; the cover slot adds `갤러리` first (LIB-84). */
-enum class PickTab { GALLERY, PRESETS, MINE }
+/** The picker's tabs. Non-character slots include `3D 블록`; the cover slot adds `갤러리` first (LIB-84). */
+enum class PickTab { GALLERY, BIOME_3D, PRESETS, MINE }
 
 /** What `고르기` does with the selected tile. */
 sealed interface PickAction {
     /** A preset fills the slot at once (presets are not cropped, Q-IM-03 default). */
     data class PlacePreset(val presetId: String) : PickAction
+
+    /** (0.10.0) A 3D landscape block fills the slot at once (`biome3d:<id>`). */
+    data class PlaceBiome3d(val biomeId: String) : PickAction
 
     /** An original opens the crop editor (new crop, or re-crop of the one in the slot). */
     data class Crop(val blobHash: String) : PickAction
@@ -87,12 +92,15 @@ data class ImagePickView(
     val tabKinds: List<PickTab> = listOf(PickTab.PRESETS, PickTab.MINE),
     /** `갤러리` tiles (cover slot only). */
     val gallery: List<PickTile> = emptyList(),
+    /** (0.10.0) `3D 블록` tiles (project / place / faction / nation / term / page slots). */
+    val biomes: List<PickTile> = emptyList(),
     /** The current-cover line (cover slot only). */
     val coverLine: CoverLine? = null,
 ) {
     /** The tiles of tab [index]. */
     fun tilesOf(index: Int): List<PickTile> = when (tabKinds.getOrNull(index)) {
         PickTab.GALLERY -> gallery
+        PickTab.BIOME_3D -> biomes
         PickTab.PRESETS -> presets
         PickTab.MINE, null -> mine
     }
@@ -129,18 +137,51 @@ object ImagePickModel {
         val mine = MyImages.visible(doc, locked).filter { fileExists(it.hash) }.map { b ->
             PickTile(b.hash, if (b.width != null && b.height != null) "${b.width} × ${b.height}" else "", null, b)
         }
-        val currentSource = current?.source?.takeIf { s -> presets.any { it.source == s } || mine.any { it.source == s } }
+        val allowBiome3d = owner.kind != ImageOwnerKind.CHARACTER
+        val biomes = if (allowBiome3d) {
+            io.github.lenticualrstone.civilight.unity.BiomeCatalog.all.map { b ->
+                PickTile(
+                    source = ImageEdits.BIOME3D_PREFIX + b.id,
+                    name = b.label,
+                    preset = null,
+                    blob = null,
+                    biomeId = b.id,
+                )
+            }
+        } else {
+            emptyList()
+        }
+        val currentSource = current?.source?.takeIf { s ->
+            biomes.any { it.source == s } || presets.any { it.source == s } || mine.any { it.source == s }
+        }
+        val baseTabs = buildList {
+            add(ImageCopy.tab(ImageCopy.TAB_PRESETS, presets.size))
+            add(ImageCopy.tab(ImageCopy.TAB_MINE, mine.size))
+            if (allowBiome3d) add(ImageCopy.tab("3D 블록", biomes.size))
+        }
+        val baseKinds = buildList {
+            add(PickTab.PRESETS)
+            add(PickTab.MINE)
+            if (allowBiome3d) add(PickTab.BIOME_3D)
+        }
+        val initialKind = when {
+            currentSource?.startsWith(ImageEdits.BIOME3D_PREFIX) == true && allowBiome3d -> PickTab.BIOME_3D
+            current != null && !current.isPreset && currentSource != null -> PickTab.MINE
+            else -> PickTab.PRESETS
+        }
         val base = ImagePickView(
             title = spec.pickTitle,
             subtitle = ImageCopy.pickSubtitle(ImageOwners.name(doc, owner.kind, owner.key), spec.chips),
-            tabs = listOf(ImageCopy.tab(ImageCopy.TAB_PRESETS, presets.size), ImageCopy.tab(ImageCopy.TAB_MINE, mine.size)),
+            tabs = baseTabs,
             presets = presets,
             mine = mine,
+            biomes = biomes,
             holoVisible = HoloRules.showToggle(owner.slot),
             initialHolo = HoloRules.initial(owner.slot, current, holoDefaultForNewImages),
             initialSource = currentSource,
-            initialTab = if (current != null && !current.isPreset && currentSource != null) TAB_MINE else TAB_PRESETS,
+            initialTab = baseKinds.indexOf(initialKind).coerceAtLeast(0),
             current = current,
+            tabKinds = baseKinds,
         )
         return if (isCover(owner)) coverMode(doc, base, fileExists, locked) else base
     }
@@ -165,8 +206,9 @@ object ImagePickModel {
             PickTile(GALLERY_PREFIX + item.key, item.title.ifBlank { ImageCopy.GALLERY_UNTITLED }, preset, blob, item, chip)
         }
         val galleryTile = current?.let { c -> gallery.firstOrNull { it.item?.source == c.source } }
-        val kinds = listOf(PickTab.GALLERY, PickTab.PRESETS, PickTab.MINE)
+        val kinds = listOf(PickTab.GALLERY) + base.tabKinds
         val initialKind = when {
+            current?.source?.startsWith(ImageEdits.BIOME3D_PREFIX) == true -> PickTab.BIOME_3D
             galleryTile != null -> PickTab.GALLERY
             current == null -> if (gallery.isNotEmpty()) PickTab.GALLERY else PickTab.PRESETS
             current.isPreset -> PickTab.PRESETS
@@ -177,7 +219,7 @@ object ImagePickModel {
             tabs = listOf(ImageCopy.tab(ImageCopy.TAB_GALLERY, gallery.size)) + base.tabs,
             tabKinds = kinds,
             gallery = gallery,
-            initialTab = kinds.indexOf(initialKind),
+            initialTab = kinds.indexOf(initialKind).coerceAtLeast(0),
             initialSource = galleryTile?.source ?: base.initialSource,
             coverLine = coverLine(doc, current, fileExists),
         )
@@ -187,6 +229,11 @@ object ImagePickModel {
     fun coverLine(doc: ProjectDoc, current: ImageUse?, fileExists: (String) -> Boolean = { true }): CoverLine {
         val thumb = ProjectCovers.thumb(doc, doc.project.name, fileExists)
         if (current == null) return CoverLine(ImageCopy.COVER_NONE, thumb, cropHash = null, canClear = false)
+        if (current.source.startsWith(ImageEdits.BIOME3D_PREFIX)) {
+            val id = current.source.removePrefix(ImageEdits.BIOME3D_PREFIX)
+            val label = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(id)?.label ?: id
+            return CoverLine(ImageCopy.coverNow("3D 블록 · $label"), thumb, cropHash = null, canClear = true)
+        }
         val word = CoverSummary.wordOf(doc, current, fileExists)
             ?: return CoverLine(ImageCopy.COVER_NONE, thumb, cropHash = null, canClear = true)
         return CoverLine(ImageCopy.coverNow(word), thumb, cropHash = current.blobHash, canClear = true)
@@ -196,6 +243,7 @@ object ImagePickModel {
     fun action(source: String?): PickAction? = when {
         source == null -> null
         source.startsWith(GALLERY_PREFIX) -> PickAction.FromGallery(source.removePrefix(GALLERY_PREFIX))
+        source.startsWith(ImageEdits.BIOME3D_PREFIX) -> PickAction.PlaceBiome3d(source.removePrefix(ImageEdits.BIOME3D_PREFIX))
         source.startsWith(ImageUse.PRESET_PREFIX) -> PickAction.PlacePreset(source.removePrefix(ImageUse.PRESET_PREFIX))
         else -> PickAction.Crop(source)
     }

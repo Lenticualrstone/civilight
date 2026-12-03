@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -208,6 +209,20 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
                                     sweepCount[1] = holoSweep
                                 }
                                 Box(Modifier.matchParentSize().holoSurface(foilOn, sweepTrigger = sweepCount[0], consumeDrag = false)) {
+                                    tile.biomeId?.let { biomeId ->
+                                        val spec = io.github.lenticualrstone.civilight.unity.BiomeCatalog.find(biomeId)
+                                        val accent = androidx.compose.ui.graphics.Color(spec?.accentHex ?: 0xFF2E86AB)
+                                        val horizon = androidx.compose.ui.graphics.Color(spec?.horizonHex ?: 0xFF0E1B2A)
+                                        Box(
+                                            Modifier
+                                                .matchParentSize()
+                                                .background(
+                                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                        listOf(horizon, accent.copy(alpha = 0.88f), horizon),
+                                                    ),
+                                                ),
+                                        )
+                                    }
                                     tile.preset?.let { PresetArt(it) }
                                     val item = tile.item
                                     if (item != null) {
@@ -217,6 +232,7 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
                                         tile.blob?.let { blob -> MineThumb(blob.hash) { thumbs[tile.source] = it } }
                                     }
                                 }
+                                if (tile.biomeId != null) ImageStatusChip("3D", Modifier.align(Alignment.TopStart).padding(6.dp))
                                 if (tile.item != null) tile.chip?.let { ImageStatusChip(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
                             }
                         }
@@ -227,7 +243,7 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
         }
     }
     // (0.4.1) Keep hologram toggle pinned outside the scroll body right above actions so it is never hidden below tiles.
-    FoldReveal(view.holoVisible) {
+    FoldReveal(view.holoVisible && view.tabKinds.getOrNull(tab) != PickTab.BIOME_3D) {
         SwitchRow(
             title = ImageCopy.HOLO,
             checked = holo,
@@ -261,6 +277,9 @@ fun SheetScope.ImagePickSheetContent(sheet: ImagePickSheet) {
                 when (val action = ImagePickModel.action(selected)) {
                     null -> Unit
                     is PickAction.PlacePreset -> if (readOnly) sayReadOnly() else vm.placePreset(owner, action.presetId, holo) { r ->
+                        if (r == EditResult.READ_ONLY) sayReadOnly() else closeSheet()
+                    }
+                    is PickAction.PlaceBiome3d -> if (readOnly) sayReadOnly() else vm.placeBiome3d(owner, action.biomeId) { r ->
                         if (r == EditResult.READ_ONLY) sayReadOnly() else closeSheet()
                     }
                     is PickAction.Crop -> if (readOnly) sayReadOnly() else toCrop(action.blobHash, bounds[action.blobHash], thumbs[action.blobHash])

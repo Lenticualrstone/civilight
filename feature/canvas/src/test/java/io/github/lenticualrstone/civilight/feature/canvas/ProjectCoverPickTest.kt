@@ -96,7 +96,7 @@ class ProjectCoverPickTest {
     @Test
     fun `CV-06 locked, CV-07 unlocked`() {
         val lockedView = ImagePickModel.build(g, cover, false, locked = true)
-        assertEquals(listOf(PickTab.GALLERY, PickTab.PRESETS, PickTab.MINE), lockedView.tabKinds)
+        assertEquals(listOf(PickTab.GALLERY, PickTab.PRESETS, PickTab.MINE, PickTab.BIOME_3D), lockedView.tabKinds)
         assertEquals("갤러리 2", lockedView.tabs[0])
         assertEquals("기본 이미지 8", lockedView.tabs[1])
         assertTrue(lockedView.gallery.none { it.item?.key == "PH" })
@@ -150,14 +150,32 @@ class ProjectCoverPickTest {
     }
 
     @Test
-    fun `other slots keep their two tabs`() {
+    fun `other slots include 3D blocks while character portraits keep their two tabs`() {
         val header = ImageOwner(ImageOwnerKind.PAGE, "page", ImageSlot.PAGE_HEADER)
         val v = ImagePickModel.build(g, header, false)
-        assertEquals(listOf(PickTab.PRESETS, PickTab.MINE), v.tabKinds)
-        assertEquals(2, v.tabs.size)
+        assertEquals(listOf(PickTab.PRESETS, PickTab.MINE, PickTab.BIOME_3D), v.tabKinds)
+        assertEquals(3, v.tabs.size)
         assertNull(v.coverLine)
         assertTrue(v.gallery.isEmpty())
         assertEquals(ImagePickModel.TAB_PRESETS, v.initialTab)
+
+        val charOwner = ImageOwner(ImageOwnerKind.CHARACTER, "c1", ImageSlot.CHARACTER_PORTRAIT)
+        val cv = ImagePickModel.build(g, charOwner, false)
+        assertEquals(listOf(PickTab.PRESETS, PickTab.MINE), cv.tabKinds)
+        assertEquals(2, cv.tabs.size)
+    }
+
+    @Test
+    fun `placeBiome3d sets biome3d on project cover and clears it on preset switch`() {
+        val updated = ImageEdits.placeBiome3d(g, cover, "basalt", CanvasFx.ctx())
+        assertEquals("basalt", updated.project.biome3d?.biomeKey)
+        val v = ImagePickModel.build(updated, cover, false)
+        assertEquals(PickTab.BIOME_3D, v.tabKinds[v.initialTab])
+        assertEquals("biome3d:basalt", v.initialSource)
+        assertEquals("지금 표지 · 3D 블록 · 주상절리 절벽", v.coverLine!!.text)
+
+        val reverted = ImageEdits.placePreset(updated, cover, "nebula", holo = false, CanvasFx.ctx())
+        assertNull(reverted.project.biome3d)
     }
 
     @Test
