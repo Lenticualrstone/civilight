@@ -228,8 +228,8 @@ namespace Civilight.Unity.Civilight.Shared.Water
             w.Material = CreateMaterial();
             if (w.Material == null)
             {
-                Debug.LogError($"[Civilight] {ctx.BiomeId}: shader '{ShaderName}' is not in the build (add Resources/{MaterialResource}.mat " +
-                               "via CivilightProjectSetup.Materials). The sea is not drawn.");
+                Debug.LogError($"[Civilight] {ctx.BiomeId}: shader '{ShaderName}' is not in the build (Resources/{MaterialResource}.mat is created by " +
+                               "CoastWaterShaderSetup on editor load / pre-build). The sea is not drawn.");
             }
             else
             {
