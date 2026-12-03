@@ -6,9 +6,16 @@
   "hint": "누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기",
   "camera": {
     "lift": 0.95,
+    "base": 0.012,
+    "targetY": 0.962,
     "pitch": 0.36,
     "distance": 8.6,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 6.02,
+    "maxDistance": 18.92,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -46,6 +53,6 @@
     "vertices": 120312,
     "triangles": 237760,
     "skippedFloor": 1,
-    "glbBytes": 8150952
+    "glbBytes": 8151728
   }
 }

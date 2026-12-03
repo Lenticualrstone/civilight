@@ -6,9 +6,16 @@
   "hint": "누르기 · 실험 서지 / 끌기 · 돌리기",
   "camera": {
     "lift": 0.33,
+    "base": 0.012,
+    "targetY": 0.342,
     "pitch": 0.52,
     "distance": 6.6,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 4.619999999999999,
+    "maxDistance": 14.52,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -145,6 +152,6 @@
     "vertices": 328246,
     "triangles": 445680,
     "skippedFloor": 1,
-    "glbBytes": 19847260
+    "glbBytes": 19858488
   }
 }

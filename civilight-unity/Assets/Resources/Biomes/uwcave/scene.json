@@ -6,9 +6,16 @@
   "hint": "누르기 · 거품 / 바닥 누르기 · 실트 / 끌기 · 돌리기",
   "camera": {
     "lift": 1,
+    "base": 0.012,
+    "targetY": 1.012,
     "pitch": 0.34,
     "distance": 8.2,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 5.739999999999999,
+    "maxDistance": 18.04,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -82,6 +89,6 @@
     "vertices": 388170,
     "triangles": 693881,
     "skippedFloor": 1,
-    "glbBytes": 25432228
+    "glbBytes": 25437140
   }
 }

@@ -52,18 +52,18 @@ if (!globalThis.document) {
 
 // ───────────────────────────── Biome Catalog (from viewer.html) ─────────────────────────────
 export const BIOMES = [
-  { id: 'coast',      label: '해안',              category: '자연',     file: 'coast',           fn: 'createCoast',          dims: 'COAST_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'coast',      label: '해안',              category: '자연',     file: 'coast',           fn: 'createCoast',          dims: 'COAST_DIMS',           lift: 0.22, pitch: 0.50, dist: 7.2,  cube: false },
   { id: 'cave',       label: '크리스탈 동굴',      category: '지하',     file: 'crystal-cave',    fn: 'createCrystalCave',    dims: 'CAVE_DIMS',            lift: 1.10, pitch: 0.20, dist: 8.6,  cube: true,  capture: 'custom', hint: '짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기' },
-  { id: 'island',     label: '섬',                category: '자연',     file: 'island',          fn: 'createIsland',         dims: 'ISLAND_DIMS',          lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'mountains',  label: '산맥',              category: '자연',     file: 'mountains',       fn: 'createMountains',      dims: 'MOUNTAIN_DIMS',        lift: 0.50, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'river',      label: '강',                category: '자연',     file: 'river',           fn: 'createRiver',          dims: 'RIVER_DIMS',           lift: 0.22, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'resort',     label: '휴양지',            category: '인공',     file: 'resort',          fn: 'createResort',         dims: 'RESORT_DIMS',          lift: 0.34, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'glacier',    label: '빙하',              category: '자연',     file: 'glacier',         fn: 'createGlacier',        dims: 'GLACIER_DIMS',         lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'snowfield',  label: '빙원',              category: '자연',     file: 'snowfield',       fn: 'createSnowfield',      dims: 'SNOWFIELD_DIMS',       lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'island',     label: '섬',                category: '자연',     file: 'island',          fn: 'createIsland',         dims: 'ISLAND_DIMS',          lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'mountains',  label: '산맥',              category: '자연',     file: 'mountains',       fn: 'createMountains',      dims: 'MOUNTAIN_DIMS',        lift: 0.50, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'river',      label: '강',                category: '자연',     file: 'river',           fn: 'createRiver',          dims: 'RIVER_DIMS',           lift: 0.22, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'resort',     label: '휴양지',            category: '인공',     file: 'resort',          fn: 'createResort',         dims: 'RESORT_DIMS',          lift: 0.34, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'glacier',    label: '빙하',              category: '자연',     file: 'glacier',         fn: 'createGlacier',        dims: 'GLACIER_DIMS',         lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'snowfield',  label: '빙원',              category: '자연',     file: 'snowfield',       fn: 'createSnowfield',      dims: 'SNOWFIELD_DIMS',       lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false },
   { id: 'aquarium',   label: '아쿠아리움',         category: '수중',     file: 'aquarium',        fn: 'createAquarium',       dims: 'AQUARIUM_DIMS',        lift: 1.15, pitch: 0.38, dist: 10.2, cube: true },
   { id: 'deep',       label: '심해',              category: '수중',     file: 'deep-sea',        fn: 'createDeepSea',        dims: 'DEEP_SEA_DIMS',        lift: 1.15, pitch: 0.38, dist: 10.2, cube: true },
-  { id: 'gold',       label: '황금사막',           category: '자연',     file: 'desert-gold',     fn: 'createDesertGold',     dims: 'DESERT_GOLD_DIMS',     lift: 0.26, pitch: 0.42, dist: 7.0,  cube: false },
-  { id: 'black',      label: '검은사막',           category: '자연',     file: 'desert-black',    fn: 'createBlackDesert',    dims: 'BLACK_DESERT_DIMS',    lift: 0.30, pitch: 0.42, dist: 7.0,  cube: false },
+  { id: 'gold',       label: '황금사막',           category: '자연',     file: 'desert-gold',     fn: 'createDesertGold',     dims: 'DESERT_GOLD_DIMS',     lift: 0.26, pitch: 0.50, dist: 7.2,  cube: false },
+  { id: 'black',      label: '검은사막',           category: '자연',     file: 'desert-black',    fn: 'createBlackDesert',    dims: 'BLACK_DESERT_DIMS',    lift: 0.30, pitch: 0.50, dist: 7.2,  cube: false },
   { id: 'basalt',     label: '주상절리 절벽',      category: '자연',     file: 'basalt-cliffs',   fn: 'createBasaltCliffs',   dims: 'BASALT_DIMS',          lift: 0.55, pitch: 0.36, dist: 7.4,  cube: false },
   { id: 'cforest',    label: '크리스탈 숲',        category: '환상',     file: 'crystal-forest',  fn: 'createCrystalForest',  dims: 'CRYSTAL_FOREST_DIMS',  lift: 0.68, pitch: 0.38, dist: 7.4,  cube: false, hint: '짧게 누르기 · 수정 울림 / 끌기 · 돌리기' },
   { id: 'coral',      label: '산호초 지대',        category: '수중',     file: 'coral-reef',      fn: 'createCoralReef',      dims: 'CORAL_REEF_DIMS',      lift: 0.95, pitch: 0.36, dist: 8.6,  cube: true,  hint: '누르기 · 물고기 흩어짐·거품 / 끌기 · 돌리기' },
@@ -85,6 +85,15 @@ export const BIOMES = [
   { id: 'trav',       label: '트래버틴 테라스',     category: '자연',     file: 'travertine',      fn: 'createTravertine',     dims: 'TRAVERTINE_DIMS',      lift: 0.45, pitch: 0.44, dist: 6.7,  cube: false, hint: '웅덩이 누르기 · 물결 / 끌기 · 돌리기' },
   { id: 'station',    label: '우주정거장',         category: '외계',     file: 'space-station',   fn: 'createSpaceStation',   dims: 'SPACE_STATION_DIMS',   lift: 1.10, pitch: 0.36, dist: 6.8,  cube: true,  hint: '누르기 · 자세 제어 분사 / 끌기 · 돌리기' },
 ];
+
+// Mirrors engine.js MATERIAL_DEFAULTS (every key a material may leave out).
+const MATERIAL_DEFAULTS = {
+  color: '#CCCCCC', roughness: 0.5, metal: 0, clearcoat: 0, clearcoatRoughness: 0.06, specular: 1,
+  emissive: [0, 0, 0], emissiveStrength: 1,
+  transmission: 0, ior: 1.45, thickness: 1, refraction: 1, attenuationColor: [1, 1, 1], attenuationDistance: 1, scatter: 0.5, dispersion: 0,
+  bands: null, bandSoftness: 0.05, bandRange: null, innerFaces: false,
+  vertexColors: true, castShadow: true, receiveShadow: true, doubleSided: false,
+};
 
 // ───────────────────────────── Mock WebGPU Device / Engine / Scene ─────────────────────────────
 function createMockDevice() {
@@ -250,15 +259,16 @@ function toLinearRGB(v, E) {
   return [0.8, 0.8, 0.8];
 }
 
+/** Quaternion of the engine's rotation R = Rz·Ry·Rx (engine.js mat4.trs: X applied first, then Y, then Z). */
 function eulerXYZToQuat(rx, ry, rz) {
   const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
   const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
   const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
   return [
-    sx * cy * cz + cx * sy * sz,
-    cx * sy * cz - sx * cy * sz,
-    cx * cy * sz + sx * sy * cz,
-    cx * cy * cz - sx * sy * sz,
+    sx * cy * cz - cx * sy * sz,
+    cx * sy * cz + sx * cy * sz,
+    cx * cy * sz - sx * sy * cz,
+    cx * cy * cz + sx * sy * sz,
   ];
 }
 
@@ -472,36 +482,52 @@ function buildGlb(items, E) {
     const idxAcc = accessors.length;
     accessors.push({ bufferView: idxBv, componentType: 5125, count: idx.length, type: 'SCALAR' });
 
-    // Material
+    // Material. glTF core fields stay within spec (factors 0..1); the engine's real values ride in extras:
+    // emissiveStrength is NOT baked into emissiveFactor (Unity multiplies), roughness floor is the engine's 0.02,
+    // and transmission is not alpha (the engine refracts a copy of the opaque scene), so alpha stays 1.
     const mat = item.material || {};
-    const base = toLinearRGB(mat.color, E);
-    const emi = toLinearRGB(mat.emissive || [0, 0, 0], E);
-    const emiStr = mat.emissiveStrength ?? 1;
-    const isTrans = (mat.transmission ?? 0) > 0;
+    const g = (k) => (mat[k] ?? MATERIAL_DEFAULTS[k]);
+    const base = toLinearRGB(g('color'), E);
+    const emi = toLinearRGB(g('emissive') || [0, 0, 0], E);
+    const emiStr = g('emissiveStrength');
+    const isTrans = (g('transmission') ?? 0) > 0;
     const isWater = !!mat.water;
     const matIdx = materials.length;
+    const bands = Array.isArray(g('bands')) ? g('bands').map((b, k, all) => ({
+      color: toLinearRGB(b.color, E), at: b.at ?? k / all.length,
+    })) : null;
     materials.push({
       name: mat.name ? `${mat.name}_${matIdx}` : `mat_${matIdx}`,
       pbrMetallicRoughness: {
-        baseColorFactor: [base[0], base[1], base[2], isTrans ? Math.max(0.18, 1 - mat.transmission * 0.75) : 1.0],
-        metallicFactor: Math.min(1, Math.max(0, mat.metal ?? 0)),
-        roughnessFactor: Math.min(1, Math.max(0.04, mat.roughness ?? 0.5)),
+        baseColorFactor: [base[0], base[1], base[2], 1.0],
+        metallicFactor: Math.min(1, Math.max(0, g('metal'))),
+        roughnessFactor: Math.min(1, Math.max(0.02, g('roughness'))),
       },
-      emissiveFactor: [
-        Math.min(1, emi[0] * emiStr),
-        Math.min(1, emi[1] * emiStr),
-        Math.min(1, emi[2] * emiStr),
-      ],
+      emissiveFactor: [Math.min(1, emi[0]), Math.min(1, emi[1]), Math.min(1, emi[2])],
       alphaMode: isTrans || isWater ? 'BLEND' : 'OPAQUE',
-      doubleSided: !!mat.doubleSided,
+      doubleSided: !!g('doubleSided'),
       extras: {
-        transmission: mat.transmission ?? 0,
-        ior: mat.ior ?? 1.45,
-        clearcoat: mat.clearcoat ?? 0,
+        transmission: g('transmission'),
+        ior: g('ior'),
+        thickness: g('thickness'),
+        refraction: g('refraction'),
+        attenuationColor: toLinearRGB(g('attenuationColor'), E),
+        attenuationDistance: g('attenuationDistance'),
+        scatter: g('scatter'),
+        dispersion: g('dispersion'),
+        clearcoat: g('clearcoat'),
+        clearcoatRoughness: g('clearcoatRoughness'),
+        specular: g('specular'),
         emissiveStrength: emiStr,
-        castShadow: mat.castShadow !== false,
-        receiveShadow: mat.receiveShadow !== false,
-        water: !!mat.water,
+        emissiveHDR: [emi[0] * emiStr, emi[1] * emiStr, emi[2] * emiStr],
+        bands,
+        bandSoftness: g('bandSoftness'),
+        bandRange: g('bandRange') || (bands ? [minY, maxY] : null),
+        innerFaces: !!g('innerFaces'),
+        vertexColors: g('vertexColors') !== false,
+        castShadow: g('castShadow') !== false,
+        receiveShadow: g('receiveShadow') !== false,
+        water: isWater,
       },
     });
 
@@ -620,7 +646,8 @@ async function main() {
         }
       }
 
-      if (b.capture === 'custom') {
+      // CIVILIGHT_CAPTURE_ALL=1 replays the custom passes of every biome (survey only; not used by CI).
+      if (b.capture === 'custom' || process.env.CIVILIGHT_CAPTURE_ALL === '1') {
         const captured = captureCustomDraws(engine, scene);
         const have = new Set(itemsToExport.map((it) => it.mesh));
         for (const it of captured) if (!have.has(it.mesh)) itemsToExport.push(it);
@@ -642,7 +669,12 @@ async function main() {
         category: b.category,
         cube: b.cube,
         hint: b.hint || '끌기 · 돌리기 / 두 손가락 · 확대',
-        camera: { lift: b.lift, pitch: b.pitch, distance: b.dist, fov: 32 },
+        // viewer.html OrbitCamera: target [0, D.base + lift, 0], fov 30, yaw 0.62, limits from dist / pitch.
+        camera: {
+          lift: b.lift, base: dims?.base ?? 0, targetY: (dims?.base ?? 0) + b.lift,
+          pitch: b.pitch, distance: b.dist, fov: 30, yaw: 0.62,
+          minDistance: b.dist * 0.7, maxDistance: b.dist * 2.2, minPitch: Math.min(0.08, b.pitch - 0.1), maxPitch: 1.35,
+        },
         dims,
         environment: env,
         lights: scene.lights.map(({ set, ...rest }) => rest),

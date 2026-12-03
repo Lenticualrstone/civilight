@@ -6,9 +6,16 @@
   "hint": "누르기 · 빛 파동 / 끌기 · 돌리기",
   "camera": {
     "lift": 1.02,
+    "base": 0.012,
+    "targetY": 1.032,
     "pitch": 0.32,
     "distance": 8.8,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 6.16,
+    "maxDistance": 19.360000000000003,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -119,6 +126,6 @@
     "vertices": 67996,
     "triangles": 94839,
     "skippedFloor": 1,
-    "glbBytes": 4135280
+    "glbBytes": 4136316
   }
 }

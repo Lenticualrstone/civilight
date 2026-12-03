@@ -6,9 +6,16 @@
   "hint": "짧게 누르기 · 수정 울림·물결 / 끌기 · 돌리기",
   "camera": {
     "lift": 1.1,
+    "base": 0.012,
+    "targetY": 1.112,
     "pitch": 0.2,
     "distance": 8.6,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 6.02,
+    "maxDistance": 18.92,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -168,6 +175,6 @@
     "vertices": 219257,
     "triangles": 425754,
     "skippedFloor": 1,
-    "glbBytes": 14667900
+    "glbBytes": 14668660
   }
 }

@@ -6,9 +6,16 @@
   "hint": "웅덩이 누르기 · 물결 / 끌기 · 돌리기",
   "camera": {
     "lift": 0.45,
+    "base": 0.012,
+    "targetY": 0.462,
     "pitch": 0.44,
     "distance": 6.7,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 4.6899999999999995,
+    "maxDistance": 14.740000000000002,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -48,6 +55,6 @@
     "vertices": 380950,
     "triangles": 696496,
     "skippedFloor": 1,
-    "glbBytes": 25123892
+    "glbBytes": 25124668
   }
 }

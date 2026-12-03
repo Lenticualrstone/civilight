@@ -6,9 +6,16 @@
   "hint": "누르기 · 용암 튀김 / 끌기 · 돌리기",
   "camera": {
     "lift": 0.3,
+    "base": 0.012,
+    "targetY": 0.312,
     "pitch": 0.5,
     "distance": 7.2,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 5.04,
+    "maxDistance": 15.840000000000002,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "slab": {
@@ -102,6 +109,6 @@
     "vertices": 529522,
     "triangles": 419920,
     "skippedFloor": 1,
-    "glbBytes": 28344860
+    "glbBytes": 28346196
   }
 }

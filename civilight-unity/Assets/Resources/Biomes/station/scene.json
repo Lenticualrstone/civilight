@@ -6,9 +6,16 @@
   "hint": "누르기 · 자세 제어 분사 / 끌기 · 돌리기",
   "camera": {
     "lift": 1.1,
+    "base": 0,
+    "targetY": 1.1,
     "pitch": 0.36,
     "distance": 6.8,
-    "fov": 32
+    "fov": 30,
+    "yaw": 0.62,
+    "minDistance": 4.76,
+    "maxDistance": 14.96,
+    "minPitch": 0.08,
+    "maxPitch": 1.35
   },
   "dims": {
     "size": 2.3,
@@ -135,6 +142,6 @@
     "vertices": 538725,
     "triangles": 713940,
     "skippedFloor": 0,
-    "glbBytes": 32315372
+    "glbBytes": 32323300
   }
 }
