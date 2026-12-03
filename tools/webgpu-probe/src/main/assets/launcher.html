@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D 확인</title>
+<style>
+  :root { --bg:#0B0C0E; --panel:#15171B; --line:#262A31; --ink:#ECECEF; --ink2:#B4B6BD; --ink3:#8E9099; --ok:#8FD19E; --bad:#E58F8F; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; padding:20px 16px 40px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  h2 { font-size:13px; color:var(--ink3); font-weight:600; margin:22px 0 8px; }
+  .info { color:var(--ink2); font-size:13px; white-space:pre-wrap; }
+  .gpu { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--line); font-size:14px; white-space:pre-wrap; }
+  a { display:block; padding:13px 14px; margin-bottom:6px; border-radius:10px; background:var(--panel); border:1px solid var(--line); color:var(--ink); text-decoration:none; }
+  a small { display:block; color:var(--ink3); font-size:12px; }
+  .all a { padding:10px 14px; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>Civilight 3D 확인</h1>
+<div class="info" id="info"></div>
+<div class="gpu" id="gpu">WebGPU 확인 중…</div>
+
+<h2>순서대로 열어 보기</h2>
+<a href="proto/probe.html">1. WebGPU 기본 확인<small>파란 삼각형 + "WEBGPU OK"가 나오면 통과</small></a>
+<a href="proto/test-aquarium.html">2. 아쿠아리움<small>물·물고기·빛줄기 — 무거운 장면</small></a>
+<a href="proto/test-deep-sea.html">3. 심해</a>
+<a href="proto/test-snowfield.html">4. 빙원<small>눈보라 입자</small></a>
+<a href="proto/test-crystal-cave.html">5. 크리스탈 동굴<small>투과·굴절·발광</small></a>
+<a href="proto/index.html">6. 시안 보드<small>서재: 여러 풍경이 한 화면에 동시에</small></a>
+
+<h2>전체 시험 페이지</h2>
+<div class="all" id="all"></div>
+
+<script>
+  const info = document.getElementById('info');
+  try { info.textContent = Probe.device() + '\nWebView ' + Probe.webViewVersion(); } catch (e) { info.textContent = '기기 정보 없음'; }
+  info.textContent += '\n화면 ' + screen.width + '×' + screen.height + ' · dpr ' + devicePixelRatio.toFixed(2) + ' · 보안 컨텍스트 ' + (window.isSecureContext ? '예' : '아니오');
+
+  (async () => {
+    const g = document.getElementById('gpu');
+    const lines = [];
+    try {
+      lines.push('navigator.gpu: ' + (navigator.gpu ? '있음' : '없음'));
+      const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      lines.push('어댑터: ' + (a ? '있음' : '없음'));
+      if (a) {
+        const i = a.info || (a.requestAdapterInfo ? await a.requestAdapterInfo() : null);
+        if (i) lines.push('GPU: ' + [i.vendor, i.architecture, i.description].filter(Boolean).join(' / '));
+        const d = await a.requestDevice();
+        lines.push('장치: ' + (d ? '있음' : '없음'));
+        lines.push('maxTextureDimension2D ' + a.limits.maxTextureDimension2D);
+      }
+      g.style.color = lines.some(l => l.includes('없음')) ? 'var(--bad)' : 'var(--ok)';
+    } catch (e) {
+      lines.push('오류: ' + e);
+      g.style.color = 'var(--bad)';
+    }
+    lines.push('WebGL2: ' + (document.createElement('canvas').getContext('webgl2') ? '있음' : '없음'));
+    g.textContent = lines.join('\n');
+  })();
+
+  try {
+    const all = document.getElementById('all');
+    for (const p of JSON.parse(Probe.pages())) {
+      const a = document.createElement('a');
+      a.href = 'proto/' + p;
+      a.textContent = p.replace(/^test-/, '').replace(/\.html$/, '');
+      all.appendChild(a);
+    }
+  } catch (e) { }
+</script>
+</body>
+</html>

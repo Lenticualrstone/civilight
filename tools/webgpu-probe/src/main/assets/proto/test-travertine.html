@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>트래버틴 테라스 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+/* every 3D view is square 1:1 */
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>트래버틴 테라스</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">물웅덩이 누르기 · 물결 / 끌기 · 돌리기</span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createTravertine, TRAVERTINE_DIMS } from './scenes/travertine.js?v=1';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  const o = {};
+  if (q.has('steam')) o.steam = +q.get('steam');
+  if (q.has('seed')) o.seed = +q.get('seed');
+  if (q.get('film') === '0') o.film = false;
+  if (q.has('bump')) o.bump = +q.get('bump');
+  const tv = createTravertine(engine, scene, o);
+  window.__trav = tv; window.__scene = scene;
+  const cam = new E.OrbitCamera({ target: [0, TRAVERTINE_DIMS.base + num('lift', 0.45), 0], yaw: num('yaw', 0.62), pitch: num('pitch', 0.44), distance: num('dist', 6.7), fov: 30,
+    minDistance: 4.6, maxDistance: 16, minPitch: 0.08, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  window.__vp = vp;
+  // capture phase on the same element runs before the camera's listener: a press on a pool makes ripples instead of
+  // orbiting (and a drag across the pool trails more); a press anywhere else orbits.
+  const own = new Set();
+  stage.addEventListener('pointerdown', (e) => {
+    if (own.size === 0 && tv.onPointer(e, vp)) {
+      own.add(e.pointerId);
+      e.stopImmediatePropagation();
+      try { stage.setPointerCapture(e.pointerId); } catch { }
+    }
+  }, { capture: true });
+  stage.addEventListener('pointermove', (e) => { if (own.has(e.pointerId)) { tv.onPointer(e, vp); e.stopImmediatePropagation(); } }, { capture: true });
+  const end = (e) => { if (own.delete(e.pointerId)) tv.onPointer(e, vp); };
+  stage.addEventListener('pointerup', end, { capture: true });
+  stage.addEventListener('pointercancel', end, { capture: true });
+  tv.ready.then((ok) => { window.__travReady = ok; });
+}
+</script>
+</body>
+</html>

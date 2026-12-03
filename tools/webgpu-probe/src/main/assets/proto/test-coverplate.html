@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>표지 이미지 판</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Bold'), local('Pretendard-Bold'); font-weight: 700; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; }
+.stage { position: absolute; inset: 0; border-radius: 20px; outline: none; }
+.stage:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>표지 이미지 판</h1></header>
+  <main id="main">
+    <div class="stage" id="stage" tabindex="0" aria-label="표지 이미지 판 미리보기"><span class="lab">움직여 기울이기</span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+const { createCoverPlate } = await import('./scenes/coverplate.js?t=' + Date.now());   // no stale module while iterating
+
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  scene.setEnvironment({
+    skyTop: '#020B17', skyHorizon: '#163250', ground: '#06111E',
+    sunDir: [-0.42, 0.78, -0.46], sunColor: '#FFE2BA', sunIntensity: 3.4,   // key light from behind-left: back-lit glass
+    ambient: 0.85, softbox: 0.9, softboxDir: [0.25, 0.55, 1.0],             // soft front box for the face reflection
+  });
+  try { await Promise.race([document.fonts.load("700 64px 'PretendardLocal'", '가'), new Promise((r) => setTimeout(r, 800))]); } catch { }
+  const plate = createCoverPlate(engine, scene, { title: q.get('title') ?? '달이 지는 바다' });
+  window.__plate = plate;
+
+  const cam = new E.OrbitCamera({ mode: 'tilt', tiltDeg: 9, target: [0, 0.92, 0], yaw: -0.2, pitch: 0.14, distance: 5.5, fov: 30 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20 });
+  window.__vp = vp;
+
+  // Frame the 3:4 slab and the floor in front of it at any aspect (visible height 3.4, width 2.6).
+  const t = Math.tan((30 * Math.PI) / 360);
+  const fit = () => {
+    const r = stage.getBoundingClientRect(), a = r.width / Math.max(1, r.height);
+    const hv = a < 1 ? (2 * t) / a : 2 * t, wv = a < 1 ? 2 * t : 2 * t * a;
+    cam.set({ distance: Math.max(3.4 / hv, 2.6 / wv), immediate: true });
+    vp.invalidate();
+  };
+  new ResizeObserver(fit).observe(stage); fit();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>빛 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 12px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; }
+.stage { position: absolute; inset: 0; border-radius: 20px; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+.bar { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; padding-top: 8px; }
+.bar .k { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink3); margin-right: 8px; letter-spacing: .04em; }
+.bar .sp { flex: 1; }
+.sw { width: 44px; height: 44px; border: 0; padding: 0; background: transparent; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.sw i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transition: transform .16s ease-out; }
+.sw[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--acc); }
+.sw:active i { transform: scale(.92); }
+.tg { height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: #2A2D33; color: var(--ink2); font: 600 12px/16px var(--font); cursor: pointer; }
+.tg[aria-pressed="true"] { background: #33404F; color: var(--ink); }
+.sw:focus-visible, .tg:focus-visible { outline: 2px solid var(--acc); outline-offset: 0; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .sw i { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>빛 시험</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">끌어서 돌려 보기</span></div>
+  </main>
+  <div class="bar" id="bar" role="group" aria-label="빛 색">
+    <span class="k">빛</span>
+    <span class="sp"></span>
+    <button class="tg" id="haze" type="button" aria-pressed="true">안개</button>
+  </div>
+</div>
+<script type="module">
+import * as E from './engine.js';
+
+const q = new URLSearchParams(location.search);
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) { document.getElementById('stage').hidden = true; document.getElementById('bar').hidden = true; }
+else {
+  const scene = engine.createScene();
+  scene.setEnvironment({
+    skyTop: '#06090E', skyHorizon: '#101824', ground: '#06090E',
+    sunDir: [0.5, 0.8, 0.35], sunColor: '#C9D6E8', sunIntensity: 0.45, ambient: 0.3, softbox: 0.25,
+  });
+  // unseen floor (no plinth): catches the key shadow and the light pools
+  scene.add(E.plane({ width: 240, depth: 240 }), { color: '#2A3038', roughness: 0.62, castShadow: false });
+
+  // ── glowing rod (blade) on a guard and grip ──
+  const RX = -0.62, RZ = -0.05;
+  const blade = E.lathe([[0, 0], [0.034, 0.02], [0.034, 1.18], [0.022, 1.26], [0, 1.3]], { segments: 40 });
+  const bladeIt = scene.add(blade, { color: '#FFFFFF', emissive: '#8FD8FF', emissiveStrength: 14, castShadow: false, receiveShadow: false }, { position: [RX, 0.42, RZ] });
+  const guard = E.roundedBox({ width: 0.5, height: 0.07, depth: 0.12, radius: 0.03 });
+  scene.add(guard, { color: '#B9B3A8', metal: 1, roughness: 0.32 }, { position: [RX, 0.385, RZ] });
+  const grip = E.lathe([[0, 0], [0.06, 0], [0.07, 0.03], [0.05, 0.06], [0.042, 0.08], [0.046, 0.2], [0.04, 0.33], [0.06, 0.35], [0, 0.35]], { segments: 40 });
+  scene.add(grip, { color: '#2B2420', roughness: 0.7 }, { position: [RX, 0.0, RZ] });
+  const rod = scene.addLight({ type: 'line', position: [RX, 0.46, RZ], end: [RX, 1.68, RZ], color: '#8FD8FF', intensity: 4.2, radius: 3.2, size: 0.035, haze: 1 });
+
+  // ── glowing ring (halo), upright, lit by six chord lights ──
+  const CX = 0.66, CY = 0.62, CZ = -0.2, RR = 0.4, YAW = -0.55;
+  const ringPts = []; for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; ringPts.push([Math.cos(a) * RR, Math.sin(a) * RR, 0]); }
+  const ring = E.loft(ringPts, { radius: 0.026, closed: true, caps: false, radialSegments: 16, segments: 160 });
+  const ringIt = scene.add(ring, { color: '#FFFFFF', emissive: '#FFC47E', emissiveStrength: 12, castShadow: false, receiveShadow: false }, { position: [CX, CY, CZ], rotation: [0, YAW, 0] });
+  const ringLights = [];
+  const rp = (a) => [CX + Math.cos(a) * RR * Math.cos(YAW), CY + Math.sin(a) * RR, CZ - Math.cos(a) * RR * Math.sin(YAW)];
+  for (let i = 0; i < 6; i++) {
+    const a0 = i / 6 * Math.PI * 2, a1 = (i + 1) / 6 * Math.PI * 2;
+    ringLights.push(scene.addLight({ type: 'line', position: rp(a0), end: rp(a1), color: '#FFC47E', intensity: 0.9, radius: 2.6, size: 0.03, haze: 0.6, hazeRadius: 0.9 }));
+  }
+
+  // ── matte objects ──
+  const ball = E.icosphere({ radius: 0.27, detail: 5 });
+  scene.add(ball, { color: '#C9C2B8', roughness: 0.86 }, { position: [0.02, 0.27, 0.36] });
+  const block = E.roundedBox({ width: 0.34, height: 0.34, depth: 0.34, radius: 0.05 });
+  scene.add(block, { color: '#8A8F96', roughness: 0.78 }, { position: [0.34, 0.17, -0.62], rotation: [0, 0.5, 0] });
+
+  const cam = new E.OrbitCamera({ mode: 'orbit', target: [0.0, 0.55, -0.05], yaw: 0.35, pitch: 0.5, distance: 4.8, fov: 30, minDistance: 2.4, maxDistance: 9 });
+  const vp = engine.addViewport({ element: document.getElementById('stage'), scene, camera: cam, radius: 20, live: true, bloom: 1 });
+  engine.focus(vp);
+  window.__scene = scene; window.__vp = vp; window.__cam = cam;
+
+  // slow breathing of the glow
+  scene.update = (t) => {
+    const k = 1 + Math.sin(t * 1.3) * 0.06;
+    bladeIt.material.emissiveStrength = 14 * k; rod.intensity = 4.2 * k;
+  };
+
+  const SW = [['푸른', '#8FD8FF', '#FFC47E'], ['금', '#FFC47E', '#8FD8FF'], ['분홍', '#FF8FB8', '#B8A8FF']];
+  const bar = document.getElementById('bar'), sp = bar.querySelector('.sp');
+  const btns = SW.map(([name, a, b], i) => {
+    const el = document.createElement('button');
+    el.className = 'sw'; el.type = 'button'; el.setAttribute('aria-label', name); el.title = name;
+    el.setAttribute('aria-pressed', String(i === 0));
+    el.innerHTML = `<i style="background:${a}"></i>`;
+    el.onclick = () => {
+      bladeIt.set({ material: { emissive: a } }); rod.set({ color: a });
+      ringIt.set({ material: { emissive: b } }); ringLights.forEach((l) => l.set({ color: b }));
+      btns.forEach((x) => x.setAttribute('aria-pressed', String(x === el)));
+    };
+    bar.insertBefore(el, sp);
+    return el;
+  });
+  const hz = document.getElementById('haze');
+  hz.onclick = () => {
+    const on = hz.getAttribute('aria-pressed') !== 'true';
+    hz.setAttribute('aria-pressed', String(on));
+    rod.set({ haze: on ? 1 : 0 }); ringLights.forEach((l) => l.set({ haze: on ? 0.5 : 0 }));
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>수중동굴 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+/* every 3D view is square 1:1 */
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>수중동굴</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">끌기 · 돌리기 · 눌러 거품 · 바닥 누르면 실트</span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createUnderwaterCave, UNDERWATER_CAVE_DIMS } from './scenes/underwater-cave.js?v=1';
+
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  const o = {};
+  for (const k of ['seed', 'beam', 'caustics', 'darkness', 'halocline', 'absorption', 'refraction', 'ripple', 'motes', 'fish']) if (q.has(k)) o[k] = +q.get(k);
+  if (q.has('noline')) o.guideLine = false;
+  const t0 = performance.now();
+  const cave = createUnderwaterCave(engine, scene, o);
+  window.__cave = cave; window.__scene = scene;
+  window.__stats = { ...cave.stats, buildMs: Math.round(performance.now() - t0) };
+  // full-height cube: aim a little below its middle and stand back
+  const cam = new E.OrbitCamera({ target: [0, UNDERWATER_CAVE_DIMS.base + (q.has('lift') ? +q.get('lift') : 1.08), 0], yaw: q.has('yaw') ? +q.get('yaw') : 0.62,
+    pitch: q.has('pitch') ? +q.get('pitch') : 0.16, distance: q.has('dist') ? +q.get('dist') : 8.2, fov: 30,
+    minDistance: 3, maxDistance: 20, minPitch: -0.2, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  window.__vp = vp;
+  // a tap in the water releases bubbles (and stirs the silt on the floor); onPointer returns false, so a drag still orbits
+  stage.addEventListener('pointerdown', (e) => cave.onPointer(e, vp), { capture: true });
+  cave.ready.then((ok) => { window.__sceneReady = ok; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>용암지대 시험</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+:root {
+  --bg: #0B0C0E; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 16px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; container-type: size; display: grid; place-items: center; }
+/* every 3D view is square 1:1 */
+.stage { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1 / 1; border-radius: 20px; cursor: grab; touch-action: none; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>용암지대</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">누르기 · 용암 튀김 / 끌기 · 돌리기</span></div>
+  </main>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createLavaField, LAVA_DIMS } from './scenes/lava-field.js?v=1';
+
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage');
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) stage.hidden = true;
+else {
+  const scene = engine.createScene();
+  const o = {};
+  if (q.has('seed')) o.seed = +q.get('seed');
+  for (const [k, v] of q) if (!['seed', 'lift', 'pitch', 'dist', 'yaw', 'nogpu'].includes(k) && v !== '' && !isNaN(+v)) o[k] = +v;
+  const world = createLavaField(engine, scene, o);
+  window.__world = world; window.__scene = scene;
+  // camera: target lift above the block bottom, pitch, distance (fov 30, yaw 0.62)
+  const [lift, pitch, dist] = [0.3, 0.5, 7.2];
+  const cam = new E.OrbitCamera({ target: [0, LAVA_DIMS.base + (q.has('lift') ? +q.get('lift') : lift), 0], yaw: q.has('yaw') ? +q.get('yaw') : 0.62,
+    pitch: q.has('pitch') ? +q.get('pitch') : pitch, distance: q.has('dist') ? +q.get('dist') : dist, fov: 30,
+    minDistance: 3.2, maxDistance: 20, minPitch: -0.2, maxPitch: 1.35 });
+  const vp = engine.addViewport({ element: stage, scene, camera: cam, radius: 20, live: true });
+  window.__vp = vp;
+  // capture phase: the scene sees every press first; it never consumes it, so a drag still orbits
+  stage.addEventListener('pointerdown', (e) => { world.onPointer(e, vp); }, { capture: true });
+  world.ready.then((ok) => { window.__ready = ok; });
+}
+</script>
+</body>
+</html>

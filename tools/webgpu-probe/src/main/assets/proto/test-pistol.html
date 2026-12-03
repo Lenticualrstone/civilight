@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>피스톨</title>
+<style>
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard'), local('Pretendard Regular'), local('Pretendard-Regular'); font-weight: 400; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+@font-face { font-family: 'PretendardLocal'; src: local('Pretendard Bold'), local('Pretendard-Bold'); font-weight: 700; }
+:root {
+  --bg: #0B0C0E; --raise: #16181C; --ink: #ECECEF; --ink2: #B4B6BD; --ink3: #8E9099; --acc: #8FB8E6;
+  --chip: #2A2D33; --line: rgba(255,255,255,.09); --navy: #031C35;
+  --font: 'PretendardLocal', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0 16px 12px; }
+header { display: flex; align-items: center; height: 56px; flex: none; }
+header h1 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; margin: 0; color: var(--ink2); }
+main { flex: 1; min-height: 0; position: relative; }
+.stage { position: absolute; inset: 0; border-radius: 20px; }
+.stage .lab { position: absolute; left: 16px; bottom: 14px; font-size: 12px; line-height: 16px; color: var(--ink3); pointer-events: none; }
+.bar { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; padding-top: 8px; }
+.bar .k { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink3); margin-right: 8px; letter-spacing: .04em; }
+.sw { width: 44px; height: 44px; border: 0; padding: 0; background: transparent; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.sw i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transition: transform .16s ease-out; }
+.sw[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--acc); }
+.sw:active i { transform: scale(.92); }
+.sw:focus-visible { outline: 2px solid var(--acc); outline-offset: 0; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .sw i { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="app">
+  <header><h1>피스톨</h1></header>
+  <main id="main">
+    <div class="stage" id="stage"><span class="lab">기울여 보기</span></div>
+  </main>
+  <div class="bar" id="bar" role="group" aria-label="장식 색">
+    <span class="k">장식</span>
+  </div>
+</div>
+<script type="module">
+import * as E from './engine.js';
+import { createPistol } from './scenes/pistol.js';
+
+const q = new URLSearchParams(location.search);
+const engine = await E.createEngine(document.getElementById('gl'), { forceFallback: q.has('nogpu'), fallbackParent: document.getElementById('main') });
+window.__engine = engine;
+if (!engine) { document.getElementById('stage').hidden = true; document.getElementById('bar').hidden = true; }
+else {
+  const SW = [['황동', '#D4AF6A'], ['금', '#F3CF7A'], ['은', '#D9DCE0'], ['구리', '#D08A63'], ['흑철', '#4A4D52']];
+  const scene = engine.createScene();
+  const gun = createPistol(engine, scene, { metalColor: SW[0][1] });
+  scene.update = (t, dt) => gun.update(t, dt);
+  window.__gun = gun; window.__scene = scene;
+
+  const cam = new E.OrbitCamera({ mode: 'tilt', target: [0, gun.height * 0.56, 0], yaw: 0.55, pitch: 0.26, distance: 5.3, fov: 30, tiltDeg: 6 });
+  const vp = engine.addViewport({ element: document.getElementById('stage'), scene, camera: cam, radius: 20, live: true });
+  engine.focus(vp);
+  window.__vp = vp;
+
+  const bar = document.getElementById('bar');
+  const btns = SW.map(([name, hex], i) => {
+    const b = document.createElement('button');
+    b.className = 'sw'; b.type = 'button'; b.setAttribute('aria-label', name); b.title = name;
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.innerHTML = `<i style="background:${hex}"></i>`;
+    b.onclick = () => { gun.setMetalColor(hex); btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+    bar.appendChild(b);
+    return b;
+  });
+}
+</script>
+</body>
+</html>
