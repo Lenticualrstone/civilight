@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Civilight.Unity.Civilight.Render;
 
 namespace Civilight.Unity.Editor
 {
@@ -91,12 +92,17 @@ namespace Civilight.Unity.Editor
             // Internal setters / no setter: serialized field names from URP 17 (UniversalRenderPipelineAsset.cs).
             // Each one is guarded, so a renamed field logs a warning instead of failing the export.
             var so = new SerializedObject(asset);
-            SetBool(so, "m_MainLightShadowsSupported", true);
-            SetBool(so, "m_SoftShadowsSupported", true);
+            // Spec 1.5: CivilightShadowFeature renders the engine's own shadow maps; URP shadows (cascades, other fit,
+            // no transmissive map) cannot match and only cost a pass.
+            SetBool(so, "m_MainLightShadowsSupported", false);
+            SetBool(so, "m_AdditionalLightShadowsSupported", false);
+            SetBool(so, "m_SoftShadowsSupported", false);
             SetBool(so, "m_AllowPostProcessAlphaOutput", true);
             SetBool(so, "m_SupportsHDR", true);
+            SetInt(so, "m_HDRColorBufferPrecision", 1);   // HDRColorBufferPrecision._64Bits = RGBA16F (engine rgba16float)
             SetBool(so, "m_RequireDepthTexture", true);
             SetBool(so, "m_RequireOpaqueTexture", true);
+            SetInt(so, "m_OpaqueDownsampling", 0);         // Downsampling.None: full-res refraction source like the engine
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var rso = new SerializedObject(rendererData);
@@ -104,9 +110,78 @@ namespace Civilight.Unity.Editor
             SetBool(rso, "m_ShadowTransparentReceive", true);
             rso.ApplyModifiedPropertiesWithoutUndo();
 
+            EnsureRenderFeatures(rendererData);
+
             EditorUtility.SetDirty(asset);
             EditorUtility.SetDirty(rendererData);
             return asset;
+        }
+
+        // ───────────────────────────── Renderer features (R2) ─────────────────────────────
+
+        public const string HazeShaderName = "Hidden/Civilight/Haze";
+        public const string PostShaderName = "Hidden/Civilight/Post";
+
+        /// <summary>
+        /// Civilight shadow maps, light haze and bloom + neutral tone map + dither (spec 1.5, 1.8, 1.9), as sub-assets of
+        /// the renderer data. The hidden shaders are referenced from the features, so they ship with the URP asset.
+        /// Cameras must keep post-processing OFF (renderPostProcessing = false): CivilightPostFeature is the tone mapper.
+        /// </summary>
+        private static void EnsureRenderFeatures(UniversalRendererData rendererData)
+        {
+            EnsureRendererFeature<CivilightShadowFeature>(rendererData, "CivilightShadow", null);
+            EnsureRendererFeature<CivilightHazeFeature>(rendererData, "CivilightHaze", f =>
+            {
+                var sh = Shader.Find(HazeShaderName);
+                if (sh == null) Debug.LogError($"[Civilight] Shader '{HazeShaderName}' not found (compile error?).");
+                f.shader = sh;
+            });
+            EnsureRendererFeature<CivilightPostFeature>(rendererData, "CivilightPost", f =>
+            {
+                var sh = Shader.Find(PostShaderName);
+                if (sh == null) Debug.LogError($"[Civilight] Shader '{PostShaderName}' not found (compile error?).");
+                f.shader = sh;
+            });
+            rendererData.SetDirty();
+            EditorUtility.SetDirty(rendererData);
+        }
+
+        private static void EnsureRendererFeature<T>(UniversalRendererData rendererData, string name, Action<T> configure)
+            where T : ScriptableRendererFeature
+        {
+            T feature = null;
+            foreach (var f in rendererData.rendererFeatures)
+            {
+                if (f is T t) { feature = t; break; }
+            }
+            if (feature == null)
+            {
+                // As URP's ScriptableRendererDataEditor.AddComponent: sub-asset + feature list + local-id map.
+                feature = ScriptableObject.CreateInstance<T>();
+                feature.name = name;
+                AssetDatabase.AddObjectToAsset(feature, rendererData);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
+
+                var rso = new SerializedObject(rendererData);
+                var list = rso.FindProperty("m_RendererFeatures");
+                var map = rso.FindProperty("m_RendererFeatureMap");
+                if (list == null || map == null)
+                {
+                    Debug.LogWarning("[Civilight] m_RendererFeatures / m_RendererFeatureMap not found; adding through the public list.");
+                    rendererData.rendererFeatures.Add(feature);
+                }
+                else
+                {
+                    list.arraySize++;
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+                    map.arraySize++;
+                    map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+                    rso.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+            configure?.Invoke(feature);
+            feature.SetActive(true);
+            EditorUtility.SetDirty(feature);
         }
 
         private static void AssignPipeline(UniversalRenderPipelineAsset asset)
