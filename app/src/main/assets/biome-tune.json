@@ -194,15 +194,6 @@
    "sky": true,
    "params": [
     {
-     "key": "glass",
-     "label": "유리 기둥 비율",
-     "isBool": false,
-     "min": 0,
-     "max": 0.4,
-     "step": 0.01,
-     "defaultValue": 0.08
-    },
-    {
      "key": "surf",
      "label": "파도 세기",
      "isBool": false,
@@ -264,42 +255,6 @@
    "light": true,
    "sky": true,
    "params": [
-    {
-     "key": "relief",
-     "label": "산 높이",
-     "isBool": false,
-     "min": 0.3,
-     "max": 1.5,
-     "step": 0.05,
-     "defaultValue": 1
-    },
-    {
-     "key": "snowLine",
-     "label": "눈 높이(낮을수록 눈 많음)",
-     "isBool": false,
-     "min": 0,
-     "max": 1,
-     "step": 0.01,
-     "defaultValue": 0.46
-    },
-    {
-     "key": "trees",
-     "label": "침엽수 수",
-     "isBool": false,
-     "min": 0,
-     "max": 120,
-     "step": 1,
-     "defaultValue": 24
-    },
-    {
-     "key": "stones",
-     "label": "돌 수",
-     "isBool": false,
-     "min": 0,
-     "max": 500,
-     "step": 5,
-     "defaultValue": 150
-    },
     {
      "key": "mist",
      "label": "골짜기 안개",
@@ -442,15 +397,6 @@
    "sky": true,
    "params": [
     {
-     "key": "wind",
-     "label": "바람 방향",
-     "isBool": false,
-     "min": -3.14,
-     "max": 3.14,
-     "step": 0.01,
-     "defaultValue": -0.35
-    },
-    {
      "key": "haze",
      "label": "날리는 모래",
      "isBool": false,
@@ -503,15 +449,6 @@
    "light": true,
    "sky": true,
    "params": [
-    {
-     "key": "relief",
-     "label": "사구 높이",
-     "isBool": false,
-     "min": 0.3,
-     "max": 1.1,
-     "step": 0.05,
-     "defaultValue": 1
-    },
     {
      "key": "glint",
      "label": "반짝임",
@@ -698,15 +635,6 @@
    "light": true,
    "sky": true,
    "params": [
-    {
-     "key": "density",
-     "label": "산호 밀도",
-     "isBool": false,
-     "min": 0.2,
-     "max": 2,
-     "step": 0.05,
-     "defaultValue": 1
-    },
     {
      "key": "fish",
      "label": "물고기 양",
