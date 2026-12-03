@@ -131,7 +131,7 @@ namespace Civilight.Unity.Civilight.Shared.Crystal
                 if (sh == null)
                 {
                     Debug.LogError($"[Civilight] CrystalSet: shader '{ShaderName}' not found and Resources/{ResourceName} missing " +
-                                   "(add (\"Crystal\", \"Civilight/Crystal\") to CivilightProjectSetup.Materials).");
+                                   "(CrystalShaderSetup creates it in the editor and before builds).");
                     return null;
                 }
                 template = new Material(sh);
@@ -146,6 +146,7 @@ namespace Civilight.Unity.Civilight.Shared.Crystal
             shade.SetOverrideTag("RenderType", "Transparent");
             shade.renderQueue = opts.ShadeQueue;
             shade.SetShaderPassEnabled("UniversalForwardOnly", false);   // the depth prepass belongs to the other material
+            shade.SetShaderPassEnabled("DepthOnly", false);              // the shade draw is transparent: never in the depth texture
             shade.SetFloat(UvFlipId, opts.UvYFlipped ? 1f : 0f);
             set.ShadeMaterial = shade;
 

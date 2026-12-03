@@ -10,9 +10,11 @@ Shader "Civilight/Crystal"
     // A material has one queue, so CrystalSet gives the renderer TWO materials of this shader (same trick as innerFaces):
     //   depthMat: queue 2400, shade pass disabled     shadeMat: queue 3100, depth pass disabled
     // Variants: _CRYSTAL_FOREST selects the forest's fragment (crystal-forest.js fs_cr) instead of the cave's.
-    // No DepthOnly pass on purpose: with a URP depth prepass it would hide the rock behind the crystal from the opaque
-    // colour pass (the refraction would see black). Crystal depth reaches _CameraDepthTexture through the copy after
-    // opaques, which is also how the engine's resolved depth sees it. Crystals do not cast shadows (neither do the web ones).
+    // DepthOnly (URP depth texture prepass, used on GLES3 + MSAA): enabled on depthMat only, so crystals reach _CameraDepthTexture
+    // (haze, pools, transmissive thickness read it). It is harmless to the rock behind the crystal as long as URP depth priming
+    // is OFF (default, and the project setup never enables it): the prepass depth then lives in its own texture. With priming
+    // ON the rock behind a crystal would be depth-rejected and the refraction would show the clear colour.
+    // Crystals do not cast shadows (neither do the web ones).
     // The pass Names equal their LightMode tags on purpose, so Material.SetShaderPassEnabled works whichever of the two it matches on.
     // No UsePass, no Fallback.
     Properties
@@ -57,6 +59,29 @@ Shader "Civilight/Crystal"
             float4 CrDepthFrag(CrVaryings v) : SV_Target
             {
                 return float4(0.0, 0.0, 0.0, 0.0);
+            }
+            ENDHLSL
+        }
+
+        // ───────────── URP depth texture prepass (crystal front faces, same vertex code) ─────────────
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            Cull Back
+            ZWrite On
+            ZTest LEqual
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CrVert
+            #pragma fragment CrDepthOnlyFrag
+            #include "Assets/Shaders/Civilight/Crystal/CrystalInput.hlsl"
+
+            float CrDepthOnlyFrag(CrVaryings v) : SV_Target
+            {
+                return v.positionCS.z;
             }
             ENDHLSL
         }
@@ -152,7 +177,7 @@ Shader "Civilight/Crystal"
                 // Beer-Lambert absorption from the crystal radius and the view angle
                 float thick = (rad * 1.6 + 0.004) / max(nv, 0.35);
                 float3 T = pow(max(tint, 0.02), (thick / 0.18).xxx);
-                float cloud = CrVnd(float3(along * 7.0 + rad * 40.0, cls * 3.1, dot(Ns, float3(1.3, 0.7, 2.1)) * 1.5)).x;
+                float cloud = CrVnd(float3(along * 7.0 + rad * 40.0, cls * 3.1, dot(nsRaw, float3(1.3, 0.7, 2.1)) * 1.5)).x;
                 float milky = selenite * (0.14 + 0.1 * stri + 0.4 * smoothstep(0.45, 0.85, cloud));
                 float3 Ri = refract(-Vd, N, 0.66);
                 float3 inner = CivEnvColor(reflect(Ri, -Ns), 0.25, 1.0) * _CivAmbient.w * tint * 0.22 * envK;
